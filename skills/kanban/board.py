@@ -684,19 +684,41 @@ def hook(root, call):
 KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Release"]
 
 
+def shipped_runs(text):
+    """Split a board's Shipped section: (head, sep, lines, runs, sep2, tail); runs are line-index lists of prose between entries."""
+    head, sep, rest = text.partition("\n## Shipped\n")
+    if not sep:
+        raise BoardError('backlog.md has no "## Shipped" section')
+    body, sep2, tail = rest.partition("\n## ")
+    lines, runs, run = body.split("\n"), [], []
+    for i, l in enumerate(lines + ["- **"]):
+        if l.startswith("- **"):
+            if run:
+                runs.append(run)
+            run = []
+        else:
+            run.append(i)
+    return head, sep, lines, runs, sep2, tail
+
+
 def archive(root, slug, frm=None):
-    """Move a shipped card's scratchpad to docs/superpowers/cards/<slug>.md, trimmed. Prints; never commits."""
+    """Move a shipped card's scratchpad to docs/superpowers/cards/<slug>.md, trimmed. Prints; never commits. All or nothing."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
         raise BoardError("not a card slug: %s" % slug)
+    if frm and (frm.startswith("-") or not re.fullmatch(r"[0-9a-fA-F]{4,40}|[\w./-]+", frm)):
+        raise BoardError("not a commit: %s" % frm)
     rel, dest = "docs/superpowers/scratchpads/%s.md" % slug, "docs/superpowers/cards/%s.md" % slug
     if os.path.exists(os.path.join(root, dest)):
         raise BoardError("%s already exists" % dest)
+    shipped_board = ""
     if frm:
         pad = git(root, "show", "%s^:%s" % (frm, rel))
         back = git(root, "show", "%s^:backlog.md" % frm)
         if pad.returncode or back.returncode:
             raise BoardError("%s^ has no %s" % (frm, rel))
         pad, back = pad.stdout, back.stdout
+        shipped_board = git(root, "show", "%s:backlog.md" % frm)
+        shipped_board = shipped_board.stdout if not shipped_board.returncode else back
     else:
         try:
             with open(os.path.join(root, rel), encoding="utf-8") as f:
@@ -717,32 +739,34 @@ def archive(root, slug, frm=None):
     title = re.match(r"# Scratchpad: (.+)", pad)
     title = title.group(1).strip() if title else slug
     new_back, release = None, ""
+    bpath = os.path.join(root, "backlog.md")
+    cur = ""
     if frm:
-        with open(os.path.join(root, "backlog.md"), encoding="utf-8") as f:
+        if not os.access(bpath, os.W_OK):
+            raise BoardError("backlog.md is not writable")
+        with open(bpath, encoding="utf-8") as f:
             cur = f.read()
-        head, sep, rest = cur.partition("\n## Shipped\n")
-        if not sep:
-            raise BoardError('backlog.md has no "## Shipped" section')
-        body, sep2, tail = rest.partition("\n## ")
-        lines, runs, run = body.split("\n"), [], []
-        for i, l in enumerate(lines + ["- **"]):
-            if l.startswith("- **"):
-                if run:
-                    runs.append(run)
-                run = []
-            else:
-                run.append(i)
+        # the clause that was newest when the card shipped, unless one names the card
+        _, _, slines, sruns, _, _ = shipped_runs(shipped_board)
         best = None
-        for idx in runs:
-            text = "\n".join(lines[i] for i in idx)
-            for m in LEGACY.finditer(text):
+        for idx in sruns:
+            for m in LEGACY.finditer("\n".join(slines[i] for i in idx)):
                 named = title.lower() in m.group(3).lower() or slug.lower() in m.group(3).lower()
                 key = (named, tuple(map(int, m.group(1).split("."))))
                 if not best or key > best[0]:
-                    best = (key, idx, text, m)
+                    best = (key, m.group(1))
         if not best:
             raise BoardError("no version clause in the Shipped prose")
-        _, idx, text, m = best
+        head, sep, lines, runs, sep2, tail = shipped_runs(cur)
+        found = None
+        for idx in runs:
+            text = "\n".join(lines[i] for i in idx)
+            for m in LEGACY.finditer(text):
+                if m.group(1) == best[1] and not found:
+                    found = (idx, text, m)
+        if not found:
+            raise BoardError("v%s is not in the Shipped prose any more" % best[1])
+        idx, text, m = found
         v, d, c = m.groups()
         d = d if re.fullmatch(r"\d{4}-\d\d-\d\d", d) else ""
         text = text[:m.start()] + text[m.end():].lstrip(" .\n")
@@ -758,12 +782,32 @@ def archive(root, slug, frm=None):
             out += "## %s\n\n%s\n\n" % (name, text)
     if release and "Release" not in parts:
         out += "## Release\n\n%s\n\n" % release
-    os.makedirs(os.path.join(root, "docs/superpowers/cards"), exist_ok=True)
-    with open(os.path.join(root, dest), "w", encoding="utf-8") as f:
-        f.write(out.rstrip() + "\n")
-    if new_back is not None:
-        with open(os.path.join(root, "backlog.md"), "w", encoding="utf-8") as f:
-            f.write(new_back)
+    temp = ""
+    wrote_dir = not os.path.isdir(os.path.join(root, "docs/superpowers/cards"))
+    replaced = False
+    try:
+        if new_back is not None:
+            fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(new_back)
+            os.chmod(temp, os.stat(bpath).st_mode & 0o777)
+            os.replace(temp, bpath)
+            replaced = True
+        os.makedirs(os.path.join(root, "docs/superpowers/cards"), exist_ok=True)
+        with open(os.path.join(root, dest), "w", encoding="utf-8") as f:
+            f.write(out.rstrip() + "\n")
+    except OSError as e:
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(root, dest))
+            if wrote_dir:
+                os.rmdir(os.path.join(root, "docs/superpowers/cards"))
+        if replaced:
+            with contextlib.suppress(OSError):
+                with open(bpath, "w", encoding="utf-8") as f:
+                    f.write(cur)
+        if temp and os.path.exists(temp):
+            os.remove(temp)
+        raise BoardError("archive failed, nothing changed: %s" % e)
     path = os.path.join(root, rel)
     if os.path.exists(path):
         if git(root, "ls-files", "--error-unmatch", "--", rel).returncode == 0:
@@ -771,6 +815,111 @@ def archive(root, slug, frm=None):
         if os.path.exists(path):
             os.remove(path)
     print("Archived: " + dest)
+
+
+CARD_CAP = 64 * 1024
+STORY_KEYS = {"done": "Done", "decisions": "Decisions", "open_findings": "Open findings", "tests": "Tests", "notes": "Notes", "release": "Release"}
+
+
+def inside_docs(root, rel):
+    """The real path of rel when it stays under docs/superpowers/, else ""."""
+    base = os.path.realpath(os.path.join(root, "docs/superpowers"))
+    path = os.path.realpath(os.path.join(root, rel))
+    return path if rel and not os.path.isabs(rel) and path.startswith(base + os.sep) else ""
+
+
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except (OSError, ValueError):
+        return ""
+
+
+def changelog_section(root, version):
+    text = read_text(os.path.join(root, "CHANGELOG.md"))
+    for part in re.split(r"^## ", text, flags=re.M)[1:]:
+        if re.match(r"\[?v?%s\]?(\s|$)" % re.escape(version), part):
+            return part.partition("\n")[2].strip()
+    return ""
+
+
+def card_timeline(root, title, path):
+    seen, out = set(), []
+    for args in (["log", "--format=%h%x09%aI%x09%s", "--", "backlog.md"],
+                 ["log", "--format=%h%x09%aI%x09%s", "-F", "-i", "--grep=backlog.md: " + title],
+                 ["log", "--follow", "--format=%h%x09%aI%x09%s", "--", path] if path else None):
+        done = git(root, *args) if args else None
+        if not done or done.returncode:
+            continue
+        for l in done.stdout.split("\n"):
+            sha, _, rest = l.partition("\t")
+            when, _, subject = rest.partition("\t")
+            if sha and sha not in seen and (args[-1] not in ("backlog.md", "--grep=backlog.md: " + title) or title.lower() in subject.lower()):
+                seen.add(sha)
+                out.append({"sha": sha, "date": when, "subject": subject})
+    return sorted(out, key=lambda t: t["date"], reverse=True)[:50]
+
+
+def card_story(root, slug):
+    """A card's whole story for the details panel; BoardError 404 for a slug that is not on the board."""
+    board = Board(root)
+    taken, found, column = set(), None, ""
+    for col, cards in (("doing", [board.doing] if board.doing else []), ("blocked", board.cards("Blocked")), ("backlog", board.cards("Backlog"))):
+        for c in cards:
+            if card_slug(c, taken) == slug and not found:
+                found, column = c, col
+    entry = None
+    if not found:
+        entry = next((e for e in shipped_all(board.sections.get("Shipped", "")) if e["slug"] == slug), None)
+        if not entry:
+            raise BoardError("not found", 404)
+        column = "shipped"
+    path, text, card, version = "", "", found, ""
+    if found and found.scratchpad:
+        path = found.scratchpad
+    elif entry and not entry.get("legacy"):
+        path = "docs/superpowers/cards/%s.md" % slug
+    if path:
+        real = inside_docs(root, path)
+        text = read_text(real) if real else ""
+        path = os.path.relpath(real, os.path.realpath(root)) if real else ""
+    if entry:
+        version = entry["version"]
+        card = None
+        line = scratchpad_sections(text).get("Card line", "") if text else ""
+        if re.search(r"\*\*(.+?)\*\*", line.split("\n")[0]):
+            card = Card(line)
+    secs = {k: "" for k in STORY_KEYS}
+    if text:
+        found_secs = scratchpad_sections(text)
+        for k, name in STORY_KEYS.items():
+            secs[k] = found_secs.get(name, "")
+    fields = {"size": "", "phase": "", "branch": "", "spec": "", "plan": "", "hold": "", "waits": ""}
+    quote = prompt = ""
+    if card:
+        w = re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", card.fields or card.text.split('"')[-1])
+        fields = {"size": card.field("Size"), "phase": card.field("Phase"), "branch": card.field("Branch"), "spec": card.field("Spec"),
+                  "plan": card.field("Plan").strip("`"), "hold": hold_reason(card), "waits": w.group(1) if w else ""}
+        quote, prompt = card.quote, card.prompt
+    plan_tasks = []
+    real = inside_docs(root, fields["plan"]) if fields["plan"] else ""
+    if real:
+        plan_tasks = [{"n": int(n), "title": t.strip()} for n, t in re.findall(r"^### Task (\d+): (.+)$", read_text(real), re.M)]
+    reply = {"title": card.title if card else (entry["title"] if entry else slug), "column": column, "quote": quote, "prompt": prompt,
+             "fields": fields, "plan_tasks": plan_tasks, "sections": secs,
+             "timeline": card_timeline(root, card.title if card else entry["title"], path) if card or entry and not entry.get("legacy") else [],
+             "changelog": changelog_section(root, version) if version else "", "legacy": bool(entry and entry.get("legacy")), "truncated": False}
+    while len(json.dumps(reply)) > CARD_CAP:
+        texts = dict(reply["sections"], changelog=reply["changelog"])
+        big = max(texts, key=lambda k: len(texts[k]))
+        cut = texts[big][:len(texts[big]) // 2]
+        if big == "changelog":
+            reply["changelog"] = cut
+        else:
+            reply["sections"][big] = cut
+        reply["truncated"] = True
+    return reply
 
 
 def run(args, root):
@@ -1117,6 +1266,8 @@ def make_server(root, setup):
                     return 200, {"ok": True}
             elif not post and path == "/api/board":
                 return 200, dict(pane_data(Board(root)), project=os.path.basename(root))
+            elif not post and path == "/api/card":
+                return 200, card_story(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])
             elif post and path == "/api/move":
                 move_card(root, str(body.get("title", "")), str(body.get("to", "")),
                           body.get("from") and str(body["from"]), body.get("reason") and str(body["reason"]))
@@ -1810,6 +1961,68 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     child.wait()
                     with contextlib.suppress(OSError):
                         os.remove(pid_file(web))
+                # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
+                cr = os.path.realpath(tempfile.mkdtemp())
+                try:
+                    for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                              ["config", "commit.gpgsign", "false"]):
+                        git(cr, *a)
+                    write("# Project\n\nBoard: running\n\n## Doing\n\n"
+                          '- **Doing card** (asked 2026-01-01) — user: "do the thing". Size: small. Plan: `docs/superpowers/plans/p.md`. '
+                          "Scratchpad: `docs/superpowers/scratchpads/doing.md`.\n  Prompt: Do the thing.\n\n"
+                          "## Backlog\n\n"
+                          '- **Plain card** (asked 2026-01-02) — user: "later on". Size: small.\n  Prompt: Later.\n\n'
+                          "## Blocked\n\n## Shipped\n\n"
+                          "- **Shipped card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/shipped.md`.\n"
+                          "- **Big card** — v0.3.0 (2026-11-28): big. Story: `docs/superpowers/cards/big.md`.\n\n"
+                          "v0.2.0 (2026-11-27): older.\n", os.path.join(cr, "backlog.md"))
+                    write("# Scratchpad: Doing card\n\n## Done\n\n- shipped the parser\n\n## Decisions\n\n- chose the simple path\n\n",
+                          os.path.join(cr, "docs/superpowers/scratchpads/doing.md"))
+                    write("# Plan\n\n### Task 1: Alpha\n\nx\n\n### Task 2: Beta\n\ny\n", os.path.join(cr, "docs/superpowers/plans/p.md"))
+                    write("# Scratchpad: Shipped card\n\n## Card line\n\n"
+                          '- **Shipped card** (asked 2026-01-03) — user: "ship it". Size: medium. Plan: `docs/superpowers/plans/p.md`.\n'
+                          "  Prompt: Ship it.\n\n## Release\n\nReleased 0.3.0.\n\n## Done\n\n- archived done\n",
+                          os.path.join(cr, "docs/superpowers/cards/shipped.md"))
+                    write("# Scratchpad: Big card\n\n## Done\n\n" + "x" * 100000 + "\n", os.path.join(cr, "docs/superpowers/cards/big.md"))
+                    write("# Changelog\n\n## [0.3.0] - 2026-11-28\n\n- Added the thing.\n\n## [0.2.0] - 2026-11-27\n\n- Older.\n",
+                          os.path.join(cr, "CHANGELOG.md"))
+                    git(cr, "add", "-A")
+                    git(cr, "commit", "-qm", "start")
+                    git(cr, "commit", "-q", "--allow-empty", "-m", "backlog.md: Plain card moved to Blocked (web)")
+                    write("# Scratchpad: Doing card\n\n## Done\n\n- shipped the parser\n- more\n\n## Decisions\n\n- chose the simple path\n\n",
+                          os.path.join(cr, "docs/superpowers/scratchpads/doing.md"))
+                    git(cr, "add", "-A")
+                    git(cr, "commit", "-qm", "scratchpad: doing")
+                    cs, ctok = make_server(cr, False)
+                    threading.Thread(target=cs.serve_forever, daemon=True).start()
+                    try:
+                        st, r = call(cs, ctok, "/api/card?slug=plain-card")
+                        assert st == 200 and r["column"] == "backlog", (st, r)
+                        assert "later on" in r["quote"] and "Later." in r["prompt"] and r["fields"]["size"] == "small", r
+                        assert all(v == "" for v in r["sections"].values()), r["sections"]
+                        assert all({"sha", "date", "subject"} <= set(t) for t in r["timeline"]), r["timeline"]
+                        assert "backlog.md: Plain card moved to Blocked (web)" in [t["subject"] for t in r["timeline"]], r["timeline"]
+                        st, r = call(cs, ctok, "/api/card?slug=doing")
+                        assert st == 200 and r["column"] == "doing", (st, r)
+                        assert "shipped the parser" in r["sections"]["done"] and "chose the simple path" in r["sections"]["decisions"], r["sections"]
+                        assert r["plan_tasks"] == [{"n": 1, "title": "Alpha"}, {"n": 2, "title": "Beta"}], r["plan_tasks"]
+                        assert "scratchpad: doing" in [t["subject"] for t in r["timeline"]], r["timeline"]
+                        st, r = call(cs, ctok, "/api/card?slug=shipped")
+                        assert st == 200 and r["column"] == "shipped" and r["fields"]["size"] == "medium", (st, r)
+                        assert "Added the thing." in r["changelog"] and "Older." not in r["changelog"], r["changelog"]
+                        assert r["sections"]["release"], r["sections"]
+                        st, r = call(cs, ctok, "/api/card?slug=v0-2-0")
+                        assert st == 200 and r["legacy"] is True and "Older." in r["changelog"], (st, r)
+                        assert all(v == "" for v in r["sections"].values()), r["sections"]
+                        for bad in ("../etc", "%2e%2e%2fx", "/abs", "nope"):
+                            assert call(cs, ctok, "/api/card?slug=" + bad)[0] == 404, bad
+                        st, r = call(cs, ctok, "/api/card?slug=big")
+                        assert st == 200 and r["truncated"] is True and len(json.dumps(r)) <= 64 * 1024, (st, len(json.dumps(r)))
+                    finally:
+                        cs.shutdown()
+                        cs.server_close()
+                finally:
+                    shutil.rmtree(cr)
             finally:
                 srv.shutdown()
                 srv.server_close()
@@ -1983,6 +2196,41 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert "- **Xyz card** — v0.3.0 (2026-11-28): did xyz. Story: `docs/superpowers/cards/xyz.md`." in back, back
         shipped_prose = "\n".join(l for l in back.split("## Shipped", 1)[1].splitlines() if not l.startswith("- "))
         assert "v0.3.0 (" not in shipped_prose and "v0.2.0 (" in shipped_prose, shipped_prose
+
+        def ship_repo(prose):
+            qc = '- **Q card** (asked 2026-01-01) — user: "ship q". Size: small. Scratchpad: `docs/superpowers/scratchpads/q.md`.'
+            qr = git_repo({"backlog.md": "# Project\n\nBoard: running\n\n## Doing\n\n%s\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n%s\n" % (qc, prose),
+                           "docs/superpowers/scratchpads/q.md": "# Scratchpad: Q card\n\n## Done\n\nbody\n"})
+            os.remove(os.path.join(qr, "docs/superpowers/scratchpads/q.md"))
+            write("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n%s\n" % prose, os.path.join(qr, "backlog.md"))
+            git(qr, "add", "-A")
+            git(qr, "commit", "-qm", "ship q")
+            return qr, git(qr, "rev-parse", "HEAD").stdout.strip()
+
+        # --from never reaches git as an option, writes nothing on error, and reads the prose as it was at that commit
+        fr, fship = ship_repo("v0.3.0 (2026-11-28): x.")
+        before_back = read(os.path.join(fr, "backlog.md"))
+        code, _ = cap(["archive", "q", "--from", "-foo"], fr)
+        assert code == 1 and not os.path.exists(os.path.join(fr, "docs/superpowers/cards/q.md")), code
+        assert read(os.path.join(fr, "backlog.md")) == before_back, "a failed --from writes no backlog.md"
+        fr2, fship2 = ship_repo("v0.3.0 (2026-11-28): x.")
+        write("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+              "v0.3.0 (2026-11-28): x. v0.4.0 (2026-11-29): y.\n", os.path.join(fr2, "backlog.md"))
+        git(fr2, "commit", "-qam", "later: v0.4.0")
+        code, out = cap(["archive", "q", "--from", fship2], fr2)
+        assert code == 0, (code, out)
+        qback = read(os.path.join(fr2, "backlog.md"))
+        assert "- **Q card** — v0.3.0 (2026-11-28): x. Story: `docs/superpowers/cards/q.md`." in qback, qback
+        qprose = "\n".join(l for l in qback.split("## Shipped", 1)[1].splitlines() if not l.startswith("- "))
+        assert "v0.3.0 (" not in qprose and "v0.4.0 (" in qprose, qprose
+        # a write that fails leaves no archive behind
+        fr3, fship3 = ship_repo("v0.3.0 (2026-11-28): x.")
+        os.chmod(os.path.join(fr3, "backlog.md"), 0o444)
+        try:
+            code, _ = cap(["archive", "q", "--from", fship3], fr3)
+        finally:
+            os.chmod(os.path.join(fr3, "backlog.md"), 0o644)
+        assert code == 1 and not os.path.exists(os.path.join(fr3, "docs/superpowers/cards/q.md")), code
 
         gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                                      "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})
