@@ -4,12 +4,12 @@ Board: running
 
 ## Doing
 
+- **Web move keeps a card's sub-cards** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/move-keeps-subcards. Scratchpad: `docs/superpowers/scratchpads/move-keeps-subcards.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 6.
+  Prompt: Stop the web move from leaving sub-cards behind. Case: a loose-list card, A with a note line, a blank line, then an indented Sub card. Moving A to Blocked copies only the first two lines, so Sub stays in Backlog with no parent and vanishes from the board. Fix: in move_card, extend the block over blank lines when the next non-blank line is indented, as cards() does. Smallest fix, stdlib only, one board.py selftest move with a blank line inside the card.
 
 ## Backlog
 
 - **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: ?. Phase: intake. HOLD: left out of 0.1.0.
-- **Web move keeps a card's sub-cards** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 6.
-  Prompt: Stop the web move from leaving sub-cards behind. Case: a loose-list card, A with a note line, a blank line, then an indented Sub card. Moving A to Blocked copies only the first two lines, so Sub stays in Backlog with no parent and vanishes from the board. Fix: in move_card, extend the block over blank lines when the next non-blank line is indented, as cards() does. Smallest fix, stdlib only, one board.py selftest move with a blank line inside the card.
 - **Safe backlog.md writes: web pause and git lock retry** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 7 and 8.
   Prompt: Make backlog.md writes safe. Case one: web Pause or Resume commits Claude's uncommitted edits to backlog.md, because Board.set lacks the uncommitted-changes check that move_card has. Case two: a web commit that fails on .git/index.lock leaves later moves answering a false 409. Fix: one save_board(root, text, message) helper used by Board.set and move_card, run the uncommitted check in the web pause and resume routes, and retry the commit about 5 times, 0.2 s apart, on index.lock. Smallest fix, stdlib only, selftests in board.py selftest that fail if either breaks.
 - **Release command matching while paused** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 10 and 11.
