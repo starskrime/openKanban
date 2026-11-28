@@ -15,10 +15,10 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-c0f15df
+dfc2a58
 
 ## Step
-6 Build, task 8 of 8
+7 Review (card struck)
 
 ## Done
 - review written (23 findings: B1-B11, U1-U12)
@@ -37,13 +37,14 @@ c0f15df
 - T6 fix round 3f8e188: all 8 findings fixed; browser-verified (held reason, 'N tasks planned', no ? chips, focus to section heading, toast live region, offline with no data, no aria-haspopup). Screenshots scratchpad/board-fix-*.png.
 - T6 test cleanup 97315f0; selftest passed. T6 done.
 - T7 c2836fd setup.html/setup.js (+app.css setup block). Browser-verified on scratchpad/t7copy: fresh preselect, keyboard save, one request on double submit, JSON line has release_commands, inline cancel confirm. Screenshots scratchpad/setup-*.png. T7 review: fix needed, 7 findings (suggest skips built-in blocked cmds; notes beside buttons; save errors near Save; 'after Save' panel accurate to setup.md; \b only at word edges; unknown saved model kept as '(current)'; mode column width). Fix round c0f15df, browser-verified (scratchpad/setup-fix-*.png).
+- T8 dfc2a58 CHANGELOG [0.3.0] + README. my call: no separate T8 review; final review checks docs claims against code.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-In flight: T8 docs+CHANGELOG implementer. Then T8 review, then step 7: strike card, final_review (opus) whole branch d97b350..HEAD, drift check (research), tests role full selftest.
+In flight: final_review (opus) of d97b350..dfc2a58 and research drift check (sonnet). Then one fix wave, scoped check, tests role full selftest, ship.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -59,7 +60,7 @@ In flight: T8 docs+CHANGELOG implementer. Then T8 review, then step 7: strike ca
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
-selftest passed on c0f15df (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+selftest passed on dfc2a58 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, now port 50609, restarted twice) from the installed 0.2.0 copy.
