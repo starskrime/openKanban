@@ -2586,8 +2586,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert not any(x.startswith("  Prompt:") for x in read(bl).splitlines()), "an empty prompt removes the Prompt line"
 
                 head2 = int(g("rev-list", "--count", "HEAD", at=web))
+                cur = slug_of("Beta renamed")
                 for bad in ("", "a **b**", "two\nlines", "x" * 121, "Gamma"):
-                    assert call(srv, tok, "/api/edit", {"slug": beta, "title": bad})[0] == 400, repr(bad)
+                    assert call(srv, tok, "/api/edit", {"slug": cur, "was": "Beta renamed", "title": bad})[0] == 400, repr(bad)
                 assert int(g("rev-list", "--count", "HEAD", at=web)) == head2, "refused titles commit nothing"
                 assert call(srv, tok, "/api/edit", {"slug": "alpha", "title": "Alpha 2"})[0] in (400, 409), "Doing is read-only"
                 assert call(srv, tok, "/api/remove", {"slug": "alpha", "from": "doing"})[0] in (400, 409), "Doing is not removed"
@@ -2664,6 +2665,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
 
                 rc_reset(backlog=rc_line("Foo") + rc_line("Other"))
                 assert call(srv, tok, "/api/edit", {"slug": "nope", "title": "Other"}) == (409, {"error": "The board changed; try again."})
+
+                unread_events(web)
 
                 # Task 2: pause/resume replies carry ok, state and message; no event when the state does not change
                 write(sample, os.path.join(web, "backlog.md"))
