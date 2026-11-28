@@ -16,7 +16,7 @@ Write `Size:` on the card.
 4. Link the spec and plan on the card. Commit.
 
 ## 5. Isolate
-`superpowers:using-git-worktrees`. Worktrees go in `.claude/worktrees/`. Write `Branch:` on the card.
+`superpowers:using-git-worktrees`. Branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), worktree in `.claude/worktrees/<slug>`. Write `Branch:` on the card.
 
 ## 6. Build
 For a project, follow `superpowers:subagent-driven-development` with the review limits below. For a small card, one implementer subagent does it with `superpowers:test-driven-development`, within CLAUDE.md's testing rules.
@@ -36,7 +36,7 @@ Review limits (they override superpowers' fix loop): each task gets **one** revi
 
 ## 8. Ship
 `superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:
-1. Fast-forward main and push.
+1. State `Tests passed: <command> on <sha>`, then fast-forward main and push.
 2. Do each step in config `release`, in order, checking each result.
-If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: fill `## Release`, run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, remove the worktree, commit.
+If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: fill `## Release`, run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit.
 If config `graphify` is true, run `graphify update .` after the merge.

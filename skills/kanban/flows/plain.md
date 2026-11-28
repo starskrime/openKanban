@@ -9,7 +9,7 @@ Start each step with `board.py gate`. Update the card's `Phase` at each step. Ro
 Write a short plan in the card's scratchpad (goal, tasks of one commit each, files, how to check each). Re-read the user's words on the card and fix the plan where it drifts. Commit.
 
 ## 5. Isolate
-`git worktree add .claude/worktrees/<slug> -b <slug>`. Write `Branch:` on the card.
+Branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
 
 ## 6. Build
 One `implement` role run (subagent or native, as its mode says) per task, in the worktree. Each brief gives the card text, the task, the files, the CLAUDE.md rules, and ends: **"Reply in <=10 lines: what changed (files), test result, open issues."** Anything about tests goes to the `tests` role (subagent or native, as its mode says), which runs config `tests` (empty: the command CLAUDE.md names). Each task gets **one** review (the `review` role, spec and quality together) and **at most one** fix round, with no re-review; leftovers go into the scratchpad's Open findings. Red tests: find the root cause, never patch around it.
@@ -18,5 +18,5 @@ One `implement` role run (subagent or native, as its mode says) per task, in the
 Strike the card. Phase: review. One review of the whole branch (the `final_review` role), one fix wave, one scoped check that each finding is fixed. The `tests` role (subagent or native, as its mode says) runs the full tests; you need evidence before you claim green.
 
 ## 8. Ship
-Merge the branch fast-forward into main and push, then do each step in config `release`, in order. A step an agent cannot do goes to the card's Blocked note. When shipped: fill `## Release`, run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, remove the worktree, commit.
+State `Tests passed: <command> on <sha>`, then merge the branch fast-forward into main and push, then do each step in config `release`, in order. A step an agent cannot do goes to the card's Blocked note. When shipped: fill `## Release`, run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit.
 If config `graphify` is true, run `graphify update .` after the merge.

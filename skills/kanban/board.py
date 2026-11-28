@@ -19,6 +19,7 @@
   board.py serve stop          stop the web board
   board.py json                the board as JSON (what the web pane reads)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
+  board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
   board.py version             the plugin version
@@ -1135,12 +1136,60 @@ def card_story(root, slug):
     return reply
 
 
+def cleanup(root, branch, check=False):
+    """Remove a merged branch's worktree, local branch and origin branch, then verify nothing is left."""
+    if branch.startswith("-") or git(root, "check-ref-format", "--branch", branch).returncode:
+        print("ERROR: not a usable branch name: %s" % branch)
+        return 1
+
+    def leftovers():
+        left = []
+        if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch).returncode == 0:
+            left.append("local branch " + branch)
+        path = None
+        for line in git(root, "worktree", "list", "--porcelain").stdout.splitlines():
+            if line.startswith("worktree "):
+                path = line[9:]
+            elif line == "branch refs/heads/" + branch:
+                left.append("worktree " + path)
+        return left
+
+    if not check:
+        if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch).returncode == 0 and \
+                git(root, "merge-base", "--is-ancestor", branch, "main").returncode:
+            print("ERROR: %s is not merged into main; nothing was touched" % branch)
+            return 1
+        git(root, "worktree", "prune")
+        for line in leftovers():
+            if line.startswith("worktree "):
+                wt = line[9:]
+                if git(wt, "status", "--porcelain").stdout.strip():
+                    print("ERROR: %s has uncommitted changes; nothing was removed" % wt)
+                    return 1
+                r = git(root, "worktree", "remove", wt)
+                if r.returncode:
+                    print("ERROR: %s" % r.stderr.strip())
+                    return 1
+        git(root, "branch", "-d", branch)
+        if git(root, "ls-remote", "--exit-code", "origin", "refs/heads/" + branch).returncode == 0:
+            git(root, "push", "origin", "--delete", branch)
+        git(root, "worktree", "prune")
+    left = leftovers()
+    if left:
+        print("Left behind: " + "; ".join(left))
+        return 1
+    print("Clean: %s removed; worktrees: main only." % branch)
+    return 0
+
+
 def run(args, root):
     command = args[0] if args else "status"
     if args == ["init"]:
         return init(root)
     if args[:1] == ["serve"]:
         return serve(root, args[1:])
+    if command == "cleanup" and len(args) in (2, 3) and args[2:] in ([], ["--check"]):
+        return cleanup(root, args[1], check=bool(args[2:]))
     if command == "archive" and len(args) in (2, 4) and args[2:3] in ([], ["--from"]):
         try:
             archive(root, args[1], args[3] if len(args) == 4 else None)
@@ -3150,6 +3199,101 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     finally:
         for repo in repos:
             shutil.rmtree(repo)
+    # cleanup <branch>: a merged feature branch leaves no worktree, local branch or origin branch behind
+    cl_dirs = []
+
+    def cl_git(d, *args, check=True):
+        return subprocess.run(["git", "-C", d] + list(args), check=check, universal_newlines=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def cl_repo(remote):
+        d = os.path.realpath(tempfile.mkdtemp())
+        cl_dirs.append(d)
+        cl_git(d, "init", "-q", "-b", "main")
+        for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false")):
+            cl_git(d, "config", k, v)
+        write("# Todo\n", os.path.join(d, "backlog.md"))
+        cl_git(d, "add", "-A")
+        cl_git(d, "commit", "-qm", "start")
+        if remote:
+            origin = os.path.realpath(tempfile.mkdtemp())
+            cl_dirs.append(origin)
+            cl_git(origin, "init", "-q", "--bare")
+            cl_git(d, "remote", "add", "origin", origin)
+            cl_git(d, "push", "-q", "origin", "main")
+        return d
+
+    def cl_branch(d, branch, slug, push=False):
+        wt = os.path.join(d, ".claude", "worktrees", slug)
+        cl_git(d, "worktree", "add", "-q", "-b", branch, wt, "main")
+        write("feature\n", os.path.join(wt, slug + ".txt"))
+        cl_git(wt, "add", "-A")
+        cl_git(wt, "commit", "-qm", "feat")
+        if push:
+            cl_git(wt, "push", "-q", "-u", "origin", branch)
+        return wt
+
+    def cl_merge(d, branch):
+        cl_git(d, "merge", "-q", "--ff-only", branch)
+
+    def cl_run(d, *args):
+        return subprocess.run([sys.executable, here, "cleanup"] + list(args), cwd=d, universal_newlines=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def cl_worktree_count(d):
+        return cl_git(d, "worktree", "list", "--porcelain").stdout.count("worktree ")
+
+    def cl_local(d, branch):
+        return cl_git(d, "branch", "--list", branch).stdout.strip()
+
+    try:
+        # 1. merged local branch: worktree, branch and record are removed
+        d = cl_repo(False)
+        wt = cl_branch(d, "feat/x", "x")
+        cl_merge(d, "feat/x")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
+        assert not os.path.exists(wt), "worktree dir left after cleanup"
+        assert cl_worktree_count(d) == 1, cl_git(d, "worktree", "list").stdout
+        assert cl_local(d, "feat/x") == "", "local branch left after cleanup"
+
+        # 2. merged and pushed: the origin branch is deleted too
+        d = cl_repo(True)
+        cl_branch(d, "feat/x", "x", push=True)
+        cl_merge(d, "feat/x")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
+        assert cl_git(d, "ls-remote", "origin", "feat/x").stdout.strip() == "", "origin branch left after cleanup"
+
+        # 3. unmerged branch: refused, worktree and branch kept
+        d = cl_repo(False)
+        wt = cl_branch(d, "feat/x", "x")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert os.path.isdir(wt), "unmerged worktree removed"
+        assert cl_local(d, "feat/x") != "", "unmerged branch deleted"
+
+        # 4. --check names a leftover, and passes after a real cleanup
+        d = cl_repo(False)
+        wt = cl_branch(d, "feat/x", "x")
+        cl_merge(d, "feat/x")
+        r = cl_run(d, "feat/x", "--check")
+        assert r.returncode == 1 and "feat/x" in r.stdout + r.stderr, (r.returncode, r.stdout, r.stderr)
+        assert cl_run(d, "feat/x").returncode == 0
+        r = cl_run(d, "feat/x", "--check")
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+
+        # 5. stale worktree record (directory deleted by hand): pruned, cleanup still succeeds
+        d = cl_repo(False)
+        wt = cl_branch(d, "feat/x", "x")
+        cl_merge(d, "feat/x")
+        shutil.rmtree(wt)
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
+        assert cl_worktree_count(d) == 1, cl_git(d, "worktree", "list").stdout
+    finally:
+        for d in cl_dirs:
+            shutil.rmtree(d, ignore_errors=True)
     print("board.py: selftest passed")
     return 0
 

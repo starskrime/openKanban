@@ -11,7 +11,7 @@ Start each step with `board.py gate`. Update the card's `Phase`. Roles come from
 Map the card onto BMAD's phases with the skills that exist: clarify (analyst; brainstorming or product brief), plan (PM: PRD), architecture (architect), then stories/tickets (PO or sprint planning). Outputs go where BMAD puts them (`_bmad-output/`); link them on the card. Drift check against the user's words. Commit.
 
 ## 5. Isolate
-A worktree in `.claude/worktrees/`. Write `Branch:` on the card.
+Branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
 
 ## 6. Build
 For each story, the dev agent/skill (v6 `dev-story`; v7 `bmad-agent-dev` or `bmad-build`), in the worktree. Anything about tests by the `tests` role only, running config `tests`. Each story gets **one** review (BMAD's code review skill, `bmad-code-review` where present, run as the `review` role) and **at most one** fix round; leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
@@ -20,5 +20,5 @@ For each story, the dev agent/skill (v6 `dev-story`; v7 `bmad-agent-dev` or `bma
 Strike the card. Phase: review. One review of the whole branch (the `final_review` role), one fix wave, one scoped check. The `tests` role (subagent or native, as its mode says) runs the full tests; evidence before you claim green. If BMAD has a retrospective skill, skip it: the board's Shipped line is the record.
 
 ## 8. Ship
-Merge fast-forward to main and push, then each step in config `release`. A step an agent cannot do goes to the card's Blocked note. When shipped: `## Release` filled, `board.py archive <slug>` run while the card is still in Doing (scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), card out of Doing, line `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, worktree removed, commit.
+State `Tests passed: <command> on <sha>`, then merge fast-forward to main and push, then each step in config `release`. A step an agent cannot do goes to the card's Blocked note. When shipped: `## Release` filled, `board.py archive <slug>` run while the card is still in Doing (scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), card out of Doing, line `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit.
 If config `graphify` is true, run `graphify update .` after the merge.
