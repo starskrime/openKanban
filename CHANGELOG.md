@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-11-28
+
+### Fixed
+- Two sessions no longer work the same Doing card: the first session whose board subagent call is allowed owns the card (`.claude/kanban-lead`, git-ignored); board subagent calls from another session are refused with how to take over. `/kanban resume`, `start` or `continue` hands the card to the session that types it; `resume` and `pause now` release the lock; a refused call never claims it.
+
 ## [0.4.1] - 2026-11-28
 
 ### Fixed

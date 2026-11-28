@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**One session owns the Doing card**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/one-session-owns-doing. Scratchpad: `docs/superpowers/scratchpads/one-session-owns-doing.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 3.
-  Prompt: Give the Doing card one owning session. Case: session A works card X, session B runs /kanban start, pick answers Doing X, and both edit one branch. Fix: in hook(), on a board subagent call, write .claude/kanban-lead (card title and session_id) if missing or naming another card, and deny other session ids while that card is in Doing, keeping the other: way out. Smallest fix, stdlib only, one board.py selftest with two session ids that fails if it breaks.
 
 ## Backlog
 
@@ -36,6 +34,7 @@ Board: running
 
 ## Shipped
 
+- **One session owns the Doing card** — v0.4.2 (2026-11-28): two Claude sessions can no longer work the same card at once; `/kanban resume` in a new session takes the card over. Story: `docs/superpowers/cards/one-session-owns-doing.md`.
 - **Hooks misfire in projects without a board** — v0.4.1 (2026-11-28): the plugin's hooks stay silent in projects that do not use the board (no blocked agents, no renamed sessions, no errors after compaction). Story: `docs/superpowers/cards/hooks-no-board.md`.
 - **Agent-driven Jira-style web board: card details, flow, drag and drop** — v0.4.0 (2026-11-28): a Jira-style web board with four columns, search, drag and drop, and a details panel that shows each card's full story (your words, prompt, steps and why, decisions, release), kept for shipped cards. Story: `docs/superpowers/cards/jira-board.md`.
 - **Browser pages UI/UX review and redesign** — v0.3.0 (2026-11-28): redesigned web board and setup pages (live status and safe actions, Pause now confirmation, Block with a reason, light and dark, keyboard and screen reader friendly) and the server fixes behind them. Story: `docs/superpowers/cards/browser-pages-ux.md`.
