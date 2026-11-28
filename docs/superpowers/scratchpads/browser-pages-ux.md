@@ -15,10 +15,10 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-3f8e188 (selftest red: test leftover files; tests-role fix in flight)
+97315f0
 
 ## Step
-6 Build, task 6 of 8 (with T5 fix round first)
+6 Build, task 7 of 8
 
 ## Done
 - review written (23 findings: B1-B11, U1-U12)
@@ -35,13 +35,14 @@ browser-pages-ux (from main d97b350)
 - T5 fix ed176a6; T6 e429adf board.html/board.js (+app.css bits; pane_data `shipped` removed). Browser-verified via Playwright+Chrome on scratchpad copy t6copy: block/unblock by keyboard, pause-now confirm, reload, no-token state, no console errors. Screenshots scratchpad/board-*.png. Lead saw: 'Held: true', '0 of 34 tasks', 'Size: ?' -> in T6 review.
 - T6 review: fix needed, 8 findings: (1) hold bool->reason string; (2) plan progress counts step boxes -> count ### Task headings, done = tasks with all boxes ticked, fallback box count; page hides bar when done==0 and shows 'N tasks planned' (my call); (3) hide Size/Phase '?'; (4) focus lost after actions -> focus destination section heading / header action; (5) after() reload dropped while poll in flight -> pendingReload; (6) toast hidden attr -> keep live region, :empty hidden; (7) first-load failure stays 'Loading' -> offline pill; (8) drop aria-haspopup on Block….
 - T6 fix round 3f8e188: all 8 findings fixed; browser-verified (held reason, 'N tasks planned', no ? chips, focus to section heading, toast live region, offline with no data, no aria-haspopup). Screenshots scratchpad/board-fix-*.png.
+- T6 test cleanup 97315f0; selftest passed. T6 done.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-Tests role fixing plan-progress test cleanup; then T7 setup page implementer (+browser check), then T7 review.
+In flight: T7 setup page implementer (sonnet) + browser check on scratchpad/t7copy. Then T7 review.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -57,10 +58,10 @@ Tests role fixing plan-progress test cleanup; then T7 setup page implementer (+b
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
-selftest passed on e429adf (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+selftest passed on 97315f0 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
-not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
+not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, now port 50609, restarted twice) from the installed 0.2.0 copy.
 Side task (not this card): ponytail audit done (session scratchpad audit.md, 14 findings). Folded into plan: audit #4 (events on change), #5 (shipped versions), #9 (events claim). Others not this card's scope; offered to user as cards.
 
 ## Notes
