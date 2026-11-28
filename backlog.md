@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Edit and remove cards on the web board** (asked 2026-11-28) — user: "i also want to have abilityt to remove and edit ticket". Size: small. Phase: build. Branch: feat/edit-remove-cards. Scratchpad: `docs/superpowers/scratchpads/edit-remove-cards.md`.
+- ~~**Edit and remove cards on the web board**~~ (asked 2026-11-28) — user: "i also want to have abilityt to remove and edit ticket". Size: small. Phase: review. Branch: feat/edit-remove-cards. Scratchpad: `docs/superpowers/scratchpads/edit-remove-cards.md`.
   Prompt: Add editing and removing of cards to the local web board: in the card details panel, let the user edit a card's title and prompt, and add a remove action that deletes the card. Editing a title changes only the title, and editing the prompt changes only the Prompt line. The user's verbatim words stay as the untouched source of truth, shown but not editable. Both actions are committed to backlog.md and reach Claude as Changed on the web board. Claude runs Doing and Shipped cards, so removing one of those must not delete its worktree, branch, scratchpad or archived story on its own: either leave such a card alone or hand the removal to Claude as a change it acts on. Done when a card edited or removed on the page shows the change in backlog.md and on the board, and Doing and Shipped cards are never silently destroyed.
 
 ## Backlog

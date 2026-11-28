@@ -13,19 +13,20 @@ feat/edit-remove-cards
 .claude/worktrees/edit-remove-cards
 
 ## Head
-none yet
+e3b1f5f
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review, final review, tests validation in parallel)
 
 ## Done
-none
+- tests + feature 6e88945 — why: the user wants to edit and remove cards; /api/edit, /api/remove (Backlog/Blocked only), panel Edit/Remove with confirm, read-only words, README. Browser-checked (scratchpad/er-*.png).
+- test fix e3b1f5f — why: the remove event was never read before the pause checks. selftest passed. (v99 update-check failure only in the implementer's copy, not reproducible in the worktree.)
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for /api/edit and /api/remove.
+In flight: task review + final review (card-line corruption, prompt injection, wrong-card removal) + validation. Then ship v0.8.0.
 
 ## Decisions
 - my call: edit and remove only for Backlog and Blocked cards; Doing and Shipped are read-only in the panel with a one-line reason ("Claude is working on this card." / "Shipped cards are history."). No silent destruction of Doing or Shipped.
