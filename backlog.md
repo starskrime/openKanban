@@ -4,12 +4,12 @@ Board: running
 
 ## Doing
 
+- **Release command matching while paused** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/release-matching. Scratchpad: `docs/superpowers/scratchpads/release-matching.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 10 and 11.
+  Prompt: Fix release command matching while paused. Case one: release_commands set to the string npm publish is walked letter by letter, so nearly every Bash command, including board.py resume, is blocked; fix with a not-a-list check that uses an empty list. Case two: git merge-base is wrongly blocked and git -C with a quoted directory then push is missed; fix with (push|merge)(?![\w-]) and a quoted value allowed after -C and -c. Smallest fix, stdlib only, selftest lines in board.py selftest for each case.
 
 ## Backlog
 
 - **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: ?. Phase: intake. HOLD: left out of 0.1.0.
-- **Release command matching while paused** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 10 and 11.
-  Prompt: Fix release command matching while paused. Case one: release_commands set to the string npm publish is walked letter by letter, so nearly every Bash command, including board.py resume, is blocked; fix with a not-a-list check that uses an empty list. Case two: git merge-base is wrongly blocked and git -C with a quoted directory then push is missed; fix with (push|merge)(?![\w-]) and a quoted value allowed after -C and -c. Smallest fix, stdlib only, selftest lines in board.py selftest for each case.
 - **Faster board.py tokens and dead code** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 13 and 14.
   Prompt: Speed up tokens and remove dead code. Case: last_kanban_session reads every transcript jsonl before picking the newest, which takes minutes with many large sessions; fix by sorting files by modification time, newest first, and returning the first one containing the marker. Also delete the dead version branch and the version entry in the no-board-needed tuple in run(), and the duplicate contextlib and io imports in selftest(). Smallest fix, stdlib only, a board.py selftest for the tokens ordering, and selftest must still pass.
 - **Audit small items** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, the 5 smaller ones under Left out. Also: a no-op web move (top card to top) answers "nothing to commit"; return before writing when the text is unchanged (board.py ~1252).
