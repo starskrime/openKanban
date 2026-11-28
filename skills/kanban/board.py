@@ -743,11 +743,11 @@ def unread_events(root):
     try:
         if os.path.exists(path):
             if os.path.exists(mine):  # left by a crash: read it too, first
-                with open(mine, encoding="utf-8") as f, open(path, encoding="utf-8") as g:
-                    rest = f.read() + g.read()
-                with open(mine, "w", encoding="utf-8") as f:
-                    f.write(rest)
-                os.remove(path)
+                fresh = mine + ".new"
+                os.replace(path, fresh)  # claimed: an add_event from now on starts a new file
+                with open(mine, "a", encoding="utf-8") as f, open(fresh, encoding="utf-8") as g:
+                    f.write(g.read())
+                os.remove(fresh)
             else:
                 os.replace(path, mine)
         if not os.path.exists(mine):
@@ -795,7 +795,7 @@ def move_card(root, title, to, frm=None, reason=None):
     while end < len(lines) and lines[end].startswith(" "):
         end += 1
     block = lines[start:end]
-    block[0] = re.sub(r"\s*Waits on [^.]*\.", "", block[0])
+    block[0] = re.sub(r"(?<=\.)\s+Waits on [^\n]*?\.\s*$", "", block[0])
     if to == "blocked":
         block[0] += " Waits on user: %s." % reason
     del lines[start:end]
@@ -845,8 +845,19 @@ def check_setup(body):
         raise BoardError("tests must be text and release a list of text")
     if not isinstance(body.get("prompt_optimizer", False), bool):
         raise BoardError("prompt_optimizer must be true or false")
-    return {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
-            "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()]}, tools
+    config = {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
+              "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()]}
+    if "release_commands" in body:
+        patterns = body["release_commands"]
+        if not isinstance(patterns, list) or not all(isinstance(p, str) for p in patterns):
+            raise BoardError("release_commands must be a list of text")
+        for p in patterns:
+            try:
+                re.compile(p)
+            except re.error:
+                raise BoardError("Not a valid pattern: " + p)
+        config["release_commands"] = patterns
+    return config, tools
 
 
 def write_config(root, chosen):
@@ -925,7 +936,11 @@ def make_server(root, setup):
                 if not post and path == "/api/setup":
                     return 200, {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
                                  "models": MODELS, "modes": MODES, "defaults": DEFAULTS,
-                                 "project": os.path.basename(root)}
+                                 "project": os.path.basename(root),
+                                 "fresh": not os.path.exists(os.path.join(root, ".claude", "kanban.json"))}
+                if post and path == "/api/ping":
+                    server.last_ping = time.monotonic()
+                    return 200, {"ok": True}
                 if post and path == "/api/save":
                     chosen, tools = check_setup(body)
                     print(json.dumps(dict(write_config(root, chosen), tools=tools)), flush=True)
@@ -969,7 +984,8 @@ def make_server(root, setup):
             self.handle_any(True)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    server.exit_code = 3
+    server.exit_code = None  # set by save (0) or cancel (3)
+    server.last_ping = time.monotonic()
     return server, token
 
 
@@ -984,6 +1000,19 @@ def live_pid(root):
     if "board.py" not in subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout:
         raise ValueError("stale pid")
     return pid
+
+
+SETUP_IDLE = 300  # seconds without a ping from the open page
+
+
+def wait_setup(srv):
+    """Block until the setup page saves or cancels (0 or 3), or no ping came for SETUP_IDLE seconds (shut down, 3)."""
+    while srv.exit_code is None and time.monotonic() - srv.last_ping <= SETUP_IDLE:
+        time.sleep(0.1)
+    if srv.exit_code is None:
+        srv.exit_code = 3
+    srv.shutdown()
+    return srv.exit_code
 
 
 def serve(root, args):
@@ -1016,11 +1045,10 @@ def serve(root, args):
         with open(pid_file(root), "w") as f:
             f.write(str(os.getpid()))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    if setup:  # ponytail: a fixed 30 min deadline (exit 3), not reset per request
-        timer = threading.Timer(1800, server.shutdown)
-        timer.daemon = True
-        timer.start()
     try:
+        if setup:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            return wait_setup(server)
         server.serve_forever()
     except (KeyboardInterrupt, SystemExit):
         pass
@@ -1029,7 +1057,7 @@ def serve(root, args):
         if not setup:
             with contextlib.suppress(OSError):
                 os.remove(pid_file(root))
-    return server.exit_code if setup else 0
+    return 3 if setup else 0
 
 
 # MARK: tokens
@@ -1554,6 +1582,20 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert not os.path.exists(events_path(web)), "read rows are not kept"
                 restore(sample)
 
+                # a reason with a dot, and a quoted user line with a dot, survive a block and unblock intact
+                restore(sample.replace("## Backlog\n\n", "## Backlog\n\n- **Echo** (asked 2026-01-01) — user: \"x\". Size: small.\n"
+                                       "- **Q** (asked 2026-01-01) — user: \"Waits on the vendor. ok\". Size: small. Phase: intake.\n"))
+                before = first_line("Echo")
+                assert call(srv, tok, "/api/move", {"title": "Echo", "from": "backlog", "to": "blocked", "reason": "wait for v1.2"})[0] == 200
+                assert call(srv, tok, "/api/move", {"title": "Echo", "from": "blocked", "to": "backlog"})[0] == 200
+                assert first_line("Echo") == before, (first_line("Echo"), before)
+                quoted = first_line("Q")
+                assert call(srv, tok, "/api/move", {"title": "Q", "from": "backlog", "to": "blocked", "reason": "x"})[0] == 200
+                assert call(srv, tok, "/api/move", {"title": "Q", "from": "blocked", "to": "backlog"})[0] == 200
+                assert '"Waits on the vendor. ok"' in first_line("Q") and first_line("Q").endswith("Phase: intake."), first_line("Q")
+                assert first_line("Q") == quoted, (first_line("Q"), quoted)
+                restore(sample)
+
                 # one board server per repo: a live pid file makes serve refuse
                 child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "board.py"])
                 try:
@@ -1575,16 +1617,22 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             srv, tok = make_server(web, True)
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:
+                assert call(srv, tok, "/api/setup")[1].get("fresh") is True, "no kanban.json yet"
+                assert call(srv, tok, "/api/ping", {}) == (200, {"ok": True})
                 good = {"framework": "bmad", "tools": ["ponytail"], "prompt_optimizer": True, "tests": "make test", "release": [],
+                        "release_commands": ["\\bnpm\\s+publish\\b"],
                         "models": {"orchestrator": {"model": "opus"}, "review": {"model": "haiku", "mode": "native"}}}
                 bad_fw = dict(good, framework="rails")
                 bad_model = dict(good, models={"review": {"model": "gpt", "mode": "native"}})
+                bad_pattern = dict(good, release_commands=["("])
                 for bad in (bad_fw, bad_model):
                     assert call(srv, tok, "/api/save", bad)[0] == 400 and not os.path.exists(os.path.join(web, ".claude", "kanban.json"))
+                assert call(srv, tok, "/api/save", bad_pattern) == (400, {"error": "Not a valid pattern: ("}), bad_pattern
                 with contextlib.redirect_stdout(io.StringIO()):
                     assert call(srv, tok, "/api/save", good)[0] == 200
                 saved = load_config(web)
                 assert saved["framework"] == "bmad" and saved["models"]["review"] == {"model": "haiku", "mode": "native"}
+                assert saved.get("release_commands") == ["\\bnpm\\s+publish\\b"], saved.get("release_commands")
             finally:
                 srv.shutdown()
                 srv.server_close()
@@ -1592,11 +1640,34 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             srv, tok = make_server(web, True)
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:
+                assert call(srv, tok, "/api/setup")[1].get("fresh") is False, "a saved config is not fresh"
                 assert call(srv, tok, "/api/cancel", {})[0] == 200
             finally:
                 srv.shutdown()
                 srv.server_close()
             assert srv.exit_code == 3  # cancelled
+
+            # the setup server exits 3 when no ping arrives within SETUP_IDLE seconds; pings keep it up
+            saved_idle = globals()["SETUP_IDLE"]
+            globals()["SETUP_IDLE"] = 0.5
+            try:
+                srv, tok = make_server(web, True)
+                threading.Thread(target=srv.serve_forever, daemon=True).start()
+                started = time.monotonic()
+                assert wait_setup(srv) == 3 and time.monotonic() - started < 2, "no ping: exit 3 within about 2 s"
+                srv, tok = make_server(web, True)
+                worker = threading.Thread(target=srv.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    for _ in range(8):
+                        assert call(srv, tok, "/api/ping", {}) == (200, {"ok": True})
+                        time.sleep(0.2)
+                    assert worker.is_alive(), "pings every 0.2 s keep the setup server up for 1.5 s"
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
+            finally:
+                globals()["SETUP_IDLE"] = saved_idle
         finally:
             shutil.rmtree(web)
     finally:
