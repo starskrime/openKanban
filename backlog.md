@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **One session owns the Doing card** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/one-session-owns-doing. Scratchpad: `docs/superpowers/scratchpads/one-session-owns-doing.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 3.
+- ~~**One session owns the Doing card**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/one-session-owns-doing. Scratchpad: `docs/superpowers/scratchpads/one-session-owns-doing.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 3.
   Prompt: Give the Doing card one owning session. Case: session A works card X, session B runs /kanban start, pick answers Doing X, and both edit one branch. Fix: in hook(), on a board subagent call, write .claude/kanban-lead (card title and session_id) if missing or naming another card, and deny other session ids while that card is in Doing, keeping the other: way out. Smallest fix, stdlib only, one board.py selftest with two session ids that fails if it breaks.
 
 ## Backlog

@@ -13,19 +13,19 @@ fix/one-session-owns-doing
 .claude/worktrees/one-session-owns-doing
 
 ## Head
-none yet
+fa9b8fe
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review + final review in parallel)
 
 ## Done
-none
+- tests + lock fa9b8fe — why: two sessions must not work one card; lead_reason() in hook(), lock .claude/kanban-lead {card, session}, gitignored; tests fixed for message case and the new gitignore line. selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for audit finding 3 in the worktree.
+In flight: task review + final review (focus: never lock the user out of their own card after crash/clear/new session). Then fixes, validation, ship v0.4.2.
 
 ## Decisions
 - my call: Size small (hook() + a lead file + selftest).
