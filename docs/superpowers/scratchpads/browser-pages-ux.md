@@ -59,7 +59,7 @@ In flight: scoped check (review) + tests validation (tests role). Then verificat
 - my call: stdlib only, no build step, no external CDN/fonts (pages are local, token-protected; plugin ships plain files).
 
 ## Open findings
-- T7 must ping /api/ping every 10 s or real setup exits after 5 min idle.
+- Scoped check: all 7 fixed. Accepted (not fixed): board.py:464 user quote with inner quotes on a card with no Size: may split mid-quote; board.py:743/749 events rename microsecond race.
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
