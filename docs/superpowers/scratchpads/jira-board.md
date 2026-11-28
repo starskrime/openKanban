@@ -14,7 +14,7 @@ feat/jira-board (from main 6270b63)
 .claude/worktrees/jira-board
 
 ## Head
-db82543
+77cdb4a
 
 ## Step
 6 Build, tasks 5 and 6 (parallel)
@@ -31,6 +31,8 @@ db82543
 - T3 fix round cef6312: cap loop terminates (bytes; shrink texts then drop plan_tasks/timeline), git timeout=5, -n 200, timeline sorted by datetime, shipped slug lookup uncapped, archive leaks closed, --from unreadable -> BoardError, plugin.json back to 0.3.0. selftest passed.
 - T5 7002961 docs (SKILL template why:/Release, ship archives, flows, README); review pass + fix 9f951bd (archive before the card leaves Doing). selftest passed.
 - T6 db82543: four columns (2x2 at 800, stacked at 375), Shipped column replaces Recent releases, search with / and Esc, card:open event. Browser-checked; screenshots scratchpad/jira-cols-*.png. Lead saw: Doing tile lacks Now content; legacy tiles show version twice. selftest fails in a throwaway COPY (passes in worktree) — reviewer to explain.
+- T6 review: approve + 2 fixes (legacy chip, data-key focus) -> 6a050d3. Doing Now content was fine (fixture lacked data). Copy-only selftest failure not reproducible.
+- T7 77cdb4a: details panel (aside >=900, overlay 600-899, dialog <600 with focus trap), #card= hash, renderer via textContent, refetch on phase/Done change. Browser 21/22 (only failure = expected 404 log). Screenshots scratchpad/jira-panel-*.png.
 - builder check settled (6 my calls in spec: archive keeps ## Card line; legacy version tiles; slugs with -2; timeline union; this card ships with new archive flow; before no-op/409 snap back)
 - plan written: T1 board data, T2 archive cmd, T3 /api/card, T4 move before, T5 SKILL/flows/README, T6 columns+search, T7 panel, T8 DnD, T9 changelog + backfill rehearsal
 - design written (archive scratchpad at ship to docs/superpowers/cards/, structured Shipped line, /api/card, columns, panel, pointer DnD incl. Backlog reorder via before:, client search, timeline from git, v0.4.0)
@@ -39,7 +41,7 @@ db82543
 none
 
 ## Next action
-In flight: T6 review. Then T7 panel implementer with T6 fixes folded in.
+In flight: T7 review. Then T8 DnD implementer with T7 fixes folded in.
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
@@ -54,7 +56,7 @@ In flight: T6 review. Then T7 panel implementer with T6 fixes folded in.
 none
 
 ## Tests
-selftest passed on db82543 (worktree).
+selftest passed on 77cdb4a (worktree).
 
 ## External state
 v0.3.0 released and pushed (tag v0.3.0). User's web board server runs from installed plugin 0.2.0 (now serving the repo's v0.3.0 board.py, port 53816, restarted at user's request).
