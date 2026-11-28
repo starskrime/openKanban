@@ -38,7 +38,16 @@ Committed with the project. No file means framework `none` and these defaults.
 { "version": 1,
   "framework": "superpowers",
   "graphify": false,
-  "models": { "code": "sonnet", "tests": "haiku", "review": "sonnet", "final_review": "opus", "research": "sonnet" },
+  "prompt_optimizer": false,
+  "models": {
+    "orchestrator": { "model": "opus" },
+    "implement":    { "model": "sonnet", "mode": "subagent" },
+    "tests":        { "model": "haiku",  "mode": "subagent" },
+    "review":       { "model": "sonnet", "mode": "subagent" },
+    "final_review": { "model": "opus",   "mode": "subagent" },
+    "research":     { "model": "sonnet", "mode": "subagent" },
+    "optimizer":    { "model": "sonnet", "mode": "subagent" }
+  },
   "tests": "",
   "release": [],
   "release_commands": [] }
@@ -46,18 +55,26 @@ Committed with the project. No file means framework `none` and these defaults.
 
 `framework` is `superpowers`, `speckit`, `bmad` or `none`. `tests` is your test command (empty: the board asks CLAUDE.md). `release` lists ship steps in words (empty: merge and push). `release_commands` are regexes the pause gate also blocks. `python3 skills/kanban/board.py config` prints the merged result.
 
+**Models per role.** Each role has a `model` (`opus`, `sonnet`, `haiku`, `inherit`) and a `mode`: `subagent` (a fresh agent with that model) or `native` (the lead does it itself; a native final review is less independent). `orchestrator` is the session model: setup writes it to `.claude/settings.json` (merged, other keys kept) and it applies from the next session, or `/model` now. The 0.1.0 form (`"code": "sonnet"`) still loads: `code` becomes `implement`, as a subagent.
+
+**Prompt optimizer.** With `"prompt_optimizer": true`, `/kanban backlog add` still stores your words verbatim, then the `optimizer` role rewrites them as a clear task prompt (goal, scope, constraints, acceptance check) in your own style. The card gets `Prompt: <one line>`, the scratchpad a `## Prompt` section; later steps work from it and are checked against your verbatim words.
+
 ## Frameworks
 
 - **Superpowers**: brainstorming, writing-plans, worktrees, subagent-driven-development, code review, finishing a branch.
 - **Spec Kit**: `/speckit-specify`, `-clarify`, `-plan`, `-tasks`, `-analyze`, `-implement`; specs in `specs/NNN-*/`.
 - **BMAD**: clarify, PRD, architecture, story, dev, code review, with the skills your installed version has.
-- **None**: a short plan, a build with the code model, one review, ship.
+- **None**: a short plan, a build with the `implement` role, one review, ship.
 
-Each flow keeps the board's limits: one review per task, at most one fix round, tests only by the tests model.
+Each flow keeps the board's limits: one review per task, at most one fix round, tests only by the `tests` role.
 
 ## graphify
 
 Optional, per project. `/kanban setup` installs it (`graphifyy` from PyPI), builds a code-only map (`graphify extract . --code-only`, no model calls) and tells agents in `CLAUDE.md` to use `graphify query` / `explain` instead of reading whole files. `graphify-out/` is git-ignored.
+
+## Other tools
+
+`/kanban setup` can also install ponytail (`claude plugin marketplace add DietrichGebert/ponytail`, then `claude plugin install ponytail@ponytail --scope project`, then `/reload-plugins`). `board.py tools` lists what setup can install.
 
 ## Versioning
 

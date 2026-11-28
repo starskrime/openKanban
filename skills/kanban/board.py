@@ -13,6 +13,8 @@
   board.py verify              is the paused card's scratchpad complete and true?
   board.py tokens [session.jsonl]  what the last /kanban session spent, per model
   board.py config              .claude/kanban.json merged over the defaults, as JSON
+  board.py tools               the installable tools (graphify, ponytail) and their install commands
+  board.py set-model <model>   write "model" into .claude/settings.json, keeping its other keys
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
   board.py version             the plugin version
@@ -36,9 +38,25 @@ COLUMN = 22
 # What ships a card: blocked while paused, along with starting subagents. The config's release_commands add to it.
 RELEASE = r"\bgh pr merge|\bgit(\s+-[Cc]\s+\S+|\s+-\S+)*\s+(push|merge)\b"
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
-DEFAULTS = {"version": 1, "framework": "none", "graphify": False,
-            "models": {"code": "sonnet", "tests": "haiku", "review": "sonnet", "final_review": "opus", "research": "sonnet"},
+DEFAULTS = {"version": 1, "framework": "none", "graphify": False, "prompt_optimizer": False,
+            "models": {"orchestrator": {"model": "opus"},
+                       "implement": {"model": "sonnet", "mode": "subagent"},
+                       "tests": {"model": "haiku", "mode": "subagent"},
+                       "review": {"model": "sonnet", "mode": "subagent"},
+                       "final_review": {"model": "opus", "mode": "subagent"},
+                       "research": {"model": "sonnet", "mode": "subagent"},
+                       "optimizer": {"model": "sonnet", "mode": "subagent"}},
             "tests": "", "release": [], "release_commands": []}
+# Tools setup can install (setup.md now, the setup page later). "install" commands run in the terminal, in order.
+TOOLS = {
+    "graphify": {"label": "graphify (token economy: a code map the agents query)",
+                 "install": ["uv tool install --upgrade graphifyy", "GRAPHIFY_BACKEND=none graphify extract . --code-only"],
+                 "fallback": "pipx install --force graphifyy instead of uv"},
+    "ponytail": {"label": "ponytail (the laziest solution that works)",
+                 "install": ["claude plugin marketplace add DietrichGebert/ponytail",
+                             "claude plugin install ponytail@ponytail --scope project"],
+                 "after": "/reload-plugins"},
+}
 MARKER = "# claude-kanban"
 SKELETON = """# Backlog
 
@@ -409,9 +427,32 @@ def load_config(root):
     if isinstance(mine, dict):
         models = mine.pop("models", None)
         config.update(mine)
-        if isinstance(models, dict):
-            config["models"].update(models)
+        for role, value in (models if isinstance(models, dict) else {}).items():
+            role = "implement" if role == "code" else role  # 0.1.0 wrote "code"
+            if isinstance(value, str):  # 0.1.0 wrote role -> model name
+                value = {"model": value} if role == "orchestrator" else {"model": value, "mode": "subagent"}
+            if isinstance(value, dict):
+                config["models"].setdefault(role, {}).update(value)
     return config
+
+
+def set_session_model(root, model):
+    """Write "model" into .claude/settings.json, keeping every other key."""
+    path = os.path.join(root, ".claude", "settings.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            settings = json.load(f)
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, ValueError):
+        raise BoardError(".claude/settings.json is not readable JSON; left unchanged")
+    if not isinstance(settings, dict):
+        raise BoardError(".claude/settings.json is not an object; left unchanged")
+    settings["model"] = model
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(settings, f, indent=2)
+        f.write("\n")
 
 
 def release_pattern(root):
@@ -508,7 +549,7 @@ def run(args, root):
     command = args[0] if args else "status"
     if args == ["init"]:
         return init(root)
-    if command in ("config", "gitignore", "version"):
+    if command in ("config", "gitignore", "version", "tools", "set-model"):
         board = None
     else:
         board = Board(root)
@@ -528,6 +569,10 @@ def run(args, root):
         tokens(args[1] if len(args) == 2 else last_kanban_session(root))
     elif args == ["config"]:
         print(json.dumps(load_config(root), indent=2))
+    elif args == ["tools"]:
+        print(json.dumps(TOOLS, indent=2))
+    elif command == "set-model" and len(args) == 2:
+        set_session_model(root, args[1])
     elif args == ["version"]:
         print(version())
     elif command == "gitignore" and len(args) in (2, 3) and args[1] in FRAMEWORKS and args[2:] in ([], ["--graphify"]):
@@ -722,11 +767,22 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write('{"framework": "bmad", "models": {"code": "opus"}, "release_commands": ["npm publish", "("]}',
               os.path.join(root, ".claude", "kanban.json"))
         merged = json.loads(do("config")[1])
-        assert merged["framework"] == "bmad" and merged["models"]["code"] == "opus" and merged["models"]["tests"] == "haiku"
+        assert merged["framework"] == "bmad" and merged["models"]["tests"] == DEFAULTS["models"]["tests"]
+        assert merged["models"]["implement"] == {"model": "opus", "mode": "subagent"} and "code" not in merged["models"], "old string form migrates"
+        write('{"models": {"review": {"mode": "native"}}}', os.path.join(root, ".claude", "kanban.json"))
+        assert json.loads(do("config")[1])["models"]["review"] == {"model": "sonnet", "mode": "native"}, "new form merges per field"
+        write('{"framework": "bmad", "models": {"code": "opus"}, "release_commands": ["npm publish", "("]}',
+              os.path.join(root, ".claude", "kanban.json"))
         assert denies(command="npm publish") is False, "release_commands bite only while paused"
         write("{oops", os.path.join(root, ".claude", "kanban.json"))
         assert json.loads(do("config")[1]) == DEFAULTS
         os.remove(os.path.join(root, ".claude", "kanban.json"))
+        # set-model merges into settings.json
+        settings = os.path.join(root, ".claude", "settings.json")
+        write('{"permissions": {"allow": ["x"]}, "model": "haiku"}', settings)
+        assert do("set-model", "opus")[0] == 0
+        assert json.load(open(settings)) == {"permissions": {"allow": ["x"]}, "model": "opus"}, "other keys survive"
+        os.remove(settings)
         assert do("init")[0] == 0 and read() == sample, "init must not overwrite"
         fresh = os.path.join(root, "fresh")
         os.makedirs(fresh)
@@ -770,6 +826,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert Board(root).doing.field("Branch") == "alpha", "the user's words are not fields"
         dotted = Card('- **A** — user: "x". Size: small. Phase: build. Branch: `fix/v1.2-x`. Note: not on HOLD yet.')
         assert dotted.field("Branch") == "fix/v1.2-x" and dotted.field("Phase") == "build" and not dotted.hold
+        optimized = Card('- **P** (asked 2026-01-01) — user: "fix it". Size: small. Phase: build. Prompt: Fix the crash on empty input, keep the API.')
+        assert (optimized.title, optimized.field("Size"), optimized.field("Phase")) == ("P", "small", "build")
 
         # a card in Doing needs its scratchpad before any subagent starts
         assert do("gate")[0] == 1 and "scratchpad" in do("gate")[1] and denies(description="x")

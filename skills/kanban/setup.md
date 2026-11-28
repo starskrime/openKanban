@@ -14,21 +14,22 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
    - None: nothing to install.
    Afterwards list what the install added (`git status --short`) so the user sees it.
 
-4. **graphify (token economy).** Ask whether to install it for this project. Yes:
-   - `uv tool install --upgrade graphifyy` (or `pipx install --force graphifyy` if there is no uv); the command is `graphify`.
-   - `GRAPHIFY_BACKEND=none graphify extract . --code-only` (code only, no model call, writes `graphify-out/`).
-   - Add to `CLAUDE.md` (create it if missing) a short section: "Find code with `graphify explain \"<Symbol>\"` or `graphify query \"<question>\"`, then read the lines it names; the source is the truth; refresh with `graphify update .`."
-   - Run `graphify update .` after each merge to main (the flows' Ship step does it); `graphify hook install` can do it on commits instead (then delete the `.gitattributes` line it adds).
-   - Never run `graphify claude install` or `graphify install --project`: they write into the project.
+4. **Tools.** Run `board.py tools` (JSON: label, install commands, optional after-step) and ask which to install for this project (multi-select; graphify and ponytail). For each chosen tool say what you run, run its `install` commands in order, and show the version. If the CLI is missing or a command fails, give the user the exact command. Tell the user to run `/reload-plugins` after a plugin install (ponytail).
+   - graphify also: add to `CLAUDE.md` (create it if missing) a short section: "Find code with `graphify explain \"<Symbol>\"` or `graphify query \"<question>\"`, then read the lines it names; the source is the truth; refresh with `graphify update .`." Run `graphify update .` after each merge to main (the flows' Ship step does it); `graphify hook install` can do it on commits instead (then delete the `.gitattributes` line it adds). Never run `graphify claude install` or `graphify install --project`: they write into the project. Set `"graphify": true` below.
 
 5. **Tests and ship steps.** Ask for the test command and the ship steps, offering what you detect (`package.json` scripts, `Makefile`, `pyproject.toml`, `Cargo.toml`, release scripts). Empty tests means "ask CLAUDE.md"; empty ship steps means merge fast-forward to main and push. Ship steps are words, e.g. `["git push", "npm publish"]`. If a ship step runs a command that must wait while the board is paused, add its regex to `release_commands`.
 
+5b. **Models and optimizer.** Defaults are in `board.py config` `models` (the project's current values when set). Ask one question per role (orchestrator, implement, tests, review, final_review, research, optimizer): model opus / sonnet / haiku / inherit with the default first, and for every role but the orchestrator, mode subagent (default) or native. Offer "Use the defaults" first and skip the per-role questions if chosen. Warn that a native `final_review` is less independent. Then ask whether to turn the prompt optimizer on (default off).
+
 6. **Write `.claude/kanban.json`** (keep other keys if the file exists):
 ```json
-{ "version": 1, "framework": "superpowers|speckit|bmad|none", "graphify": false,
-  "models": { "code": "sonnet", "tests": "haiku", "review": "sonnet", "final_review": "opus", "research": "sonnet" },
+{ "version": 1, "framework": "superpowers|speckit|bmad|none", "graphify": false, "prompt_optimizer": false,
+  "models": { "orchestrator": { "model": "opus" }, "implement": { "model": "sonnet", "mode": "subagent" },
+              "tests": { "model": "haiku", "mode": "subagent" }, "review": { "model": "sonnet", "mode": "subagent" },
+              "final_review": { "model": "opus", "mode": "subagent" }, "research": { "model": "sonnet", "mode": "subagent" },
+              "optimizer": { "model": "sonnet", "mode": "subagent" } },
   "tests": "", "release": [], "release_commands": [] }
 ```
-   Then `board.py gitignore <framework> [--graphify]` (pass `--graphify` only when graphify was installed). It adds `.claude/worktrees/`, plus `.superpowers/` for Superpowers and `graphify-out/` for graphify, under a `# claude-kanban` marker. Spec Kit's `.specify/` and `specs/` and BMAD's `_bmad*` are committed, not ignored.
+   Write the chosen answers (an old string-form file is rewritten in the new form). Then run `board.py set-model <orchestrator model>` (writes `"model"` into `.claude/settings.json`, other keys kept; skip for `inherit`) and tell the user it applies from the next session, or `/model <model>` now. Then `board.py gitignore <framework> [--graphify]` (pass `--graphify` only when graphify was installed). It adds `.claude/worktrees/`, plus `.superpowers/` for Superpowers and `graphify-out/` for graphify, under a `# claude-kanban` marker. Spec Kit's `.specify/` and `specs/` and BMAD's `_bmad*` are committed, not ignored.
 
-7. **Commit** `.claude/kanban.json`, `.gitignore`, `backlog.md` and the framework's files in one commit "kanban: setup (<framework>)" (only those paths). Print a short summary (framework and version, graphify yes/no, tests, ship steps), that the new board starts RUNNING and `/kanban pause` (or `pause now`) is the switch that blocks subagents and pushes until `/kanban resume`, that `/reload-plugins` is needed if a plugin was installed, and: "`/kanban backlog add <task>`, then `/kanban start`."
+7. **Commit** `.claude/kanban.json`, `.claude/settings.json` (if changed), `.gitignore`, `backlog.md` and the framework's files in one commit "kanban: setup (<framework>)" (only those paths). Print a short summary (framework and version, graphify yes/no, tests, ship steps), that the new board starts RUNNING and `/kanban pause` (or `pause now`) is the switch that blocks subagents and pushes until `/kanban resume`, that `/reload-plugins` is needed if a plugin was installed, and: "`/kanban backlog add <task>`, then `/kanban start`."

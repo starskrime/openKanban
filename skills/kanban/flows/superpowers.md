@@ -21,7 +21,7 @@ Write `Size:` on the card.
 ## 6. Build
 For a project, follow `superpowers:subagent-driven-development` with the review limits below. For a small card, one implementer subagent does it with `superpowers:test-driven-development`, within CLAUDE.md's testing rules.
 
-Models come from `board.py config` `models` (table in SKILL.md): code `models.code`, anything about tests `models.tests` only, per-task review `models.review`, final review `models.final_review`.
+Roles come from `board.py config` `models` (see "Roles" in SKILL.md): `implement` writes code, `tests` does anything about tests (only), `review` per task, `final_review` the whole branch; each runs as its `mode` says (subagent or native).
 
 Every brief gives the card text, the plan task, the files with line ranges, the CLAUDE.md rules that apply, and (when `graphify` is true) "Use `graphify explain` before reading code; read only the lines you need (`sed -n a,bp`), never whole files; keep shell output short." It ends: **"Reply in <=10 lines: what changed (files), test result, open issues."**
 
@@ -31,8 +31,8 @@ Review limits (they override superpowers' fix loop): each task gets **one** revi
 
 ## 7. Review
 1. Strike the card (`~~**title**~~`). Phase: review.
-2. `superpowers:requesting-code-review` on the whole branch with `models.final_review`, once. Handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each finding is fixed (`models.review`, not a new review). A `models.tests` subagent validates the branch's tests.
-3. A `models.tests` subagent runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green.
+2. `superpowers:requesting-code-review` on the whole branch with the `final_review` role, once. Handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each finding is fixed (the `review` role, not a new review). A the `tests` role subagent validates the branch's tests.
+3. A the `tests` role subagent runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green.
 
 ## 8. Ship
 `superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:

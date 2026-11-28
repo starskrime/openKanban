@@ -52,6 +52,8 @@ The user's words are everything after `backlog add`, exactly as typed. Re-read `
 
 Several tasks in one input become several cards: each quotes its own part verbatim, and words that belong to all of them go in each. Commit only that file on main: `git commit -m "backlog.md: card — <title>" -- backlog.md`.
 
+**Prompt optimizer** (only when `board.py config` has `prompt_optimizer: true`). After the verbatim card is committed, run the `optimizer` role on each card, with the verbatim words, the card's context, and the last ~10 `user:` quotes on the board (for the user's tone and vocabulary). Its brief: rewrite the words as a clear task prompt (goal, scope, constraints, acceptance check) following prompting best practices; add nothing the user did not ask for; keep every constraint. Put the result on the card as `Prompt: <one line>` after `Phase:` (no double quotes in it, so the card still parses) and commit with the card. The verbatim quote stays the source of truth. If the role is `native`, write it yourself. Without the optimizer, no `Prompt:` line.
+
 ## 2. Pick
 Run `board.py pick`. It names the card, and it skips cards marked `HOLD: <why>` after `Size:`.
 - `Doing: …` → resume it at its `Phase`, reading the card's Branch, Spec, Plan and Scratchpad links.
@@ -65,7 +67,7 @@ WIP limit 1: one card in Doing, ever. Update the card's `Phase` at every step be
 ## Scratchpad
 Your context is small and gets compacted; the card's scratchpad is its memory. One per card: `docs/superpowers/scratchpads/<slug>.md` in the main checkout, linked on the card as ``Scratchpad: `<path>`.`` after `Phase:`.
 
-- **Make it** right after the pick, from the template under **Pause now**, before any subagent: the gate and the hook refuse until it exists. An existing one: read it all before anything else.
+- **Make it** right after the pick, from the template under **Pause now** (when the card has a `Prompt:` line, add a `## Prompt` section after `## Card` with the full optimized prompt), before any subagent: the gate and the hook refuse until it exists. An existing one: read it all before anything else.
 - **Write to it at once**, not at the end: the user's words and limits, each decision and why, what was tried and dropped, facts found (with file:line), exact values (versions, ids, commands), open findings. Anything the card would go wrong without.
 - **Keep it current**: at every step and after every subagent report, bring Step, Done, Next action and Open findings up to date, and commit it on main with the card's `Phase`.
 - **Keep it short**: replace what is no longer true instead of adding below it; about 150 lines, the ledger aside. Long output stays in its own file, with the path here. No secrets.
@@ -75,18 +77,25 @@ Your context is small and gets compacted; the card's scratchpad is its memory. O
 ## 3. Size
 Read `board.py config`'s `framework` (`superpowers`, `speckit`, `bmad`; `none` means plain). Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/flows/<framework>.md` (`plain.md` for `none`) (the flows say `board.py` too: it is the path above) and follow it for steps 3 to 8: Size, Spec and plan, Isolate, Build, Review, Ship. Its limits and this file's both bind.
 
-Models: every subagent gets the `model` from config `models`:
-| Role | `model` |
+## Roles
+Every role comes from `board.py config` `models`: `{ "model": opus|sonnet|haiku|inherit, "mode": "native"|"subagent" }`. Never use a hard-coded model name.
+- `subagent`: dispatch a fresh Agent with that `model`. `native`: you do the work yourself, in your own context (keep it short; a native final review is less independent).
+- `orchestrator` is you: the session model, set in `.claude/settings.json` by setup. You cannot change it mid-session.
+
+| Role | Work |
 |---|---|
-| writes code | `models.code` |
-| anything about tests: writes, runs, validates, fixes, maintains | `models.tests`, only |
-| per-task review (spec and quality in one) | `models.review` |
-| final whole-branch review (the code) | `models.final_review` |
-| research, sizing, drift checks | `models.research` |
+| `implement` | writes code |
+| `tests` | anything about tests: writes, runs, validates, fixes, maintains (only this role) |
+| `review` | per-task review (spec and quality in one) |
+| `final_review` | final whole-branch review (the code) |
+| `research` | research, sizing, drift checks |
+| `optimizer` | rewrites the user's words as a task prompt (intake, when `prompt_optimizer` is true) |
 
 Config `tests` is the project's test command (empty: CLAUDE.md says); config `release` lists the ship steps (empty: merge fast-forward to main and push).
 
 Steps 3 to 8, in outline (the flow file has the details):
+**Drift check.** When a card has a `Prompt:`, every later step (sizing, spec, plan, briefs) works from the optimized prompt, and the `research` role checks it against the verbatim words at sizing and again before ship: nothing added, nothing dropped. Where they differ, the verbatim words win and the prompt is corrected.
+
 3. **Size**: `small` (a few files, no new design; skip step 4) or `project`. Write `Size:` on the card.
 4. **Spec and plan** (project only), linked on the card and committed.
 5. **Isolate**: a worktree in `.claude/worktrees/`; write `Branch:` on the card.
