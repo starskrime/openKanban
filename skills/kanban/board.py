@@ -311,15 +311,12 @@ def status(board):
 
     doing, backlog, blocked = (board.cards(s) for s in ("Doing", "Backlog", "Blocked"))
     first = board.sections.get("Shipped", "").strip().split("\n\n")[0]
-    versions = {}
-    for version, what in re.findall(r"\b(\d+\.\d+\.\d+) \(([^)]*)", first):
-        versions[tuple(int(n) for n in version.split("."))] = "%s %s" % (version, re.split(r"[:;,—]", what)[0])
     columns = [
         ("DOING %d/1" % len(doing), [l for c in doing for l in cell(c)]),
         ("BACKLOG %d" % len(backlog), [l for c in backlog for l in cell(c)]),
         ("BLOCKED %d" % len(blocked), [l for c in blocked for l in cell(c, detail=False)]),
-        ("SHIPPED", [l for v in sorted(versions, reverse=True)[:3]
-                     for l in textwrap.wrap(versions[v], COLUMN, subsequent_indent="  ")]),
+        ("SHIPPED", [l for v in shipped_versions(first)[:3]
+                     for l in textwrap.wrap(re.split(r"[:;,—]", v.replace(" (", " ", 1)[:-1])[0], COLUMN, subsequent_indent="  ")]),
     ]
     try:
         state = {"running": "RUNNING", "paused": "PAUSED since " + board.since,
@@ -432,6 +429,12 @@ def brief(card):
     return {"title": card.title, "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"), "hold": card.hold}
 
 
+def shipped_versions(text):
+    """Versions named in the Shipped prose, newest first, max 8: ["1.2.0 (Faster sync)"]."""
+    found = {tuple(map(int, v.split("."))): "%s (%s)" % (v, w) for v, w in re.findall(r"v?(\d+\.\d+\.\d+) \(([^()]*)\)", text)}
+    return [found[k] for k in sorted(found, reverse=True)[:8]]
+
+
 def pane_data(board):
     card = board.doing
     doing = None
@@ -450,9 +453,7 @@ def pane_data(board):
             "blocked": [brief(c) for c in board.cards("Blocked")],
             "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.text) or [0, ""])[1] for c in board.cards("Blocked")],
             "shipped": len(board.cards("Shipped")) if "Shipped" in board.sections else 0,
-            # Shipped is prose, not cards: the last versions named in it, newest first, "1.2.0 (Faster sync)".
-            "shipped_versions": ["%s (%s)" % v for v in re.findall(
-                r"(\d+\.\d+\.\d+) \(([^()]*)\)", board.sections.get("Shipped", "").strip().split("\n\n")[0])][-8:][::-1]}
+            "shipped_versions": shipped_versions(board.sections.get("Shipped", "").strip().split("\n\n")[0])}
 
 
 def load_config(root):
@@ -723,6 +724,7 @@ MODELS = ("opus", "sonnet", "haiku", "inherit")
 MODES = ("subagent", "native")
 POST_CAP = 64 * 1024
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+STATIC = {"/app.css": "text/css", "/board.js": "text/javascript", "/setup.js": "text/javascript", "/favicon.svg": "image/svg+xml"}
 
 
 def events_path(root):
@@ -862,16 +864,25 @@ def make_server(root, setup):
             self.send_header("Content-Type", kind + "; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(data)
 
         def authed(self):
-            given = self.headers.get("X-Token") or (parse_qs(urlparse(self.path).query).get("token") or [""])[0]
-            return hmac.compare_digest(given.encode(), token.encode())
+            return hmac.compare_digest((self.headers.get("X-Token") or "").encode(), token.encode())
 
         def handle_any(self, post):
             if self.headers.get("Host") not in ("127.0.0.1:%d" % self.server.server_address[1], "localhost:%d" % self.server.server_address[1]):
                 return self.send(403, {"error": "bad host"})
+            path = urlparse(self.path).path
+            if not post and (path == "/" or path in STATIC):
+                name, kind = ("setup.html" if setup else "board.html", "text/html") if path == "/" else (path[1:], STATIC[path])
+                with open(os.path.join(WEB, name), "rb") as f:
+                    return self.send(200, f.read(), kind)
+            if not path.startswith("/api/"):
+                return self.send(404, {"error": "not found"})
             if not self.authed():
                 return self.send(403, {"error": "token required"})
             try:
@@ -889,13 +900,11 @@ def make_server(root, setup):
                 self.send(400, {"error": "bad request: %s" % e})
 
         def route(self, path, post, body):
-            if not post and path == "/":
-                with open(os.path.join(WEB, "setup.html" if setup else "board.html"), "rb") as f:
-                    return 200, f.read(), "text/html"
             if setup:
                 if not post and path == "/api/setup":
                     return 200, {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
-                                 "models": MODELS, "modes": MODES, "defaults": DEFAULTS}
+                                 "models": MODELS, "modes": MODES, "defaults": DEFAULTS,
+                                 "project": os.path.basename(root)}
                 if post and path == "/api/save":
                     chosen, tools = check_setup(body)
                     print(json.dumps(dict(write_config(root, chosen), tools=tools)), flush=True)
@@ -905,7 +914,7 @@ def make_server(root, setup):
                     self.finish_with(3)
                     return 200, {"ok": True}
             elif not post and path == "/api/board":
-                return 200, pane_data(Board(root))
+                return 200, dict(pane_data(Board(root)), project=os.path.basename(root))
             elif post and path == "/api/move":
                 move_card(root, str(body.get("title", "")), str(body.get("to", "")))
                 return 200, {"ok": True}
@@ -1368,6 +1377,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         with contextlib.redirect_stdout(out):
             tokens(session)
         assert "agents   agent-model" in out.getvalue(), out.getvalue()
+        assert [v.split()[0] for v in shipped_versions("## Shipped\n\nv0.2.0 (b): x. v0.1.0 (a): y. 0.10.0 (c)")] == ["0.10.0", "0.2.0", "0.1.0"]
         # web: a real server on an ephemeral port, in its own repo; no browser
         import urllib.error
         import urllib.request
@@ -1390,10 +1400,29 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 except urllib.error.HTTPError as e:
                     return e.code, json.loads(e.read())
 
+            def raw(srv, path, headers=None):
+                req = urllib.request.Request("http://127.0.0.1:%d%s" % (srv.server_address[1], path), headers=headers or {})
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        return r.status, r.headers, r.read()
+                except urllib.error.HTTPError as e:
+                    return e.code, e.headers, e.read()
+
             srv, tok = make_server(web, False)
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:
+                st, h, body = raw(srv, "/", {})
+                assert st == 200 and h["Content-Type"].startswith("text/html"), (st, h)
+                assert h["Content-Security-Policy"] == "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", h["Content-Security-Policy"]
+                assert h["X-Content-Type-Options"] == "nosniff"
+                st, h, body = raw(srv, "/app.css", {})
+                assert st == 200 and h["Content-Type"].startswith("text/css"), (st, h)
+                assert raw(srv, "/nope.js", {})[0] == 404
+                st, h, body = raw(srv, "/api/board?token=" + tok)
+                assert st == 403 and h["X-Content-Type-Options"] == "nosniff", (st, h)
+                assert call(srv, tok, "/api/board?token=" + tok, header=False)[0] == 403, "token in the query is not accepted"
                 assert call(srv, tok, "/api/board", header=False)[0] == 403, "no token, no answer"
+                assert call(srv, tok, "/api/board")[1]["project"] == os.path.basename(web)
                 assert call(srv, "wrong", "/api/board")[0] == 403
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held", "Beta"]
                 assert call(srv, tok, "/api/move", {"title": "Beta", "to": "blocked"})[0] == 200
