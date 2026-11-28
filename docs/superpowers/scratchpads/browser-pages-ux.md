@@ -15,7 +15,7 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-e429adf
+3f8e188 (selftest red: test leftover files; tests-role fix in flight)
 
 ## Step
 6 Build, task 6 of 8 (with T5 fix round first)
@@ -34,13 +34,14 @@ e429adf
 - T5 bb7e659: app.css tokens/components (+ .page--narrow, tint tokens), favicon.svg; min contrast 4.56 light / 5.23 dark (scratchpad contrast.py). T5 review: fix needed (disabled hover inherit, mobile toast overlap, search input 44px). Fix round folded into the T6 implementer as its own commit.
 - T5 fix ed176a6; T6 e429adf board.html/board.js (+app.css bits; pane_data `shipped` removed). Browser-verified via Playwright+Chrome on scratchpad copy t6copy: block/unblock by keyboard, pause-now confirm, reload, no-token state, no console errors. Screenshots scratchpad/board-*.png. Lead saw: 'Held: true', '0 of 34 tasks', 'Size: ?' -> in T6 review.
 - T6 review: fix needed, 8 findings: (1) hold bool->reason string; (2) plan progress counts step boxes -> count ### Task headings, done = tasks with all boxes ticked, fallback box count; page hides bar when done==0 and shows 'N tasks planned' (my call); (3) hide Size/Phase '?'; (4) focus lost after actions -> focus destination section heading / header action; (5) after() reload dropped while poll in flight -> pendingReload; (6) toast hidden attr -> keep live region, :empty hidden; (7) first-load failure stays 'Loading' -> offline pill; (8) drop aria-haspopup on Block….
+- T6 fix round 3f8e188: all 8 findings fixed; browser-verified (held reason, 'N tasks planned', no ? chips, focus to section heading, toast live region, offline with no data, no aria-haspopup). Screenshots scratchpad/board-fix-*.png.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-T6 fix round: tests role writing hold/plan-progress tests (uncommitted); then implementer for all 8 findings + browser recheck; then T7.
+Tests role fixing plan-progress test cleanup; then T7 setup page implementer (+browser check), then T7 review.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -63,7 +64,7 @@ not pushed. Last release v0.2.0. Web board server running for the user (/kanban 
 Side task (not this card): ponytail audit done (session scratchpad audit.md, 14 findings). Folded into plan: audit #4 (events on change), #5 (shipped versions), #9 (events claim). Others not this card's scope; offered to user as cards.
 
 ## Notes
-- 13:46 the user's /kanban web server (main checkout) was stopped by a stray `serve stop` (likely a subagent); restarted by lead. Briefs: run `serve stop` only inside the throwaway copy's directory.
+- 13:46 the user's /kanban web server (main checkout) was stopped by a stray `serve stop` (likely a subagent); restarted by lead. Cause: subagent ran `pkill -f "board.py serve"` (twice). Briefs: NEVER pkill/killall; stop only your own server by its pid, from inside the throwaway copy.
 - No `timeout` binary on this mac: briefs must not use it.
 - New backlog cards added mid-card (not this card): Jira-style web board (DnD, details panel, search), and 7 audit cards (docs/audits/2026-11-28-repo-audit.md).
 - Pages: skills/kanban/web/board.html (61 lines), skills/kanban/web/setup.html (62 lines). Server: board.py make_server L847, route L891, serve L939, check_setup L802, move_card L753.
