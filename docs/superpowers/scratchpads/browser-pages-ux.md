@@ -15,7 +15,7 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-2d38c7b (selftest red on 2 wrong T3 test lines; tests-role fix in flight)
+e23291a (selftest green at e23291a; uncommitted T4 tests + T3 regression tests in worktree)
 
 ## Step
 6 Build, task 3 of 8
@@ -28,13 +28,14 @@ browser-pages-ux (from main d97b350)
 - T2 4c7beb7: /api/pause|resume reply {ok,state,message}, event only on change, send outside lock, live_pid() helper shared with serve stop, serve refuses second server.
 - T2 fix 8afef45 (test read resume event). T2 review: approved, no issues.
 - T3 2d38c7b: move_card(frm, reason), Waits-on clause replace/strip, unblock to bottom, unread_events claims via os.replace.
+- T3 test fixes e23291a. T3 review: fix needed (Waits regex: dotted reason leaves '2.'; 'Waits on' inside user quote mangled; minor: crash-leftover branch can lose an event). Fix round = one implementer dispatch together with T4 code.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-In flight: tests role (T3 test fix commit + T4 failing tests uncommitted) and T3 review (sonnet). Then T3 fix round if needed, T4 implementer.
+Tests role adding T3 regression tests (uncommitted, with T4 tests). Then ONE implementer: T3 fix (anchor the Waits clause at end of first line, outside the user quote; crash-leftover: append fresh into .reading then read) + T4 code. Then T4 review.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -46,6 +47,7 @@ In flight: tests role (T3 test fix commit + T4 failing tests uncommitted) and T3
 - my call: stdlib only, no build step, no external CDN/fonts (pages are local, token-protected; plugin ships plain files).
 
 ## Open findings
+- T3 (fix round pending): board.py:798 Waits regex; ~742 crash-leftover race.
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
