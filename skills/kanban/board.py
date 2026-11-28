@@ -47,7 +47,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
-from datetime import date
+from datetime import date, datetime, timezone
 
 HEADINGS = ["Card", "Branch", "Worktree", "Head", "Step", "Done", "In flight", "Next action",
             "Decisions", "Open findings", "Tests", "External state", "Notes", "Ledger"]
@@ -107,8 +107,11 @@ class BoardError(Exception):
 
 
 def git(root, *args):
-    return subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          universal_newlines=True)
+    try:
+        return subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True, timeout=5)
+    except (subprocess.TimeoutExpired, OSError):
+        return subprocess.CompletedProcess(["git"] + list(args), 1, "", "git failed or timed out")
 
 
 def main_checkout():
@@ -475,7 +478,7 @@ def shipped_entries(text):
 LEGACY = re.compile(r"v?(\d+\.\d+\.\d+) \(([^()]*)\):? ?(.*?)(?=\.?\s+v?\d+\.\d+\.\d+ \(|\.?\s*\Z)", re.S)
 
 
-def shipped_all(text):
+def shipped_all(text, cap=40):
     """Structured entries plus a legacy entry per prose version they do not cover, newest first."""
     out = shipped_entries(text)
     seen = {e["version"] for e in out}
@@ -486,7 +489,7 @@ def shipped_all(text):
             seen.add(v)
             d = d if re.fullmatch(r"\d{4}-\d\d-\d\d", d) else ""
             out.append({"title": "v" + v, "version": v, "date": d, "clause": c.strip(), "slug": "v" + v.replace(".", "-"), "legacy": True})
-    return sorted(out, key=lambda e: tuple(map(int, e["version"].split("."))), reverse=True)[:40]
+    return sorted(out, key=lambda e: tuple(map(int, e["version"].split("."))), reverse=True)[:cap]
 
 
 def shipped_versions(text):
@@ -718,7 +721,9 @@ def archive(root, slug, frm=None):
             raise BoardError("%s^ has no %s" % (frm, rel))
         pad, back = pad.stdout, back.stdout
         shipped_board = git(root, "show", "%s:backlog.md" % frm)
-        shipped_board = shipped_board.stdout if not shipped_board.returncode else back
+        if shipped_board.returncode:
+            raise BoardError("%s has no readable backlog.md" % frm)
+        shipped_board = shipped_board.stdout
     else:
         try:
             with open(os.path.join(root, rel), encoding="utf-8") as f:
@@ -796,10 +801,11 @@ def archive(root, slug, frm=None):
         os.makedirs(os.path.join(root, "docs/superpowers/cards"), exist_ok=True)
         with open(os.path.join(root, dest), "w", encoding="utf-8") as f:
             f.write(out.rstrip() + "\n")
-    except OSError as e:
+    except Exception as e:
         with contextlib.suppress(OSError):
             os.remove(os.path.join(root, dest))
-            if wrote_dir:
+        if wrote_dir:
+            with contextlib.suppress(OSError):
                 os.rmdir(os.path.join(root, "docs/superpowers/cards"))
         if replaced:
             with contextlib.suppress(OSError):
@@ -846,9 +852,9 @@ def changelog_section(root, version):
 
 def card_timeline(root, title, path):
     seen, out = set(), []
-    for args in (["log", "--format=%h%x09%aI%x09%s", "--", "backlog.md"],
-                 ["log", "--format=%h%x09%aI%x09%s", "-F", "-i", "--grep=backlog.md: " + title],
-                 ["log", "--follow", "--format=%h%x09%aI%x09%s", "--", path] if path else None):
+    for args in (["log", "-n", "200", "--format=%h%x09%aI%x09%s", "--", "backlog.md"],
+                 ["log", "-n", "200", "--format=%h%x09%aI%x09%s", "-F", "-i", "--grep=backlog.md: " + title],
+                 ["log", "-n", "200", "--follow", "--format=%h%x09%aI%x09%s", "--", path] if path else None):
         done = git(root, *args) if args else None
         if not done or done.returncode:
             continue
@@ -858,7 +864,13 @@ def card_timeline(root, title, path):
             if sha and sha not in seen and (args[-1] not in ("backlog.md", "--grep=backlog.md: " + title) or title.lower() in subject.lower()):
                 seen.add(sha)
                 out.append({"sha": sha, "date": when, "subject": subject})
-    return sorted(out, key=lambda t: t["date"], reverse=True)[:50]
+    def when(t):
+        try:
+            d = datetime.fromisoformat(t["date"].replace("Z", "+00:00"))
+            return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return datetime.min.replace(tzinfo=timezone.utc)
+    return sorted(out, key=when, reverse=True)[:50]
 
 
 def card_story(root, slug):
@@ -871,7 +883,7 @@ def card_story(root, slug):
                 found, column = c, col
     entry = None
     if not found:
-        entry = next((e for e in shipped_all(board.sections.get("Shipped", "")) if e["slug"] == slug), None)
+        entry = next((e for e in shipped_all(board.sections.get("Shipped", ""), None) if e["slug"] == slug), None)
         if not entry:
             raise BoardError("not found", 404)
         column = "shipped"
@@ -910,14 +922,22 @@ def card_story(root, slug):
              "fields": fields, "plan_tasks": plan_tasks, "sections": secs,
              "timeline": card_timeline(root, card.title if card else entry["title"], path) if card or entry and not entry.get("legacy") else [],
              "changelog": changelog_section(root, version) if version else "", "legacy": bool(entry and entry.get("legacy")), "truncated": False}
-    while len(json.dumps(reply)) > CARD_CAP:
-        texts = dict(reply["sections"], changelog=reply["changelog"])
+    while len(json.dumps(reply).encode("utf-8")) > CARD_CAP:
+        texts = {("s", k): v for k, v in reply["sections"].items()}
+        texts.update({("r", k): reply[k] for k in ("changelog", "quote", "prompt")})
         big = max(texts, key=lambda k: len(texts[k]))
-        cut = texts[big][:len(texts[big]) // 2]
-        if big == "changelog":
-            reply["changelog"] = cut
+        if texts[big]:
+            cut = texts[big][:len(texts[big]) // 2]
+            if big[0] == "s":
+                reply["sections"][big[1]] = cut
+            else:
+                reply[big[1]] = cut
+        elif reply["plan_tasks"]:
+            reply["plan_tasks"].pop()
+        elif reply["timeline"]:
+            reply["timeline"].pop()
         else:
-            reply["sections"][big] = cut
+            break
         reply["truncated"] = True
     return reply
 
@@ -2271,6 +2291,78 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert not any("Old card" in m for m in gaps(Board(gp))), gaps(Board(gp))
     finally:
         for r in repos:
+            shutil.rmtree(r)
+    # card_story and archive regressions: a huge prompt ends within the cap; a Shipped slug past 40 resolves;
+    # the timeline sorts by absolute time; archive --from a commit without backlog.md fails and writes nothing
+    extra = []
+    try:
+        def mkrepo():
+            r = os.path.realpath(tempfile.mkdtemp())
+            extra.append(r)
+            git(r, "init", "-q", "-b", "main")
+            for a in (["config", "user.email", "t@example.com"], ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
+                git(r, *a)
+            return r
+
+        def story_or_none(root, slug):
+            try:
+                return card_story(root, slug)
+            except BoardError:
+                return None
+
+        hr = mkrepo()
+        plan = "# Plan\n\n" + "".join("### Task %d: %s\n\nx\n\n" % (n, ("t%05d " % n) + "x" * 52) for n in range(1, 4001))
+        write("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n- **Huge card** (asked 2026-01-01) — user: \"big\". Size: small. "
+              "Plan: `docs/superpowers/plans/huge.md`.\n  Prompt: Big.\n\n## Blocked\n\n## Shipped\n\n", os.path.join(hr, "backlog.md"))
+        write(plan, os.path.join(hr, "docs/superpowers/plans/huge.md"))
+        git(hr, "add", "-A")
+        git(hr, "commit", "-qm", "start")
+        got = {}
+        th = threading.Thread(target=lambda: got.update(r=card_story(hr, "huge-card")), daemon=True)
+        th.start()
+        th.join(5)
+        assert not th.is_alive(), "card_story hangs on a Backlog card with a 4000-task plan"
+        assert len(json.dumps(got["r"]).encode()) <= 65536 and got["r"]["truncated"] is True, len(json.dumps(got["r"]).encode())
+
+        sr = mkrepo()
+        shipped = "".join("- **Card %d** — v0.1.%d (2026-11-28): did %d. Story: `docs/superpowers/cards/card%d.md`.\n" % (n, 46 - n, n, n)
+                          for n in range(1, 46))
+        write("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n" + shipped, os.path.join(sr, "backlog.md"))
+        write("# Scratchpad: Card 45\n\n## Done\n\n- old one\n\n", os.path.join(sr, "docs/superpowers/cards/card45.md"))
+        git(sr, "add", "-A")
+        git(sr, "commit", "-qm", "start")
+        old = story_or_none(sr, "card45")
+        assert old is not None and old["column"] == "shipped" and "old one" in old["sections"]["done"], old
+
+        tr = mkrepo()
+        write("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n- **Tl card** (asked 2026-01-01) — user: \"tl\". Size: small. "
+              "Scratchpad: `docs/superpowers/scratchpads/tl.md`.\n  Prompt: Tl.\n\n## Blocked\n\n## Shipped\n\n", os.path.join(tr, "backlog.md"))
+        write("# Scratchpad: Tl card\n\n## Done\n\n- start\n\n", os.path.join(tr, "docs/superpowers/scratchpads/tl.md"))
+        git(tr, "add", "-A")
+        git(tr, "commit", "-qm", "start")
+        for when, msg in (("2026-11-28T10:00:00+05:00", "scratchpad: tl one"), ("2026-11-28T09:00:00+00:00", "scratchpad: tl two")):
+            write("# Scratchpad: Tl card\n\n## Done\n\n- %s\n\n" % msg, os.path.join(tr, "docs/superpowers/scratchpads/tl.md"))
+            env = dict(os.environ, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
+            subprocess.run(["git", "-C", tr, "commit", "-qam", msg], env=env, check=True)
+        subs = [t["subject"] for t in card_story(tr, "tl")["timeline"] if t["subject"].startswith("scratchpad: tl")]
+        assert subs == ["scratchpad: tl two", "scratchpad: tl one"], subs
+
+        gv = mkrepo()
+        ab_back = ("# Project\n\nBoard: running\n\n## Doing\n\n- **Ab card** (asked 2026-01-01) — user: \"ship ab\". Size: small. "
+                   "Scratchpad: `docs/superpowers/scratchpads/ab.md`.\n  Prompt: Ship ab.\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n")
+        write(ab_back, os.path.join(gv, "backlog.md"))
+        write("# Scratchpad: Ab card\n\n## Done\n\n- x\n\n", os.path.join(gv, "docs/superpowers/scratchpads/ab.md"))
+        git(gv, "add", "-A")
+        git(gv, "commit", "-qm", "start")
+        git(gv, "rm", "-q", "backlog.md")
+        git(gv, "commit", "-qm", "drop backlog")
+        gone = git(gv, "rev-parse", "HEAD").stdout.strip()
+        write(ab_back, os.path.join(gv, "backlog.md"))
+        code, _ = cap(["archive", "ab", "--from", gone], gv)
+        assert code == 1 and not os.path.exists(os.path.join(gv, "docs/superpowers/cards/ab.md")), code
+        assert read(os.path.join(gv, "backlog.md")) == ab_back, "--from a commit without backlog.md changed backlog.md"
+    finally:
+        for r in extra:
             shutil.rmtree(r)
     # update check: semver, 24 h throttle, silence on errors
     assert semver("v0.10.0") > semver("0.9.0") and semver("0.2.0") == semver("v0.2.0") and semver("x") is None
