@@ -104,7 +104,7 @@ Steps 3 to 8, in outline (the flow file has the details):
 5. **Isolate**: a worktree in `.claude/worktrees/`; write `Branch:` on the card.
 6. **Build**: one review per task, at most one fix round.
 7. **Review**: strike the card, one final review of the whole branch, evidence before "green".
-8. **Ship**: when done, never held for a batch. Then take the card out of Doing, delete its scratchpad file, add one clause to `## Shipped` (version and what the user gets), remove the worktree, commit.
+8. **Ship**: when done, never held for a batch. Then take the card out of Doing, fill the scratchpad's `## Release`, run `board.py archive <slug>` (moves it to `docs/superpowers/cards/<slug>.md`, trimmed), add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, remove the worktree, commit.
 
 ## 9. Loop
 Print 3 lines: shipped, next, blocked. Then go back to step 2.
@@ -143,7 +143,7 @@ Every heading is filled in; write "none" where there is nothing. Facts come from
 <step number and name above; the plan task, e.g. "6 Build, task 3 of 5">
 
 ## Done
-<each finished task with its commit>
+<each finished task: `<task> — <commit> — why: <reason>`>
 
 ## In flight
 <each stopped subagent: its task, its model, how far it got, the files it had touched; say if the tip is the WIP commit>
@@ -152,7 +152,7 @@ Every heading is filled in; write "none" where there is nothing. Facts come from
 <exactly one line: the first thing to do on resume>
 
 ## Decisions
-<each "my call" and why, and what was tried and dropped>
+<each `my call: <decision> — why: <reason>`, and what was tried and dropped>
 
 ## Open findings
 <review findings not handled yet, with file:line>
@@ -165,6 +165,9 @@ Every heading is filled in; write "none" where there is nothing. Facts come from
 
 ## Notes
 <facts found, with file:line; exact values; limits the user set>
+
+## Release
+<version, date, commit range `<first>..<last>`; filled at ship, else "none">
 
 ## Ledger
 <verbatim copy of .superpowers/sdd/<plan>/progress.md: it is git-ignored (superpowers only; else "none"); last heading, always>

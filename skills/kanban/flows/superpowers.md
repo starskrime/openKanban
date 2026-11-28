@@ -38,5 +38,5 @@ Review limits (they override superpowers' fix loop): each task gets **one** revi
 `superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:
 1. Fast-forward main and push.
 2. Do each step in config `release`, in order, checking each result.
-If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: take the card out of Doing, delete its scratchpad, add a clause to `## Shipped`, remove the worktree, commit.
+If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: take the card out of Doing, fill `## Release`, run `board.py archive <slug>` (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, remove the worktree, commit.
 If config `graphify` is true, run `graphify update .` after the merge.

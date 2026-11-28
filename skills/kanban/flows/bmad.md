@@ -20,5 +20,5 @@ For each story, the dev agent/skill (v6 `dev-story`; v7 `bmad-agent-dev` or `bma
 Strike the card. Phase: review. One review of the whole branch (the `final_review` role), one fix wave, one scoped check. The `tests` role (subagent or native, as its mode says) runs the full tests; evidence before you claim green. If BMAD has a retrospective skill, skip it: the board's Shipped line is the record.
 
 ## 8. Ship
-Merge fast-forward to main and push, then each step in config `release`. A step an agent cannot do goes to the card's Blocked note. When shipped: card out of Doing, scratchpad deleted, clause in `## Shipped`, worktree removed, commit.
+Merge fast-forward to main and push, then each step in config `release`. A step an agent cannot do goes to the card's Blocked note. When shipped: card out of Doing, `## Release` filled, `board.py archive <slug>` run (scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), line `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, worktree removed, commit.
 If config `graphify` is true, run `graphify update .` after the merge.

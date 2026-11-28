@@ -18,5 +18,5 @@ One `implement` role run (subagent or native, as its mode says) per task, in the
 Strike the card. Phase: review. One review of the whole branch (the `final_review` role), one fix wave, one scoped check that each finding is fixed. The `tests` role (subagent or native, as its mode says) runs the full tests; you need evidence before you claim green.
 
 ## 8. Ship
-Merge the branch fast-forward into main and push, then do each step in config `release`, in order. A step an agent cannot do goes to the card's Blocked note. When shipped: take the card out of Doing, delete its scratchpad, add a clause to `## Shipped`, remove the worktree, commit.
+Merge the branch fast-forward into main and push, then do each step in config `release`, in order. A step an agent cannot do goes to the card's Blocked note. When shipped: take the card out of Doing, fill `## Release`, run `board.py archive <slug>` (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, remove the worktree, commit.
 If config `graphify` is true, run `graphify update .` after the merge.
