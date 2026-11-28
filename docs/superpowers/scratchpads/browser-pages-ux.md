@@ -15,10 +15,10 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-bb7e659 (+ uncommitted T4 fix-round tests)
+7b77706
 
 ## Step
-6 Build, task 4 review + task 5 (parallel)
+6 Build, task 6 of 8 (with T5 fix round first)
 
 ## Done
 - review written (23 findings: B1-B11, U1-U12)
@@ -30,15 +30,15 @@ bb7e659 (+ uncommitted T4 fix-round tests)
 - T3 2d38c7b: move_card(frm, reason), Waits-on clause replace/strip, unblock to bottom, unread_events claims via os.replace.
 - T3 test fixes e23291a. T3 review: fix needed (Waits regex: dotted reason leaves '2.'; 'Waits on' inside user quote mangled; minor: crash-leftover branch can lose an event). Fix round = one implementer dispatch together with T4 code.
 - T3 fix round + T4 a21a541: Waits regex (?<=\.)\s+Waits on [^\n]*?\.\s*$; crash-leftover via .reading.new; fresh, release_commands, /api/ping, SETUP_IDLE=300, wait_setup(srv), exit_code default None; setup.md step 0 5-min note. selftest passed.
-- T4 review: fix needed (blank release pattern matches all; Waits strip misses lines ending in quote; .reading.new leftover). Fix round in flight (tests written, implementer running). my call: Waits regex now only matches the board's own 'Waits on user:' marker.
-- T5 bb7e659: app.css tokens/components (+ .page--narrow, tint tokens), favicon.svg; min contrast 4.56 light / 5.23 dark (scratchpad contrast.py). Review running.
+- T4 review: fix needed (blank release pattern matches all; Waits strip misses lines ending in quote; .reading.new leftover). Fix round done 7b77706 (selftest passed). my call: Waits regex now only matches the board's own 'Waits on user:' marker.
+- T5 bb7e659: app.css tokens/components (+ .page--narrow, tint tokens), favicon.svg; min contrast 4.56 light / 5.23 dark (scratchpad contrast.py). T5 review: fix needed (disabled hover inherit, mobile toast overlap, search input 44px). Fix round folded into the T6 implementer as its own commit.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-In flight: T4 fix-round implementer, T5 review. Then T6 board page (after T5 review settles CSS).
+In flight: T6 implementer (sonnet): T5 CSS fixes commit, then board.html/board.js + browser check on a throwaway copy. Then T6 review.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -54,7 +54,7 @@ In flight: T4 fix-round implementer, T5 review. Then T6 board page (after T5 rev
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
-selftest passed on a21a541 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+selftest passed on 7b77706 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
