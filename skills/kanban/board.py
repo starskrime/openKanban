@@ -1533,7 +1533,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 lines = read(path).split("\n")
                 at = lines.index(first_line(title))
                 assert "Waits on" not in lines[at] and lines[at + 1] == "  Prompt: keep this line.", lines[at:at + 2]
-                assert call(srv, tok, "/api/move", {"title": "Delta", "from": "blocked", "to": "backlog"}) == (409, {"error": "The board changed; try again."})
+                assert call(srv, tok, "/api/move", {"title": "Delta", "from": "backlog", "to": "backlog"}) == (409, {"error": "The board changed; try again."})
                 for extra in ({}, {"reason": "  "}):
                     body = dict({"title": "Delta", "from": "backlog", "to": "blocked"}, **extra)
                     assert call(srv, tok, "/api/move", body) == (400, {"error": "Say what the card waits for."}), body
@@ -1546,6 +1546,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 g("checkout", "--", "backlog.md", at=web)
 
                 # events are claimed before they are read: an event added after a read is not lost, read rows are not kept
+                unread_events(web)  # drain events queued by earlier steps
                 add_event(web, "a")
                 assert unread_events(web) == "Changed on the web board: a"
                 add_event(web, "b")
