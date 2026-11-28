@@ -13,19 +13,19 @@ fix/safe-board-writes
 .claude/worktrees/safe-board-writes
 
 ## Head
-none yet
+b6708e9
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review, final review, tests validation in parallel)
 
 ## Done
-none
+- tests + fix b6708e9 — why: pause never captures Claude's edits (Board-line-only commit via temp index, commit-tree, update-ref); git_retry on index.lock x5/0.2s; move_card keeps 409. selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests.
+In flight: task review + final review (plumbing safety: update-ref old-sha check, gpgsign, hooks, partial staging, rebase, detached HEAD) + tests validation. Then fixes, ship v0.4.4.
 
 ## Decisions
 - my call (overrides the prompt's refusal): web Pause/Resume are NEVER refused for a dirty backlog.md — pause is the safety switch (decided in v0.3.0). Instead the Board-line write commits ONLY the Board line: build the commit from HEAD's backlog.md with the new Board line (git hash-object + update-index --cacheinfo, or equivalent), and update the Board line in the working file too, so Claude's uncommitted edits stay uncommitted and intact. Why: finding 7's harm is capturing Claude's half-done edits in a pause commit; this removes the harm without blocking the switch.
