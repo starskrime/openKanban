@@ -15,10 +15,10 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-4c7beb7 (selftest red on a wrong test expectation; tests-role fix in flight)
+8afef45
 
 ## Step
-6 Build, task 2 of 8
+6 Build, task 3 of 8
 
 ## Done
 - review written (23 findings: B1-B11, U1-U12)
@@ -26,13 +26,14 @@ browser-pages-ux (from main d97b350)
 - T1 f961290: STATIC allow-list, security headers, X-Token only, project field, shipped_versions (status keeps old 'X.Y.Z label' format to match its selftest; pane_data 'X.Y.Z (label)'; pane_data `shipped` kept until T6). selftest passed.
 - T1 review: approved. Fix round 22af239: tests for Referrer-Policy and v-prefixed status (status assert weak: also passes on old regex; shipped_versions assert covers the prefix).
 - T2 4c7beb7: /api/pause|resume reply {ok,state,message}, event only on change, send outside lock, live_pid() helper shared with serve stop, serve refuses second server.
+- T2 fix 8afef45 (test read resume event). T2 review: approved, no issues.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-Tests role fixing T2 test (read resume event before pause-now assert); then T2 review (sonnet).
+T3 tests role writing failing tests (uncommitted); then T3 implementer (sonnet), then review.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -47,7 +48,7 @@ Tests role fixing T2 test (read resume event before pause-now assert); then T2 r
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
-selftest passed on 22af239 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+selftest passed on 8afef45 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
