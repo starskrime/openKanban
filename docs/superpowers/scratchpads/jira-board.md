@@ -46,7 +46,7 @@ In flight: T3 review + T4 failing tests. Then T4 implementer (+ T3 fixes).
 - my call: same conventions as v0.3.0 (stdlib, no build, no external requests, CSP default-src 'self', selftest, CHANGELOG, scripts/release.sh).
 
 ## Open findings
-none
+- T3 fix round pending (after T4 implementer): (1 BLOCKING) board.py:913-921 cap loop infinite when quote/prompt/plan_tasks/timeline exceed 64 KB -> include quote/prompt, break when nothing left; (2) git() no timeout, timeline log -- backlog.md no -n -> timeout=5, -n 200; (5) timeline sorted by ISO string across timezones -> sort by parsed datetime; (6) slug resolution limited to shipped_all cap 40 -> resolve from the uncapped list; (7) archive: rmdir in own suppress, catch Exception after os.replace; (8) --from: unreadable frm:backlog.md -> BoardError, no fallback to parent. Accepted: CHANGELOG read without realpath (version-matched section only).
 
 ## Tests
 selftest passed on 428256c (worktree).
