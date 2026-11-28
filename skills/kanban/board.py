@@ -36,6 +36,7 @@ import os
 import re
 import secrets
 import select
+import shutil
 import signal
 import subprocess
 import sys
@@ -126,6 +127,67 @@ def git(root, *args, timeout=None):
                               universal_newlines=True, timeout=timeout)
     except (subprocess.TimeoutExpired, OSError):
         return subprocess.CompletedProcess(["git"] + list(args), 1, "", "git failed or timed out")
+
+
+def git_retry(root, *args, env=None, stdin=None):
+    """git, tried again (5 times, 0.2 s apart) while another git process holds index.lock."""
+    for n in range(5):
+        try:
+            done = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  universal_newlines=True, env=env, input=stdin, timeout=60)
+        except (subprocess.TimeoutExpired, OSError):
+            return subprocess.CompletedProcess(["git"], 1, "", "git failed or timed out")
+        if not done.returncode or "index.lock" not in done.stderr or n == 4:
+            return done
+        time.sleep(0.2)
+
+
+def save_board(root, text, message, only_board_line=False):
+    """Writes backlog.md atomically, then commits it. With only_board_line, a backlog.md that differs from HEAD
+    beyond the Board line commits just the Board line; the other edits stay in the working file, uncommitted."""
+    path = os.path.join(root, "backlog.md")
+    fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.chmod(temp, os.stat(path).st_mode & 0o777)
+    os.replace(temp, path)
+
+    def fail(done):
+        err = (done.stderr or done.stdout).strip()
+        raise BoardError("the commit failed" + (" (git's index.lock stayed busy)" if "index.lock" in err else "") + ": " + err)
+
+    shown = git(root, "show", "HEAD:backlog.md")
+    head = shown.stdout
+    board_re = r"^Board: .*$"
+    if not only_board_line or shown.returncode or re.sub(board_re, "", head, flags=re.M) == re.sub(board_re, "", text, flags=re.M):
+        done = git_retry(root, "commit", "-q", "-m", message, "--", "backlog.md")
+        if done.returncode:
+            fail(done)
+        return
+    new = re.search(board_re, text, re.M)
+    committed = re.sub(board_re, lambda _: new.group(0), head, count=1, flags=re.M) if new else head
+    blob = git_retry(root, "hash-object", "-w", "--stdin", stdin=committed)
+    if blob.returncode:
+        fail(blob)
+    sha = blob.stdout.strip()
+    tmp = tempfile.mkdtemp()
+    try:
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
+        steps = [("read-tree", "HEAD"), ("update-index", "--cacheinfo", "100644,%s,backlog.md" % sha), ("write-tree",)]
+        for step in steps:
+            done = git_retry(root, *step, env=env)
+            if done.returncode:
+                fail(done)
+        tree = done.stdout.strip()
+        done = git_retry(root, "commit-tree", tree, "-p", "HEAD", "-m", message)
+        if done.returncode:
+            fail(done)
+        done = git_retry(root, "update-ref", "-m", "commit: " + message, "HEAD", done.stdout.strip())
+        if done.returncode:
+            fail(done)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    git_retry(root, "update-index", "--cacheinfo", "100644,%s,backlog.md" % sha)  # the index follows HEAD
 
 
 def main_checkout():
@@ -258,15 +320,10 @@ class Board:
             text = re.sub(r"^Board: .*$", lambda _: new, self.text, count=1, flags=re.M)
         else:
             text = self.text.replace("\n## ", "\n%s\n\n## " % new, 1)
-        fd, temp = tempfile.mkstemp(dir=self.root, prefix=".backlog-")
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.chmod(temp, os.stat(self.path).st_mode & 0o777)
-        os.replace(temp, self.path)
-        done = git(self.root, "commit", "-q", "-m", "backlog.md: " + message, "--", "backlog.md")
-        if done.returncode:
-            print("WARNING: backlog.md says it, but the commit failed, commit it yourself: "
-                  + (done.stderr or done.stdout).strip())
+        try:
+            save_board(self.root, text, "backlog.md: " + message, only_board_line=True)
+        except BoardError as e:
+            print("WARNING: backlog.md says it, but " + str(e) + ". Commit it yourself.")
         self.__init__(self.root)
 
 
@@ -1243,15 +1300,11 @@ def move_card(root, title, to, frm=None, reason=None, before=None):
     else:
         at = filled[0] if to == "backlog-top" else filled[-1] + 1
         lines[at:at] = block
-    fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    os.chmod(temp, os.stat(board.path).st_mode & 0o777)
-    os.replace(temp, board.path)
     label = "top of Backlog" if to == "backlog-top" else "Backlog, before " + before if before else dest
-    done = git(root, "commit", "-q", "-m", "backlog.md: %s moved to %s (web)" % (title, label), "--", "backlog.md")
-    if done.returncode:
-        raise BoardError("moved in backlog.md, but the commit failed: " + (done.stderr or done.stdout).strip())
+    try:
+        save_board(root, "\n".join(lines), "backlog.md: %s moved to %s (web)" % (title, label))
+    except BoardError as e:
+        raise BoardError("moved in backlog.md, but " + str(e))
     add_event(root, '"%s" moved to %s' % (title, label))
 
 
@@ -1907,7 +1960,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert do("pause")[0] == 0 and Board(root).state == "paused"
         do("resume")
         write(sample)
-        g("commit", "-qam", "back")
+        g("commit", "-qam", "back", "--allow-empty")
 
         # resume cancels a pending pause; pause now upgrades one
         do("pause")
@@ -2696,6 +2749,105 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert b.cards("Blocked")[0].carried == 0 and "  - note" in b.sections["Blocked"]
     finally:
         shutil.rmtree(lroot)
+
+    # safe writes: pause and resume commit the Board line alone; Claude's uncommitted card stays uncommitted
+    mini = ("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n"
+            "- **Held** (asked 2026-01-01) — user: \"x\". Size: small. Phase: intake.\n\n"
+            "## Blocked\n\n- **Gamma** (asked 2026-01-01). Waits.\n\n## Shipped\n\nShipped: 1.9.0 (old thing).\n")
+    draft = "- **Draft** (asked 2026-01-01) — user: \"d\". Size: small. Phase: intake.\n"
+
+    def safe_repo():
+        repo = os.path.realpath(tempfile.mkdtemp())
+        for args in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"],
+                     ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
+            subprocess.run(["git", "-C", repo] + args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        write(mini, os.path.join(repo, "backlog.md"))
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "start")
+        repos.append(repo)
+        return repo
+
+    def run_in(repo, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(list(args), repo)
+        return code, out.getvalue()
+
+    def add_draft(repo):
+        path = os.path.join(repo, "backlog.md")
+        write(read(path).replace("## Backlog\n\n", "## Backlog\n\n" + draft + "\n", 1), path)
+
+    def head_backlog(repo):
+        return git(repo, "show", "HEAD:backlog.md").stdout
+
+    repos = []
+    try:
+        # 1. pause now with Claude's uncommitted Draft: HEAD gets the Board line only, Draft stays uncommitted
+        repo = safe_repo()
+        add_draft(repo)
+        code, out = run_in(repo, "pause", "now")
+        assert code == 0 and Board(repo).state == "paused", out
+        assert "Board: paused" in head_backlog(repo) and "Draft" not in head_backlog(repo), head_backlog(repo)
+        working = read(os.path.join(repo, "backlog.md"))
+        assert "Draft" in working and "Board: paused" in working, working
+        assert git(repo, "status", "--porcelain").stdout.strip() == "M backlog.md"
+        diff = git(repo, "diff").stdout
+        assert "+- **Draft**" in diff and not any(l.startswith(("+Board:", "-Board:")) for l in diff.splitlines()), diff
+
+        # 4. move_card with a dirty backlog.md keeps its 409
+        try:
+            move_card(repo, "Held", "blocked", reason="later")
+        except BoardError as e:
+            assert e.code == 409, e.code
+        else:
+            raise AssertionError("move_card must refuse a dirty backlog.md")
+
+        # 2. resume from paused with Claude's uncommitted Draft: same rule
+        repo = safe_repo()
+        assert run_in(repo, "pause", "now")[0] == 0
+        add_draft(repo)
+        code, out = run_in(repo, "resume")
+        assert code == 0 and Board(repo).state == "running", out
+        assert "Board: running" in head_backlog(repo) and "Draft" not in head_backlog(repo), head_backlog(repo)
+        working = read(os.path.join(repo, "backlog.md"))
+        assert "Draft" in working and "Board: running" in working, working
+
+        # 3. a git lock that goes away: the commit is retried and lands
+        repo = safe_repo()
+        lock = os.path.join(repo, ".git", "index.lock")
+        write("", lock)
+        unlock = threading.Timer(0.5, os.remove, (lock,))
+        unlock.start()
+        code, out = run_in(repo, "pause", "now")
+        unlock.join()
+        assert code == 0 and "WARNING" not in out and "Board: paused" in head_backlog(repo), out
+        assert git(repo, "log", "-1", "--format=%s").stdout.strip() == "backlog.md: board paused"
+
+        # 3b. a git lock that never goes away: the failure names the lock and the Board line stays in the working file
+        repo = safe_repo()
+        write("", os.path.join(repo, ".git", "index.lock"))
+        code, out = run_in(repo, "pause", "now")
+        assert "WARNING" in out and "index.lock" in out, out
+        assert "Board: paused" in read(os.path.join(repo, "backlog.md")) and "Board: running" in head_backlog(repo)
+
+        # web: POST /api/pause with an uncommitted Draft commits the Board line alone
+        repo = safe_repo()
+        add_draft(repo)
+        srv, tok = make_server(repo, False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            req = urllib.request.Request("http://127.0.0.1:%d/api/pause" % srv.server_address[1],
+                                         data=json.dumps({"now": True}).encode(), headers={"X-Token": tok})
+            with urllib.request.urlopen(req) as r:
+                reply = json.loads(r.read())
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        assert reply["ok"] is True and reply["state"] == "paused", reply
+        assert "Board: paused" in head_backlog(repo) and "Draft" not in head_backlog(repo), head_backlog(repo)
+    finally:
+        for repo in repos:
+            shutil.rmtree(repo)
     print("board.py: selftest passed")
     return 0
 
