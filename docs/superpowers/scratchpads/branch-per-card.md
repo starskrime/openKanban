@@ -36,7 +36,8 @@ In flight: task review + final review (never delete unmerged or remote work) + v
 - my call: release v0.6.0 (new command, changed lifecycle).
 
 ## Open findings
-none
+- Fix wave pending (task + final review; reproductions scratchpad/exp.sh, exp2.sh): MUST remote branch deleted with commits not in main (A) or when local branch gone (B); tag shadowing branch -> unmerged commit lost (C2); cleanup main deletes main. SHOULD rc of branch -d/push --delete ignored (J); hardcoded main (master/trunk); docs say merge ff but board ships rebase+ff; speckit flow leaves feat/<slug> behind; remote state not verified. NICE message wording; run from main checkout.
+- my call (design): refs/heads/<b> everywhere; default branch from origin/HEAD, else main, else master, else refuse; refuse default branch, branches checked out in the main checkout, and missing local branch; local delete via update-ref -d after the ancestor check; remote delete only if remote sha is an ancestor of origin/<base> after a fetch, with --force-with-lease; check every rc; leftovers include the remote branch.
 
 ## Tests
 command: python3 skills/kanban/board.py selftest
