@@ -73,6 +73,9 @@
       var str = JSON.stringify(r.body);
       latestStr = str; data = r.body; project = r.body.project || project;
       $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour12: false });
+      var g = $("graph");
+      g.hidden = !r.body.graph;
+      if (r.body.graph) g.href = "/graph?token=" + encodeURIComponent(token);
       draw(false);
       paneSync();
       schedule();

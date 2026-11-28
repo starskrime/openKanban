@@ -1436,6 +1436,16 @@ def write_config(root, chosen):
     write_atomic(path, json.dumps(mine, indent=2) + "\n")
     return mine
 
+# graphify's own page loads vis-network from unpkg, so /graph (only) gets a looser policy
+GRAPH_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline'; "
+             "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+
+def graph_page(root):
+    """Path of graphify's graph.html when graphify is installed and has built it, else ''."""
+    page = os.path.join(root, "graphify-out", "graph.html")
+    return page if shutil.which("graphify") and os.path.isfile(page) else ""
+
 
 def make_server(root, setup):
     """(server, token). After a setup page finishes, server.exit_code is 0 (saved) or 3 (cancelled)."""
@@ -1449,13 +1459,13 @@ def make_server(root, setup):
         def log_message(self, *_):
             pass
 
-        def send(self, code, body, kind="application/json"):
+        def send(self, code, body, kind="application/json", csp=None):
             data = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body)).encode()
             self.send_response(code)
             self.send_header("Content-Type", kind + "; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("Content-Security-Policy", csp or "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
@@ -1472,6 +1482,14 @@ def make_server(root, setup):
                 name, kind = ("setup.html" if setup else "board.html", "text/html") if path == "/" else (path[1:], STATIC[path])
                 with open(os.path.join(WEB, name), "rb") as f:
                     return self.send(200, f.read(), kind)
+            if not post and path == "/graph" and not setup:
+                given = (parse_qs(urlparse(self.path).query).get("token") or [""])[0]
+                if not hmac.compare_digest(given.encode(), token.encode()):
+                    return self.send(403, {"error": "token required"})
+                if not graph_page(root):
+                    return self.send(404, {"error": "not found"})
+                with open(graph_page(root), "rb") as f:
+                    return self.send(200, f.read(), "text/html", GRAPH_CSP)
             if not path.startswith("/api/"):
                 return self.send(404, {"error": "not found"})
             if not self.authed():
@@ -1510,7 +1528,7 @@ def make_server(root, setup):
                     self.finish_with(3)
                     return 200, {"ok": True}
             elif not post and path == "/api/board":
-                return 200, dict(pane_data(Board(root)), project=os.path.basename(root))
+                return 200, dict(pane_data(Board(root)), project=os.path.basename(root), graph=bool(graph_page(root)))
             elif not post and path == "/api/card":
                 return 200, card_story(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])
             elif post and path == "/api/move":
@@ -2276,6 +2294,29 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/board")[1]["project"] == os.path.basename(web)
                 assert call(srv, "wrong", "/api/board")[0] == 403
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held", "Beta"]
+                # graph button: /graph serves graphify's own page only when graphify is on PATH and the page exists
+                real_which = shutil.which
+                strict = "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                try:
+                    shutil.which = lambda name, *a, **k: None if name == "graphify" else real_which(name, *a, **k)
+                    assert call(srv, tok, "/api/board")[1].get("graph") is False
+                    assert raw(srv, "/graph?token=" + tok, {})[0] == 404
+                    os.makedirs(os.path.join(web, "graphify-out"), exist_ok=True)
+                    with open(os.path.join(web, "graphify-out", "graph.html"), "w") as f:
+                        f.write("<html>hi</html>")
+                    assert call(srv, tok, "/api/board")[1].get("graph") is False, "no graphify on PATH, no button"
+                    shutil.which = lambda name, *a, **k: "/usr/local/bin/graphify" if name == "graphify" else real_which(name, *a, **k)
+                    assert call(srv, tok, "/api/board")[1].get("graph") is True
+                    st, h, body = raw(srv, "/graph?token=" + tok, {})
+                    assert st == 200 and h["Content-Type"].startswith("text/html") and b"hi" in body, (st, h)
+                    script_src = h["Content-Security-Policy"].split("script-src")[1].split(";")[0]
+                    assert "https://unpkg.com" in script_src, h["Content-Security-Policy"]
+                    assert raw(srv, "/", {})[1]["Content-Security-Policy"] == strict, "the other pages keep the strict CSP"
+                    assert raw(srv, "/graph", {})[0] == 403, "no token, no graph"
+                    assert raw(srv, "/graph?token=wrong", {})[0] == 403, "wrong token, no graph"
+                    assert raw(srv, "/graph?token=" + tok, {"Host": "evil.example:1"})[0] == 403, "bad host"
+                finally:
+                    shutil.which = real_which
                 assert call(srv, tok, "/api/move", {"title": "Beta", "from": "backlog", "to": "blocked", "reason": "later"})[0] == 200
                 assert [c.title for c in Board(web).cards("Blocked")] == ["Gamma", "Beta"]
                 assert g("log", "-1", "--format=%s", at=web) == "backlog.md: Beta moved to Blocked (web)"
