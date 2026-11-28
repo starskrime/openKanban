@@ -2605,6 +2605,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert "removed" in unread_events(web), "the event says removed"
                 assert [c.title for c in Board(web).cards("Blocked")] == ["Gamma"]
                 assert call(srv, tok, "/api/remove", {"slug": slug_of("Beta renamed"), "from": "backlog"})[0] == 200
+                unread_events(web)  # drain the removed event
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held"], "other cards untouched"
 
                 # Task 2: pause/resume replies carry ok, state and message; no event when the state does not change
