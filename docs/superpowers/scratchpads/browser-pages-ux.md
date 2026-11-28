@@ -15,10 +15,10 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-e23291a (selftest green at e23291a; uncommitted T4 tests + T3 regression tests in worktree)
+a21a541
 
 ## Step
-6 Build, task 3 of 8
+6 Build, task 4 review + task 5 (parallel)
 
 ## Done
 - review written (23 findings: B1-B11, U1-U12)
@@ -29,13 +29,14 @@ e23291a (selftest green at e23291a; uncommitted T4 tests + T3 regression tests i
 - T2 fix 8afef45 (test read resume event). T2 review: approved, no issues.
 - T3 2d38c7b: move_card(frm, reason), Waits-on clause replace/strip, unblock to bottom, unread_events claims via os.replace.
 - T3 test fixes e23291a. T3 review: fix needed (Waits regex: dotted reason leaves '2.'; 'Waits on' inside user quote mangled; minor: crash-leftover branch can lose an event). Fix round = one implementer dispatch together with T4 code.
+- T3 fix round + T4 a21a541: Waits regex (?<=\.)\s+Waits on [^\n]*?\.\s*$; crash-leftover via .reading.new; fresh, release_commands, /api/ping, SETUP_IDLE=300, wait_setup(srv), exit_code default None; setup.md step 0 5-min note. selftest passed.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-Tests role adding T3 regression tests (uncommitted, with T4 tests). Then ONE implementer: T3 fix (anchor the Waits clause at end of first line, outside the user quote; crash-leftover: append fresh into .reading then read) + T4 code. Then T4 review.
+In flight: T4 review (sonnet) and T5 app.css/favicon implementer (sonnet). Then T6 board page.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -47,11 +48,11 @@ Tests role adding T3 regression tests (uncommitted, with T4 tests). Then ONE imp
 - my call: stdlib only, no build step, no external CDN/fonts (pages are local, token-protected; plugin ships plain files).
 
 ## Open findings
-- T3 (fix round pending): board.py:798 Waits regex; ~742 crash-leftover race.
+- T7 must ping /api/ping every 10 s or real setup exits after 5 min idle.
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
-selftest passed on 8afef45 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+selftest passed on a21a541 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
