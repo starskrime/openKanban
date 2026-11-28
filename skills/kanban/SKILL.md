@@ -16,6 +16,8 @@ You are the lead. You keep the board, make decisions and dispatch subagents. Sub
 
 A run is **fully autonomous**: never ask the user a question during `start`, `resume` or `continue`. Every assumption you make is written down as "my call" in the spec or on the card. Anything only the user can do goes to **Blocked**, and you move on. (`/kanban setup` is the one interactive command.)
 
+When "Changed on the web board: start (…)" arrives and Doing is empty, go to step 2 (as `/kanban start`); if Doing is not empty, ignore it.
+
 User's input: `$ARGUMENTS`
 
 The board now:
@@ -37,7 +39,7 @@ The input is a command only when the whole of it, trimmed and in any case, is on
 | `pause` | `board.py pause`. If this session was already working the Doing card, carry on with it through ship or Blocked; step 2 then pauses. If not, print `board.py status` and stop: another session may be working it. |
 | `setup` | Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/setup.md` and follow it. That file is not templated, so use these resolved values in it: board.py = `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`; flows are in `${CLAUDE_PLUGIN_ROOT}/skills/kanban/flows/`. Ask first: "Continue here, or open the setup page in your browser?" It is interactive. Stop when it is done (skip step 0). |
 | `update` | Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/update.md` and follow it. That file is not templated, so use this resolved value in it: board.py = `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. Stop when done (skip step 0). |
-| `web` | Run `board.py serve` in the background (Bash `run_in_background`), read its first output line (the URL with the token), and tell the user it is open in their browser; it keeps running until `/kanban web stop`. Changes made on the page reach you as "Changed on the web board: …" in the next prompt or `board.py gate`; when "Changed on the web board: start" arrives and Doing is empty, go to step 2 (as `/kanban start`). Stop (skip step 0). |
+| `web` | Run `board.py serve` in the background (Bash `run_in_background`), read its first output line (the URL with the token), and tell the user it is open in their browser; it keeps running until `/kanban web stop`. Changes made on the page reach you as "Changed on the web board: …" in the next prompt or `board.py gate`. Stop (skip step 0). |
 | `web stop` | `board.py serve stop`. Stop (skip step 0). |
 | `pause now` | Follow **Pause now**. |
 | `resume`, `continue` | Follow **Resume**, then step 2. |

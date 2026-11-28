@@ -1614,7 +1614,8 @@ def make_server(root, setup):
                     self.finish_with(3)
                     return 200, {"ok": True}
             elif not post and path == "/api/board":
-                return 200, dict(pane_data(Board(root)), project=os.path.basename(root), graph=bool(graph_page(root)))
+                return 200, dict(pane_data(Board(root)), project=os.path.basename(root), graph=bool(graph_page(root)),
+                                  pickable=any(not c.hold for c in Board(root).cards("Backlog")))
             elif not post and path == "/api/card":
                 return 200, card_story(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])
             elif post and path == "/api/move":
@@ -1641,6 +1642,9 @@ def make_server(root, setup):
             elif post and path == "/api/start":
                 board = Board(root)
                 code = 0
+                if board.cards("Doing"):
+                    return 200, {"ok": False, "state": board.state,
+                                 "message": "A card is in Doing: use Resume to continue it."}
                 if board.state == "paused":
                     with contextlib.redirect_stdout(io.StringIO()):
                         code = resume(board, False)
@@ -1650,7 +1654,7 @@ def make_server(root, setup):
                 if code:
                     return 200, {"ok": False, "state": after,
                                  "message": "Can't resume from here: the board needs a repair. Ask Claude to run /kanban resume."}
-                add_event(root, "start")
+                add_event(root, "start (the user asked to start the board: run /kanban start)")
                 return 200, {"ok": True, "state": after, "message": "Start requested. Claude picks the next card at its next step. "
                              "No Claude Code session open? Run /kanban start there."}
             return 404, {"error": "not found"}
@@ -2395,6 +2399,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/board")[1]["project"] == os.path.basename(web)
                 assert call(srv, "wrong", "/api/board")[0] == 403
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held", "Beta"]
+                assert call(srv, tok, "/api/board")[1]["pickable"] is True, "a Backlog card without HOLD is pickable"
+                write(sample.replace('- **Beta** (asked 2026-01-01) — user: "do not HOLD". Size: small. Phase: intake.\n', ""), os.path.join(web, "backlog.md"))
+                assert call(srv, tok, "/api/board")[1]["pickable"] is False, "only HOLD cards in Backlog: nothing to pick"
+                write(sample, os.path.join(web, "backlog.md"))
                 # graph button: /graph serves graphify's own page only when graphify is on PATH and the page exists
                 real_which = shutil.which
                 strict = "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
@@ -2468,16 +2476,29 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 started = call(srv, tok, "/api/start", {})
                 assert started[0] == 200 and started[1]["ok"] is True and started[1]["state"] == "running", started
                 assert "Start requested" in started[1]["message"] and "/kanban start" in started[1]["message"], started
-                assert unread_events(web) == "Changed on the web board: start", "start on an idle board is an event"
+                assert unread_events(web) == "Changed on the web board: start (the user asked to start the board: run /kanban start)", "start on an idle board says what to do"
                 write(idle.replace("Board: running", "Board: paused"), os.path.join(web, "backlog.md"))
                 resumed_start = call(srv, tok, "/api/start", {})[1]
                 assert resumed_start["ok"] is True and resumed_start["state"] == "running", resumed_start
-                assert unread_events(web) == "Changed on the web board: resume; start", "start on a paused board resumes, then starts"
+                assert unread_events(web).startswith("Changed on the web board: resume; start"), "start on a paused board resumes, then starts"
                 write(sample, os.path.join(web, "backlog.md"))
                 assert call(srv, tok, "/api/pause", {"now": True})[0] == 200 and Board(web).state == "paused"
                 refused_start = call(srv, tok, "/api/start", {})[1]
                 assert refused_start["ok"] is False and refused_start["state"] == "paused", refused_start
                 assert unread_events(web) == "Changed on the web board: pause now", "a refused start adds no start event"
+                # Paused with a card in Doing and no gaps: start refuses and names Resume, adds no event, leaves the lead lock alone
+                lead = os.path.join(web, ".claude", "kanban-lead")
+                os.makedirs(os.path.dirname(lead), exist_ok=True)
+                with open(lead, "w", encoding="utf-8") as f:
+                    f.write('{"card": "Alpha", "session": "A"}')
+                write(sample.replace("Board: running", "Board: paused"), os.path.join(web, "backlog.md"))
+                unread_events(web)
+                paused_doing = call(srv, tok, "/api/start", {})[1]
+                assert paused_doing["ok"] is False and paused_doing["state"] == "paused" and "Resume" in paused_doing["message"], paused_doing
+                assert unread_events(web) == "", "a start refused for a paused board adds no event"
+                with open(lead, encoding="utf-8") as f:
+                    assert f.read() == '{"card": "Alpha", "session": "A"}', "start leaves the lead lock alone"
+                write(sample, os.path.join(web, "backlog.md"))
                 assert call(srv, tok, "/api/start", {}, header=False)[0] == 403, "start needs the X-Token header"
                 write(sample, os.path.join(web, "backlog.md"))
 

@@ -177,15 +177,16 @@
     var box = $("actions"); box.textContent = "";
     var dis = state === "offline";
     var list = [];
+    var canStart = !dis && !data.doing && data.pickable && (data.state === "running" || data.state === "paused");
+    var startBtn = button("Start", "btn--primary", "hdr|start", function () { act(box, "/api/start", {}, START_MSG); });
     if (data.state === "running") list = [
       button("Pause", "btn--secondary", "hdr|pause", function () { act(box, "/api/pause", { now: false }); }),
       button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow)];
     else if (data.state === "pausing") list = [
       button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow),
       button("Resume", "btn--primary", "hdr|resume", function () { act(box, "/api/resume", {}); })];
-    else list = [button("Resume", "btn--primary", "hdr|resume", function () { act(box, "/api/resume", {}); })];
-    if (!data.doing && (data.state === "running" || data.state === "paused"))
-      list.unshift(button("Start", "btn--primary", "hdr|start", function () { act(box, "/api/start", {}, START_MSG); }));
+    else list = [button("Resume", canStart ? "btn--secondary" : "btn--primary", "hdr|resume", function () { act(box, "/api/resume", {}); })];
+    if (canStart) list.unshift(startBtn);
     list.forEach(function (b) { b.disabled = dis; box.appendChild(b); });
   }
   var START_MSG = "Start requested \u2014 Claude picks the next card at its next step.", startAt = 0, noteTimer = null;
