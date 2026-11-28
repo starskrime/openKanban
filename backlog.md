@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Graphify button on the web board** (asked 2026-11-28) — user: "And also in our dashboard, I want to have a link to Graphify, just a small like a, you know, like a memory or something like that, like a button. So on click on it, it can open Graphify web UI because Graphify installed. If Graphify not installed, that button can be hidden.". Size: small. Phase: build. Branch: feat/graphify-button. Scratchpad: `docs/superpowers/scratchpads/graphify-button.md`.
+- ~~**Graphify button on the web board**~~ (asked 2026-11-28) — user: "And also in our dashboard, I want to have a link to Graphify, just a small like a, you know, like a memory or something like that, like a button. So on click on it, it can open Graphify web UI because Graphify installed. If Graphify not installed, that button can be hidden.". Size: small. Phase: review. Branch: feat/graphify-button. Scratchpad: `docs/superpowers/scratchpads/graphify-button.md`.
   Prompt: Add a small button to the web board (the dashboard served by board.py serve), such as a memory-style icon, that opens graphify's web UI (the interactive graph page graphify-out/graph.html) on click. Constraints: keep it small, and hide it completely when graphify is not installed (not found on PATH); add nothing else. Acceptance check: with graphify installed the button shows and opens the graph UI, and with graphify missing the button is not shown.
 
 ## Backlog
