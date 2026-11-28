@@ -63,6 +63,7 @@ not pushed. Last release v0.2.0. Web board server running for the user (/kanban 
 Side task (not this card): ponytail audit done (session scratchpad audit.md, 14 findings). Folded into plan: audit #4 (events on change), #5 (shipped versions), #9 (events claim). Others not this card's scope; offered to user as cards.
 
 ## Notes
+- 13:46 the user's /kanban web server (main checkout) was stopped by a stray `serve stop` (likely a subagent); restarted by lead. Briefs: run `serve stop` only inside the throwaway copy's directory.
 - No `timeout` binary on this mac: briefs must not use it.
 - New backlog cards added mid-card (not this card): Jira-style web board (DnD, details panel, search), and 7 audit cards (docs/audits/2026-11-28-repo-audit.md).
 - Pages: skills/kanban/web/board.html (61 lines), skills/kanban/web/setup.html (62 lines). Server: board.py make_server L847, route L891, serve L939, check_setup L802, move_card L753.
