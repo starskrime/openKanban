@@ -1,1 +1,279 @@
-// placeholder
+"use strict";
+(function () {
+  var KEY = "kanban-token-" + location.port;
+  var token = "";
+  try {
+    var q = new URLSearchParams(location.search).get("token");
+    if (q) { sessionStorage.setItem(KEY, q); history.replaceState(null, "", "/"); }
+    token = sessionStorage.getItem(KEY) || "";
+  } catch (e) { token = q || ""; }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var S = null, project = "", baseline = "", saving = false, finished = false, pingTimer = null;
+
+  var FRAMEWORKS = {
+    superpowers: ["Superpowers", "The board follows its steps (brainstorm, plan, build, review) within the board's own limits."],
+    speckit: ["GitHub Spec Kit", "Spec-driven development with specify commands. Needs uv."],
+    bmad: ["BMAD Method", "Agile roles and workflows. Needs Node 20 or newer."],
+    none: ["None", "No framework: Claude works from the card text alone."]
+  };
+  var INSTALLS = {
+    superpowers: "Install or update Superpowers (a plugin install).",
+    speckit: "Install or update GitHub Spec Kit with uv, then run specify init in this folder.",
+    bmad: "Install or update the BMAD Method with Node."
+  };
+  var ROLES = {
+    orchestrator: ["Orchestrator", "The session you talk to. A change applies from the next session."],
+    implement: ["Implementation", "Writes the code."],
+    tests: ["Tests", "Writes, runs and fixes tests."],
+    review: ["Task review", "Reviews each task for spec and quality."],
+    final_review: ["Final review", "Reviews the whole branch before it ships."],
+    research: ["Research", "Research, sizing and checking the prompt against your words."],
+    optimizer: ["Prompt optimizer", "Rewrites your words as a task prompt. Used only when the optimizer is on."]
+  };
+  var MODE_LABEL = { subagent: "Subagent (fresh agent)", native: "Native (this session)" };
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function setStatus(msg) { $("status").textContent = msg || ""; }
+
+  function api(path, body) {
+    var opt = { headers: { "X-Token": token }, cache: "no-store" };
+    if (body) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+    return fetch(path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
+    });
+  }
+
+  // ---- load
+  function load() {
+    $("loaderr").hidden = true; $("form").hidden = true;
+    setStatus("Loading…");
+    api("/api/setup").then(function (r) {
+      if (r.status === 403) return loadFail("Open the link Claude printed when it started setup.");
+      if (r.status !== 200 || !r.body.config) return loadFail((r.body && r.body.error) || "Could not load the setup (status " + r.status + ").");
+      S = r.body; project = S.project || "";
+      document.title = "Kanban setup · " + project;
+      $("heading").textContent = project ? "Kanban setup · " + project : "Kanban setup";
+      build();
+      $("form").hidden = false; setStatus("");
+      baseline = JSON.stringify(collect());
+      startPing();
+    }).catch(function () { loadFail("Could not reach the setup server. It may have ended: run /kanban setup again."); });
+  }
+  function loadFail(msg) {
+    setStatus("");
+    $("loaderr-msg").textContent = msg; $("loaderr").hidden = false;
+    $("retry").focus();
+  }
+
+  // ---- build the form
+  function build() {
+    var c = S.config;
+    var fw = $("fw"); fw.textContent = "";
+    var chosen = S.fresh ? "superpowers" : c.framework;
+    S.frameworks.forEach(function (f) {
+      var info = FRAMEWORKS[f] || [f, ""];
+      var label = el("label", "choice"), r = el("input"), box = el("span");
+      r.type = "radio"; r.name = "fw"; r.value = f; r.checked = f === chosen;
+      r.setAttribute("aria-describedby", "fwd-" + f);
+      var name = el("span", "choice__name", info[0]);
+      if (f === "superpowers" && S.fresh) name.appendChild(el("span", "badge badge--ok", "Recommended"));
+      var d = el("span", "choice__desc", info[1]); d.id = "fwd-" + f;
+      box.append(name, d); label.append(r, box); fw.appendChild(label);
+    });
+
+    var tools = $("tools"); tools.textContent = "";
+    Object.keys(S.tools).forEach(function (k) {
+      var m = /^(.*?)\s*\((.*)\)\s*$/.exec(S.tools[k].label || k);
+      var label = el("label", "choice"), b = el("input"), box = el("span");
+      b.type = "checkbox"; b.value = k; b.checked = k === "graphify" && !!c.graphify;
+      b.setAttribute("aria-describedby", "td-" + k);
+      var d = el("span", "choice__desc", m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : ""); d.id = "td-" + k;
+      box.append(el("span", "choice__name", m ? m[1] : k), d); label.append(b, box); tools.appendChild(label);
+    });
+
+    $("tests").value = c.tests || "";
+    $("ship").value = (c.release || []).join("\n");
+    $("block").value = (c.release_commands || []).join("\n");
+    $("opt").checked = !!c.prompt_optimizer;
+    buildRoles(c.models);
+    refresh();
+  }
+
+  function buildRoles(models) {
+    var box = $("roles"); box.textContent = "";
+    Object.keys(S.defaults.models).forEach(function (role) {
+      var v = models[role] || S.defaults.models[role], info = ROLES[role] || [role, ""];
+      var row = el("div", "role"), left = el("div");
+      left.append(el("span", "name", info[0]), el("span", "help", info[1]));
+      var m = el("select"); m.id = "m-" + role; m.setAttribute("aria-label", info[0] + " model");
+      S.models.forEach(function (x) { var o = el("option", null, x); o.value = x; o.selected = x === v.model; m.appendChild(o); });
+      row.append(left, m);
+      if (role === "orchestrator") row.appendChild(el("span", "none", "Always your session"));
+      else {
+        var d = el("select"); d.id = "d-" + role; d.setAttribute("aria-label", info[0] + " mode");
+        S.modes.forEach(function (x) { var o = el("option", null, MODE_LABEL[x] || x); o.value = x; o.selected = x === v.mode; d.appendChild(o); });
+        row.appendChild(d);
+      }
+      box.appendChild(row);
+    });
+  }
+
+  // ---- read the form
+  function lines(id) {
+    return $(id).value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function collect() {
+    var models = {};
+    Object.keys(S.defaults.models).forEach(function (r) {
+      models[r] = { model: $("m-" + r).value };
+      if (r !== "orchestrator") models[r].mode = $("d-" + r).value;
+    });
+    var f = document.querySelector("input[name=fw]:checked");
+    return {
+      framework: f ? f.value : "none", models: models,
+      tools: Array.prototype.map.call(document.querySelectorAll("#tools input:checked"), function (b) { return b.value; }),
+      prompt_optimizer: $("opt").checked, tests: $("tests").value.trim(),
+      release: lines("ship"), release_commands: lines("block")
+    };
+  }
+  function dirty() { return JSON.stringify(collect()) !== baseline; }
+
+  // ---- live parts
+  function modelsSummary(cfg) {
+    return "Current: " + Object.keys(cfg.models).map(function (r) {
+      var m = cfg.models[r];
+      return (ROLES[r] ? ROLES[r][0].toLowerCase() : r) + " " + m.model + (m.mode === "native" ? " (native)" : "");
+    }).join(", ") + ".";
+  }
+  function refresh() {
+    var cfg = collect();
+    $("models-summary").textContent = modelsSummary(cfg);
+    var fr = cfg.models.final_review;
+    $("native-warn").textContent = fr && fr.mode === "native"
+      ? "Warning: a native final review is less independent, because the same session reviews its own work." : "";
+    var after = $("after"); after.textContent = "";
+    var installs = [];
+    if (INSTALLS[cfg.framework]) installs.push(INSTALLS[cfg.framework]);
+    cfg.tools.forEach(function (t) { installs.push("Install or update " + t + "."); });
+    after.appendChild(el("p", null, "Claude continues in the terminal and shows every command it runs."));
+    after.appendChild(el("h3", null, "Installs"));
+    list(after, installs.length ? installs : ["Nothing to install."]);
+    after.appendChild(el("h3", null, "Files it writes"));
+    var files = [".claude/kanban.json (these choices)"];
+    if (cfg.models.orchestrator.model !== "inherit") files.push(".claude/settings.json (the orchestrator model)");
+    files.push(".gitignore (a few lines under a claude-kanban marker)");
+    list(after, files);
+    after.appendChild(el("h3", null, "Commit"));
+    list(after, ["One commit, \"kanban: setup (" + cfg.framework + ")\", with only those files."]);
+  }
+  function list(parent, items) {
+    var ul = el("ul"); items.forEach(function (t) { ul.appendChild(el("li", null, t)); }); parent.appendChild(ul);
+  }
+
+  function suggest() {
+    var have = lines("block"), added = 0;
+    lines("ship").forEach(function (line) {
+      var words = line.split(/\s+/).slice(0, 2).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); });
+      var p = "\\b" + words.join("\\s+") + "\\b";
+      if (have.indexOf(p) < 0) { have.push(p); added++; }
+    });
+    $("block").value = have.join("\n");
+    setStatus(added ? "Added " + added + " suggested pattern" + (added > 1 ? "s" : "") + ". Check them before saving."
+      : (lines("ship").length ? "Every ship step already has a pattern." : "Add ship steps first, then suggestions can be built from them."));
+    refresh();
+  }
+
+  // ---- errors
+  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt"];
+  function clearErrors() { ERR_FIELDS.forEach(function (k) { $("err-" + k).textContent = ""; }); }
+  function fieldFor(msg) {
+    if (/^framework/.test(msg)) return "fw";
+    if (/^tools/.test(msg)) return "tools";
+    if (/^Not a valid pattern|^release_commands/.test(msg)) return "block";
+    if (/^tests|^release/.test(msg)) return "tests";
+    if (/^prompt_optimizer/.test(msg)) return "opt";
+    if (/^models|^\w+: (model|mode)/.test(msg)) return "models";
+    return null;
+  }
+  function showError(msg) {
+    var k = fieldFor(msg);
+    if (k) {
+      $("err-" + k).textContent = msg;
+      if (k === "models") $("models-details").open = true;
+      setStatus("");
+      var t = { fw: "fw", tools: "tools", tests: "tests", ship: "ship", block: "block", models: "models-details", opt: "opt" }[k];
+      var target = $(t); if (target) { if (target.scrollIntoView) target.scrollIntoView({ block: "center" }); if (/^(tests|block|ship|opt)$/.test(t)) target.focus(); }
+    } else setStatus(msg);
+  }
+
+  // ---- save / cancel
+  function busy(on) { $("save").disabled = on; $("cancel").disabled = on; $("save").textContent = on ? "Saving…" : "Save setup"; }
+  function save() {
+    if (saving || finished) return;
+    saving = true; busy(true); clearErrors(); setStatus("");
+    var cfg = collect();
+    api("/api/save", cfg).then(function (r) {
+      if (r.status === 200 && !r.body.error) return saved(cfg);
+      saving = false; busy(false);
+      if (r.status === 403) return showError("Open the link Claude printed when it started setup.");
+      showError(r.body.error || "Could not save (status " + r.status + "). Try again.");
+    }).catch(function () { ended(); });
+  }
+  function result(title, msg) {
+    finished = true; clearInterval(pingTimer);
+    document.title = title; $("heading").textContent = title;
+    $("form").hidden = true; $("loaderr").hidden = true; setStatus("");
+    $("result-h").textContent = title; $("result-msg").textContent = msg;
+    $("result").hidden = false; $("result").focus();
+  }
+  function saved(cfg) {
+    result("Setup saved", "Saved. Claude continues in the terminal; you can close this tab.");
+    var sum = $("result-sum"); sum.textContent = "";
+    var items = ["Framework: " + (FRAMEWORKS[cfg.framework] || [cfg.framework])[0],
+      "Tools: " + (cfg.tools.length ? cfg.tools.join(", ") : "none"),
+      "Test command: " + (cfg.tests || "from CLAUDE.md"),
+      "Ship steps: " + (cfg.release.length ? cfg.release.join("; ") : "merge fast-forward to main and push"),
+      "Blocked while paused: " + (cfg.release_commands.length ? cfg.release_commands.length + " pattern" + (cfg.release_commands.length > 1 ? "s" : "") : "git push, git merge and gh pr merge only"),
+      "Prompt optimizer: " + (cfg.prompt_optimizer ? "on" : "off"),
+      modelsSummary(cfg).replace(/^Current: /, "Models: ")];
+    list(sum, items);
+  }
+  function ended() { result("Setup ended", "Setup session ended. Run /kanban setup again."); }
+  function cancelNow() {
+    if (saving || finished) return;
+    saving = true; busy(true);
+    api("/api/cancel", {}).then(function () { result("Setup cancelled", "Setup cancelled. Run /kanban setup again to restart."); })
+      .catch(function () { result("Setup cancelled", "Setup cancelled. Run /kanban setup again to restart."); });
+  }
+
+  // ---- lifetime
+  function ping() {
+    if (finished || saving || document.hidden || !S) return;
+    api("/api/ping", {}).then(function (r) { if (r.status === 403) return; }).catch(function () { if (!finished && !saving) ended(); });
+  }
+  function startPing() {
+    clearInterval(pingTimer); pingTimer = setInterval(ping, 10000); ping();
+  }
+
+  // ---- wiring
+  $("form").addEventListener("submit", function (e) { e.preventDefault(); save(); });
+  $("form").addEventListener("input", function () { refresh(); });
+  $("form").addEventListener("change", function () { refresh(); });
+  $("suggest").addEventListener("click", suggest);
+  $("reset-models").addEventListener("click", function () { buildRoles(S.defaults.models); refresh(); setStatus("Models reset to defaults. Nothing else changed."); });
+  $("cancel").addEventListener("click", function () {
+    if (!dirty()) return cancelNow();
+    $("cancel-confirm").hidden = false; $("cancel-yes").focus();
+  });
+  $("cancel-yes").addEventListener("click", cancelNow);
+  $("cancel-no").addEventListener("click", function () { $("cancel-confirm").hidden = true; $("cancel").focus(); });
+  $("retry").addEventListener("click", load);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) ping(); });
+  load();
+})();
