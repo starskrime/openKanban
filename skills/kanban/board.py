@@ -2893,6 +2893,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             if args[:1] == ("update-ref",) and not raced:
                 raced.append(True)
                 write("claude\n", os.path.join(repo, "other.txt"))
+                git(repo, "add", "other.txt")
                 git(repo, "commit", "-qm", "CLAUDE COMMIT", "--", "other.txt")
             return real_retry(root, *args, **kw)
 
