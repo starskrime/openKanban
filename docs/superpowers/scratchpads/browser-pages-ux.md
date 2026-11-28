@@ -2,7 +2,7 @@
 
 ## Card
 user: "I want you to first understand the whole project, and then we need to improve the UI and UX of the pages of which opens in browser. For example, Kanban board, or for browser Kanban setup. That was just go over, review it, make a UX UI is correct, and this solution is correct. It follows best practices, and work on a good design of this."
-Asked 2026-11-28. Size: project. Spec: none yet. Plan: none yet.
+Asked 2026-11-28. Size: project. Spec: docs/superpowers/specs/2026-11-28-browser-pages-ux-design.md (review: ...-ux-review.md). Plan: none yet.
 Follow-up (2026-11-28, in chat): "current project is actually maintains Claude Kanban plugin... we're in the root of this repo and we're maintaining. Follow the best practices from previous one and continue."
 
 ## Prompt
@@ -18,21 +18,23 @@ none
 none
 
 ## Step
-3 Size -> 4 Spec and plan
+4 Spec and plan: spec written, builder check running
 
 ## Done
-none
+- review written (23 findings: B1-B11, U1-U12)
+- design written (approach 2: shared app.css + board.js/setup.js, strict CSP)
 
 ## In flight
 none
 
 ## Next action
-Research agent: read the plugin + web pages, write findings to docs/superpowers/specs/2026-11-28-browser-pages-ux-review.md
+Settle builder-check questions as my calls in the design, commit, then superpowers:writing-plans
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
 - my call: this repo is the plugin source; edit repo files, never ~/.claude/plugins/cache.
 - my call: follow prior release practice: commits "v0.3.0: ...", CHANGELOG [0.3.0] section, ship with scripts/release.sh 0.3.0 (bumps plugin.json, tags, pushes, gh release). Minor bump: user-visible UI change.
+- design my calls listed inline in the spec (no DnD/undo/ETag/up-down; ping deadline 90s, no pagehide beacon; static files without token; X-Token header only on /api).
 - my call: stdlib only, no build step, no external CDN/fonts (pages are local, token-protected; plugin ships plain files).
 
 ## Open findings
@@ -42,7 +44,8 @@ none
 none run yet. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
-not pushed. Last release v0.2.0.
+not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
+Side task (not this card): ponytail audit agent writing scratchpad/audit.md for the user.
 
 ## Notes
 - Pages: skills/kanban/web/board.html (61 lines), skills/kanban/web/setup.html (62 lines). Server: board.py make_server L847, route L891, serve L939, check_setup L802, move_card L753.
