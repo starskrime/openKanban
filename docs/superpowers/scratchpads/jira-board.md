@@ -14,10 +14,10 @@ feat/jira-board (from main 6270b63)
 .claude/worktrees/jira-board
 
 ## Head
-f88948a (T9 CHANGELOG commit may land on top)
+1fa16d2
 
 ## Step
-6 Build, task 8 review + task 9 (parallel)
+7 Review (card struck)
 
 ## Done
 - research written (story sources, what ship loses, options A-D, DnD limits, 10 open questions)
@@ -36,6 +36,7 @@ f88948a (T9 CHANGELOG commit may land on top)
 - T7 review: pass, 6 minors (inert background at <600, Back focus, history entries, refetch retry, renderer line breaks + ordered lists, scrollers tabindex) -> folded into T8 implementer.
 - T7 fixes 50360e3; T8 0be5f97 pointer-event DnD (handle on touch, tile body with mouse), Backlog<->Blocked, reorder, Doing/Shipped refused, 409 snap back. Browser 35/36 (only failure = expected 409 network log). Screenshots scratchpad/jira-dnd-*.png.
 - T8 review: approve + fixes (drop after redraw, stale press, lost capture/outside release, 409 helper, panel history, list siblings, pre tabindex, drag handle aria-hidden) -> f88948a, browser-rechecked. my call: keep <br> joins in paragraphs (scratchpads are line-based).
+- T9 1fa16d2 CHANGELOG [0.4.0]; backfill rehearsal on a clone passed (archive file, structured Shipped line, prose v0.3.0 removed, card_story returns shipped story).
 - builder check settled (6 my calls in spec: archive keeps ## Card line; legacy version tiles; slugs with -2; timeline union; this card ships with new archive flow; before no-op/409 snap back)
 - plan written: T1 board data, T2 archive cmd, T3 /api/card, T4 move before, T5 SKILL/flows/README, T6 columns+search, T7 panel, T8 DnD, T9 changelog + backfill rehearsal
 - design written (archive scratchpad at ship to docs/superpowers/cards/, structured Shipped line, /api/card, columns, panel, pointer DnD incl. Backlog reorder via before:, client search, timeline from git, v0.4.0)
@@ -44,7 +45,7 @@ f88948a (T9 CHANGELOG commit may land on top)
 none
 
 ## Next action
-In flight: T9 (backfill rehearsal + CHANGELOG). Then step 7: strike card, final_review (opus) of 6270b63..HEAD, drift check, tests validation.
+In flight: final_review (opus) of 6270b63..1fa16d2 + drift check (research). Then one fix wave, scoped check, tests validation, ship (merge, backfill + archive on main, release.sh 0.4.0).
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
@@ -59,7 +60,7 @@ In flight: T9 (backfill rehearsal + CHANGELOG). Then step 7: strike card, final_
 none
 
 ## Tests
-selftest passed on 0be5f97 (worktree).
+selftest passed on 1fa16d2 (worktree).
 
 ## External state
 v0.3.0 released and pushed (tag v0.3.0). User's web board server runs from installed plugin 0.2.0 (now serving the repo's v0.3.0 board.py, port 53816, restarted at user's request).
