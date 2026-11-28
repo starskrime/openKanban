@@ -96,19 +96,18 @@ summary { cursor: pointer; }
   background: var(--surface); color: var(--ink);
   transition: background-color .12s, border-color .12s;
 }
-.btn:hover { background: var(--surface-2); border-color: var(--muted); }
-.btn:active { background: var(--line); }
+.btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--muted); }
+.btn:active:not(:disabled) { background: var(--line); }
 .btn--secondary { background: var(--surface-2); }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn--primary:hover { background: var(--accent); border-color: var(--ink); filter: brightness(.92); }
-.btn--primary:active { filter: brightness(.82); }
+.btn--primary:hover:not(:disabled) { background: var(--accent); border-color: var(--ink); filter: brightness(.92); }
+.btn--primary:active:not(:disabled) { filter: brightness(.82); }
 .btn--danger { background: var(--surface); border-color: var(--danger); color: var(--danger); }
-.btn--danger:hover { background: var(--danger-bg); border-color: var(--danger); }
-.btn--danger:active { background: var(--danger-bg); filter: brightness(.9); }
+.btn--danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger); }
+.btn--danger:active:not(:disabled) { background: var(--danger-bg); filter: brightness(.9); }
 .btn:disabled, .btn[aria-disabled="true"] {
   opacity: .5; cursor: not-allowed; filter: none;
 }
-.btn:disabled:hover { background: inherit; }
 
 /* Containers */
 .panel {
@@ -187,8 +186,9 @@ summary { cursor: pointer; }
 
 @media (max-width: 599px) {
   .btn { min-height: 44px; }
-  .field input[type="text"], .field input:not([type]), .field select, .field textarea { min-height: 44px; }
-  .page { padding: var(--s4) var(--s3) var(--s5); }
+  .field input[type="text"], .field input:not([type]), .field input[type="search"], .field select, .field textarea { min-height: 44px; }
+  .toast { left: var(--s4); right: var(--s4); bottom: max(var(--s4), env(safe-area-inset-bottom)); max-width: none; }
+  .page { padding: var(--s4) var(--s3) 96px; }
   .now { padding: var(--s4); }
   .card__actions .btn, .inline-form .btn { flex: 1 1 auto; }
 }
