@@ -154,11 +154,18 @@ def warn(message):
 
 def write_atomic(path, text):
     """Writes text to path through a temp file in the same directory, then os.replace."""
+    path = os.path.realpath(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, temp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(temp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(temp, os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644)
+        os.replace(temp, path)
+    except BaseException:
+        if os.path.exists(temp):
+            os.remove(temp)
+        raise
 
 
 def save_board(root, text, message, only_board_line=False):
@@ -517,7 +524,10 @@ def pick(board):
     if board.state == "pausing" and (not board.doing or board.doing.title != board.last_card):
         last = board.last_card
         board.set("paused (%s)" % date.today().isoformat(), "board paused")
-        print('Paused: "%s" is done. Stop here.' % last)
+        if board.doing:
+            print('Paused: "%s" is now in Doing (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, last))
+        else:
+            print('Paused: "%s" is done. Stop here.' % last)
         return 1
     reason = board.stop_reason()
     if reason:
@@ -871,7 +881,8 @@ KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "Extern
 
 def shipped_runs(text):
     """Split a board's Shipped section: (head, sep, lines, runs, sep2, tail); runs are line-index lists of prose between entries."""
-    head, sep, rest = text.partition("\n## Shipped\n")
+    m = re.search(r"\n## Shipped[ \t]*\n", text)
+    head, sep, rest = (text[:m.start()], m.group(), text[m.end():]) if m else (text, "", "")
     if not sep:
         raise BoardError('backlog.md has no "## Shipped" section')
     body, sep2, tail = rest.partition("\n## ")
@@ -1163,8 +1174,11 @@ def run(args, root):
     elif args == ["updates"]:
         print(json.dumps(UPDATES, indent=2))
     elif command == "set-model" and len(args) == 2:
-        if args[1] not in MODELS and not re.fullmatch(r"claude-[a-z0-9-]+", args[1]):
-            print("Not a model: %s. Use %s or a full claude-* id." % (args[1], ", ".join(MODELS)))
+        if args[1] == "inherit":
+            print("Nothing to set: inherit means the session keeps its own model.")
+            return 0
+        if not re.fullmatch(r"(opus|sonnet|haiku|default|opusplan|claude-[a-z0-9-]+)(\[1m\])?", args[1]):
+            print("Not a model: %s. Use opus, sonnet, haiku, default, opusplan or a full claude-* id (optionally with [1m])." % args[1])
             return 1
         set_session_model(root, args[1])
     elif command == "gitignore" and len(args) in (2, 3) and args[1] in FRAMEWORKS and args[2:] in ([], ["--graphify"]):
@@ -1770,6 +1784,27 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert json.load(open(settings)) == {"permissions": {"allow": ["x"]}, "model": "opus"}, "other keys survive"
         assert do("set-model", "gpt-4")[0] == 1 and json.load(open(settings))["model"] == "opus", "an unknown model name exits 1 and changes nothing"
         assert do("set-model", "claude-opus-5-5")[0] == 0, "a full claude-* model id is accepted"
+        # set-model through a symlinked settings.json writes the target: the link stays, the mode stays 0644
+        real = os.path.join(root, ".claude", "real-settings.json")
+        write('{"x": 1}', real)
+        os.chmod(real, 0o644)
+        os.remove(settings)
+        os.symlink("real-settings.json", settings)
+        assert do("set-model", "opus")[0] == 0
+        assert os.path.islink(settings), "settings.json is still a symlink"
+        assert json.load(open(real)) == {"x": 1, "model": "opus"} and oct(os.stat(real).st_mode & 0o777) == "0o644"
+        os.remove(settings)
+        os.remove(real)
+        # a regular settings.json keeps its 0644 mode
+        write('{"x": 1}', settings)
+        os.chmod(settings, 0o644)
+        assert do("set-model", "opus")[0] == 0 and oct(os.stat(settings).st_mode & 0o777) == "0o644", "set-model keeps the file mode"
+        # every alias is accepted; inherit writes no model key
+        for name in ("opus[1m]", "default", "opusplan", "claude-opus-5-5[1m]", "sonnet"):
+            assert do("set-model", name)[0] == 0, name
+        write('{"x": 1}', settings)
+        assert do("set-model", "inherit")[0] == 0 and json.load(open(settings)) == {"x": 1}, "inherit leaves settings.json unchanged"
+        os.remove(settings)
         replaced = []
         real_replace = os.replace
         os.replace = lambda src, dst: (replaced.append(dst), real_replace(src, dst))[1]
@@ -2067,6 +2102,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         do("pause")
         do("pause", "now")
         assert read() == before, "pausing a paused board changes nothing"
+        write('# Project\n\nBoard: pausing (2026-01-01) — after "Alpha"\n\n## Doing\n\n- **Alpha2** (asked 2026-01-01) — user: "x". Size: small.\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n')
+        code, out = do("pick")
+        assert '"Alpha2"' in out and "is done" not in out, "the pick message names the card now in Doing: %r" % out
         write('# Project\n\nBoard: pausing (2026-01-01) — after "Alpha"\n\n## Doing\n\n- **Alpha2** (asked 2026-01-01) — user: "x". Size: small.\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n')
         assert do("pick")[0] == 1 and Board(root).state == "paused", "a renamed Doing card must not leave the board stuck in pausing"
         write(before)
@@ -2623,6 +2661,12 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert "- **Xyz card** — v0.3.0 (2026-11-28): did xyz. Story: `docs/superpowers/cards/xyz.md`." in back, back
         shipped_prose = "\n".join(l for l in back.split("## Shipped", 1)[1].splitlines() if not l.startswith("- "))
         assert "v0.3.0 (" not in shipped_prose and "v0.2.0 (" in shipped_prose, shipped_prose
+        try:
+            shipped_runs("# P\n\n## Shipped \n\n- **A** — v1.0.0 (2026-01-01): x.\n")
+            trailing_ok = True
+        except BoardError:
+            trailing_ok = False
+        assert trailing_ok, 'a "## Shipped " heading with a trailing space is still the Shipped section'
 
         def ship_repo(prose):
             qc = '- **Q card** (asked 2026-01-01) — user: "ship q". Size: small. Scratchpad: `docs/superpowers/scratchpads/q.md`.'
