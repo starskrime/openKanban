@@ -14,7 +14,7 @@ feat/jira-board (from main 6270b63)
 .claude/worktrees/jira-board
 
 ## Head
-1fa16d2
+2e404f6
 
 ## Step
 7 Review (card struck)
@@ -39,6 +39,7 @@ feat/jira-board (from main 6270b63)
 - T9 1fa16d2 CHANGELOG [0.4.0]; backfill rehearsal on a clone passed (archive file, structured Shipped line, prose v0.3.0 removed, card_story returns shipped story).
 - Drift check: no blocking drift. Prompt corrected (dropped stale 'building on the UI/UX redesign card already in progress'). To do in fix wave: Doing/Shipped refusal toast explains who runs them ('Doing is Claude's slot: it picks the next card.' / 'Shipped is set when Claude ships a card.'); CHANGELOG/README say drag works between Backlog and Blocked.
 - Final review (opus): fix needed. MUST board.py:108-114 git() 5 s timeout also hits board commits (slow pre-commit hook -> index.lock left, all later commits fail); also makes verify/gaps git status return empty on slow git. Fix: timeout only for card_timeline and archive's read-only show. Should: pane_data shipped cap 40 -> my call 200 + note in spec; status reads only first Shipped paragraph -> read whole section. Accepted (my call): open panel refetch only on column/phase/plan change. Ship-plan notes: fill ## Release before archive jira-board; rebase branch onto main (main has board commits), ff then.
+- Final fix wave 2e404f6: git() timeout only for timeline/archive show; shipped cap 200 (+ spec item 7); status reads whole Shipped section (shows 4); drop-refusal toasts; CHANGELOG/README drag scope. selftest passed.
 - builder check settled (6 my calls in spec: archive keeps ## Card line; legacy version tiles; slugs with -2; timeline union; this card ships with new archive flow; before no-op/409 snap back)
 - plan written: T1 board data, T2 archive cmd, T3 /api/card, T4 move before, T5 SKILL/flows/README, T6 columns+search, T7 panel, T8 DnD, T9 changelog + backfill rehearsal
 - design written (archive scratchpad at ship to docs/superpowers/cards/, structured Shipped line, /api/card, columns, panel, pointer DnD incl. Backlog reorder via before:, client search, timeline from git, v0.4.0)
@@ -47,7 +48,7 @@ feat/jira-board (from main 6270b63)
 none
 
 ## Next action
-Fix wave: tests role writing tests (timeout, shipped cap, status) -> implementer (git timeout scoped, cap 200 + spec note, status whole section, drop-refusal toast copy, CHANGELOG/README drag scope) -> scoped check + tests validation -> ship.
+In flight: scoped check + tests validation. Then ship: rebase feat/jira-board onto main, ff main, backfill `python3 skills/kanban/board.py archive browser-pages-ux --from d3f47f1`, fill ## Release here, `archive jira-board`, card out of Doing + structured Shipped line, commit, scripts/release.sh 0.4.0, remove worktree + branch, graphify update, push.
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
@@ -62,7 +63,7 @@ Fix wave: tests role writing tests (timeout, shipped cap, status) -> implementer
 none
 
 ## Tests
-selftest passed on 1fa16d2 (worktree).
+selftest passed on 2e404f6 (worktree).
 
 ## External state
 v0.3.0 released and pushed (tag v0.3.0). User's web board server runs from installed plugin 0.2.0 (now serving the repo's v0.3.0 board.py, port 53816, restarted at user's request).
