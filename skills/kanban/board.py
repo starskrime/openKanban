@@ -101,6 +101,19 @@ Board: RUNNING
 """
 
 
+def card_block(lines, start):
+    """End (exclusive) of the card at lines[start]: its indented lines, and blank lines only when an indented line follows."""
+    end = start + 1
+    while True:
+        nxt = end
+        while nxt < len(lines) and not lines[nxt].strip():
+            nxt += 1
+        if nxt < len(lines) and lines[nxt].startswith(" "):
+            end = nxt + 1
+        else:
+            return end
+
+
 class BoardError(Exception):
     def __init__(self, message, code=400):
         super().__init__(message)
@@ -203,12 +216,19 @@ class Board:
         if section not in self.sections:
             raise BoardError('backlog.md has no "## %s" section' % section)
         cards = []
-        for line in self.sections[section].split("\n"):
-            if re.match(r"- (~~)?\*\*.+?\*\*", line):
-                cards.append(Card(line))
-            elif cards and line.startswith(" "):
-                cards[-1].text += "\n" + line
-                cards[-1].carried += bool(re.match(r"\s+- (~~)?\*\*", line))
+        lines = self.sections[section].split("\n")
+        i = 0
+        while i < len(lines):
+            if re.match(r"- (~~)?\*\*.+?\*\*", lines[i]):
+                cards.append(Card(lines[i]))
+                end = card_block(lines, i)
+                for line in lines[i + 1:end]:
+                    if line.startswith(" "):
+                        cards[-1].text += "\n" + line
+                        cards[-1].carried += bool(re.match(r"\s+- (~~)?\*\*", line))
+                i = end
+            else:
+                i += 1
         return cards
 
     @property
@@ -1200,9 +1220,7 @@ def move_card(root, title, to, frm=None, reason=None, before=None):
     lines = board.text.split("\n")
     h = lines.index("## " + src)
     start = next(i for i in range(h + 1, section_end(lines, h)) if card_title(lines[i]) == title)
-    end = start + 1
-    while end < len(lines) and lines[end].startswith(" "):
-        end += 1
+    end = card_block(lines, start)
     block = lines[start:end]
     if before and src == "Backlog":
         nxt = next((i for i in range(end, section_end(lines, h)) if lines[i].strip()), None)
@@ -2611,6 +2629,73 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert all(v in out.getvalue() for v in ("0.4.0", "0.3.0", "0.2.0", "0.1.0")), out.getvalue()
     finally:
         shutil.rmtree(nr)
+
+    # web moves carry a whole card: sub-cards after a blank line go with it (one fresh board per case)
+    head = "# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n"
+    tail = "\n## Blocked\n\n## Shipped\n\n"
+    a_block = ("- **A** (asked 2026-01-01) — user: \"a\". Size: small. Phase: intake.\n"
+               "  - note\n\n"
+               "  - **Sub** (asked 2026-01-01) — user: \"s\". Size: small.\n")
+    b_line = "- **B** (asked 2026-01-01) — user: \"b\". Size: small. Phase: intake.\n"
+    lroot = os.path.realpath(tempfile.mkdtemp())
+    try:
+        lpath = os.path.join(lroot, "backlog.md")
+        for args in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"],
+                     ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
+            subprocess.run(["git", "-C", lroot] + args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        def fresh(backlog):
+            with open(lpath, "w", encoding="utf-8") as f:
+                f.write(head + backlog + tail)
+            git(lroot, "add", "-A")
+            assert git(lroot, "commit", "-q", "--allow-empty", "-m", "start").returncode == 0
+            return Board(lroot)
+
+        # 1. to Blocked: the whole block (note, blank, Sub) leaves Backlog together
+        fresh(a_block + b_line)
+        move_card(lroot, "A", "blocked", reason="x")
+        b = Board(lroot)
+        assert [c.title for c in b.cards("Backlog")] == ["B"], b.sections["Backlog"]
+        assert "**Sub**" not in b.sections["Backlog"], b.sections["Backlog"]
+        blocked = b.cards("Blocked")
+        assert [c.title for c in blocked] == ["A"] and blocked[0].carried == 1, blocked
+        assert "**Sub**" in b.sections["Blocked"], b.sections["Blocked"]
+
+        # 2. reorder A within Backlog: to top, to bottom, before B
+        fresh(b_line + a_block)
+        move_card(lroot, "A", "backlog-top", frm="backlog")
+        cards = Board(lroot).cards("Backlog")
+        assert [c.title for c in cards] == ["A", "B"] and cards[0].carried == 1, cards
+        assert cards[1].text == b_line.rstrip("\n") and cards[1].carried == 0, cards[1].text
+
+        fresh(a_block + b_line)
+        move_card(lroot, "A", "backlog", frm="backlog")
+        cards = Board(lroot).cards("Backlog")
+        assert [c.title for c in cards] == ["B", "A"] and cards[1].carried == 1, cards
+        assert cards[0].text == b_line.rstrip("\n"), cards[0].text
+
+        fresh(b_line + a_block)
+        move_card(lroot, "A", "backlog", frm="backlog", before="B")
+        cards = Board(lroot).cards("Backlog")
+        assert [c.title for c in cards] == ["A", "B"] and cards[0].carried == 1, cards
+        assert cards[1].text == b_line.rstrip("\n"), cards[1].text
+
+        # 3. B before A: B lands above A's first line, and A keeps Sub after its blank line
+        fresh(a_block + b_line)
+        move_card(lroot, "B", "backlog", frm="backlog", before="A")
+        cards = Board(lroot).cards("Backlog")
+        assert [c.title for c in cards] == ["B", "A"] and cards[1].carried == 1, cards
+        assert cards[1].text.endswith("  - **Sub** (asked 2026-01-01) — user: \"s\". Size: small."), cards[1].text
+
+        # 4. a blank line before a NON-indented card does not pull that card into A
+        fresh("- **A** (asked 2026-01-01) — user: \"a\". Size: small. Phase: intake.\n  - note\n\n" + b_line)
+        move_card(lroot, "A", "blocked", reason="x")
+        b = Board(lroot)
+        assert [c.title for c in b.cards("Backlog")] == ["B"] and b.cards("Backlog")[0].text == b_line.rstrip("\n")
+        assert "**B**" not in b.sections["Blocked"], b.sections["Blocked"]
+        assert b.cards("Blocked")[0].carried == 0 and "  - note" in b.sections["Blocked"]
+    finally:
+        shutil.rmtree(lroot)
     print("board.py: selftest passed")
     return 0
 
