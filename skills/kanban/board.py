@@ -1478,6 +1478,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert unread_events(web) == "Changed on the web board: pause", "one pause event"
                 resumed = call(srv, tok, "/api/resume", {})[1]
                 assert resumed == {"ok": True, "state": "running", "message": "Running."}, resumed
+                assert unread_events(web) == "Changed on the web board: resume"
                 paused = call(srv, tok, "/api/pause", {"now": True})[1]
                 assert paused == {"ok": True, "state": "paused", "message": "Paused. Claude stops at its next step."}, paused
                 assert unread_events(web) == "Changed on the web board: pause now"
