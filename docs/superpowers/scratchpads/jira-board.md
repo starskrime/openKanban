@@ -14,7 +14,7 @@ feat/jira-board (from main 6270b63)
 .claude/worktrees/jira-board
 
 ## Head
-428256c
+fbba547
 
 ## Step
 6 Build, task 3 review + task 4 tests
@@ -26,6 +26,7 @@ feat/jira-board (from main 6270b63)
 - T2 a175ad7: archive(root, slug, frm) + CLI `archive <slug> [--from]`, Board.parse() split out; gaps() already Doing-only. selftest passed.
 - T2 review: pass + 3 minors (half-state, clause pick at commit, --from validation) -> fixed in 428256c.
 - T3 428256c: card_story + GET /api/card (slug resolution, realpath containment, plan_tasks, sections, timeline union incl. --grep, changelog, 64 KB cap). my call: accept timeline --grep query and archive W_OK precheck. selftest passed.
+- T4 fbba547: move_card before=, no-op detection, 400/409 messages. NOTE: implementer bumped .claude-plugin/plugin.json to 0.4.0 unasked -> MUST revert to 0.3.0 (release.sh needs a higher version). selftest passed.
 - builder check settled (6 my calls in spec: archive keeps ## Card line; legacy version tiles; slugs with -2; timeline union; this card ships with new archive flow; before no-op/409 snap back)
 - plan written: T1 board data, T2 archive cmd, T3 /api/card, T4 move before, T5 SKILL/flows/README, T6 columns+search, T7 panel, T8 DnD, T9 changelog + backfill rehearsal
 - design written (archive scratchpad at ship to docs/superpowers/cards/, structured Shipped line, /api/card, columns, panel, pointer DnD incl. Backlog reorder via before:, client search, timeline from git, v0.4.0)
@@ -34,7 +35,7 @@ feat/jira-board (from main 6270b63)
 none
 
 ## Next action
-In flight: T3 review + T4 failing tests. Then T4 implementer (+ T3 fixes).
+In flight: T4 review + T3 fix-round tests. Then one implementer: T3 fixes + revert plugin.json + T4 fixes if any.
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
@@ -49,7 +50,7 @@ In flight: T3 review + T4 failing tests. Then T4 implementer (+ T3 fixes).
 - T3 fix round pending (after T4 implementer): (1 BLOCKING) board.py:913-921 cap loop infinite when quote/prompt/plan_tasks/timeline exceed 64 KB -> include quote/prompt, break when nothing left; (2) git() no timeout, timeline log -- backlog.md no -n -> timeout=5, -n 200; (5) timeline sorted by ISO string across timezones -> sort by parsed datetime; (6) slug resolution limited to shipped_all cap 40 -> resolve from the uncapped list; (7) archive: rmdir in own suppress, catch Exception after os.replace; (8) --from: unreadable frm:backlog.md -> BoardError, no fallback to parent. Accepted: CHANGELOG read without realpath (version-matched section only).
 
 ## Tests
-selftest passed on 428256c (worktree).
+selftest passed on fbba547 (worktree).
 
 ## External state
 v0.3.0 released and pushed (tag v0.3.0). User's web board server runs from installed plugin 0.2.0 (now serving the repo's v0.3.0 board.py, port 53816, restarted at user's request).
