@@ -893,7 +893,8 @@ def make_server(root, setup):
                         return self.send(413, {"error": "body too large"})
                     body = json.loads(self.rfile.read(size) or b"{}")
                 with lock:
-                    self.send(*self.route(urlparse(self.path).path, post, body))
+                    reply = self.route(urlparse(self.path).path, post, body)
+                self.send(*reply)
             except BoardError as e:
                 self.send(e.code, {"error": str(e)})
             except Exception as e:
@@ -919,11 +920,21 @@ def make_server(root, setup):
                 move_card(root, str(body.get("title", "")), str(body.get("to", "")))
                 return 200, {"ok": True}
             elif post and path in ("/api/pause", "/api/resume"):
-                board, out = Board(root), io.StringIO()
-                with contextlib.redirect_stdout(out):
-                    code = pause(board, bool(body.get("now"))) if path == "/api/pause" else resume(board, False)
-                add_event(root, path[5:] + (" now" if body.get("now") else ""))
-                return 200, {"ok": not code, "message": out.getvalue().strip()}
+                board, now = Board(root), bool(body.get("now"))
+                before = board.state
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = pause(board, now) if path == "/api/pause" else resume(board, False)
+                after = Board(root).state
+                if before != after:
+                    add_event(root, path[5:] + (" now" if now else ""))
+                if code:
+                    message = "Can't resume from here: the board needs a repair. Ask Claude to run /kanban resume."
+                elif before == after:
+                    message = "Already %s." % after
+                else:
+                    message = {"pausing": "Pausing. Claude finishes the current card, then stops.",
+                               "paused": "Paused. Claude stops at its next step.", "running": "Running."}[after]
+                return 200, {"ok": not code, "state": after, "message": message}
             return 404, {"error": "not found"}
 
         def finish_with(self, code):
@@ -945,13 +956,19 @@ def pid_file(root):
     return os.path.join(root, ".claude", "kanban-web.pid")
 
 
+def live_pid(root):
+    """The pid of this repo's running board server; ValueError or OSError when there is none."""
+    with open(pid_file(root)) as f:
+        pid = int(f.read())
+    if "board.py" not in subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout:
+        raise ValueError("stale pid")
+    return pid
+
+
 def serve(root, args):
     if args == ["stop"]:
         try:
-            with open(pid_file(root)) as f:
-                pid = int(f.read())
-            if "board.py" not in subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout:
-                raise ValueError("stale pid")
+            pid = live_pid(root)
             os.kill(pid, signal.SIGTERM)
             print("Stopped the web board.")
         except (OSError, ValueError):
@@ -965,6 +982,9 @@ def serve(root, args):
     setup = bool(args)
     if not setup:
         Board(root)  # no board, no page
+        with contextlib.suppress(OSError, ValueError):
+            print("A board server is already running (pid %d). Run /kanban web stop first." % live_pid(root), file=sys.stderr)
+            return 1
     server, token = make_server(root, setup)
     url = "http://127.0.0.1:%d/?token=%s" % (server.server_address[1], token)
     print(url, flush=True)
@@ -1449,6 +1469,37 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 first = unread_events(web)
                 assert first.startswith("Changed on the web board: ") and "Beta" in first, first
                 assert unread_events(web) == "", "events are printed once"
+
+                # Task 2: pause/resume replies carry ok, state and message; no event when the state does not change
+                write(sample, os.path.join(web, "backlog.md"))
+                assert call(srv, tok, "/api/pause", {"now": False})[1]["ok"] is True
+                again = call(srv, tok, "/api/pause", {"now": False})[1]
+                assert again["ok"] is True and again["message"] == "Already pausing.", again
+                assert unread_events(web) == "Changed on the web board: pause", "one pause event"
+                resumed = call(srv, tok, "/api/resume", {})[1]
+                assert resumed == {"ok": True, "state": "running", "message": "Running."}, resumed
+                paused = call(srv, tok, "/api/pause", {"now": True})[1]
+                assert paused == {"ok": True, "state": "paused", "message": "Paused. Claude stops at its next step."}, paused
+                assert unread_events(web) == "Changed on the web board: pause now"
+                refused = call(srv, tok, "/api/resume", {})[1]
+                assert refused == {"ok": False, "state": "paused", "message": "Can't resume from here: the board needs a repair. Ask Claude to run /kanban resume."}, refused
+                assert unread_events(web) == "", "a refused resume adds no event"
+                write(sample, os.path.join(web, "backlog.md"))
+
+                # one board server per repo: a live pid file makes serve refuse
+                child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "board.py"])
+                try:
+                    os.makedirs(os.path.dirname(pid_file(web)), exist_ok=True)
+                    with open(pid_file(web), "w") as f:
+                        f.write(str(child.pid))
+                    with contextlib.redirect_stderr(io.StringIO()) as err:
+                        assert serve(web, []) == 1, "a live board server refuses a second one"
+                    assert "already running" in err.getvalue(), err.getvalue()
+                finally:
+                    child.kill()
+                    child.wait()
+                    with contextlib.suppress(OSError):
+                        os.remove(pid_file(web))
             finally:
                 srv.shutdown()
                 srv.server_close()
