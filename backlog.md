@@ -1,6 +1,6 @@
 # Backlog
 
-Board: PAUSED
+Board: running
 
 ## Doing
 
