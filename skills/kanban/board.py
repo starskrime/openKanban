@@ -574,10 +574,9 @@ def init(root):
     """Returns 0 when a board exists or was made, 1 when a backlog.md that is not a board is in the way."""
     path = os.path.join(root, "backlog.md")
     if os.path.exists(path):
-        with open(path, encoding="utf-8", errors="replace") as f:
-            if re.search(r"^Board: ", f.read(), re.M):
-                print("backlog.md exists; left as it is.")
-                return 0
+        if uses_board(root):
+            print("backlog.md exists; left as it is.")
+            return 0
         print("backlog.md exists but has no `Board:` line, so it is not a board. Nothing was changed.\n"
               "Move or rename it and run init again, or add this skeleton to it by hand:\n\n" + SKELETON)
         return 1
@@ -654,7 +653,7 @@ def uses_board(root):
             text = f.read()
     except OSError:
         return False
-    return bool(re.search(r"^Board: ", text, re.M))
+    return bool(re.search(r"^Board: ", text.split("\n## ")[0], re.M))
 
 
 def hook(root, call):
@@ -1032,11 +1031,22 @@ def main(args):
         # Fails open: a title is never worth blocking a prompt.
         try:
             root = main_checkout()
+            if not uses_board(root):
+                return 0
             out = {"hookEventName": "UserPromptSubmit", "sessionTitle": session_title(Board(root))}
             changed = unread_events(root)
             if changed:
                 out["additionalContext"] = changed
             print(json.dumps({"hookSpecificOutput": out}))
+        except Exception:
+            pass
+        return 0
+    if args == ["recall"]:
+        # Fails open and silent, like title: no board here, nothing to recall.
+        try:
+            root = main_checkout()
+            if uses_board(root):
+                recall(Board(root))
         except Exception:
             pass
         return 0
@@ -1585,6 +1595,37 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert subprocess.run([sys.executable, here, "hook"], input="{}", universal_newlines=True, env=env,
                                   cwd=tempfile.gettempdir(), stderr=subprocess.PIPE).returncode == 0
         shutil.rmtree(plain)
+        # a plain backlog.md with a heading-level "Board: " text is not a board: hook, title, recall and init agree
+        def plain_repo(text):
+            d = os.path.realpath(tempfile.mkdtemp())
+            subprocess.run(["git", "-C", d, "init", "-q"], check=True)
+            if text is not None:
+                write(text, os.path.join(d, "backlog.md"))
+            return d
+
+        def hook_run(d, call):
+            return subprocess.run([sys.executable, here, "hook"], input=call, universal_newlines=True, cwd=d,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        def tool_run(d, *args):
+            return subprocess.run([sys.executable, here] + list(args), cwd=d, universal_newlines=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        headed = plain_repo("# Notes\n\n## Ideas\n\nBoard: approve budget\n")
+        assert uses_board(headed) is False, "a Board: line under a heading is not a board"
+        hooked = hook_run(headed, '{"tool_input":{"description":"x"}}')
+        assert hooked.returncode == 0 and hooked.stdout == "", (hooked.returncode, hooked.stdout, hooked.stderr)
+        assert tool_run(headed, "init").returncode == 1, "init treats it as a plain backlog.md"
+        assert read(os.path.join(headed, "backlog.md")) == "# Notes\n\n## Ideas\n\nBoard: approve budget\n"
+        shutil.rmtree(headed)
+        doing = plain_repo("# Todo\n\n## Doing\n\n- **Fix login** x\n")
+        titled = tool_run(doing, "title")
+        assert titled.returncode == 0 and titled.stdout == "", (titled.returncode, titled.stdout)
+        shutil.rmtree(doing)
+        bare = plain_repo(None)
+        recalled = tool_run(bare, "recall")
+        assert recalled.returncode == 0 and recalled.stdout == "", (recalled.returncode, recalled.stdout, recalled.stderr)
+        shutil.rmtree(bare)
         write("node_modules/", os.path.join(fresh, ".gitignore"))
         with contextlib.redirect_stdout(io.StringIO()):
             for _ in range(2):
