@@ -177,7 +177,7 @@ class Board:
         for part in re.split(r"^## ", self.text, flags=re.M)[1:]:
             name, _, body = part.partition("\n")
             self.sections[name.strip()] = body
-        intro = self.text.split("\n## ")[0]
+        intro = top_part(self.text)
         found = re.search(r"^Board: (.*)$", intro, re.M)
         self.line = found.group(1).strip() if found else ""
 
@@ -233,7 +233,7 @@ class Board:
     def set(self, line, message):
         """Writes the Board line in one step, then commits backlog.md alone."""
         new = "Board: " + line
-        if re.search(r"^Board: .*$", self.text.split("\n## ")[0], re.M):
+        if re.search(r"^Board: .*$", top_part(self.text), re.M):
             text = re.sub(r"^Board: .*$", lambda _: new, self.text, count=1, flags=re.M)
         else:
             text = self.text.replace("\n## ", "\n%s\n\n## " % new, 1)
@@ -646,14 +646,19 @@ def update_check(url=RELEASES_URL, now=None):
     return ""
 
 
+def top_part(text):
+    """The text before the first line starting with "## " (the heading may be on line 1)."""
+    return re.split(r"^## ", text, maxsplit=1, flags=re.M)[0]
+
+
 def uses_board(root):
-    """A project is on the board only when its backlog.md has a Board: line."""
+    """A project is on the board only when the top of its backlog.md has a real Board: state line."""
     try:
         with open(os.path.join(root, "backlog.md"), encoding="utf-8") as f:
             text = f.read()
-    except OSError:
+    except (OSError, ValueError):
         return False
-    return bool(re.search(r"^Board: ", text.split("\n## ")[0], re.M))
+    return bool(re.search(r"^Board: (running|pausing|paused)\b", top_part(text), re.M | re.I))
 
 
 def hook(root, call):
@@ -1626,6 +1631,32 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         recalled = tool_run(bare, "recall")
         assert recalled.returncode == 0 and recalled.stdout == "", (recalled.returncode, recalled.stdout, recalled.stderr)
         shutil.rmtree(bare)
+        # a Board: line is only a switch when it is a real state line under the title, not text on a first-line heading
+        for text in ("## Ideas\nBoard: approve\n", "# Notes\nBoard: approve budget\n\n## Ideas\n"):
+            d = plain_repo(text)
+            assert uses_board(d) is False, ("not a board", text)
+            hooked = hook_run(d, '{"tool_input":{"description":"x"}}')
+            assert hooked.returncode == 0 and hooked.stdout == "", (hooked.returncode, hooked.stdout, hooked.stderr)
+            shutil.rmtree(d)
+        # invalid UTF-8 is not a board: no exception, and init reports it as a plain backlog.md
+        bad = plain_repo(None)
+        with open(os.path.join(bad, "backlog.md"), "wb") as f:
+            f.write(b"\xff\xfe Board: x\n")
+        assert uses_board(bad) is False, "undecodable backlog.md is not a board"
+        initted = tool_run(bad, "init")
+        assert initted.returncode == 1 and "Traceback" not in initted.stderr, (initted.returncode, initted.stderr)
+        shutil.rmtree(bad)
+        # a card in Doing with a scratchpad, but no Board: line: recall stays silent
+        scratch = plain_repo("# Todo\n\n## Doing\n\n- **X** (asked 2026-01-01) — user: \"x\". Size: small. Phase: build. "
+                             "Scratchpad: `docs/superpowers/scratchpads/x.md`.\n")
+        write("# X\n\n## Ledger\n\n- step one\n", os.path.join(scratch, "docs", "superpowers", "scratchpads", "x.md"))
+        recalled = tool_run(scratch, "recall")
+        assert recalled.returncode == 0 and recalled.stdout == "", (recalled.returncode, recalled.stdout, recalled.stderr)
+        shutil.rmtree(scratch)
+        # a real board, with its Board: line at the top, is a board
+        real = plain_repo("# Project\n\nBoard: running\n\n## Doing\n\n")
+        assert uses_board(real) is True, "a Board: line under the title is a board"
+        shutil.rmtree(real)
         write("node_modules/", os.path.join(fresh, ".gitignore"))
         with contextlib.redirect_stdout(io.StringIO()):
             for _ in range(2):
@@ -1780,7 +1811,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             done = subprocess.run([sys.executable, inner, "hook"], cwd=tree, input='{"tool_input":{"description":"x"}}',
                                   stdout=subprocess.PIPE, universal_newlines=True)
             assert done.returncode == 0 and (expected in done.stdout if expected else not done.stdout)
-        write(re.sub(r"^Board: .*$", "Board: garbled", read(), flags=re.M))
+        write(re.sub(r"^Board: .*$", "Board: paused-garbled", read(), flags=re.M))
         done = subprocess.run([sys.executable, inner, "hook"], cwd=tree, input='{"tool_input":{"description":"x"}}',
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
         assert done.returncode == 2, "a real board that cannot be read fails closed"
