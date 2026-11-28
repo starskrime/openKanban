@@ -104,7 +104,7 @@ Steps 3 to 8, in outline (the flow file has the details):
 5. **Isolate**: branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`; write `Branch:` on the card.
 6. **Build**: one review per task, at most one fix round.
 7. **Review**: strike the card, one final review of the whole branch, evidence before "green".
-8. **Ship**: when done, never held for a batch. State `Tests passed: <command> on <sha>` before merging; then fill the scratchpad's `## Release`, run `board.py archive <slug>` on main after the merge, while the card is still in Doing (moves it to `docs/superpowers/cards/<slug>.md`, trimmed; fails if that file exists), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit.
+8. **Ship**: when done, never held for a batch. Rebase the branch onto main, rerun the tests, state `Tests passed: <command> on <rebased sha>`, `git merge --ff-only`, push; then fill the scratchpad's `## Release`, run `board.py archive <slug>` on main after the merge, while the card is still in Doing (moves it to `docs/superpowers/cards/<slug>.md`, trimmed; fails if that file exists), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` from the main checkout (it must print Clean), commit.
 
 ## 9. Loop
 Print 3 lines: shipped, next, blocked. Then go back to step 2.

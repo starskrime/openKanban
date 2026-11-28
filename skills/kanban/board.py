@@ -1141,44 +1141,80 @@ def cleanup(root, branch, check=False):
     if branch.startswith("-") or git(root, "check-ref-format", "--branch", branch).returncode:
         print("ERROR: not a usable branch name: %s" % branch)
         return 1
+    ref = "refs/heads/" + branch
+
+    def fail(msg, r=None):
+        print("ERROR: " + msg + (": " + r.stderr.strip() if r is not None and r.stderr.strip() else ""))
+        return 1
+
+    def remote_sha():
+        out = git(root, "ls-remote", "origin", ref).stdout.split()
+        return out[0] if out and len(out) > 1 and out[1] == ref else ""
 
     def leftovers():
         left = []
-        if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch).returncode == 0:
+        if git(root, "rev-parse", "--verify", "-q", ref).returncode == 0:
             left.append("local branch " + branch)
         path = None
         for line in git(root, "worktree", "list", "--porcelain").stdout.splitlines():
             if line.startswith("worktree "):
                 path = line[9:]
-            elif line == "branch refs/heads/" + branch:
+            elif line == "branch " + ref:
                 left.append("worktree " + path)
+        if remote_sha():
+            left.append("origin branch " + branch)
         return left
 
     if not check:
-        if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch).returncode == 0 and \
-                git(root, "merge-base", "--is-ancestor", branch, "main").returncode:
-            print("ERROR: %s is not merged into main; nothing was touched" % branch)
-            return 1
+        head = git(root, "symbolic-ref", "-q", "refs/remotes/origin/HEAD").stdout.strip()
+        base = head[len("refs/remotes/origin/"):] if head.startswith("refs/remotes/origin/") else ""
+        if not base:
+            base = next((n for n in ("main", "master") if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + n).returncode == 0), "")
+        if not base:
+            return fail("no default branch found (origin/HEAD, main, master); nothing was touched")
+        if branch == base:
+            return fail("%s is the default branch; nothing was touched" % branch)
+        if git(root, "symbolic-ref", "-q", "HEAD").stdout.strip() == ref:
+            return fail("%s is checked out in the main checkout; nothing was touched" % branch)
+        sha = git(root, "rev-parse", "--verify", "-q", ref).stdout.strip()
+        if not sha:
+            return fail("no local branch %s; nothing was touched" % branch)
+        if git(root, "merge-base", "--is-ancestor", ref, "refs/heads/" + base).returncode:
+            return fail("%s is not merged into %s; nothing was touched" % (branch, base))
         git(root, "worktree", "prune")
-        for line in leftovers():
-            if line.startswith("worktree "):
-                wt = line[9:]
-                if git(wt, "status", "--porcelain").stdout.strip():
-                    print("ERROR: %s has uncommitted changes; nothing was removed" % wt)
-                    return 1
-                r = git(root, "worktree", "remove", wt)
-                if r.returncode:
-                    print("ERROR: %s" % r.stderr.strip())
-                    return 1
-        git(root, "branch", "-d", branch)
-        if git(root, "ls-remote", "--exit-code", "origin", "refs/heads/" + branch).returncode == 0:
-            git(root, "push", "origin", "--delete", branch)
+        wts = [l[9:] for l in leftovers() if l.startswith("worktree ")]
+        for wt in wts:
+            if git(wt, "status", "--porcelain").stdout.strip():
+                return fail("%s has uncommitted changes; nothing was removed" % wt)
+        rsha = remote_sha()
+        if rsha:
+            r = git(root, "fetch", "origin", base)
+            if r.returncode:
+                return fail("git fetch origin %s failed" % base, r)
+            # in base itself, or only as rebased copies (git cherry: every remote-only commit has a "-" twin in base)
+            up = "refs/remotes/origin/" + base
+            if git(root, "merge-base", "--is-ancestor", rsha, up).returncode and \
+                    git(root, "merge-base", "--is-ancestor", rsha, "refs/heads/" + base).returncode and \
+                    any(l.startswith("+") for l in git(root, "cherry", up, rsha).stdout.splitlines()):
+                print("ERROR: origin/%s has commits not in %s; nothing was touched" % (branch, base))
+                return 1
+        for wt in wts:
+            r = git(root, "worktree", "remove", wt)
+            if r.returncode:
+                return fail("git worktree remove failed", r)
+        r = git(root, "update-ref", "-d", ref, sha)
+        if r.returncode:
+            return fail("could not delete local branch", r)
+        if rsha:
+            r = git(root, "push", "origin", "--force-with-lease=%s:%s" % (ref, rsha), ":" + ref)
+            if r.returncode:
+                return fail("could not delete origin branch", r)
         git(root, "worktree", "prune")
     left = leftovers()
     if left:
         print("Left behind: " + "; ".join(left))
         return 1
-    print("Clean: %s removed; worktrees: main only." % branch)
+    print("Clean: no worktree or branch left for %s." % branch)
     return 0
 
 
@@ -3206,10 +3242,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         return subprocess.run(["git", "-C", d] + list(args), check=check, universal_newlines=True,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def cl_repo(remote):
+    def cl_repo(remote, default="main"):
         d = os.path.realpath(tempfile.mkdtemp())
         cl_dirs.append(d)
-        cl_git(d, "init", "-q", "-b", "main")
+        cl_git(d, "init", "-q", "-b", default)
         for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false")):
             cl_git(d, "config", k, v)
         write("# Todo\n", os.path.join(d, "backlog.md"))
@@ -3220,7 +3256,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             cl_dirs.append(origin)
             cl_git(origin, "init", "-q", "--bare")
             cl_git(d, "remote", "add", "origin", origin)
-            cl_git(d, "push", "-q", "origin", "main")
+            cl_git(d, "push", "-q", "origin", default)
         return d
 
     def cl_branch(d, branch, slug, push=False):
@@ -3291,6 +3327,84 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         r = cl_run(d, "feat/x")
         assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
         assert cl_worktree_count(d) == 1, cl_git(d, "worktree", "list").stdout
+
+        # A. origin branch has a commit main lacks, local is merged: refused, origin branch kept
+        d = cl_repo(True)
+        wt = cl_branch(d, "feat/x", "x", push=True)
+        write("extra\n", os.path.join(wt, "extra.txt"))
+        cl_git(wt, "add", "-A")
+        cl_git(wt, "commit", "-qm", "extra")
+        cl_git(wt, "push", "-q", "origin", "feat/x")
+        cl_git(wt, "reset", "-q", "--hard", "HEAD~1")
+        cl_merge(d, "feat/x")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 1 and "not in main" in r.stdout + r.stderr, (r.returncode, r.stdout, r.stderr)
+        assert cl_git(d, "ls-remote", "origin", "feat/x").stdout.strip() != "", "origin branch deleted"
+
+        # B. local branch already gone, origin branch left: refused, origin branch untouched
+        d = cl_repo(True)
+        wt = cl_branch(d, "feat/x", "x", push=True)
+        cl_git(d, "worktree", "remove", wt)
+        cl_git(d, "branch", "-D", "feat/x")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert cl_git(d, "ls-remote", "origin", "feat/x").stdout.strip() != "", "origin branch deleted"
+
+        # C. tag named like the branch points at main: unmerged branch, worktree and commit kept
+        d = cl_repo(False)
+        wt = cl_branch(d, "feat/x", "x")
+        cl_git(d, "tag", "feat/x", "main")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert cl_local(d, "feat/x") != "", "unmerged branch deleted"
+        assert os.path.isdir(wt), "unmerged worktree removed"
+
+        # D. main, and the branch checked out in the main checkout: refused, nothing deleted
+        d = cl_repo(True)
+        r = cl_run(d, "main")
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert cl_local(d, "main") != "" and cl_git(d, "ls-remote", "origin", "main").stdout.strip() != "", \
+            "main deleted"
+        cl_git(d, "checkout", "-q", "-b", "feat/x")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert cl_local(d, "feat/x") != "", "checked-out branch deleted"
+
+        # E. default branch is master, no main: a merged feature branch is still cleaned
+        d = cl_repo(False, "master")
+        wt = os.path.join(d, ".claude", "worktrees", "x")
+        cl_git(d, "worktree", "add", "-q", "-b", "feat/x", wt, "master")
+        write("feature\n", os.path.join(wt, "x.txt"))
+        cl_git(wt, "add", "-A")
+        cl_git(wt, "commit", "-qm", "feat")
+        cl_merge(d, "feat/x")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
+        assert cl_local(d, "feat/x") == "", "local branch left after cleanup"
+
+        # F/G. pushed, then rebased and fast-forwarded into main (main pushed): local and origin removed,
+        # and the success message says so
+        d = cl_repo(True)
+        wt = cl_branch(d, "feat/x", "x", push=True)
+        write("m\n", os.path.join(d, "m.txt"))
+        cl_git(d, "add", "m.txt")
+        cl_git(d, "commit", "-qm", "m")
+        cl_git(wt, "rebase", "-q", "main")
+        cl_merge(d, "feat/x")
+        cl_git(d, "push", "-q", "origin", "main")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
+        assert cl_git(d, "ls-remote", "origin", "refs/heads/feat/x").stdout.strip() == "", "origin branch left"
+        assert "no worktree or branch left for feat/x" in r.stdout, r.stdout
+
+        # H. uncommitted changes in the worktree: refused, nothing removed
+        d = cl_repo(False)
+        wt = cl_branch(d, "feat/x", "x")
+        cl_merge(d, "feat/x")
+        write("dirty\n", os.path.join(wt, "u.txt"))
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert os.path.isdir(wt) and cl_local(d, "feat/x") != "", "dirty worktree or branch removed"
     finally:
         for d in cl_dirs:
             shutil.rmtree(d, ignore_errors=True)

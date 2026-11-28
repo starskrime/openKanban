@@ -36,7 +36,7 @@ Review limits (they override superpowers' fix loop): each task gets **one** revi
 
 ## 8. Ship
 `superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:
-1. State `Tests passed: <command> on <sha>`, then fast-forward main and push.
+1. Rebase the branch onto main, rerun the tests, state `Tests passed: <command> on <rebased sha>`, `git merge --ff-only`, push.
 2. Do each step in config `release`, in order, checking each result.
 If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: fill `## Release`, run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit.
 If config `graphify` is true, run `graphify update .` after the merge.
