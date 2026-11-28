@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-11-28
+
+### Fixed
+- Moving a card on the web board keeps all of it: indented lines after a blank line inside a card (sub-cards, notes) move with the card instead of staying behind. The board reader and the web move share one rule for where a card ends.
+
 ## [0.4.2] - 2026-11-28
 
 ### Fixed
