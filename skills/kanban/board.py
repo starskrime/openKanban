@@ -1395,6 +1395,86 @@ def unread_events(root):
         return ""
 
 
+def require_clean(root):
+    if git(root, "diff", "--quiet", "HEAD", "--", "backlog.md").returncode:
+        raise BoardError("backlog.md has uncommitted changes (yours or Claude's). Commit or wait, then try again.", 409)
+
+
+def find_editable(root, slug, frm=None):
+    """(lines, start, end, card, column) of a Backlog/Blocked card by slug; BoardError when Doing, Shipped or gone."""
+    board = Board(root)
+    taken, hit, others = set(), None, []
+    for col, name in (("doing", "Doing"), ("blocked", "Blocked"), ("backlog", "Backlog")):
+        for c in board_cards(root, name):
+            if card_slug(c, taken) == slug and not hit:
+                hit = (c, col)
+            others.append(c.title)
+    if hit and hit[1] == "doing":
+        raise BoardError("Claude is working on this card.")
+    if not hit:
+        if any(e["slug"] == slug for e in shipped_all(board.sections.get("Shipped", ""), None)):
+            raise BoardError("Shipped cards are history.")
+        raise BoardError("The board changed; try again.", 409)
+    if frm and frm != hit[1]:
+        raise BoardError("The board changed; try again.", 409)
+    lines = board.text.split("\n")
+    mark = "- **%s**" % hit[0].title
+    start = next((i for i, l in enumerate(lines) if l.startswith(mark) or l.startswith("- ~~**%s**" % hit[0].title)), None)
+    if start is None:
+        raise BoardError("The board changed; try again.", 409)
+    return board, lines, start, card_block(lines, start), hit[0], others
+
+
+def edit_card(root, slug, title=None, prompt=None):
+    """Rewrites a Backlog/Blocked card's title and/or Prompt line only; one commit."""
+    require_clean(root)
+    if title is not None:
+        title = title.strip()
+        if not title or "\n" in title or "\r" in title or "**" in title or '"' in title or len(title) > 120:
+            raise BoardError("The title must be one line of 1 to 120 characters, without ** or quotes.")
+    if prompt is not None:
+        prompt = " ".join(prompt.replace('"', "").split())
+        if len(prompt) > 1000:
+            raise BoardError("The prompt is limited to 1000 characters.")
+    try:
+        board, lines, start, end, card, others = find_editable(root, slug)
+    except BoardError as e:
+        if title and e.code == 409 and any(title == c.title for n in ("Doing", "Blocked", "Backlog") for c in board_cards(root, n)):
+            raise BoardError("Another card already has that title.")
+        raise
+    old = card.title
+    if title is not None:
+        if title != old and title in others:
+            raise BoardError("Another card already has that title.")
+        lines[start] = lines[start].replace("**%s**" % old, "**%s**" % title, 1)
+    if prompt is not None:
+        at = next((i for i in range(start + 1, end) if re.match(r"\s+Prompt:", lines[i])), None)
+        if at is not None:
+            lines[at:at + 1] = ["  Prompt: " + prompt] if prompt else []
+        elif prompt:
+            lines.insert(start + 1, "  Prompt: " + prompt)
+    if "\n".join(lines) == board.text:
+        return "Nothing changed."
+    save_board(root, "\n".join(lines), "backlog.md: %s edited (web)" % (title or old))
+    add_event(root, '"%s" edited%s' % (old, " (now \"%s\")" % title if title and title != old else ""))
+
+
+def board_cards(root, name):
+    board = Board(root)
+    return ([board.doing] if board.doing else []) if name == "Doing" else board.cards(name)
+
+
+def remove_card(root, slug, frm):
+    """Deletes a Backlog/Blocked card's whole block; one commit."""
+    require_clean(root)
+    board, lines, start, end, card, _ = find_editable(root, slug, frm)
+    del lines[start:end]
+    if lines[start - 1] == "" and start < len(lines) and lines[start] == "":
+        del lines[start]  # the section lost its only card: one blank line, not two
+    save_board(root, "\n".join(lines), "backlog.md: %s removed (web)" % card.title)
+    add_event(root, '"%s" removed' % card.title)
+
+
 def move_card(root, title, to, frm=None, reason=None, before=None):
     """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
     board = Board(root)
@@ -1405,8 +1485,7 @@ def move_card(root, title, to, frm=None, reason=None, before=None):
         raise BoardError("Say what the card waits for.")
     if before and to != "backlog":
         raise BoardError("before only works within the Backlog.")
-    if git(root, "diff", "--quiet", "HEAD", "--", "backlog.md").returncode:
-        raise BoardError("backlog.md has uncommitted changes (yours or Claude's). Commit or wait, then try again.", 409)
+    require_clean(root)
     if frm:
         src = {"backlog": "Backlog", "blocked": "Blocked"}.get(frm)
         if not src or not any(c.title == title for c in board.cards(src)):
@@ -1623,6 +1702,23 @@ def make_server(root, setup):
                                  body.get("from") and str(body["from"]), body.get("reason") and str(body["reason"]),
                                  body.get("before") and str(body["before"]))
                 return 200, {"ok": True, "message": said} if said else {"ok": True}
+            elif post and path == "/api/edit":
+                said = edit_card(root, str(body.get("slug", "")), body["title"] if isinstance(body.get("title"), str) else None,
+                                 body["prompt"] if isinstance(body.get("prompt"), str) else None)
+                new, taken, slug = str(body.get("title") or "").strip(), set(), ""
+                for n in ("Doing", "Blocked", "Backlog"):
+                    for c in board_cards(root, n):
+                        mine = card_slug(c, taken)
+                        slug = slug or (mine if new and c.title == new else "")
+                reply = {"ok": True}
+                if said:
+                    reply["message"] = said
+                if slug:
+                    reply["slug"] = slug
+                return 200, reply
+            elif post and path == "/api/remove":
+                remove_card(root, str(body.get("slug", "")), str(body.get("from", "")))
+                return 200, {"ok": True}
             elif post and path in ("/api/pause", "/api/resume"):
                 board, now = Board(root), bool(body.get("now"))
                 before = board.state
@@ -2452,6 +2548,64 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 first = unread_events(web)
                 assert first.startswith("Changed on the web board: ") and "Beta" in first, first
                 assert unread_events(web) == "", "events are printed once"
+
+                # edit and remove: Backlog and Blocked only; validated; one commit each; announced to Claude
+                bl = os.path.join(web, "backlog.md")
+
+                def slug_of(title):
+                    b = call(srv, tok, "/api/board")[1]
+                    return next(c["slug"] for c in b["backlog"] + b["blocked"] if c["title"] == title)
+
+                head = int(g("rev-list", "--count", "HEAD", at=web))
+                beta = slug_of("Beta")
+                assert call(srv, tok, "/api/edit", {"slug": beta, "title": "Beta renamed"})[0] == 200
+                text = read(bl)
+                assert '- **Beta renamed** (asked 2026-01-01) — user: "do not HOLD". Size: small. Phase: intake.' in text, text
+                assert "**Beta**" not in text
+                assert int(g("rev-list", "--count", "HEAD", at=web)) == head + 1, "one commit per edit"
+                assert "edited" in unread_events(web), "the event says edited"
+                assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Beta renamed", "Held"]
+
+                held = slug_of("Held")
+                assert call(srv, tok, "/api/edit", {"slug": held, "prompt": "Old prompt."})[0] == 200
+                assert "\n  Prompt: Old prompt.\n" in read(bl), "a missing Prompt line is added"
+                assert call(srv, tok, "/api/edit", {"slug": held, "prompt": 'Say "hi"\nthen stop.'})[0] == 200
+                prompt_lines = [x for x in read(bl).splitlines() if x.startswith("  Prompt:")]
+                assert len(prompt_lines) == 1 and '"' not in prompt_lines[0] and "Say hi" in prompt_lines[0], prompt_lines
+                assert call(srv, tok, "/api/edit", {"slug": held, "prompt": ""})[0] == 200
+                assert not any(x.startswith("  Prompt:") for x in read(bl).splitlines()), "an empty prompt removes the Prompt line"
+
+                head2 = int(g("rev-list", "--count", "HEAD", at=web))
+                for bad in ("", "a **b**", "two\nlines", "x" * 121, "Gamma"):
+                    assert call(srv, tok, "/api/edit", {"slug": beta, "title": bad})[0] == 400, repr(bad)
+                assert int(g("rev-list", "--count", "HEAD", at=web)) == head2, "refused titles commit nothing"
+                assert call(srv, tok, "/api/edit", {"slug": "alpha", "title": "Alpha 2"})[0] in (400, 409), "Doing is read-only"
+                assert call(srv, tok, "/api/remove", {"slug": "alpha", "from": "doing"})[0] in (400, 409), "Doing is not removed"
+                assert call(srv, tok, "/api/edit", {"slug": "v1-9-0", "prompt": "x"})[0] in (400, 409), "Shipped is read-only"
+                assert call(srv, tok, "/api/remove", {"slug": "v1-9-0", "from": "shipped"})[0] in (400, 409), "Shipped is not removed"
+                assert "Alpha" in read(bl) and "1.9.0" in read(bl) and int(g("rev-list", "--count", "HEAD", at=web)) == head2
+
+                with open(bl, "a") as f:
+                    f.write("\n")
+                assert call(srv, tok, "/api/edit", {"slug": beta, "title": "Beta again"})[0] == 409, "uncommitted backlog.md"
+                assert call(srv, tok, "/api/remove", {"slug": beta, "from": "backlog"})[0] == 409, "uncommitted backlog.md"
+                g("checkout", "--", "backlog.md", at=web)
+                assert call(srv, tok, "/api/remove", {"slug": beta, "from": "blocked"})[0] == 409, "wrong column"
+
+                text = read(bl)
+                write(text.replace("## Blocked\n\n", "## Blocked\n\n- **Delta** (asked 2026-01-01). Waits.\n\n  Sub-line of Delta.\n", 1), bl)
+                g("add", "-A", at=web)
+                g("commit", "-qm", "setup: delta", at=web)
+                head3 = int(g("rev-list", "--count", "HEAD", at=web))
+                assert call(srv, tok, "/api/remove", {"slug": slug_of("Delta"), "from": "blocked"})[0] == 200
+                text = read(bl)
+                assert "Delta" not in text and "Sub-line of Delta" not in text and "- **Gamma**" in text, text
+                assert g("log", "-1", "--format=%s", at=web) == "backlog.md: Delta removed (web)"
+                assert int(g("rev-list", "--count", "HEAD", at=web)) == head3 + 1
+                assert "removed" in unread_events(web), "the event says removed"
+                assert [c.title for c in Board(web).cards("Blocked")] == ["Gamma"]
+                assert call(srv, tok, "/api/remove", {"slug": slug_of("Beta renamed"), "from": "backlog"})[0] == 200
+                assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held"], "other cards untouched"
 
                 # Task 2: pause/resume replies carry ok, state and message; no event when the state does not change
                 write(sample, os.path.join(web, "backlog.md"))

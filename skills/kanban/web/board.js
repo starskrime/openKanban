@@ -737,7 +737,80 @@
   }
   function mdSection(frag, title, text) { if (text && text.trim()) section(frag, title, markdown(text)); }
 
+  var editing = false, lastCard = null;
+  function editForm(d) {
+    editing = true;
+    var f = el("form", "edit-form"), err = el("p", "form-error"), tid = "edit-title", pid = "edit-prompt";
+    err.setAttribute("role", "alert"); f.noValidate = true;
+    var tf = el("div", "field"), tl = el("label", null, "Title"); tl.htmlFor = tid;
+    var ti = el("input"); ti.id = tid; ti.type = "text"; ti.maxLength = 120; ti.value = d.title; ti.required = true;
+    tf.appendChild(tl); tf.appendChild(ti);
+    var pf = el("div", "field"), pl = el("label", null, "Prompt"); pl.htmlFor = pid;
+    var pi = el("textarea"); pi.id = pid; pi.rows = 6; pi.maxLength = 1000; pi.value = d.prompt || "";
+    pf.appendChild(pl); pf.appendChild(pi);
+    var row = el("div", "card__actions"), save = el("button", "btn btn--primary", "Save"); save.type = "submit";
+    function cancel() { editing = false; renderCard(lastCard, true); var b = paneBody.querySelector(".js-edit"); if (b) b.focus(); }
+    row.appendChild(save); row.appendChild(button("Cancel", "btn--secondary", "", cancel));
+    f.appendChild(tf); f.appendChild(pf); f.appendChild(err); f.appendChild(row);
+    f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); } });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); err.textContent = ""; save.disabled = true;
+      var body = { slug: openSlug };
+      if (ti.value !== d.title) body.title = ti.value;
+      if (pi.value !== (d.prompt || "")) body.prompt = pi.value;
+      api("/api/edit", body).then(function (r) {
+        save.disabled = false;
+        if (r.status !== 200) { err.textContent = (r.body && r.body.error) || "Could not save."; return; }
+        editing = false;
+        if (r.body.slug && r.body.slug !== openSlug) {
+          openSlug = r.body.slug; openerKey = "open|" + openSlug;
+          try { history.replaceState(null, "", location.pathname + location.search + "#card=" + encodeURIComponent(openSlug)); } catch (x) { /* ignore */ }
+        }
+        toast(r.body.message || "Saved."); pendingReload = false; load(); fetchCard(openSlug, true);
+      }).catch(function () { save.disabled = false; err.textContent = "Could not reach the board server."; });
+    });
+    var wrap = document.createDocumentFragment();
+    wrap.appendChild(f);
+    if (d.quote) {
+      section(wrap, "Your words", el("blockquote", "pane__quote", d.quote));
+      wrap.appendChild(el("p", "status", "Your original words stay as written."));
+    }
+    paneBody.textContent = ""; paneBody.appendChild(wrap); paneBody.scrollTop = 0;
+    ti.focus();
+  }
+  function cardActions(d) {
+    var box = el("div", "pane__actions");
+    if (d.column === "doing") { box.appendChild(el("p", "status", "Claude is working on this card.")); return box; }
+    if (d.column === "shipped") { box.appendChild(el("p", "status", "Shipped cards are history.")); return box; }
+    if (d.column !== "backlog" && d.column !== "blocked") return null;
+    var row = el("div", "card__actions"), edit = button("Edit", "btn--secondary js-edit", "", function () { editForm(d); });
+    var rm = button("Remove", "btn--danger", "", function () { askRemove(d, box, rm); });
+    row.appendChild(edit); row.appendChild(rm); box.appendChild(row);
+    return box;
+  }
+  function askRemove(d, box, opener) {
+    var old = box.querySelector(".pane__confirm"); if (old) return;
+    var c = el("div", "pane__confirm"), msg = el("p", null, "Remove " + d.title + "? This deletes the card from the board; git history keeps it.");
+    c.setAttribute("role", "group"); c.setAttribute("aria-label", "Confirm remove");
+    var row = el("div", "card__actions"), err = el("p", "form-error"); err.setAttribute("role", "alert");
+    function close() { c.remove(); opener.focus(); }
+    var keep = button("Keep", "btn--secondary", "", close), go = button("Remove", "btn--danger", "", function () {
+      go.disabled = true;
+      api("/api/remove", { slug: openSlug, from: d.column }).then(function (r) {
+        go.disabled = false;
+        if (r.status !== 200) { err.textContent = (r.body && r.body.error) || "Could not remove."; return; }
+        closeCard(); toast("Removed " + d.title + "."); load();
+      }).catch(function () { go.disabled = false; err.textContent = "Could not reach the board server."; });
+    });
+    row.appendChild(go); row.appendChild(keep);
+    c.appendChild(msg); c.appendChild(err); c.appendChild(row);
+    c.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
+    box.appendChild(c); keep.focus();
+  }
+
   function renderCard(d, keep) {
+    if (editing) return;
+    lastCard = d;
     var top = paneBody.scrollTop, f = document.createDocumentFragment(), x = d.fields || {}, s = d.sections || {};
     paneTitle.textContent = d.title;
     var meta = el("div", "meta");
@@ -748,6 +821,7 @@
     if (x.hold) meta.appendChild(el("span", "badge", "Held: " + x.hold));
     if (x.waits) meta.appendChild(el("span", "badge", "Waits on " + x.waits));
     f.appendChild(meta);
+    var acts = cardActions(d); if (acts) f.appendChild(acts);
     if (d.quote) { var q = el("blockquote", "pane__quote", d.quote); section(f, "Your words", q); }
     mdSection(f, "Prompt", d.prompt);
     if (d.column === "shipped" || d.changelog || d.legacy) {
@@ -817,7 +891,7 @@
 
   function openCard(slug, fromHash) {
     if (!slug || (slug === openSlug && !pane.hidden)) return;
-    openSlug = slug; openerKey = "open|" + slug;
+    openSlug = slug; openerKey = "open|" + slug; editing = false;
     if (!fromHash) {
       try {
         var h = "#card=" + encodeURIComponent(slug);
@@ -841,7 +915,7 @@
     }
     pushed = false;
     var had = !pane.hidden;
-    pane.hidden = true; layout.classList.remove("layout--open");
+    pane.hidden = true; layout.classList.remove("layout--open"); editing = false;
     openSlug = ""; openSig = null; retryKeep = false; paneSeq++;
     paneMode();
     if (/^#card=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
@@ -871,7 +945,7 @@
   $("panel-close").addEventListener("click", function () { closeCard(); });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || e.defaultPrevented || pane.hidden) return;
-    if (e.target && e.target.closest && e.target.closest("#confirm, .inline-form")) return;
+    if (e.target && e.target.closest && e.target.closest("#confirm, .inline-form, .edit-form, .pane__confirm")) return;
     e.preventDefault(); closeCard();
   });
   pane.addEventListener("keydown", function (e) {

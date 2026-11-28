@@ -337,3 +337,9 @@ body.dnd, body.dnd * { cursor: grabbing !important; user-select: none; -webkit-u
 body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 @media (max-width: 599px) { .tile__drag { width: 36px; height: 44px; margin: -8px 0 -8px -8px; } }
 @media (prefers-reduced-motion: reduce) { .tile--ghost { transition: none !important; } }
+
+.pane__actions { margin: var(--s3) 0; }
+.pane__confirm { margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--danger); border-radius: var(--radius); background: var(--danger-bg); }
+.form-error { color: var(--danger); margin: 0 0 var(--s2); }
+.form-error:empty { display: none; }
+.edit-form textarea { width: 100%; resize: vertical; }
