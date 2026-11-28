@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-11-28
+
+### Added
+- `board.py cleanup <branch> [--check]`: after a card ships, removes its worktree and its merged branch, locally and on origin, prunes stale worktree records, and verifies nothing is left. It refuses anything that could lose work: an unmerged branch, a dirty worktree, the default branch or a branch checked out in the main checkout, a missing local branch, a tag shadowing the branch, or an origin branch with commits not in the default branch.
+
+### Changed
+- Every card works on a feature branch named `feat/<slug>` or `fix/<slug>`, cut from the up-to-date main in its own worktree. Ship is: rebase onto main, rerun the tests, state "Tests passed: <command> on <sha>", fast-forward merge, push, `board.py cleanup <branch>` (SKILL.md and all four flows).
+
 ## [0.5.0] - 2026-11-28
 
 ### Added

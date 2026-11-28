@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**Feature branch and worktree per card, tested, merged, cleaned up**~~ (asked 2026-11-28) — user: "And what I just realized, actually each development should be in isolated work tree in a future branch. And the future branch creation also should go by best practices, latest best practices. And when testing done everything, at the end it can say, okay, testing done, and merge it back to master and pick next card and work on it again, isolated. But we need to make sure that isolated work tree will be cleaned. I don't want to have a trash also. So isolated work tree, feature branch, and tester, see how it works, good, working, merge back. So that's also I want to bring it here.". Size: small. Phase: review. Branch: feat/branch-per-card. Scratchpad: `docs/superpowers/scratchpads/branch-per-card.md`.
-  Prompt: Make every card's development run in an isolated git worktree on a feature branch, and make that flow follow current best practices. Keep today's Isolate, review and Ship steps. Name branches with current best practice (a type prefix such as feat/ or fix/ plus a short kebab-case slug, cut fresh from an up-to-date main). The main branch is main, not master. Before merging, run the full tests and say plainly that testing is done and passed. Then merge to main, push, and pick the next card in a new isolated worktree. Clean up every time: remove the worktree, delete the merged branch locally (and on the remote if it was pushed), run git worktree prune, and check that no leftover worktrees or merged branches remain. Add nothing else. Acceptance: after a card ships, git worktree list shows only the main checkout, no merged feature branch remains, and the next card starts isolated.
 
 ## Backlog
 
@@ -35,6 +33,7 @@ Board: running
 
 ## Shipped
 
+- **Feature branch and worktree per card, tested, merged, cleaned up** — v0.6.0 (2026-11-28): every card works on a feat/ or fix/ branch in its own worktree, ships only after "Tests passed", and `board.py cleanup` removes the worktree and merged branch with nothing left behind and no risk to unmerged work. Story: `docs/superpowers/cards/branch-per-card.md`.
 - **Graphify button on the web board** — v0.5.0 (2026-11-28): a Code map button on the web board opens graphify's graph in a new tab when graphify is installed, sandboxed so it cannot touch the board. Story: `docs/superpowers/cards/graphify-button.md`.
 - **Agentic SDLC best practices: ideas for the board** — v0.4.7 (2026-11-28): research only, no release: 14 best-practice ideas in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`, each now a Backlog card on HOLD until you choose it. Story: `docs/superpowers/cards/agentic-sdlc-ideas.md`.
 - **Audit small items** — v0.4.7 (2026-11-28): safe writes of the settings files (symlinks and mode kept), set-model knows real model names, a clearer pause after a renamed card, tolerant headings, and no-op web moves that just say so. Story: `docs/superpowers/cards/audit-small-items.md`.
