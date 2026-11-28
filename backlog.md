@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**Release command matching while paused**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/release-matching. Scratchpad: `docs/superpowers/scratchpads/release-matching.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 10 and 11.
-  Prompt: Fix release command matching while paused. Case one: release_commands set to the string npm publish is walked letter by letter, so nearly every Bash command, including board.py resume, is blocked; fix with a not-a-list check that uses an empty list. Case two: git merge-base is wrongly blocked and git -C with a quoted directory then push is missed; fix with (push|merge)(?![\w-]) and a quoted value allowed after -C and -c. Smallest fix, stdlib only, selftest lines in board.py selftest for each case.
 
 ## Backlog
 
@@ -30,6 +28,7 @@ Board: running
 
 ## Shipped
 
+- **Release command matching while paused** — v0.4.5 (2026-11-28): a bad or match-all release pattern can no longer block every command, and the pause check blocks the right git and gh push and merge commands. Story: `docs/superpowers/cards/release-matching.md`.
 - **Safe backlog.md writes: web pause and git lock retry** — v0.4.4 (2026-11-28): Pause and Resume always work and commit only the Board line, never Claude's unsaved edits or your staged work, and board commits retry on git's lock. Story: `docs/superpowers/cards/safe-board-writes.md`.
 - **Web move keeps a card's sub-cards** — v0.4.3 (2026-11-28): moving a card on the web board moves all of it, including indented notes and sub-cards after a blank line. Story: `docs/superpowers/cards/move-keeps-subcards.md`.
 - **One session owns the Doing card** — v0.4.2 (2026-11-28): two Claude sessions can no longer work the same card at once; `/kanban resume` in a new session takes the card over. Story: `docs/superpowers/cards/one-session-owns-doing.md`.

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.5] - 2026-11-28
+
+### Fixed
+- A pattern in `release_commands` can no longer block every command: each pattern is checked on its own (so `(?i)npm publish` works), and a non-list value, a pattern that fails to compile or one that matches every command is skipped; setup rejects the last two with a clear message.
+- While paused, `git merge-base`, `git mergetool` and `gh pr list` are no longer blocked, and `git -C "my dir" push`, `git --git-dir x push`, `gh -R o/r pr merge` and `hub merge` now are.
+
 ## [0.4.4] - 2026-11-28
 
 ### Fixed
