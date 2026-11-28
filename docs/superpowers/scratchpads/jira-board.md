@@ -8,16 +8,16 @@ Asked 2026-11-28. Size: project. Spec: docs/superpowers/specs/2026-11-28-jira-bo
 Turn the kanban web board (the page board.py serve shows, building on the UI/UX redesign card already in progress) into an agent-driven Jira-style board that is fully interactive and lives on one page, so people can see what is happening. Clicking a card opens a small panel or modal in the same view, never a new page or site, and shows everything about that card: the prompt, what was built, the tasks or steps with the reason each was done, the AI decisions with their reasons, the release, and what it fixed and why, including for Shipped cards that now show only a one-line entry. Add drag and drop of cards between columns, not just a move control, plus search. Add nothing else. Acceptance: in the browser I can search, click any card, read its full story in the panel without leaving the page, and drag a card to another column.
 
 ## Branch
-none
+feat/jira-board (from main 6270b63)
 
 ## Worktree
-none
+.claude/worktrees/jira-board
 
 ## Head
-none
+6270b63
 
 ## Step
-5 Isolate (next)
+6 Build, task 1 of 9
 
 ## Done
 - research written (story sources, what ship loses, options A-D, DnD limits, 10 open questions)
@@ -29,7 +29,7 @@ none
 none
 
 ## Next action
-Create worktree .claude/worktrees/jira-board on branch feat/jira-board; then T1 tests role.
+T1 tests role writing failing tests; then T1 implementer, review.
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
@@ -44,7 +44,7 @@ Create worktree .claude/worktrees/jira-board on branch feat/jira-board; then T1 
 none
 
 ## Tests
-none run yet. Command: python3 skills/kanban/board.py selftest
+baseline selftest passed on 6270b63 (worktree).
 
 ## External state
 v0.3.0 released and pushed (tag v0.3.0). User's web board server runs from installed plugin 0.2.0 (port 50609).
