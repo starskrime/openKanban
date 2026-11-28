@@ -14,10 +14,10 @@ feat/jira-board (from main 6270b63)
 .claude/worktrees/jira-board
 
 ## Head
-77cdb4a
+0be5f97
 
 ## Step
-6 Build, task 8 of 9
+6 Build, task 8 review + task 9 (parallel)
 
 ## Done
 - research written (story sources, what ship loses, options A-D, DnD limits, 10 open questions)
@@ -34,6 +34,7 @@ feat/jira-board (from main 6270b63)
 - T6 review: approve + 2 fixes (legacy chip, data-key focus) -> 6a050d3. Doing Now content was fine (fixture lacked data). Copy-only selftest failure not reproducible.
 - T7 77cdb4a: details panel (aside >=900, overlay 600-899, dialog <600 with focus trap), #card= hash, renderer via textContent, refetch on phase/Done change. Browser 21/22 (only failure = expected 404 log). Screenshots scratchpad/jira-panel-*.png.
 - T7 review: pass, 6 minors (inert background at <600, Back focus, history entries, refetch retry, renderer line breaks + ordered lists, scrollers tabindex) -> folded into T8 implementer.
+- T7 fixes 50360e3; T8 0be5f97 pointer-event DnD (handle on touch, tile body with mouse), Backlog<->Blocked, reorder, Doing/Shipped refused, 409 snap back. Browser 35/36 (only failure = expected 409 network log). Screenshots scratchpad/jira-dnd-*.png.
 - builder check settled (6 my calls in spec: archive keeps ## Card line; legacy version tiles; slugs with -2; timeline union; this card ships with new archive flow; before no-op/409 snap back)
 - plan written: T1 board data, T2 archive cmd, T3 /api/card, T4 move before, T5 SKILL/flows/README, T6 columns+search, T7 panel, T8 DnD, T9 changelog + backfill rehearsal
 - design written (archive scratchpad at ship to docs/superpowers/cards/, structured Shipped line, /api/card, columns, panel, pointer DnD incl. Backlog reorder via before:, client search, timeline from git, v0.4.0)
@@ -42,7 +43,7 @@ feat/jira-board (from main 6270b63)
 none
 
 ## Next action
-In flight: T8 implementer (T7 fixes commit + pointer-event DnD + browser check). Then T8 review, T9 changelog + backfill rehearsal.
+In flight: T8 review + T9 (backfill rehearsal on a clone + CHANGELOG [0.4.0]). Then step 7 final review.
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
@@ -57,7 +58,7 @@ In flight: T8 implementer (T7 fixes commit + pointer-event DnD + browser check).
 none
 
 ## Tests
-selftest passed on 77cdb4a (worktree).
+selftest passed on 0be5f97 (worktree).
 
 ## External state
 v0.3.0 released and pushed (tag v0.3.0). User's web board server runs from installed plugin 0.2.0 (now serving the repo's v0.3.0 board.py, port 53816, restarted at user's request).
