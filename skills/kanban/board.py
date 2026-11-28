@@ -17,6 +17,7 @@
   board.py set-model <model>   write "model" into .claude/settings.json, keeping its other keys
   board.py serve [--setup]     the live board (or the setup page) in the browser: 127.0.0.1, token, stdlib only
   board.py serve stop          stop the web board
+  board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
   board.py version             the plugin version
@@ -166,6 +167,9 @@ class Board:
                 self.text = f.read()
         except OSError as e:
             raise BoardError("cannot read backlog.md: %s" % e)
+        self.parse()
+
+    def parse(self):
         self.sections = {}
         for part in re.split(r"^## ", self.text, flags=re.M)[1:]:
             name, _, body = part.partition("\n")
@@ -468,14 +472,19 @@ def shipped_entries(text):
         r"^- \*\*(.+?)\*\* — v?(\d+\.\d+\.\d+) \((\d{4}-\d\d-\d\d)\): (.*?)\.? Story: `docs/superpowers/cards/([^`/]+)\.md`\.?\s*$", text, re.M)]
 
 
+LEGACY = re.compile(r"v?(\d+\.\d+\.\d+) \(([^()]*)\):? ?(.*?)(?=\.?\s+v?\d+\.\d+\.\d+ \(|\.?\s*\Z)", re.S)
+
+
 def shipped_all(text):
     """Structured entries plus a legacy entry per prose version they do not cover, newest first."""
     out = shipped_entries(text)
     seen = {e["version"] for e in out}
     prose = "\n".join(l for l in text.split("\n") if not l.startswith("- **"))
-    for v, d, c in re.findall(r"v?(\d+\.\d+\.\d+) \(([^()]*)\):? ?([^.]*)", prose):
+    for m in LEGACY.finditer(prose):
+        v, d, c = m.groups()
         if v not in seen:
             seen.add(v)
+            d = d if re.fullmatch(r"\d{4}-\d\d-\d\d", d) else ""
             out.append({"title": "v" + v, "version": v, "date": d, "clause": c.strip(), "slug": "v" + v.replace(".", "-"), "legacy": True})
     return sorted(out, key=lambda e: tuple(map(int, e["version"].split("."))), reverse=True)[:40]
 
@@ -672,12 +681,111 @@ def hook(root, call):
         "permissionDecisionReason": reason + " Only if this is not board work, start the description or message with `other:`."}}
 
 
+KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Release"]
+
+
+def archive(root, slug, frm=None):
+    """Move a shipped card's scratchpad to docs/superpowers/cards/<slug>.md, trimmed. Prints; never commits."""
+    if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
+        raise BoardError("not a card slug: %s" % slug)
+    rel, dest = "docs/superpowers/scratchpads/%s.md" % slug, "docs/superpowers/cards/%s.md" % slug
+    if os.path.exists(os.path.join(root, dest)):
+        raise BoardError("%s already exists" % dest)
+    if frm:
+        pad = git(root, "show", "%s^:%s" % (frm, rel))
+        back = git(root, "show", "%s^:backlog.md" % frm)
+        if pad.returncode or back.returncode:
+            raise BoardError("%s^ has no %s" % (frm, rel))
+        pad, back = pad.stdout, back.stdout
+    else:
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as f:
+                pad = f.read()
+            with open(os.path.join(root, "backlog.md"), encoding="utf-8") as f:
+                back = f.read()
+        except OSError:
+            raise BoardError("no scratchpad %s" % rel)
+    old = Board.__new__(Board)
+    old.root, old.text = root, back
+    old.parse()
+    line = ""
+    for name in old.sections:
+        for c in old.cards(name):
+            if c.scratchpad == rel:
+                line = c.text.rstrip()
+    parts = scratchpad_sections(pad)
+    title = re.match(r"# Scratchpad: (.+)", pad)
+    title = title.group(1).strip() if title else slug
+    new_back, release = None, ""
+    if frm:
+        with open(os.path.join(root, "backlog.md"), encoding="utf-8") as f:
+            cur = f.read()
+        head, sep, rest = cur.partition("\n## Shipped\n")
+        if not sep:
+            raise BoardError('backlog.md has no "## Shipped" section')
+        body, sep2, tail = rest.partition("\n## ")
+        lines, runs, run = body.split("\n"), [], []
+        for i, l in enumerate(lines + ["- **"]):
+            if l.startswith("- **"):
+                if run:
+                    runs.append(run)
+                run = []
+            else:
+                run.append(i)
+        best = None
+        for idx in runs:
+            text = "\n".join(lines[i] for i in idx)
+            for m in LEGACY.finditer(text):
+                named = title.lower() in m.group(3).lower() or slug.lower() in m.group(3).lower()
+                key = (named, tuple(map(int, m.group(1).split("."))))
+                if not best or key > best[0]:
+                    best = (key, idx, text, m)
+        if not best:
+            raise BoardError("no version clause in the Shipped prose")
+        _, idx, text, m = best
+        v, d, c = m.groups()
+        d = d if re.fullmatch(r"\d{4}-\d\d-\d\d", d) else ""
+        text = text[:m.start()] + text[m.end():].lstrip(" .\n")
+        lines[idx[0]:idx[-1] + 1] = text.split("\n")
+        entry = "- **%s** \u2014 v%s (%s): %s. Story: `%s`." % (title, v, d, c.strip(), dest)
+        body = "\n".join(lines)
+        body = "\n" + entry + "\n" + (body if body.startswith("\n") else "\n" + body)
+        new_back = head + sep + body + sep2 + tail
+        release = "v%s (%s)" % (v, d)
+    out = "# Scratchpad: %s\n\n## Card line\n\n%s\n\n" % (title, line or "none")
+    for name, text in parts.items():
+        if name in KEEP:
+            out += "## %s\n\n%s\n\n" % (name, text)
+    if release and "Release" not in parts:
+        out += "## Release\n\n%s\n\n" % release
+    os.makedirs(os.path.join(root, "docs/superpowers/cards"), exist_ok=True)
+    with open(os.path.join(root, dest), "w", encoding="utf-8") as f:
+        f.write(out.rstrip() + "\n")
+    if new_back is not None:
+        with open(os.path.join(root, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(new_back)
+    path = os.path.join(root, rel)
+    if os.path.exists(path):
+        if git(root, "ls-files", "--error-unmatch", "--", rel).returncode == 0:
+            git(root, "rm", "-q", "-f", "--", rel)
+        if os.path.exists(path):
+            os.remove(path)
+    print("Archived: " + dest)
+
+
 def run(args, root):
     command = args[0] if args else "status"
     if args == ["init"]:
         return init(root)
     if args[:1] == ["serve"]:
         return serve(root, args[1:])
+    if command == "archive" and len(args) in (2, 4) and args[2:3] in ([], ["--from"]):
+        try:
+            archive(root, args[1], args[3] if len(args) == 4 else None)
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
     if command in ("config", "gitignore", "version", "tools", "updates", "set-model"):
         board = None
     else:
@@ -1793,6 +1901,95 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert [(s["slug"], s.get("legacy")) for s in shipped[1:]] == [("v0-2-0", True), ("v0-1-0", True)], shipped
     finally:
         shutil.rmtree(dt)
+    # legacy prose: full clause kept past inner dots; date only when YYYY-MM-DD
+    lt = os.path.realpath(tempfile.mkdtemp())
+    try:
+        write("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+              "v0.2.0 (2026-11-27): the setup page (`board.py` serve) and more. v0.1.0 (2026-11-26): y.\n"
+              "1.2.0 (name): x.\n", os.path.join(lt, "backlog.md"))
+        legacy = {s["version"]: s for s in pane_data(Board(lt))["shipped"]}
+        assert legacy["0.2.0"]["clause"] == "the setup page (`board.py` serve) and more", legacy["0.2.0"]
+        assert legacy["1.2.0"]["date"] == "", legacy["1.2.0"]
+    finally:
+        shutil.rmtree(lt)
+    # archive: a shipped card keeps its story; --from reads the commit before ship; gaps ignore shipped cards
+    pad_names = ["Card", "Prompt", "Branch", "Worktree", "Head", "Step", "Done", "In flight", "Next action",
+                 "Decisions", "Open findings", "Tests", "External state", "Notes", "Ledger"]
+
+    def sections(text):
+        out = {}
+        for part in re.split(r"^## ", text, flags=re.M)[1:]:
+            name, _, body = part.partition("\n")
+            out[name.strip()] = body
+        return out
+
+    def cap(args, r):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(list(args), r)
+        return code, out.getvalue()
+
+    repos = []
+
+    def git_repo(files):
+        r = os.path.realpath(tempfile.mkdtemp())
+        repos.append(r)
+        git(r, "init", "-q", "-b", "main")
+        git(r, "config", "user.email", "t@example.com")
+        git(r, "config", "user.name", "t")
+        git(r, "config", "commit.gpgsign", "false")
+        for rel, body in files.items():
+            write(body, os.path.join(r, rel))
+        git(r, "add", "-A")
+        git(r, "commit", "-qm", "start")
+        return r
+
+    try:
+        card = '- **Abc card** (asked 2026-01-01) — user: "ship it". Size: small. Scratchpad: `docs/superpowers/scratchpads/abc.md`.'
+        pad = "# Scratchpad: Abc card\n\n" + "".join("## %s\n\nbody %s\n\n" % (n, n) for n in pad_names)
+        ar = git_repo({"backlog.md": "# Project\n\nBoard: running\n\n## Doing\n\n%s\n  Prompt: Ship it.\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n" % card,
+                       "docs/superpowers/scratchpads/abc.md": pad})
+        arc = os.path.join(ar, "docs/superpowers/cards/abc.md")
+        code, out = cap(["archive", "abc"], ar)
+        assert code == 0 and "Archived: docs/superpowers/cards/abc.md" in out, (code, out)
+        secs = sections(read(arc))
+        assert card in secs.get("Card line", ""), secs.get("Card line")
+        for keep in ("Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes"):
+            assert keep in secs, (keep, list(secs))
+        for drop in ("Branch", "Worktree", "Head", "Step", "In flight", "Next action", "Ledger"):
+            assert drop not in secs, drop
+        assert not os.path.exists(os.path.join(ar, "docs/superpowers/scratchpads/abc.md"))
+        before = read(arc)
+        code, _ = cap(["archive", "abc"], ar)
+        assert code == 1 and read(arc) == before, code
+        code, _ = cap(["archive", "nope"], ar)
+        assert code == 1 and not os.path.exists(os.path.join(ar, "docs/superpowers/cards/nope.md"))
+
+        xyz_card = '- **Xyz card** (asked 2026-01-01) — user: "ship xyz". Size: small. Scratchpad: `docs/superpowers/scratchpads/xyz.md`.'
+        xr = git_repo({"backlog.md": "# Project\n\nBoard: running\n\n## Doing\n\n%s\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+                                     "v0.3.0 (2026-11-28): did xyz. v0.2.0 (2026-11-27): older.\n" % xyz_card,
+                       "docs/superpowers/scratchpads/xyz.md": "# Scratchpad: Xyz card\n\n## Card\n\nbody\n"})
+        os.remove(os.path.join(xr, "docs/superpowers/scratchpads/xyz.md"))
+        write("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+              "v0.3.0 (2026-11-28): did xyz. v0.2.0 (2026-11-27): older.\n", os.path.join(xr, "backlog.md"))
+        git(xr, "add", "-A")
+        git(xr, "commit", "-qm", "ship xyz")
+        ship = git(xr, "rev-parse", "HEAD").stdout.strip()
+        code, out = cap(["archive", "xyz", "--from", ship], xr)
+        assert code == 0, (code, out)
+        xs = sections(read(os.path.join(xr, "docs/superpowers/cards/xyz.md")))
+        assert xyz_card in xs.get("Card line", ""), xs.get("Card line")
+        back = read(os.path.join(xr, "backlog.md"))
+        assert "- **Xyz card** — v0.3.0 (2026-11-28): did xyz. Story: `docs/superpowers/cards/xyz.md`." in back, back
+        shipped_prose = "\n".join(l for l in back.split("## Shipped", 1)[1].splitlines() if not l.startswith("- "))
+        assert "v0.3.0 (" not in shipped_prose and "v0.2.0 (" in shipped_prose, shipped_prose
+
+        gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+                                     "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})
+        assert not any("Old card" in m for m in gaps(Board(gp))), gaps(Board(gp))
+    finally:
+        for r in repos:
+            shutil.rmtree(r)
     # update check: semver, 24 h throttle, silence on errors
     assert semver("v0.10.0") > semver("0.9.0") and semver("0.2.0") == semver("v0.2.0") and semver("x") is None
     data = tempfile.mkdtemp()
