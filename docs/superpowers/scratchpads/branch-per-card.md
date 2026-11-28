@@ -13,19 +13,19 @@ feat/branch-per-card
 .claude/worktrees/branch-per-card
 
 ## Head
-none yet
+14c46de
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review, final review, tests validation in parallel)
 
 ## Done
-none
+- tests + feature 14c46de — why: the user wants every card isolated on a best-practice feature branch, tested, merged and cleaned with no leftovers; board.py cleanup <branch> [--check], SKILL steps 5/8, four flows, README. selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for `board.py cleanup`.
+In flight: task review + final review (never delete unmerged or remote work) + validation. Then fixes, ship v0.6.0 (and use board.py cleanup for this card's own branch).
 
 ## Decisions
 - my call: what exists already stays (isolate in .claude/worktrees/, final review + tests before ship, merge, remove worktree). This card makes it best-practice and checkable.
@@ -45,6 +45,7 @@ command: python3 skills/kanban/board.py selftest
 v0.5.0 released. User's live board on port 62507.
 
 ## Notes
+- 2026-11-28: user moved 'Board pane mod (/kanban-board)' to Blocked on the web board (it was on HOLD; no action).
 - Subagent rules: NEVER pkill/killall; never board.py serve/serve stop from the worktree or main checkout. No `timeout` binary.
 
 ## Release
