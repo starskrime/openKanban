@@ -452,7 +452,6 @@ def pane_data(board):
             "backlog": [brief(c) for c in board.cards("Backlog")],
             "blocked": [brief(c) for c in board.cards("Blocked")],
             "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.text) or [0, ""])[1] for c in board.cards("Blocked")],
-            "shipped": len(board.cards("Shipped")) if "Shipped" in board.sections else 0,
             "shipped_versions": shipped_versions(board.sections.get("Shipped", "").strip().split("\n\n")[0])}
 
 

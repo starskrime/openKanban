@@ -1,61 +1,44 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kanban board</title>
-<style>
-:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#1c2128;--mute:#5d6673;--line:#d8dce2;--accent:#2457d6;--warn:#b25e00}
-@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#9aa4b2;--line:#323843;--accent:#7aa2ff;--warn:#f0a04b}}
-*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}h1{font-size:20px;margin:0 auto 0 0}
-.state{padding:2px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}.state.paused,.state.pausing{color:var(--warn);border-color:var(--warn)}
-button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 10px}button{cursor:pointer}button:hover{border-color:var(--accent)}
-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
-section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0 0 8px}
-.c{border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px}.c b{display:block}.m{color:var(--mute);font-size:13px}
-#err{color:var(--warn);margin:8px 0;min-height:1.2em}
-</style></head><body>
-<header><h1>Kanban board</h1><span id="state" class="state">...</span>
-<button id="pause">Pause</button><button id="pausenow">Pause now</button><button id="resume">Resume</button></header>
-<div id="err" role="status"></div>
-<main id="cols"></main>
-<script>
-const token=new URLSearchParams(location.search).get('token')||'';
-const $=id=>document.getElementById(id);
-function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
-async function api(path,body){
-  const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
-  const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
-function say(e){$('err').textContent=e?String(e.message||e):''}
-async function move(title,to){try{await api('/api/move',{title,to});say();load()}catch(e){say(e);load()}}
-function column(name,cards,render){
-  const s=el('section');s.append(el('h2',name+' ('+cards.length+')'));
-  cards.forEach((c,i)=>s.append(render(c,i)));return s}
-function meta(x){return [x.phase,x.size,x.asked&&'asked '+x.asked].filter(Boolean).join(' · ')}
-function movable(card,where){
-  const title=card.title;
-  const c=el('div',null,'c');c.append(el('b',title));c.append(el('span',meta(card),'m'));
-  const sel=el('select');
-  [['','Move to...'],['backlog','Backlog'],['blocked','Blocked'],['backlog-top','Top of Backlog']].forEach(([v,t])=>{
-    if(v===''||v!==where){const o=el('option',t);o.value=v;sel.append(o)}});
-  sel.onchange=()=>sel.value&&move(title,sel.value);
-  c.append(sel);return c}
-function draw(d){
-  $('state').textContent=d.state;$('state').className='state '+d.state;
-  const cols=$('cols');cols.textContent='';
-  cols.append(column('Backlog',d.backlog,t=>movable(t,'backlog')));
-  const doing=d.doing?[d.doing]:[];
-  cols.append(column('Doing',doing,x=>{
-    const c=el('div',null,'c');c.append(el('b',x.title));
-    c.append(el('span',meta(x),'m'));
-    if(x.plan_total)c.append(el('div','Plan '+x.plan_done+'/'+x.plan_total,'m'));
-    if(x.step)c.append(el('div','Step: '+x.step,'m'));if(x.next_action)c.append(el('div','Next: '+x.next_action,'m'));return c}));
-  cols.append(column('Blocked',d.blocked,(t,i)=>{
-    const c=movable(t,'blocked');if(d.blocked_waits[i])c.insertBefore(el('div','Waits '+d.blocked_waits[i],'m'),c.lastChild);return c}));
-  const sh=column('Shipped',[],()=>null);sh.querySelector('h2').textContent='Shipped ('+d.shipped+')';
-  d.shipped_versions.forEach(v=>sh.append(el('div',v,'c m')));cols.append(sh)}
-async function load(){try{draw(await api('/api/board'));}catch(e){say(e)}}
-async function act(path,body){try{const r=await api(path,body);say(r.message);load()}catch(e){say(e)}}
-$('pause').onclick=()=>act('/api/pause',{now:false});
-$('pausenow').onclick=()=>act('/api/pause',{now:true});
-$('resume').onclick=()=>act('/api/resume',{});
-load();setInterval(load,2000);
-</script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanban</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/board.js" defer></script>
+</head>
+<body>
+<div class="page">
+  <header class="header" id="header">
+    <h1 id="project">Kanban</h1>
+    <span id="pill" class="pill pill--offline"><span id="pill-text">Loading</span></span>
+    <div id="actions" class="card__actions"></div>
+  </header>
+  <p id="sentence"></p>
+  <p class="status"><span id="alert" role="status"></span> <span id="updated"></span></p>
+  <div id="confirm"></div>
+
+  <main id="main">
+    <p class="empty" id="loading">Loading board…</p>
+    <section id="now-section" aria-labelledby="now-h" hidden>
+      <div class="panel now" id="now"><h2 id="now-h">Now</h2><div id="now-body"></div></div>
+    </section>
+    <section id="blocked-section" aria-labelledby="blocked-h" hidden>
+      <h2 id="blocked-h" tabindex="-1">Needs you</h2>
+      <div id="blocked-list"></div>
+    </section>
+    <section id="backlog-section" aria-labelledby="backlog-h" hidden>
+      <h2 id="backlog-h" tabindex="-1">Backlog</h2>
+      <div id="backlog-list"></div>
+    </section>
+    <section id="releases-section" aria-labelledby="releases-h" hidden>
+      <h2 id="releases-h" class="sr-only">Releases</h2>
+      <details id="releases"><summary id="releases-sum"></summary><ul id="releases-list"></ul></details>
+    </section>
+  </main>
+  <footer><p class="status">Changes you make here reach Claude at its next step.</p></footer>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

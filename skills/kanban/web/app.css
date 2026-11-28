@@ -142,6 +142,10 @@ summary { cursor: pointer; }
 .card__actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
 .inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); margin-top: var(--s3); }
 .inline-form .field { flex: 1 1 220px; margin: 0; }
+.header .card__actions { margin-top: 0; }
+.now .meta, .card .meta { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0; }
+.now p { margin: var(--s2) 0; }
+main > section { margin-bottom: var(--s5); }
 .empty {
   padding: var(--s5) var(--s4); text-align: center; color: var(--muted);
   border: 1px dashed var(--line); border-radius: var(--radius);
