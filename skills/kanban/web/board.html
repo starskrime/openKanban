@@ -24,6 +24,7 @@
   <p class="status"><span id="alert" role="status"></span> <span id="updated"></span></p>
   <div id="confirm"></div>
 
+  <div class="layout" id="layout">
   <main id="main">
     <p class="empty" id="loading">Loading board…</p>
     <div class="cols" id="cols" hidden>
@@ -33,6 +34,14 @@
       <section class="col" data-col="shipped" aria-labelledby="shipped-h"><h2 id="shipped-h" tabindex="-1">Shipped</h2><ol class="col__list"></ol></section>
     </div>
   </main>
+  <aside id="panel" class="pane" aria-labelledby="panel-title" hidden>
+    <div class="pane__head">
+      <h2 id="panel-title" tabindex="-1"></h2>
+      <button type="button" id="panel-close" class="btn btn--secondary" aria-label="Close details">Close</button>
+    </div>
+    <div class="pane__body" id="panel-body"></div>
+  </aside>
+  </div>
   <footer><p class="status">Changes you make here reach Claude at its next step.</p></footer>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

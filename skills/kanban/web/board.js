@@ -4,7 +4,7 @@
   var token = "";
   try {
     var q = new URLSearchParams(location.search).get("token");
-    if (q) { sessionStorage.setItem(KEY, q); history.replaceState(null, "", "/"); }
+    if (q) { sessionStorage.setItem(KEY, q); history.replaceState(null, "", "/" + location.hash); }
     token = sessionStorage.getItem(KEY) || "";
   } catch (e) { token = q || ""; }
 
@@ -74,6 +74,7 @@
       latestStr = str; data = r.body; project = r.body.project || project;
       $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour12: false });
       draw(false);
+      paneSync();
       schedule();
     }).catch(function () {
       inflight = false;
@@ -397,6 +398,223 @@
       .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
   }
 
+  // ---- details panel
+  var pane = $("panel"), paneBody = $("panel-body"), paneTitle = $("panel-title"), layout = $("layout");
+  var openSlug = "", openSig = null, paneSeq = 0, openerKey = "";
+  var narrow = window.matchMedia("(max-width: 599px)");
+  var COLNAME = { backlog: "Backlog", doing: "Doing", blocked: "Blocked", shipped: "Shipped" };
+
+  function paneMode() {
+    var modal = narrow.matches && !pane.hidden;
+    pane.setAttribute("role", narrow.matches ? "dialog" : "complementary");
+    if (narrow.matches) pane.setAttribute("aria-modal", "true"); else pane.removeAttribute("aria-modal");
+    document.body.classList.toggle("pane-modal", modal);
+  }
+  narrow.addEventListener("change", paneMode);
+
+  // tiny markdown: paragraphs, - lists (nested by indent), fenced code, # headings, `code`, **bold**; textContent only
+  function inline(parent, text) {
+    text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).forEach(function (p) {
+      if (!p) return;
+      if (p.length > 2 && p.charAt(0) === "`" && p.slice(-1) === "`") parent.appendChild(el("code", null, p.slice(1, -1)));
+      else if (p.length > 4 && p.slice(0, 2) === "**" && p.slice(-2) === "**") parent.appendChild(el("strong", null, p.slice(2, -2)));
+      else parent.appendChild(document.createTextNode(p));
+    });
+  }
+  function markdown(text) {
+    var box = el("div", "md"), lines = String(text || "").replace(/\r/g, "").split("\n");
+    var para = [], stack = [], code = null, lastLi = null;
+    function flush() { if (para.length) { var p = el("p"); inline(p, para.join(" ")); box.appendChild(p); para = []; } }
+    function endList() { stack = []; lastLi = null; }
+    lines.forEach(function (raw) {
+      if (code) {
+        if (/^\s*```/.test(raw)) { box.appendChild(el("pre", null, code.join("\n"))); code = null; } else code.push(raw);
+        return;
+      }
+      if (/^\s*```/.test(raw)) { flush(); endList(); code = []; return; }
+      var li = /^(\s*)[-*] +(.*)$/.exec(raw), h = /^(#{1,6}) +(.*)$/.exec(raw);
+      if (!raw.trim()) { flush(); endList(); return; }
+      if (li) {
+        flush();
+        var ind = li[1].replace(/\t/g, "    ").length;
+        while (stack.length && stack[stack.length - 1].ind > ind) stack.pop();
+        if (!stack.length || stack[stack.length - 1].ind < ind) {
+          var ul = el("ul");
+          if (stack.length && lastLi) lastLi.appendChild(ul); else box.appendChild(ul);
+          stack.push({ ind: ind, ul: ul });
+        }
+        lastLi = el("li"); inline(lastLi, li[2]);
+        stack[stack.length - 1].ul.appendChild(lastLi);
+      } else if (h) {
+        flush(); endList();
+        var hh = el("h" + Math.min(6, h[1].length + 3)); inline(hh, h[2]); box.appendChild(hh);
+      } else if (lastLi && /^\s+\S/.test(raw)) {
+        lastLi.appendChild(document.createTextNode(" " + raw.trim()));
+      } else { endList(); para.push(raw.trim()); }
+    });
+    if (code) box.appendChild(el("pre", null, code.join("\n")));
+    flush();
+    return box;
+  }
+
+  function locate(slug) {
+    if (!data) return null;
+    var hit = null;
+    function scan(col, list) { (list || []).forEach(function (c) { if (c && c.slug === slug && !hit) hit = { col: col, card: c }; }); }
+    scan("doing", [data.doing]); scan("blocked", data.blocked); scan("backlog", data.backlog); scan("shipped", data.shipped);
+    return hit;
+  }
+  function sigFor(slug) {
+    if (!data) return null;
+    var h = locate(slug);
+    return h ? h.col + "|" + (h.card.phase || "") + "|" + (h.card.plan_done || 0) : "gone";
+  }
+
+  function when(s) {
+    var d = new Date(s);
+    return isNaN(d) ? s : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  }
+  function section(frag, title, node) {
+    var s = el("section", "pane__sec"); s.appendChild(el("h3", null, title)); s.appendChild(node); frag.appendChild(s);
+  }
+  function mdSection(frag, title, text) { if (text && text.trim()) section(frag, title, markdown(text)); }
+
+  function renderCard(d, keep) {
+    var top = paneBody.scrollTop, f = document.createDocumentFragment(), x = d.fields || {}, s = d.sections || {};
+    paneTitle.textContent = d.title;
+    var meta = el("div", "meta");
+    meta.appendChild(el("span", "chip", COLNAME[d.column] || d.column));
+    if (x.size) meta.appendChild(el("span", "chip", "Size: " + x.size));
+    if (x.phase) meta.appendChild(el("span", "chip", "Phase: " + x.phase));
+    if (x.branch) meta.appendChild(el("span", "chip", "Branch: " + x.branch));
+    if (x.hold) meta.appendChild(el("span", "badge", "Held: " + x.hold));
+    if (x.waits) meta.appendChild(el("span", "badge", "Waits on " + x.waits));
+    f.appendChild(meta);
+    if (d.quote) { var q = el("blockquote", "pane__quote", d.quote); section(f, "Your words", q); }
+    mdSection(f, "Prompt", d.prompt);
+    if (d.column === "shipped" || d.changelog || d.legacy) {
+      var rel = el("div");
+      if (s.release && s.release.trim()) rel.appendChild(markdown(s.release));
+      if (d.changelog && d.changelog.trim()) { rel.appendChild(el("h4", null, "Changelog")); rel.appendChild(markdown(d.changelog)); }
+      if (d.legacy) rel.appendChild(el("p", "status", "No per-card story before 0.3.0."));
+      if (rel.childNodes.length) section(f, "Release", rel);
+    }
+    if (d.timeline && d.timeline.length) {
+      var ul = el("ul", "pane__timeline");
+      d.timeline.forEach(function (t) {
+        var li = el("li");
+        li.appendChild(el("span", "status", when(t.date) + " "));
+        li.appendChild(document.createTextNode(t.subject + " "));
+        li.appendChild(el("code", null, t.sha));
+        ul.appendChild(li);
+      });
+      section(f, "Timeline", ul);
+    }
+    if (d.plan_tasks && d.plan_tasks.length) {
+      var ol = el("ul", "pane__tasks");
+      d.plan_tasks.forEach(function (t) { ol.appendChild(el("li", null, "Task " + t.n + ": " + t.title)); });
+      section(f, "Plan tasks", ol);
+    }
+    mdSection(f, "Done", s.done);
+    mdSection(f, "Decisions", s.decisions);
+    mdSection(f, "Open findings", s.open_findings);
+    mdSection(f, "Tests", s.tests);
+    mdSection(f, "Notes", s.notes);
+    if (x.spec || x.plan) {
+      var paths = el("div");
+      if (x.spec) { var a = el("p"); a.appendChild(document.createTextNode("Spec: ")); a.appendChild(el("code", null, x.spec)); paths.appendChild(a); }
+      if (x.plan) { var b = el("p"); b.appendChild(document.createTextNode("Plan: ")); b.appendChild(el("code", null, x.plan)); paths.appendChild(b); }
+      section(f, "Files", paths);
+    }
+    if (d.truncated) f.appendChild(el("p", "status", "Some parts were shortened."));
+    if (!f.querySelector(".pane__sec") && !d.legacy) f.appendChild(el("p", "empty", "Nothing recorded for this card yet."));
+    paneBody.textContent = "";
+    paneBody.appendChild(f);
+    paneBody.scrollTop = keep ? top : 0;
+  }
+
+  function fetchCard(slug, keep) {
+    var mine = ++paneSeq;
+    openSig = sigFor(slug);
+    api("/api/card?slug=" + encodeURIComponent(slug)).then(function (r) {
+      if (mine !== paneSeq || slug !== openSlug) return;
+      if (r.status === 404) { closeCard(); toast("That card is no longer on the board."); return; }
+      if (r.status === 403) return showForbidden();
+      if (r.status !== 200) throw new Error("status " + r.status);
+      renderCard(r.body, keep);
+    }).catch(function () {
+      if (mine !== paneSeq || keep) return;
+      paneBody.textContent = "";
+      paneBody.appendChild(el("p", "empty", "Could not load this card."));
+      var retry = button("Try again", "btn--secondary", "", function () { showLoading(); fetchCard(slug, false); });
+      paneBody.appendChild(retry);
+    });
+  }
+  function showLoading() {
+    paneBody.textContent = "";
+    paneBody.appendChild(el("p", "empty", "Loading…"));
+  }
+
+  function openCard(slug, fromHash) {
+    if (!slug || (slug === openSlug && !pane.hidden)) return;
+    openSlug = slug; openerKey = "open|" + slug;
+    if (!fromHash) {
+      try { if (location.hash !== "#card=" + encodeURIComponent(slug)) location.hash = "card=" + encodeURIComponent(slug); } catch (e) { /* ignore */ }
+    }
+    var loc = locate(slug);
+    paneTitle.textContent = loc ? loc.card.title : "Card";
+    pane.hidden = false; layout.classList.add("layout--open");
+    paneMode(); showLoading();
+    paneTitle.focus();
+    fetchCard(slug, false);
+  }
+  function closeCard(keepFocus) {
+    var had = !pane.hidden;
+    pane.hidden = true; layout.classList.remove("layout--open");
+    openSlug = ""; openSig = null; paneSeq++;
+    paneMode();
+    if (/^#card=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
+    if (had && keepFocus !== true) {
+      var b = document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(openerKey) : openerKey) + '"]');
+      if (b && !b.closest(".tile[hidden]")) b.focus(); else $("search").focus();
+    }
+  }
+  function paneSync() {
+    if (!openSlug || pane.hidden) return;
+    var s = sigFor(openSlug);
+    if (s === null) return;
+    if (openSig === null) { openSig = s; return; }
+    if (s !== openSig) fetchCard(openSlug, true);
+  }
+  function hashSlug() {
+    var m = /^#card=(.+)$/.exec(location.hash);
+    if (!m) return "";
+    try { return decodeURIComponent(m[1]); } catch (e) { return ""; }
+  }
+  function onHash() {
+    var s = hashSlug();
+    if (s) openCard(s, true); else if (!pane.hidden) closeCard(true);
+  }
+  document.addEventListener("card:open", function (e) { openCard(e.detail && e.detail.slug, false); });
+  window.addEventListener("hashchange", onHash);
+  $("panel-close").addEventListener("click", function () { closeCard(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || e.defaultPrevented || pane.hidden) return;
+    if (e.target && e.target.closest && e.target.closest("#confirm, .inline-form")) return;
+    e.preventDefault(); closeCard();
+  });
+  pane.addEventListener("keydown", function (e) {
+    if (e.key !== "Tab" || !narrow.matches) return;
+    var f = Array.prototype.filter.call(pane.querySelectorAll("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])"), function (n) { return !n.disabled; });
+    if (!f.length) { e.preventDefault(); return; }
+    var first = f[0], last = f[f.length - 1], a = document.activeElement;
+    if (e.shiftKey && (a === first || a === paneTitle)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+  });
+  document.addEventListener("focusin", function (e) {
+    if (narrow.matches && !pane.hidden && !pane.contains(e.target)) paneTitle.focus();
+  });
+
   // ---- start
-  if (!token) showForbidden(); else load();
+  if (!token) showForbidden(); else { load(); if (hashSlug()) openCard(hashSlug(), true); }
 })();
