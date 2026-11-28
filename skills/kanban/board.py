@@ -55,7 +55,9 @@ HEADINGS = ["Card", "Branch", "Worktree", "Head", "Step", "Done", "In flight", "
             "Decisions", "Open findings", "Tests", "External state", "Notes", "Ledger"]
 COLUMN = 22
 # What ships a card: blocked while paused, along with starting subagents. The config's release_commands add to it.
-RELEASE = r"""\bgh pr merge|\bgit(\s+-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|\s+-\S+)*\s+(push|merge)(?![\w-])"""
+_ARG = r"""(?:"[^"]*"|'[^']*'|\S+)"""
+RELEASE = (r"""\bgh\b(?:\s+-\S+(?:\s+\S+)?)*\s+pr\s+merge\b|\b(?:git|hub)(?:\s+-[Cc]\s*""" + _ARG
+           + r"""|\s+--(?:git-dir|work-tree|namespace)(?:=\S+|\s+""" + _ARG + r""")|\s+-\S+)*\s+(?:push|merge)(?![\w-])""")
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
 DEFAULTS = {"version": 1, "framework": "none", "graphify": False, "prompt_optimizer": False,
             "models": {"orchestrator": {"model": "opus"},
@@ -676,16 +678,21 @@ def set_session_model(root, model):
         f.write("\n")
 
 
-def release_pattern(root):
-    extra = []
-    patterns = load_config(root).get("release_commands")
-    for r in patterns if isinstance(patterns, list) else []:
-        try:
-            re.compile(r)
-            extra.append("(?:%s)" % r)
-        except (re.error, TypeError):
-            pass
-    return "|".join([RELEASE] + extra)
+def release_match(root, command):
+    """True when the command ships a card: RELEASE or any release_commands pattern (each tried alone). Never raises."""
+    if re.search(RELEASE, command):
+        return True
+    try:
+        patterns = load_config(root).get("release_commands")
+        for p in patterns if isinstance(patterns, list) else []:
+            try:
+                if isinstance(p, str) and not re.search(p, "") and re.search(p, command):
+                    return True
+            except (re.error, TypeError, RecursionError):
+                pass
+    except Exception:
+        pass
+    return False
 
 
 def init(root):
@@ -824,7 +831,7 @@ def hook(root, call):
     """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first. Intake's optimizer says `intake:`."""
     asked = call.get("tool_input") or {}
     command = asked.get("command")
-    if command is not None and not re.search(release_pattern(root), str(command)):
+    if command is not None and not release_match(root, str(command)):
         return None
     said = [str(asked.get(k) or "") for k in ("description", "message", "summary")]
     if any(s.strip().lower().startswith("other:") for s in said):
@@ -1378,11 +1385,13 @@ def check_setup(body):
             raise BoardError("release_commands must be a list of text")
         for p in patterns:
             try:
-                if not p.strip():
-                    raise re.error("blank")
-                re.compile(p)
+                matches_all = bool(p.strip()) and re.search(p, "")
             except re.error:
                 raise BoardError("Not a valid pattern: " + p)
+            if not p.strip():
+                raise BoardError("Not a valid pattern: " + p)
+            if matches_all:
+                raise BoardError("This pattern matches every command: " + p)
         config["release_commands"] = patterns
     return config, tools
 
@@ -2000,9 +2009,22 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert denies(command=command), command
         os.remove(os.path.join(root, ".claude", "kanban.json"))
         assert do("resume")[0] == 0 and Board(root).state == "running", "nothing in Doing, nothing to verify"
+        write('{"release_commands": ["(?i)npm publish"]}', os.path.join(root, ".claude", "kanban.json"))
+        assert not denies(command="ls src") and not denies(command="python3 board.py resume"), "a running board gives a (?i) pattern no crash"
+        os.remove(os.path.join(root, ".claude", "kanban.json"))
 
         # pause with Doing empty is paused at once
         assert do("pause")[0] == 0 and Board(root).state == "paused"
+        for command in ("git --git-dir x push", 'git --work-tree "a b" push', 'git -C"my dir" push', "gh -R o/r pr merge 1", "gh pr  merge 3", "hub merge x"):
+            assert denies(command=command), command
+        for command in ("git merge-base a b", "gh pr list"):
+            assert not denies(command=command), command
+        kanban = os.path.join(root, ".claude", "kanban.json")
+        write('{"release_commands": ["npm publish"]}', kanban)
+        assert denies(command="npm publish") and not denies(command="ls src"), "a valid list blocks its command"
+        write('{"release_commands": ["a|"]}', kanban)
+        assert not denies(command="ls src") and not denies(command="python3 board.py resume"), "a hand-edited blank alternative is skipped"
+        os.remove(kanban)
         do("resume")
         write(sample)
         g("commit", "-qam", "back", "--allow-empty")
@@ -2388,6 +2410,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 for bad in (bad_fw, bad_model):
                     assert call(srv, tok, "/api/save", bad)[0] == 400 and not os.path.exists(os.path.join(web, ".claude", "kanban.json"))
                 assert call(srv, tok, "/api/save", bad_pattern) == (400, {"error": "Not a valid pattern: ("}), bad_pattern
+                assert check_setup(dict(good, release_commands=["(?i)npm publish"])), "a (?i) pattern is a valid setup"
+                code, body = call(srv, tok, "/api/save", dict(good, release_commands=["a|"]))
+                assert code == 400 and "a|" in body.get("error", ""), (code, body)
+                assert not os.path.exists(os.path.join(web, ".claude", "kanban.json")), "a| is not saved"
                 for blank in ([""], ["  "]):
                     code, body = call(srv, tok, "/api/save", dict(good, release_commands=blank))
                     assert code == 400 and body.get("error", "").startswith("Not a valid pattern"), (blank, body)
