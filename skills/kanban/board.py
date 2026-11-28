@@ -146,6 +146,17 @@ class Card:
         return found.group(1) if found else ""
 
 
+    @property
+    def quote(self):
+        found = re.search(r'user: "(.*)"\.?\s+Size:', self.text.split("\n")[0])
+        return found.group(1)[:600] if found else ""
+
+    @property
+    def prompt(self):
+        found = re.search(r"^\s+Prompt: ?(.*)", self.text, re.M)
+        return found.group(1).strip()[:600] if found else ""
+
+
 class Board:
     def __init__(self, root):
         self.root = root
@@ -435,8 +446,38 @@ def hold_reason(card):
     return (found.group(1).strip() or "Held") if found else ""
 
 
-def brief(card):
-    return {"title": card.title, "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"), "hold": hold_reason(card)}
+def card_slug(card, taken):
+    """The scratchpad's file stem if linked, else the title as a slug; -2, -3... on a clash. Adds it to taken."""
+    base = os.path.splitext(os.path.basename(card.scratchpad))[0] or re.sub(r"[^a-z0-9]+", "-", card.title.lower()).strip("-") or "card"
+    slug, n = base, 1
+    while slug in taken:
+        n += 1
+        slug = "%s-%d" % (base, n)
+    taken.add(slug)
+    return slug
+
+
+def brief(card, taken):
+    return {"title": card.title, "slug": card_slug(card, taken), "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"),
+            "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt}
+
+
+def shipped_entries(text):
+    """Structured Shipped lines: - **Title** — vX.Y.Z (date): clause. Story: `docs/superpowers/cards/<slug>.md`."""
+    return [{"title": t, "version": v, "date": d, "clause": c, "slug": s} for t, v, d, c, s in re.findall(
+        r"^- \*\*(.+?)\*\* — v?(\d+\.\d+\.\d+) \((\d{4}-\d\d-\d\d)\): (.*?)\.? Story: `docs/superpowers/cards/([^`/]+)\.md`\.?\s*$", text, re.M)]
+
+
+def shipped_all(text):
+    """Structured entries plus a legacy entry per prose version they do not cover, newest first."""
+    out = shipped_entries(text)
+    seen = {e["version"] for e in out}
+    prose = "\n".join(l for l in text.split("\n") if not l.startswith("- **"))
+    for v, d, c in re.findall(r"v?(\d+\.\d+\.\d+) \(([^()]*)\):? ?([^.]*)", prose):
+        if v not in seen:
+            seen.add(v)
+            out.append({"title": "v" + v, "version": v, "date": d, "clause": c.strip(), "slug": "v" + v.replace(".", "-"), "legacy": True})
+    return sorted(out, key=lambda e: tuple(map(int, e["version"].split("."))), reverse=True)[:40]
 
 
 def shipped_versions(text):
@@ -447,6 +488,7 @@ def shipped_versions(text):
 
 def pane_data(board):
     card = board.doing
+    taken = set()
     doing = None
     if card:
         done, total = plan_progress(board, card)
@@ -457,11 +499,12 @@ def pane_data(board):
                 secs = scratchpad_sections(f.read())
                 nxt, step = secs.get("Next action", ""), secs.get("Step", "")
         doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
-                 "asked": asked(card), "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip()}
+                 "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip()}
     return {"state": board.state, "doing": doing,
-            "backlog": [brief(c) for c in board.cards("Backlog")],
-            "blocked": [brief(c) for c in board.cards("Blocked")],
+            "blocked": [brief(c, taken) for c in board.cards("Blocked")],
+            "backlog": [brief(c, taken) for c in board.cards("Backlog")],
             "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.fields or c.text.split('"')[-1]) or [0, ""])[1] for c in board.cards("Blocked")],
+            "shipped": shipped_all(board.sections.get("Shipped", "")),
             "shipped_versions": shipped_versions(board.sections.get("Shipped", "").strip().split("\n\n")[0])}
 
 
@@ -1309,7 +1352,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
-                        "asked": "2026-01-01", "step": "", "next_action": "Write the test."}, pane
+                        "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "step": "", "next_action": "Write the test."}, pane
         # hold reason and plan progress by task heading (box count is the fallback when a plan has no headings)
         keep = read()
         backlog = {c["title"]: c["hold"] for c in json.loads(do("json")[1])["backlog"]}
@@ -1725,6 +1768,31 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             shutil.rmtree(web)
     finally:
         shutil.rmtree(root)
+    # board data: slugs, quote, prompt, shipped tiles (own temp board, nothing shared with the sample)
+    dt = os.path.realpath(tempfile.mkdtemp())
+    try:
+        shipped_body = ("- **Browser pages** — v0.3.0 (2026-11-28): redesigned pages. Story: `docs/superpowers/cards/browser-pages-ux.md`.\n\n"
+                        "v0.2.0 (2026-11-27): x. v0.1.0 (2026-11-26): y.\n")
+        with open(os.path.join(dt, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# Project\n\nBoard: running\n\n## Doing\n\n## Blocked\n\n## Backlog\n\n"
+                    '- **Dup** (asked 2026-01-01) — user: "one". Size: small.\n'
+                    '- **Dup** (asked 2026-01-01) — user: "two". Size: small.\n'
+                    '- **Linked** (asked 2026-01-01) — user: "%s". Size: small. Scratchpad: `docs/superpowers/scratchpads/abc.md`.\n'
+                    "  Prompt: Build it.\n\n## Shipped\n\n%s" % ("y" * 700, shipped_body))
+        pane = pane_data(Board(dt))
+        assert [c["slug"] for c in pane["backlog"] if c["title"] == "Dup"] == ["dup", "dup-2"], pane["backlog"]
+        linked = [c for c in pane["backlog"] if c["title"] == "Linked"][0]
+        assert linked["slug"] == "abc", linked
+        assert len(linked["quote"]) == 600 and linked["quote"].startswith("y"), len(linked["quote"])
+        assert linked["prompt"] == "Build it." and pane["backlog"][0]["prompt"] == "", pane["backlog"]
+        assert all("quote" in c and "prompt" in c for c in pane["backlog"]), pane["backlog"]
+        structured = {"title": "Browser pages", "version": "0.3.0", "date": "2026-11-28", "clause": "redesigned pages", "slug": "browser-pages-ux"}
+        assert shipped_entries(shipped_body) == [structured], shipped_entries(shipped_body)
+        shipped = pane["shipped"]
+        assert len(shipped) == 3 and shipped[0] == structured, shipped
+        assert [(s["slug"], s.get("legacy")) for s in shipped[1:]] == [("v0-2-0", True), ("v0-1-0", True)], shipped
+    finally:
+        shutil.rmtree(dt)
     # update check: semver, 24 h throttle, silence on errors
     assert semver("v0.10.0") > semver("0.9.0") and semver("0.2.0") == semver("v0.2.0") and semver("x") is None
     data = tempfile.mkdtemp()
