@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Release command matching while paused** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/release-matching. Scratchpad: `docs/superpowers/scratchpads/release-matching.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 10 and 11.
+- ~~**Release command matching while paused**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/release-matching. Scratchpad: `docs/superpowers/scratchpads/release-matching.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 10 and 11.
   Prompt: Fix release command matching while paused. Case one: release_commands set to the string npm publish is walked letter by letter, so nearly every Bash command, including board.py resume, is blocked; fix with a not-a-list check that uses an empty list. Case two: git merge-base is wrongly blocked and git -C with a quoted directory then push is missed; fix with (push|merge)(?![\w-]) and a quoted value allowed after -C and -c. Smallest fix, stdlib only, selftest lines in board.py selftest for each case.
 
 ## Backlog

@@ -13,19 +13,19 @@ fix/release-matching
 .claude/worktrees/release-matching
 
 ## Head
-none yet
+80d4b33
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review, final review, tests validation in parallel)
 
 ## Done
-none
+- tests + fix 80d4b33 — why: a string release_commands blocked nearly every command while paused; merge-base was blocked and quoted -C push slipped through. New RELEASE: \bgh pr merge|\bgit(\s+-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|\s+-\S+)*\s+(push|merge)(?![\w-]); non-list release_commands -> []. selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for findings 10 and 11.
+In flight: task review + final review (real-world command shapes) + tests validation. Then ship v0.4.5.
 
 ## Decisions
 - my call: Size small (release_pattern + RELEASE regex + selftest). Release v0.4.5.
