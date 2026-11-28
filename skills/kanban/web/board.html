@@ -29,8 +29,10 @@ async function move(title,to){try{await api('/api/move',{title,to});say();load()
 function column(name,cards,render){
   const s=el('section');s.append(el('h2',name+' ('+cards.length+')'));
   cards.forEach((c,i)=>s.append(render(c,i)));return s}
-function movable(title,where){
-  const c=el('div',null,'c');c.append(el('b',title));
+function meta(x){return [x.phase,x.size,x.asked&&'asked '+x.asked].filter(Boolean).join(' · ')}
+function movable(card,where){
+  const title=card.title;
+  const c=el('div',null,'c');c.append(el('b',title));c.append(el('span',meta(card),'m'));
   const sel=el('select');
   [['','Move to...'],['backlog','Backlog'],['blocked','Blocked'],['backlog-top','Top of Backlog']].forEach(([v,t])=>{
     if(v===''||v!==where){const o=el('option',t);o.value=v;sel.append(o)}});
@@ -43,9 +45,9 @@ function draw(d){
   const doing=d.doing?[d.doing]:[];
   cols.append(column('Doing',doing,x=>{
     const c=el('div',null,'c');c.append(el('b',x.title));
-    c.append(el('span',[x.phase,x.size].filter(Boolean).join(' · '),'m'));
+    c.append(el('span',meta(x),'m'));
     if(x.plan_total)c.append(el('div','Plan '+x.plan_done+'/'+x.plan_total,'m'));
-    if(x.next_action)c.append(el('div','Step: '+x.next_action,'m'));return c}));
+    if(x.step)c.append(el('div','Step: '+x.step,'m'));if(x.next_action)c.append(el('div','Next: '+x.next_action,'m'));return c}));
   cols.append(column('Blocked',d.blocked,(t,i)=>{
     const c=movable(t,'blocked');if(d.blocked_waits[i])c.insertBefore(el('div','Waits '+d.blocked_waits[i],'m'),c.lastChild);return c}));
   const sh=column('Shipped',[],()=>null);sh.querySelector('h2').textContent='Shipped ('+d.shipped+')';

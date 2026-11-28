@@ -17,7 +17,7 @@ A worktree in `.claude/worktrees/`. Write `Branch:` on the card.
 For each story, the dev agent/skill (v6 `dev-story`; v7 `bmad-agent-dev` or `bmad-build`), in the worktree. Anything about tests by the `tests` role only, running config `tests`. Each story gets **one** review (BMAD's code review skill, `bmad-code-review` where present, run as the `review` role) and **at most one** fix round; leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
 
 ## 7. Review
-Strike the card. Phase: review. One review of the whole branch (the `final_review` role), one fix wave, one scoped check. A the `tests` role subagent runs the full tests; evidence before you claim green. If BMAD has a retrospective skill, skip it: the board's Shipped line is the record.
+Strike the card. Phase: review. One review of the whole branch (the `final_review` role), one fix wave, one scoped check. The `tests` role (subagent or native, as its mode says) runs the full tests; evidence before you claim green. If BMAD has a retrospective skill, skip it: the board's Shipped line is the record.
 
 ## 8. Ship
 Merge fast-forward to main and push, then each step in config `release`. A step an agent cannot do goes to the card's Blocked note. When shipped: card out of Doing, scratchpad deleted, clause in `## Shipped`, worktree removed, commit.

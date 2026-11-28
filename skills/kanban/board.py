@@ -76,12 +76,12 @@ TOOLS = {
 # What `/kanban update` runs per tool or framework (update.md reads this via `board.py updates`).
 # "ask" commands may rewrite files the project owns: warn and ask first.
 UPDATES = {
-    "superpowers": {"run": ["claude plugin update superpowers@claude-plugins-official -y"], "after": "/reload-plugins"},
+    "superpowers": {"run": ["claude plugin update superpowers@claude-plugins-official -s project -y"], "after": "/reload-plugins"},
     "speckit": {"run": ["uv tool install --force specify-cli"],
                 "ask": ["specify init --here --force --non-interactive --integration claude"]},
     "bmad": {"run": [], "note": "v6: npx -y bmad-method@latest install (flags from --help); v7: the npx skills add commands in setup.md; use what setup detected"},
     "graphify": {"run": ["uv tool install --upgrade graphifyy", "graphify update ."]},
-    "ponytail": {"run": ["claude plugin update ponytail@ponytail -y"], "after": "/reload-plugins"},
+    "ponytail": {"run": ["claude plugin update ponytail@ponytail -s project -y"], "after": "/reload-plugins"},
 }
 RELEASES_URL = "https://api.github.com/repos/starskrime/claude-kanban/releases/latest"
 MARKER = "# claude-kanban"
@@ -100,7 +100,9 @@ Board: RUNNING
 
 
 class BoardError(Exception):
-    pass
+    def __init__(self, message, code=400):
+        super().__init__(message)
+        self.code = code
 
 
 def git(root, *args):
@@ -421,21 +423,31 @@ def plan_progress(board, card):
     return 0, 0
 
 
+def asked(card):
+    found = re.search(r"\(asked (\d{4}-\d\d-\d\d)\)", card.text)
+    return found.group(1) if found else ""
+
+
+def brief(card):
+    return {"title": card.title, "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"), "hold": card.hold}
+
+
 def pane_data(board):
     card = board.doing
     doing = None
     if card:
         done, total = plan_progress(board, card)
         pad = os.path.join(board.root, card.scratchpad) if card.scratchpad else ""
-        nxt = ""
+        nxt = step = ""
         if os.path.isfile(pad):
             with open(pad, encoding="utf-8") as f:
-                nxt = scratchpad_sections(f.read()).get("Next action", "")
+                secs = scratchpad_sections(f.read())
+                nxt, step = secs.get("Next action", ""), secs.get("Step", "")
         doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
-                 "next_action": nxt.split("\n")[0].strip()}
+                 "asked": asked(card), "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip()}
     return {"state": board.state, "doing": doing,
-            "backlog": [c.title for c in board.cards("Backlog")],
-            "blocked": [c.title for c in board.cards("Blocked")],
+            "backlog": [brief(c) for c in board.cards("Backlog")],
+            "blocked": [brief(c) for c in board.cards("Blocked")],
             "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.text) or [0, ""])[1] for c in board.cards("Blocked")],
             "shipped": len(board.cards("Shipped")) if "Shipped" in board.sections else 0,
             # Shipped is prose, not cards: the last versions named in it, newest first, "1.2.0 (Faster sync)".
@@ -581,7 +593,7 @@ def uses_board(root):
 
 
 def hook(root, call):
-    """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first."""
+    """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first. Intake's optimizer says `intake:`."""
     asked = call.get("tool_input") or {}
     command = asked.get("command")
     if command is not None and not re.search(release_pattern(root), str(command)):
@@ -589,6 +601,8 @@ def hook(root, call):
     said = [str(asked.get(k) or "") for k in ("description", "message", "summary")]
     if any(s.strip().lower().startswith("other:") for s in said):
         return None
+    if command is None and said[0].strip().lower().startswith("intake:"):
+        return None  # the prompt optimizer at intake (an Agent call; Bash and release commands never pass here)
     board = Board(root)
     reason = board.stop_reason()
     # While pausing, a shipped card's last push may come after it left Doing.
@@ -745,6 +759,8 @@ def move_card(root, title, to):
     if not src:
         raise BoardError("only a card in Backlog or Blocked can move (Doing and Shipped are read-only)")
     dest = "Blocked" if to == "blocked" else "Backlog"
+    if git(root, "diff", "--quiet", "HEAD", "--", "backlog.md").returncode:
+        raise BoardError("backlog.md has uncommitted changes (Claude is editing it); try again in a moment", 409)
 
     def section_end(lines, h):
         return next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -832,7 +848,11 @@ def make_server(root, setup):
     """(server, token). After a setup page finishes, server.exit_code is 0 (saved) or 3 (cancelled)."""
     token = secrets.token_urlsafe(16)
 
+    lock = threading.Lock()  # ponytail: one global lock is enough for a single-user local page
+
     class Handler(BaseHTTPRequestHandler):
+        timeout = 10
+
         def log_message(self, *_):
             pass
 
@@ -850,18 +870,21 @@ def make_server(root, setup):
             return hmac.compare_digest(given.encode(), token.encode())
 
         def handle_any(self, post):
+            if self.headers.get("Host") not in ("127.0.0.1:%d" % self.server.server_address[1], "localhost:%d" % self.server.server_address[1]):
+                return self.send(403, {"error": "bad host"})
             if not self.authed():
                 return self.send(403, {"error": "token required"})
             try:
                 body = {}
                 if post:
                     size = int(self.headers.get("Content-Length") or 0)
-                    if size > POST_CAP:
+                    if size < 0 or size > POST_CAP:
                         return self.send(413, {"error": "body too large"})
                     body = json.loads(self.rfile.read(size) or b"{}")
-                self.send(*self.route(urlparse(self.path).path, post, body))
+                with lock:
+                    self.send(*self.route(urlparse(self.path).path, post, body))
             except BoardError as e:
-                self.send(400, {"error": str(e)})
+                self.send(e.code, {"error": str(e)})
             except Exception as e:
                 self.send(400, {"error": "bad request: %s" % e})
 
@@ -917,7 +940,10 @@ def serve(root, args):
     if args == ["stop"]:
         try:
             with open(pid_file(root)) as f:
-                os.kill(int(f.read()), signal.SIGTERM)
+                pid = int(f.read())
+            if "board.py" not in subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout:
+                raise ValueError("stale pid")
+            os.kill(pid, signal.SIGTERM)
             print("Stopped the web board.")
         except (OSError, ValueError):
             print("No web board is running.")
@@ -940,6 +966,10 @@ def serve(root, args):
         with open(pid_file(root), "w") as f:
             f.write(str(os.getpid()))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    if setup:  # ponytail: a fixed 30 min deadline (exit 3), not reset per request
+        timer = threading.Timer(1800, server.shutdown)
+        timer.daemon = True
+        timer.start()
     try:
         server.serve_forever()
     except (KeyboardInterrupt, SystemExit):
@@ -1149,8 +1179,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert Board(root).doing.field("Branch") == "alpha", "the user's words are not fields"
         dotted = Card('- **A** — user: "x". Size: small. Phase: build. Branch: `fix/v1.2-x`. Note: not on HOLD yet.')
         assert dotted.field("Branch") == "fix/v1.2-x" and dotted.field("Phase") == "build" and not dotted.hold
-        optimized = Card('- **P** (asked 2026-01-01) — user: "fix it". Size: small. Phase: build. Prompt: Fix the crash on empty input, keep the API.')
+        optimized = Card('- **P** (asked 2026-01-01) — user: "fix it". Size: small. Phase: build. \n  Prompt: Goal: Spec: docs/x.md; Branch: none. Phase: intake. HOLD: no.')
         assert (optimized.title, optimized.field("Size"), optimized.field("Phase")) == ("P", "small", "build")
+        assert not optimized.field("Branch") and not optimized.field("Spec") and not optimized.hold, "Prompt text does not override fields"
 
         # a card in Doing needs its scratchpad before any subagent starts
         assert do("gate")[0] == 1 and "scratchpad" in do("gate")[1] and denies(description="x")
@@ -1179,7 +1210,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
-                        "next_action": "Write the test."}, pane
+                        "asked": "2026-01-01", "step": "", "next_action": "Write the test."}, pane
         current = read()
         write(current.replace("Waits.", "Waits on Apple: the entitlement.").replace(
             "Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).", "Shipped: 1.1.0 (one) and 1.2.0 (two)."))
@@ -1218,6 +1249,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for command in ("git status; make test", "git log --grep merge", "git commit -m 'wip(kanban): paused — push it'"):
             assert not denies(command=command), command
         assert not denies(description="Other: unrelated") and not denies(message="other: unrelated")
+        assert not denies(description="intake: optimize X"), "the optimizer runs on a paused board"
+        assert denies(command="git push", description="intake: x") and denies(description="research X"), "intake: opens nothing else"
         assert do("resume")[0] == 0 and Board(root).state == "running", "nothing in Doing, nothing to verify"
 
         # pause with Doing empty is paused at once
@@ -1362,7 +1395,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             try:
                 assert call(srv, tok, "/api/board", header=False)[0] == 403, "no token, no answer"
                 assert call(srv, "wrong", "/api/board")[0] == 403
-                assert call(srv, tok, "/api/board")[1]["backlog"] == ["Held", "Beta"]
+                assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held", "Beta"]
                 assert call(srv, tok, "/api/move", {"title": "Beta", "to": "blocked"})[0] == 200
                 assert [c.title for c in Board(web).cards("Blocked")] == ["Gamma", "Beta"]
                 assert g("log", "-1", "--format=%s", at=web) == "backlog.md: Beta moved to Blocked (web)"
@@ -1372,6 +1405,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 for title in ("Alpha", "Carried", "Nobody"):
                     assert call(srv, tok, "/api/move", {"title": title, "to": "blocked"})[0] == 400, title
                 assert call(srv, tok, "/api/move", {"title": "Held", "to": "shipped"})[0] == 400
+                with open(os.path.join(web, "backlog.md"), "a") as f:
+                    f.write("\n")
+                assert call(srv, tok, "/api/move", {"title": "Beta", "to": "blocked"})[0] == 409, "uncommitted backlog.md"
+                g("checkout", "--", "backlog.md", at=web)
                 assert call(srv, tok, "/api/pause", {"now": True})[0] == 200 and Board(web).state == "paused"
                 assert call(srv, tok, "/api/resume", {})[1]["ok"] is False and Board(web).state == "paused", "resume keeps its gap check"
 

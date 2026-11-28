@@ -14,10 +14,10 @@ First isolate (step 5): `/speckit-specify` may create and check out a git branch
 Create the worktree in `.claude/worktrees/` on a branch named for the card, before any Spec Kit command. If Spec Kit then switches that worktree to its own `NNN-<feature>` branch, keep it and write that name as `Branch:` on the card. Never let it touch the main checkout.
 
 ## 6. Build
-`/speckit-implement` in the worktree, driven by `specs/NNN-*/tasks.md`; if a `/speckit-converge` command exists, repeat implement and converge until it says "Converged". The implement step and all code are done by the `implement` role subagents (give them the command and the tasks file); anything about tests by the `tests` role only, running config `tests`. Each task gets **one** review (the `review` role) and **at most one** fix round; leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
+`/speckit-implement` in the worktree, driven by `specs/NNN-*/tasks.md`; if a `/speckit-converge` command exists, repeat implement and converge until it says "Converged". The implement step and all code are done by the `implement` role (subagents or native, as its mode says) (give them the command and the tasks file); anything about tests by the `tests` role only, running config `tests`. Each task gets **one** review (the `review` role) and **at most one** fix round; leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
 
 ## 7. Review
-Strike the card. Phase: review. `/speckit-analyze` once more for spec/plan/tasks consistency, then one review of the whole branch (the `final_review` role), one fix wave, one scoped check. A the `tests` role subagent runs the full tests; evidence before you claim green.
+Strike the card. Phase: review. `/speckit-analyze` once more for spec/plan/tasks consistency, then one review of the whole branch (the `final_review` role), one fix wave, one scoped check. The `tests` role (subagent or native, as its mode says) runs the full tests; evidence before you claim green.
 
 ## 8. Ship
 Merge fast-forward to main and push, then each step in config `release`. A step an agent cannot do goes to the card's Blocked note. When shipped: card out of Doing, scratchpad deleted, clause in `## Shipped`, worktree removed, commit. The `specs/` folder stays.

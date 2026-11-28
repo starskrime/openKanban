@@ -43,7 +43,7 @@ The input is a command only when the whole of it, trimmed and in any case, is on
 | `resume`, `continue` | Follow **Resume**, then step 2. |
 | `start` | Step 2 onwards. On a paused board, follow **Resume** first; the reply starts with "Starting". |
 | `backlog add`, with nothing after it | Print "`/kanban backlog add <your task>`". Change nothing. Stop. |
-| `backlog add <task>` | Step 1 with the words after `backlog add`. Start nothing: no sizing, research, pick or subagents, and no change to the `Board:` line. Print one line per card: board running: "Added: <title>. The running board will get to it."; board paused or pausing: "Added: <title>. `/kanban resume` to start." Then stop. If this session was already working the board, go back to exactly where it was; the new card waits its turn at the bottom. |
+| `backlog add <task>` | Step 1 with the words after `backlog add`. Start nothing: no sizing, research, pick or subagents (except the `optimizer` role when `prompt_optimizer` is on), and no change to the `Board:` line. Print one line per card: board running: "Added: <title>. The running board will get to it."; board paused or pausing: "Added: <title>. `/kanban resume` to start." Then stop. If this session was already working the board, go back to exactly where it was; the new card waits its turn at the bottom. |
 | anything else, including `add …` or a free-text task | Print "Use `/kanban backlog add <task>`." Change nothing. Stop. |
 
 ## 1. Intake (only for `backlog add <task>`)
@@ -55,7 +55,7 @@ The user's words are everything after `backlog add`, exactly as typed. Re-read `
 
 Several tasks in one input become several cards: each quotes its own part verbatim, and words that belong to all of them go in each. Commit only that file on main: `git commit -m "backlog.md: card — <title>" -- backlog.md`.
 
-**Prompt optimizer** (only when `board.py config` has `prompt_optimizer: true`). After the verbatim card is committed, run the `optimizer` role on each card, with the verbatim words, the card's context, and the last ~10 `user:` quotes on the board (for the user's tone and vocabulary). Its brief: rewrite the words as a clear task prompt (goal, scope, constraints, acceptance check) following prompting best practices; add nothing the user did not ask for; keep every constraint. Put the result on the card as `Prompt: <one line>` after `Phase:` (no double quotes in it, so the card still parses) and commit with the card. The verbatim quote stays the source of truth. If the role is `native`, write it yourself. Without the optimizer, no `Prompt:` line.
+**Prompt optimizer** (only when `board.py config` has `prompt_optimizer: true`). After the verbatim card is committed, run the `optimizer` role on each card (as a subagent whose description is `intake: optimize <title>`, which the hook lets through even on a paused board; no subagent at all when the role is `native`), with the verbatim words, the card's context, and the last ~10 `user:` quotes on the board (for the user's tone and vocabulary). Its brief: rewrite the words as a clear task prompt (goal, scope, constraints, acceptance check) following prompting best practices; add nothing the user did not ask for; keep every constraint. Put the result on the card as an indented second line, `  Prompt: <one line>` (no double quotes in it; the card's fields are read from its first line only, so the prompt cannot override them) and commit with the card. The verbatim quote stays the source of truth. If the role is `native`, write it yourself. Without the optimizer, no `Prompt:` line.
 
 ## 2. Pick
 Run `board.py pick`. It names the card, and it skips cards marked `HOLD: <why>` after `Size:`.
@@ -63,7 +63,7 @@ Run `board.py pick`. It names the card, and it skips cards marked `HOLD: <why>` 
 - `Next: …` → move that Backlog card into Doing.
 - It refuses (exit 1) → print `board.py status` and stop.
 
-Start each of steps 3 to 8, and each step inside Ship, with `board.py gate`. Do what a refusal (the gate's, or the hook's on a subagent or a release command) says: no scratchpad → make it; the board is paused → it was paused from somewhere else, follow **Pause now**; the card is no longer in Doing → step 2. The pause wins over any framework's rule about not stopping between tasks. Work outside the board passes the hook with a description or message that starts with `other:`; never use that for a card.
+Start each of steps 3 to 8, and each step inside Ship, with `board.py gate`. Do what a refusal (the gate's, or the hook's on a subagent or a release command) says: no scratchpad → make it; the board is paused → it was paused from somewhere else, follow **Pause now**; the card is no longer in Doing → step 2. The pause wins over any framework's rule about not stopping between tasks. Work outside the board passes the hook with a description or message that starts with `other:`; never use that for a card. Intake's optimizer uses `intake:` (Agent calls only).
 
 WIP limit 1: one card in Doing, ever. Update the card's `Phase` at every step below so a fresh session (even after `/clear`) can resume it.
 

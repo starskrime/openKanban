@@ -31,8 +31,8 @@ Review limits (they override superpowers' fix loop): each task gets **one** revi
 
 ## 7. Review
 1. Strike the card (`~~**title**~~`). Phase: review.
-2. `superpowers:requesting-code-review` on the whole branch with the `final_review` role, once. Handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each finding is fixed (the `review` role, not a new review). A the `tests` role subagent validates the branch's tests.
-3. A the `tests` role subagent runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green.
+2. `superpowers:requesting-code-review` on the whole branch with the `final_review` role, once. Handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each finding is fixed (the `review` role, not a new review). The `tests` role (subagent or native, as its mode says) validates the branch's tests.
+3. The `tests` role (subagent or native, as its mode says) runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green.
 
 ## 8. Ship
 `superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:
