@@ -224,6 +224,7 @@
     li._hay = hay.filter(Boolean).join("\n").toLowerCase();
     var open = el("button", "tile__open", c.title);
     open.type = "button";
+    open.dataset.key = "open|" + (c.slug || c.title);
     open.addEventListener("click", function () {
       document.dispatchEvent(new CustomEvent("card:open", { detail: { slug: c.slug } }));
     });
@@ -297,7 +298,7 @@
       var li = tile({ title: s.title, slug: s.slug }, [s.title, s.clause, s.version]);
       li.classList.add("tile--shipped");
       var m = el("div", "meta");
-      m.appendChild(el("span", "chip", "v" + s.version));
+      if (s.title.replace(/^v/, "") !== s.version) m.appendChild(el("span", "chip", "v" + s.version));
       if (s.date) m.appendChild(el("span", "chip", s.date));
       li.appendChild(m);
       if (s.clause) li.appendChild(el("p", "tile__clause", s.clause));
@@ -307,7 +308,7 @@
 
   // ---- search
   function applyFilter() {
-    var q = query.trim().toLowerCase(), all = 0, hit = 0;
+    var q = query.trim().toLowerCase(), all = 0, hit = 0, was = document.activeElement;
     Array.prototype.forEach.call(document.querySelectorAll(".col"), function (col) {
       var tiles = col.querySelectorAll(".tile"), shown = 0, list = col.querySelector(".col__list");
       Array.prototype.forEach.call(tiles, function (t) {
@@ -323,6 +324,7 @@
       } else if (none) none.remove();
     });
     $("search-status").textContent = hit + " of " + all + " cards";
+    if (was && was.closest && was.closest(".tile[hidden]")) $("search").focus();
   }
   (function () {
     var inp = $("search");
