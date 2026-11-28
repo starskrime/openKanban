@@ -4,12 +4,12 @@ Board: running
 
 ## Doing
 
+- **Hooks misfire in projects without a board** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/hooks-no-board. Scratchpad: `docs/superpowers/scratchpads/hooks-no-board.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 1 and 2.
+  Prompt: Fix hook misfires in projects without a board: make uses_board() read only the top part before the first heading, as Board() does, have init() call it, and return early in the title hook when it is false. Case: a plain backlog.md with a Board: line under a heading blocks every Agent call with exit 2, and one with Doing but no Board line renames the session. Also make recall print nothing and exit 0 when there is no board. Smallest fix, stdlib only, selftest cases in board.py selftest for each, and each must fail if the fix breaks.
 
 ## Backlog
 
 - **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: ?. Phase: intake. HOLD: left out of 0.1.0.
-- **Hooks misfire in projects without a board** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 1 and 2.
-  Prompt: Fix hook misfires in projects without a board: make uses_board() read only the top part before the first heading, as Board() does, have init() call it, and return early in the title hook when it is false. Case: a plain backlog.md with a Board: line under a heading blocks every Agent call with exit 2, and one with Doing but no Board line renames the session. Also make recall print nothing and exit 0 when there is no board. Smallest fix, stdlib only, selftest cases in board.py selftest for each, and each must fail if the fix breaks.
 - **One session owns the Doing card** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 3.
   Prompt: Give the Doing card one owning session. Case: session A works card X, session B runs /kanban start, pick answers Doing X, and both edit one branch. Fix: in hook(), on a board subagent call, write .claude/kanban-lead (card title and session_id) if missing or naming another card, and deny other session ids while that card is in Doing, keeping the other: way out. Smallest fix, stdlib only, one board.py selftest with two session ids that fails if it breaks.
 - **Web move keeps a card's sub-cards** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 6.
