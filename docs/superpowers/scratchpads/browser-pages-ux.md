@@ -15,7 +15,7 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-7b77706
+e429adf
 
 ## Step
 6 Build, task 6 of 8 (with T5 fix round first)
@@ -32,13 +32,14 @@ browser-pages-ux (from main d97b350)
 - T3 fix round + T4 a21a541: Waits regex (?<=\.)\s+Waits on [^\n]*?\.\s*$; crash-leftover via .reading.new; fresh, release_commands, /api/ping, SETUP_IDLE=300, wait_setup(srv), exit_code default None; setup.md step 0 5-min note. selftest passed.
 - T4 review: fix needed (blank release pattern matches all; Waits strip misses lines ending in quote; .reading.new leftover). Fix round done 7b77706 (selftest passed). my call: Waits regex now only matches the board's own 'Waits on user:' marker.
 - T5 bb7e659: app.css tokens/components (+ .page--narrow, tint tokens), favicon.svg; min contrast 4.56 light / 5.23 dark (scratchpad contrast.py). T5 review: fix needed (disabled hover inherit, mobile toast overlap, search input 44px). Fix round folded into the T6 implementer as its own commit.
+- T5 fix ed176a6; T6 e429adf board.html/board.js (+app.css bits; pane_data `shipped` removed). Browser-verified via Playwright+Chrome on scratchpad copy t6copy: block/unblock by keyboard, pause-now confirm, reload, no-token state, no console errors. Screenshots scratchpad/board-*.png. Lead saw: 'Held: true', '0 of 34 tasks', 'Size: ?' -> in T6 review.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-In flight: T6 implementer (sonnet): T5 CSS fixes commit, then board.html/board.js + browser check on a throwaway copy. Then T6 review.
+In flight: T6 review (sonnet). Then T6 fix round (implement+tests), then T7 setup page.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -54,7 +55,7 @@ In flight: T6 implementer (sonnet): T5 CSS fixes commit, then board.html/board.j
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
-selftest passed on 7b77706 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+selftest passed on e429adf (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
