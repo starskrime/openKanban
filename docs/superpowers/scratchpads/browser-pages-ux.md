@@ -39,13 +39,14 @@ dfc2a58
 - T7 c2836fd setup.html/setup.js (+app.css setup block). Browser-verified on scratchpad/t7copy: fresh preselect, keyboard save, one request on double submit, JSON line has release_commands, inline cancel confirm. Screenshots scratchpad/setup-*.png. T7 review: fix needed, 7 findings (suggest skips built-in blocked cmds; notes beside buttons; save errors near Save; 'after Save' panel accurate to setup.md; \b only at word edges; unknown saved model kept as '(current)'; mode column width). Fix round c0f15df, browser-verified (scratchpad/setup-fix-*.png).
 - T8 dfc2a58 CHANGELOG [0.3.0] + README. my call: no separate T8 review; final review checks docs claims against code.
 - Drift check: no blocker; prompt corrected (added the follow-up: repo conventions). Only 2 browser pages exist. Keyboard paths were checked by T6/T7 implementers (Block… by keyboard, keyboard-only setup save).
+- Final review (opus): fix needed. Must: setup.js:277 ping skips hidden tabs -> setup cancelled after 5 min in background. Should: board.py:464 blocked_waits reads user quote (use c.fields); board.js:261,264,243 action buttons need card title in accessible name; CHANGELOG v-prefix wording. Nice: board.py:433 hold reason runs to line end / bare HOLD empty; board.js:177 offline disables only header; #sentence not live region; board.py:743/749 rename-claim microsecond race (my call: accept, not fixed).
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-In flight: final_review (opus) of d97b350..dfc2a58 and research drift check (sonnet). Then one fix wave, scoped check, tests role full selftest, ship.
+One fix wave: tests role writing tests for blocked_waits + hold reason (uncommitted); then implementer for items 1-6, 8; then scoped check (review role), tests role full selftest, then ship.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
