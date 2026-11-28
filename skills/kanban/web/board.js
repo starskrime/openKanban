@@ -118,7 +118,7 @@
     return !!(a && a.closest && a.closest(".card__actions") && a.closest("main"));
   }
   function draw(force) {
-    if (!data || forbidden) return;
+    if (!data || forbidden || dragging) return;
     var state = offline ? "offline" : data.state;
     var str = latestStr + "|" + (offline ? "off" : "on");
     if (!force && str === shownStr) return;
@@ -219,8 +219,9 @@
 
   var query = "", searchTimer = null;
   function listOf(col) { return document.querySelector('.col[data-col="' + col + '"] .col__list'); }
-  function tile(c, hay) {
+  function tile(c, hay, from) {
     var li = el("li", "tile");
+    li.dataset.title = c.title;
     li.dataset.slug = c.slug || "";
     li._hay = hay.filter(Boolean).join("\n").toLowerCase();
     var open = el("button", "tile__open", c.title);
@@ -229,7 +230,13 @@
     open.addEventListener("click", function () {
       document.dispatchEvent(new CustomEvent("card:open", { detail: { slug: c.slug } }));
     });
-    var h = el("h3", "tile__title"); h.appendChild(open); li.appendChild(h);
+    var h = el("h3", "tile__title"); h.appendChild(open);
+    if (from) {
+      li.classList.add("tile--movable"); li.dataset.from = from;
+      var g = el("button", "tile__drag"); g.type = "button"; g.tabIndex = -1;
+      g.setAttribute("aria-label", "Move " + c.title); g.appendChild(gripIcon());
+      var head = el("div", "tile__head"); head.appendChild(g); head.appendChild(h); li.appendChild(head);
+    } else li.appendChild(h);
     return li;
   }
   function cardHay(c) { return [c.title, c.quote, c.prompt, c.phase, c.size]; }
@@ -259,7 +266,7 @@
     var list = listOf("blocked"); list.textContent = "";
     if (!data.blocked.length) { emptyItem(list, "Nothing is waiting on you."); return; }
     data.blocked.forEach(function (c, i) {
-      var card = tile(c, cardHay(c));
+      var card = tile(c, cardHay(c), "blocked");
       chips(card, c);
       var w = data.blocked_waits[i];
       if (w) card.appendChild(el("p", null, "Waits on " + w));
@@ -277,7 +284,7 @@
     var list = listOf("backlog"); list.textContent = "";
     if (!data.backlog.length) { emptyItem(list, ["Backlog is empty. Add a card with ", "/kanban backlog add <task>", "."]); return; }
     data.backlog.forEach(function (c, i) {
-      var card = tile(c, cardHay(c));
+      var card = tile(c, cardHay(c), "backlog");
       chips(card, c);
       var row = el("div", "card__actions");
       if (i > 0) row.appendChild(button("To top", "btn--secondary", c.title + "|top", function () {
@@ -397,6 +404,214 @@
     api("/api/move", body).then(function (r) { handle(r, row, msg); })
       .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
   }
+
+  // ---- drag and drop (Pointer Events: mouse, touch, pen)
+  var dragging = false, drag = null, suppressUntil = 0, dropLine = null;
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var DRAG_MSG = { busy: "Claude is writing to the board; try again in a moment.", fixed: "Doing and Shipped are run by Claude." };
+
+  function gripIcon() {
+    var s = document.createElementNS(SVG, "svg");
+    s.setAttribute("viewBox", "0 0 10 16"); s.setAttribute("aria-hidden", "true");
+    [[2, 3], [8, 3], [2, 8], [8, 8], [2, 13], [8, 13]].forEach(function (p) {
+      var c = document.createElementNS(SVG, "circle");
+      c.setAttribute("cx", p[0]); c.setAttribute("cy", p[1]); c.setAttribute("r", "1.4"); s.appendChild(c);
+    });
+    return s;
+  }
+  function visibleTiles(list, skip) {
+    return Array.prototype.filter.call(list.querySelectorAll(":scope > .tile"), function (t) { return !t.hidden && t !== skip; });
+  }
+  // where would a drop at (x, y) land? -> {col, ok, before, line:{y,left,width}, noop}
+  function dropTarget(x, y) {
+    var under = document.elementFromPoint(x, y), col = under && under.closest ? under.closest(".col") : null;
+    var out = { col: col ? col.dataset.col : null, ok: false };
+    if (!col) return out;
+    var from = drag.from;
+    if (out.col === "doing" || out.col === "shipped") return out;
+    if (out.col === "blocked") { out.ok = from === "backlog"; return out; }
+    out.ok = true;
+    var list = col.querySelector(".col__list"), tiles = visibleTiles(list, drag.tile), before = null;
+    for (var i = 0; i < tiles.length; i++) {
+      var r = tiles[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) { before = tiles[i]; break; }
+    }
+    out.before = before;
+    var lr = list.getBoundingClientRect(), ly;
+    if (before) ly = before.getBoundingClientRect().top - 4;
+    else if (tiles.length) ly = tiles[tiles.length - 1].getBoundingClientRect().bottom + 4;
+    else ly = lr.top + 2;
+    out.line = { y: ly, left: lr.left, width: lr.width };
+    if (from === "backlog") {
+      var ns = drag.tile.nextElementSibling;
+      while (ns && (ns.hidden || !ns.classList.contains("tile"))) ns = ns.nextElementSibling;
+      if ((before || null) === (ns || null) ) out.noop = true;
+    }
+    return out;
+  }
+  function showTarget(t) {
+    Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) {
+      c.classList.toggle("col--over", !!t.ok && c.dataset.col === t.col && !t.noop);
+    });
+    document.body.classList.toggle("dnd-no", !!t.col && !t.ok && (t.col === "doing" || t.col === "shipped"));
+    if (!dropLine) { dropLine = el("div", "dropline"); dropLine.setAttribute("aria-hidden", "true"); document.body.appendChild(dropLine); }
+    if (t.line && t.ok && !t.noop) {
+      dropLine.style.display = "block";
+      dropLine.style.top = Math.round(t.line.y - 1) + "px"; dropLine.style.left = Math.round(t.line.left) + "px"; dropLine.style.width = Math.round(t.line.width) + "px";
+    } else dropLine.style.display = "none";
+  }
+  function startDrag(e) {
+    var d = drag, r = d.tile.getBoundingClientRect();
+    d.active = true; dragging = true;
+    d.dx = d.x0 - r.left; d.dy = d.y0 - r.top; d.rect = r;
+    var g = d.tile.cloneNode(true);
+    Array.prototype.forEach.call(g.querySelectorAll("[data-key],[id]"), function (n) { n.removeAttribute("data-key"); n.removeAttribute("id"); });
+    g.classList.add("tile--ghost"); g.setAttribute("aria-hidden", "true"); g.setAttribute("inert", "");
+    g.style.width = r.width + "px"; g.style.left = "0"; g.style.top = "0";
+    document.body.appendChild(g); d.ghost = g;
+    d.tile.classList.add("tile--dragging");
+    document.body.classList.add("dnd");
+    Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) {
+      var k = c.dataset.col;
+      c.classList.toggle("col--fixed", k === "doing" || k === "shipped");
+      c.classList.toggle("col--allowed", (k === "backlog") || (k === "blocked" && d.from === "backlog"));
+    });
+    try { d.tile.setPointerCapture(d.id); } catch (err) { /* ignore */ }
+    var sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges();
+    d.raf = requestAnimationFrame(autoScroll);
+  }
+  function place(x, y) {
+    var d = drag;
+    d.ghost.style.transform = "translate(" + Math.round(x - d.dx) + "px," + Math.round(y - d.dy) + "px)" + (reduceMotion.matches ? "" : " rotate(1.5deg)");
+    d.target = dropTarget(x, y);
+    showTarget(d.target);
+  }
+  function autoScroll() {
+    var d = drag;
+    if (!d || !d.active) return;
+    var EDGE = 64, MAX = 18, did = false, under = document.elementFromPoint(d.x, d.y);
+    var sc = under && under.closest ? under.closest(".col") : null;
+    function speed(pos, lo, hi) {
+      if (pos < lo + EDGE) return -Math.ceil(MAX * Math.min(1, (lo + EDGE - pos) / EDGE));
+      if (pos > hi - EDGE) return Math.ceil(MAX * Math.min(1, (pos - (hi - EDGE)) / EDGE));
+      return 0;
+    }
+    if (sc && sc.scrollHeight > sc.clientHeight + 1 && getComputedStyle(sc).overflowY !== "visible") {
+      var cr = sc.getBoundingClientRect(), v = speed(d.y, cr.top, cr.bottom), before = sc.scrollTop;
+      if (v) { sc.scrollTop += v; did = sc.scrollTop !== before; }
+    }
+    if (!did) {
+      var w = speed(d.y, 0, window.innerHeight), py = window.pageYOffset;
+      if (w) { window.scrollBy(0, w); did = window.pageYOffset !== py; }
+    }
+    if (did) place(d.x, d.y);
+    d.raf = requestAnimationFrame(autoScroll);
+  }
+  function endDrag(snap) {
+    var d = drag; if (!d) return;
+    window.removeEventListener("pointermove", onDragMove, true);
+    window.removeEventListener("pointerup", onDragUp, true);
+    window.removeEventListener("pointercancel", onDragCancel, true);
+    window.removeEventListener("blur", onDragCancel);
+    document.removeEventListener("keydown", onDragKey, true);
+    document.removeEventListener("selectstart", noSelect, true);
+    drag = null;
+    if (!d.active) return;
+    suppressUntil = Date.now() + 80;
+    cancelAnimationFrame(d.raf);
+    try { d.tile.releasePointerCapture(d.id); } catch (err) { /* ignore */ }
+    document.body.classList.remove("dnd", "dnd-no");
+    Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) { c.classList.remove("col--over", "col--allowed", "col--fixed"); });
+    if (dropLine) dropLine.style.display = "none";
+    d.tile.classList.remove("tile--dragging");
+    var g = d.ghost;
+    if (snap && !reduceMotion.matches) {
+      var r = d.tile.getBoundingClientRect();
+      g.style.transition = "transform .16s ease-out, opacity .16s";
+      g.style.transform = "translate(" + Math.round(r.left) + "px," + Math.round(r.top) + "px)"; g.style.opacity = "0.4";
+      setTimeout(function () { g.remove(); }, 180);
+    } else g.remove();
+    dragging = false;
+    draw(false);
+  }
+  function noSelect(e) { e.preventDefault(); }
+  function onDragMove(e) {
+    var d = drag;
+    if (!d || e.pointerId !== d.id || d.cancelled) return;
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.active) {
+      if (Math.abs(e.clientX - d.x0) + Math.abs(e.clientY - d.y0) < 6) return;
+      startDrag(e);
+    }
+    e.preventDefault();
+    place(e.clientX, e.clientY);
+  }
+  function onDragUp(e) {
+    var d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.active) { endDrag(false); return; }
+    if (d.cancelled) { endDrag(false); return; }
+    var t = dropTarget(e.clientX, e.clientY);
+    endDrag(!(t.ok && !t.noop));
+    dropOn(d, t);
+  }
+  function onDragCancel(e) {
+    if (!drag || (e.pointerId != null && e.pointerId !== drag.id)) return;
+    if (drag.active) { drag.cancelled = true; endDrag(true); } else endDrag(false);
+  }
+  function onDragKey(e) {
+    if (e.key !== "Escape" || !drag || !drag.active) return;
+    e.preventDefault(); e.stopPropagation();
+    drag.cancelled = true; endDrag(true);
+  }
+  function dropOn(d, t) {
+    var title = d.title;
+    if (t.col === "doing" || t.col === "shipped") { toast(DRAG_MSG.fixed); return; }
+    if (!t.ok || t.noop || !t.col) return;
+    if (t.col === "blocked") {
+      var row = d.tile.querySelector(".card__actions"), blk = d.tile.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(title + "|block") : title + "|block") + '"]');
+      if (row && blk) { d.tile.scrollIntoView({ block: "nearest" }); openBlock(d.tile, row, blk, title); }
+      return;
+    }
+    var body = { title: title, from: d.from, to: "backlog" }, where = "to the bottom of Backlog";
+    if (t.before) { body.before = t.before.dataset.title; where = "before " + body.before; }
+    d.tile.classList.add("tile--pending");
+    Array.prototype.forEach.call(d.tile.querySelectorAll("button"), function (b) { b.disabled = true; });
+    mark("backlog-h");
+    api("/api/move", body).then(function (r) {
+      if (r.status === 403) return showForbidden();
+      var b = r.body || {};
+      if (r.status !== 200 || b.error || b.ok === false) {
+        var m = b.error || b.message || "Something went wrong. Try again.";
+        if (r.status === 409 && /uncommitted/.test(m)) m = DRAG_MSG.busy;
+        fail(m); return;
+      }
+      toast("Moved " + title + " " + where);
+      after();
+    }).catch(function () { fail("Could not reach the board server."); });
+  }
+  function onDown(e) {
+    if (drag || e.button > 0 || !e.isPrimary) return;
+    var tile = e.target.closest && e.target.closest(".tile--movable");
+    if (!tile) return;
+    var handle = e.target.closest(".tile__drag");
+    if (!handle) {
+      if (e.pointerType !== "mouse") return;
+      if (e.target.closest(".inline-form, .card__actions, input, textarea, select, a")) return;
+    }
+    drag = { id: e.pointerId, tile: tile, title: tile.dataset.title, from: tile.dataset.from, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: false };
+    window.addEventListener("pointermove", onDragMove, true);
+    window.addEventListener("pointerup", onDragUp, true);
+    window.addEventListener("pointercancel", onDragCancel, true);
+    window.addEventListener("blur", onDragCancel);
+    document.addEventListener("keydown", onDragKey, true);
+    document.addEventListener("selectstart", noSelect, true);
+  }
+  document.addEventListener("pointerdown", onDown);
+  document.addEventListener("click", function (e) {
+    if (Date.now() < suppressUntil) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  document.addEventListener("contextmenu", function (e) { if (drag && drag.active) e.preventDefault(); });
 
   // ---- details panel
   var pane = $("panel"), paneBody = $("panel-body"), paneTitle = $("panel-title"), layout = $("layout");
