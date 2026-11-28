@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**Safe backlog.md writes: web pause and git lock retry**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/safe-board-writes. Scratchpad: `docs/superpowers/scratchpads/safe-board-writes.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 7 and 8.
-  Prompt: Make backlog.md writes safe. Case one: web Pause or Resume commits Claude's uncommitted edits to backlog.md, because Board.set lacks the uncommitted-changes check that move_card has. Case two: a web commit that fails on .git/index.lock leaves later moves answering a false 409. Fix: one save_board(root, text, message) helper used by Board.set and move_card, run the uncommitted check in the web pause and resume routes, and retry the commit about 5 times, 0.2 s apart, on index.lock. Smallest fix, stdlib only, selftests in board.py selftest that fail if either breaks.
 
 ## Backlog
 
@@ -32,6 +30,7 @@ Board: running
 
 ## Shipped
 
+- **Safe backlog.md writes: web pause and git lock retry** — v0.4.4 (2026-11-28): Pause and Resume always work and commit only the Board line, never Claude's unsaved edits or your staged work, and board commits retry on git's lock. Story: `docs/superpowers/cards/safe-board-writes.md`.
 - **Web move keeps a card's sub-cards** — v0.4.3 (2026-11-28): moving a card on the web board moves all of it, including indented notes and sub-cards after a blank line. Story: `docs/superpowers/cards/move-keeps-subcards.md`.
 - **One session owns the Doing card** — v0.4.2 (2026-11-28): two Claude sessions can no longer work the same card at once; `/kanban resume` in a new session takes the card over. Story: `docs/superpowers/cards/one-session-owns-doing.md`.
 - **Hooks misfire in projects without a board** — v0.4.1 (2026-11-28): the plugin's hooks stay silent in projects that do not use the board (no blocked agents, no renamed sessions, no errors after compaction). Story: `docs/superpowers/cards/hooks-no-board.md`.

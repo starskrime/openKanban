@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - 2026-11-28
+
+### Fixed
+- Pause and Resume (web and terminal) always work and commit only the `Board:` line: Claude's uncommitted board edits stay uncommitted in the file, your staged changes are left as they are, a commit that lands at the same moment is never dropped, CRLF files change one line, `commit.gpgsign` is honoured, and nothing is committed during a rebase or merge (a warning says so).
+- Board commits retry when git's `index.lock` is briefly held instead of leaving web moves stuck.
+
 ## [0.4.3] - 2026-11-28
 
 ### Fixed
