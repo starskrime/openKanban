@@ -588,7 +588,7 @@ def init(root):
 
 def gitignore(root, framework, graphify):
     """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
-    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-events.jsonl"] + ([".superpowers/"] if framework == "superpowers" else []) \
+    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-events.jsonl", ".claude/kanban-lead"] + ([".superpowers/"] if framework == "superpowers" else []) \
         + (["graphify-out/"] if graphify else [])
     path = os.path.join(root, ".gitignore")
     text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
@@ -661,6 +661,34 @@ def uses_board(root):
     return bool(re.search(r"^Board: (running|pausing|paused)\b", top_part(text), re.M | re.I))
 
 
+def lead_reason(root, board, call):
+    """One session owns the Doing card: .claude/kanban-lead names it. Returns a deny reason when another session holds it."""
+    sid, card = call.get("session_id"), board.doing
+    if not sid or not card or not uses_board(root):
+        return None
+    path = os.path.join(root, ".claude", "kanban-lead")
+    try:
+        with open(path, encoding="utf-8") as f:
+            lead = json.load(f)
+    except (OSError, ValueError):
+        lead = {}
+    if not isinstance(lead, dict):
+        lead = {}
+    if lead.get("card") == card.title:
+        if lead.get("session") == sid:
+            return None
+        return ('Another session owns the Doing card "%s". Work it there, or start this call\'s description with `other:` if it is not board work.' % card.title)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp%d" % os.getpid()
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"card": card.title, "session": sid}, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+    return None
+
+
 def hook(root, call):
     """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first. Intake's optimizer says `intake:`."""
     asked = call.get("tool_input") or {}
@@ -673,6 +701,9 @@ def hook(root, call):
     if command is None and said[0].strip().lower().startswith("intake:"):
         return None  # the prompt optimizer at intake (an Agent call; Bash and release commands never pass here)
     board = Board(root)
+    owned = lead_reason(root, board, call) if command is None else None
+    if owned:
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": owned}}
     reason = board.stop_reason()
     # While pausing, a shipped card's last push may come after it left Doing.
     if command is not None and board.state != "paused":
@@ -1638,6 +1669,21 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             hooked = hook_run(d, '{"tool_input":{"description":"x"}}')
             assert hooked.returncode == 0 and hooked.stdout == "", (hooked.returncode, hooked.stdout, hooked.stderr)
             shutil.rmtree(d)
+        # one session owns the Doing card: the first board subagent call claims it for its session_id
+        owner = plain_repo("# Todo\n\nBoard: running\n\n## Doing\n\n- **X** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/x.md`.\n\n## Backlog\n\n- **Y** (asked 2026-01-01). Size: small.\n\n## Shipped\n\n")
+        write("# Scratchpad: X\n", os.path.join(owner, "pads", "x.md"))
+        write("# Scratchpad: Y\n", os.path.join(owner, "pads", "y.md"))
+        lead = os.path.join(owner, ".claude", "kanban-lead")
+        assert hook(owner, {"session_id": "A", "tool_input": {"description": "build X"}}) is None, "session A's board call is allowed"
+        assert "X" in read(lead) and "A" in read(lead), "kanban-lead names card X and session A"
+        denied = hook(owner, {"session_id": "B", "tool_input": {"description": "build X"}})
+        assert denied and "another session owns the doing card" in denied["hookSpecificOutput"]["permissionDecisionReason"].lower(), denied
+        assert hook(owner, {"session_id": "B", "tool_input": {"description": "other: docs"}}) is None, "other: is the way out"
+        write("# Todo\n\nBoard: running\n\n## Doing\n\n- **Y** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/y.md`.\n\n## Backlog\n\n- **X** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/x.md`.\n\n## Shipped\n\n", os.path.join(owner, "backlog.md"))
+        assert hook(owner, {"session_id": "B", "tool_input": {"description": "build Y"}}) is None, "B owns Y once X left Doing"
+        assert "Y" in read(lead) and "B" in read(lead), "kanban-lead names card Y and session B"
+        assert hook(owner, {"tool_input": {"description": "build Y"}}) is None, "a payload without session_id takes no lock"
+        shutil.rmtree(owner)
         # invalid UTF-8 is not a board: no exception, and init reports it as a plain backlog.md
         bad = plain_repo(None)
         with open(os.path.join(bad, "backlog.md"), "wb") as f:
@@ -1662,7 +1708,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             for _ in range(2):
                 run(["gitignore", "superpowers", "--graphify"], fresh)
         block = read(os.path.join(fresh, ".gitignore"))
-        assert block == "node_modules/\n# claude-kanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-events.jsonl\n.superpowers/\ngraphify-out/\n", block
+        assert block == "node_modules/\n# claude-kanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.superpowers/\ngraphify-out/\n", block
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
