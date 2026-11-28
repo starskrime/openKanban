@@ -400,7 +400,7 @@
 
   // ---- details panel
   var pane = $("panel"), paneBody = $("panel-body"), paneTitle = $("panel-title"), layout = $("layout");
-  var openSlug = "", openSig = null, paneSeq = 0, openerKey = "";
+  var openSlug = "", openSig = null, retryKeep = false, pushed = false, paneSeq = 0, openerKey = "";
   var narrow = window.matchMedia("(max-width: 599px)");
   var COLNAME = { backlog: "Backlog", doing: "Doing", blocked: "Blocked", shipped: "Shipped" };
 
@@ -409,6 +409,9 @@
     pane.setAttribute("role", narrow.matches ? "dialog" : "complementary");
     if (narrow.matches) pane.setAttribute("aria-modal", "true"); else pane.removeAttribute("aria-modal");
     document.body.classList.toggle("pane-modal", modal);
+    Array.prototype.forEach.call(document.querySelectorAll(".header, #main, footer, #confirm"), function (n) {
+      if (modal) n.setAttribute("inert", ""); else n.removeAttribute("inert");
+    });
   }
   narrow.addEventListener("change", paneMode);
 
@@ -421,29 +424,37 @@
       else parent.appendChild(document.createTextNode(p));
     });
   }
+  function pre(lines) { var p = el("pre", null, lines.join("\n")); p.tabIndex = 0; return p; }
   function markdown(text) {
     var box = el("div", "md"), lines = String(text || "").replace(/\r/g, "").split("\n");
     var para = [], stack = [], code = null, lastLi = null;
-    function flush() { if (para.length) { var p = el("p"); inline(p, para.join(" ")); box.appendChild(p); para = []; } }
+    function flush() {
+      if (!para.length) return;
+      var p = el("p");
+      para.forEach(function (t, i) { if (i) p.appendChild(document.createElement("br")); inline(p, t); });
+      box.appendChild(p); para = [];
+    }
     function endList() { stack = []; lastLi = null; }
     lines.forEach(function (raw) {
       if (code) {
-        if (/^\s*```/.test(raw)) { box.appendChild(el("pre", null, code.join("\n"))); code = null; } else code.push(raw);
+        if (/^\s*```/.test(raw)) { box.appendChild(pre(code)); code = null; } else code.push(raw);
         return;
       }
       if (/^\s*```/.test(raw)) { flush(); endList(); code = []; return; }
-      var li = /^(\s*)[-*] +(.*)$/.exec(raw), h = /^(#{1,6}) +(.*)$/.exec(raw);
+      var li = /^(\s*)([-*]|\d+\.) +(.*)$/.exec(raw), h = /^(#{1,6}) +(.*)$/.exec(raw);
       if (!raw.trim()) { flush(); endList(); return; }
       if (li) {
         flush();
         var ind = li[1].replace(/\t/g, "    ").length;
         while (stack.length && stack[stack.length - 1].ind > ind) stack.pop();
+        var isOl = /\d/.test(li[2]);
+        if (stack.length && stack[stack.length - 1].ind === ind && stack[stack.length - 1].ol !== isOl) stack.pop();
         if (!stack.length || stack[stack.length - 1].ind < ind) {
-          var ul = el("ul");
+          var ul = el(isOl ? "ol" : "ul");
           if (stack.length && lastLi) lastLi.appendChild(ul); else box.appendChild(ul);
-          stack.push({ ind: ind, ul: ul });
+          stack.push({ ind: ind, ul: ul, ol: isOl });
         }
-        lastLi = el("li"); inline(lastLi, li[2]);
+        lastLi = el("li"); inline(lastLi, li[3]);
         stack[stack.length - 1].ul.appendChild(lastLi);
       } else if (h) {
         flush(); endList();
@@ -452,7 +463,7 @@
         lastLi.appendChild(document.createTextNode(" " + raw.trim()));
       } else { endList(); para.push(raw.trim()); }
     });
-    if (code) box.appendChild(el("pre", null, code.join("\n")));
+    if (code) box.appendChild(pre(code));
     flush();
     return box;
   }
@@ -543,7 +554,8 @@
       if (r.status !== 200) throw new Error("status " + r.status);
       renderCard(r.body, keep);
     }).catch(function () {
-      if (mine !== paneSeq || keep) return;
+      if (mine !== paneSeq) return;
+      if (keep) { openSig = null; retryKeep = true; return; }
       paneBody.textContent = "";
       paneBody.appendChild(el("p", "empty", "Could not load this card."));
       var retry = button("Try again", "btn--secondary", "", function () { showLoading(); fetchCard(slug, false); });
@@ -559,7 +571,13 @@
     if (!slug || (slug === openSlug && !pane.hidden)) return;
     openSlug = slug; openerKey = "open|" + slug;
     if (!fromHash) {
-      try { if (location.hash !== "#card=" + encodeURIComponent(slug)) location.hash = "card=" + encodeURIComponent(slug); } catch (e) { /* ignore */ }
+      try {
+        var h = "#card=" + encodeURIComponent(slug);
+        if (location.hash !== h) {
+          if (pushed) history.replaceState(null, "", location.pathname + location.search + h);
+          else { location.hash = h; pushed = true; }
+        }
+      } catch (e) { /* ignore */ }
     }
     var loc = locate(slug);
     paneTitle.textContent = loc ? loc.card.title : "Card";
@@ -568,13 +586,18 @@
     paneTitle.focus();
     fetchCard(slug, false);
   }
-  function closeCard(keepFocus) {
+  function closeCard() {
+    if (pushed && /^#card=/.test(location.hash)) {
+      pushed = false;
+      try { history.back(); return; } catch (e) { /* fall through */ }
+    }
+    pushed = false;
     var had = !pane.hidden;
     pane.hidden = true; layout.classList.remove("layout--open");
-    openSlug = ""; openSig = null; paneSeq++;
+    openSlug = ""; openSig = null; retryKeep = false; paneSeq++;
     paneMode();
     if (/^#card=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
-    if (had && keepFocus !== true) {
+    if (had) {
       var b = document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(openerKey) : openerKey) + '"]');
       if (b && !b.closest(".tile[hidden]")) b.focus(); else $("search").focus();
     }
@@ -583,7 +606,7 @@
     if (!openSlug || pane.hidden) return;
     var s = sigFor(openSlug);
     if (s === null) return;
-    if (openSig === null) { openSig = s; return; }
+    if (openSig === null) { if (retryKeep) { retryKeep = false; fetchCard(openSlug, true); } else openSig = s; return; }
     if (s !== openSig) fetchCard(openSlug, true);
   }
   function hashSlug() {
@@ -593,7 +616,7 @@
   }
   function onHash() {
     var s = hashSlug();
-    if (s) openCard(s, true); else if (!pane.hidden) closeCard(true);
+    if (s) openCard(s, true); else if (!pane.hidden) closeCard();
   }
   document.addEventListener("card:open", function (e) { openCard(e.detail && e.detail.slug, false); });
   window.addEventListener("hashchange", onHash);

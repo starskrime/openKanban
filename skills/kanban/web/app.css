@@ -286,8 +286,8 @@ main > section { margin-bottom: var(--s5); }
 .pane__quote { margin: 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 var(--radius) var(--radius) 0; }
 .pane h4, .pane h5, .pane h6 { margin: var(--s3) 0 var(--s1); font-size: var(--t-md); }
 .pane .md > :last-child { margin-bottom: 0; }
-.pane ul { margin: 0 0 var(--s3); padding-left: var(--s5); }
-.pane li ul { margin: var(--s1) 0 0; }
+.pane ul, .pane ol { margin: 0 0 var(--s3); padding-left: var(--s5); }
+.pane li ul, .pane li ol { margin: var(--s1) 0 0; }
 .pane pre { margin: 0 0 var(--s3); padding: var(--s3); overflow-x: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); font: var(--t-sm)/1.4 var(--mono); }
 .pane .pane__timeline { list-style: none; padding-left: 0; }
 .pane__timeline li { margin-bottom: var(--s2); }
@@ -307,3 +307,4 @@ body.pane-modal { overflow: hidden; }
   .pane__head .btn { min-height: 44px; }
 }
 .toast { z-index: 30; }
+.pane__body:focus-visible, .pane pre:focus-visible { outline-offset: -2px; }
