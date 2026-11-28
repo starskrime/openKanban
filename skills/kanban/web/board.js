@@ -141,6 +141,7 @@
   function headerOnly(state) {
     setPill(state, WORD[state] || state);
     document.title = "● " + (WORD[state] || state) + " · " + project + " — Kanban";
+    Array.prototype.forEach.call(document.querySelectorAll("#main .card__actions button"), function (x) { x.disabled = state === "offline"; });
   }
   function renderAll(state) {
     $("project").textContent = project || "Kanban";
@@ -149,13 +150,15 @@
     renderActions(state);
     $("loading").hidden = true;
     renderNow(); renderBlocked(); renderBacklog(); renderReleases();
+    headerOnly(state);
   }
   function renderSentence() {
     var d = data, s = $("sentence"), t = d.doing ? d.doing.title : "";
-    s.textContent = "";
-    if (d.state === "running") s.textContent = t ? "Running — working on " + t : "Running — waiting for the next card";
-    else if (d.state === "pausing") s.textContent = "Pausing — stops after " + (t || "the current card") + " ships or blocks";
-    else s.textContent = "Paused — nothing new starts until Resume";
+    var m;
+    if (d.state === "running") m = t ? "Running — working on " + t : "Running — waiting for the next card";
+    else if (d.state === "pausing") m = "Pausing — stops after " + (t || "the current card") + " ships or blocks";
+    else m = "Paused — nothing new starts until Resume";
+    if (s.textContent !== m) s.textContent = m;
   }
   function button(label, cls, key, fn) {
     var b = el("button", "btn " + cls, label);
@@ -207,7 +210,7 @@
       ch.title = isNaN(d) ? c.asked : d.toLocaleDateString(undefined, { dateStyle: "full" });
       m.appendChild(ch);
     }
-    if (c.hold) m.appendChild(el("span", "badge", "Held" + (typeof c.hold === "string" && c.hold ? ": " + c.hold : "")));
+    if (c.hold) m.appendChild(el("span", "badge", typeof c.hold === "string" && c.hold && c.hold !== "Held" ? "Held: " + c.hold : "Held"));
     if (m.childNodes.length) parent.appendChild(m);
   }
 
@@ -243,6 +246,7 @@
       row.appendChild(button("Unblock", "btn--secondary", c.title + "|unblock", function () {
         move(row, c.title, "blocked", "backlog", null, "Moved " + c.title + " to Backlog");
       }));
+      row.lastChild.setAttribute("aria-label", "Unblock " + c.title);
       card.appendChild(row);
       list.appendChild(card);
     });
@@ -260,8 +264,9 @@
       var row = el("div", "card__actions");
       if (i > 0) row.appendChild(button("To top", "btn--secondary", c.title + "|top", function () {
         move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
-      }));
+      })).setAttribute("aria-label", "Move " + c.title + " to top");
       var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title); });
+      blk.setAttribute("aria-label", "Block " + c.title);
       row.appendChild(blk);
       card.appendChild(row);
       list.appendChild(card);

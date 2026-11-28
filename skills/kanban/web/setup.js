@@ -274,7 +274,7 @@
 
   // ---- lifetime
   function ping() {
-    if (finished || saving || document.hidden || !S) return;
+    if (finished || saving || !S) return;
     api("/api/ping", {}).then(function (r) { if (r.status === 403) return; }).catch(function () { if (!finished && !saving) ended(); });
   }
   function startPing() {

@@ -16,7 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Both pages share one design: light and dark, AA contrast, keyboard and screen reader support.
 - `/api/move` checks the source column and needs a reason to move a card to Blocked.
 - Pause and resume reply with `ok`, `state` and `message`; web events are written only on a real change.
-- Shipped versions are listed newest first, with a `v` prefix in `status` and on the web.
+- `v`-prefixed versions (v0.2.0) are recognised, newest first, in `status` and on the web.
 - The API token is read only from the `X-Token` header.
 
 ### Fixed

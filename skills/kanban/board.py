@@ -431,8 +431,8 @@ def asked(card):
 
 
 def hold_reason(card):
-    found = re.search(r"\bHOLD: ?(.*)", card.fields)
-    return found.group(1).strip().rstrip(".").strip() if found else ""
+    found = re.search(r"\bHOLD: ?(.*?)(?:\.(?:\s|$)|$)", card.fields)
+    return (found.group(1).strip() or "Held") if found else ""
 
 
 def brief(card):
@@ -461,7 +461,7 @@ def pane_data(board):
     return {"state": board.state, "doing": doing,
             "backlog": [brief(c) for c in board.cards("Backlog")],
             "blocked": [brief(c) for c in board.cards("Blocked")],
-            "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.text) or [0, ""])[1] for c in board.cards("Blocked")],
+            "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.fields or c.text.split('"')[-1]) or [0, ""])[1] for c in board.cards("Blocked")],
             "shipped_versions": shipped_versions(board.sections.get("Shipped", "").strip().split("\n\n")[0])}
 
 
@@ -1278,6 +1278,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         optimized = Card('- **P** (asked 2026-01-01) — user: "fix it". Size: small. Phase: build. \n  Prompt: Goal: Spec: docs/x.md; Branch: none. Phase: intake. HOLD: no.')
         assert (optimized.title, optimized.field("Size"), optimized.field("Phase")) == ("P", "small", "build")
         assert not optimized.field("Branch") and not optimized.field("Spec") and not optimized.hold, "Prompt text does not override fields"
+        held = Card('- **H** (asked 2026-01-01) — user: "x". Size: small. HOLD: design first. Phase: intake.')
+        assert hold_reason(held) == "design first", hold_reason(held)
+        assert hold_reason(Card('- **H** (asked 2026-01-01) — user: "x". Size: small. HOLD:.')) == "Held"
 
         # a card in Doing needs its scratchpad before any subagent starts
         assert do("gate")[0] == 1 and "scratchpad" in do("gate")[1] and denies(description="x")
@@ -1329,6 +1332,11 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             "Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).", "Shipped: 1.1.0 (one) and 1.2.0 (two)."))
         waits = json.loads(do("json")[1])
         assert waits["blocked_waits"] == ["Apple: the entitlement"] and waits["shipped_versions"] == ["1.2.0 (two)", "1.1.0 (one)"], waits
+        write(current)
+        vendor = '- **V** (asked 2026-01-01) — user: "Waits on the vendor. ok". Size: small. Phase: intake. Waits on user: x.'
+        write(current.replace("- **Gamma** (asked 2026-01-01). Waits.", vendor))
+        waits = json.loads(do("json")[1])["blocked_waits"]
+        assert waits == ["user: x"] and "vendor" not in waits[0], waits
         write(current)
         title = subprocess.run([sys.executable, tool, "title"], stdout=subprocess.PIPE, universal_newlines=True, cwd=root)
         assert title.returncode == 0 and json.loads(title.stdout)["hookSpecificOutput"]["sessionTitle"] == "Kanban · Alpha · build"
