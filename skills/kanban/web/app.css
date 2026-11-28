@@ -158,6 +158,7 @@ main > section { margin-bottom: var(--s5); }
   background: var(--ink); color: var(--surface); font-size: var(--t-sm);
   box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
 }
+.toast:empty { visibility: hidden; }
 .toast--error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); }
 .status { color: var(--muted); font-size: var(--t-sm); }
 

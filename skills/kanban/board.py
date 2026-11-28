@@ -409,13 +409,18 @@ def session_title(board):
 
 
 def plan_progress(board, card):
-    """(done, total) of the `- [x]` / `- [ ]` boxes in the card's plan file; the card's worktree may hold a newer copy."""
+    """(done, total) of the `### Task` sections fully ticked in the card's plan file (boxes when it has none); the card's worktree may hold a newer copy."""
     plan = card.field("Plan").strip("`")
     branch = card.field("Branch")
     for base in (worktree_of(board.root, branch) if branch else "", board.root):
         if plan and base and os.path.isfile(os.path.join(base, plan)):
             with open(os.path.join(base, plan), encoding="utf-8") as f:
-                boxes = re.findall(r"^\s*- \[([ xX])\]", f.read(), re.M)
+                text = f.read()
+            tasks = re.split(r"^### Task", text, flags=re.M)[1:]
+            if tasks:
+                ticks = [re.findall(r"^\s*- \[([ xX])\]", t, re.M) for t in tasks]
+                return sum(bool(b) and " " not in b for b in ticks), len(tasks)
+            boxes = re.findall(r"^\s*- \[([ xX])\]", text, re.M)
             return sum(b != " " for b in boxes), len(boxes)
     return 0, 0
 
@@ -425,8 +430,13 @@ def asked(card):
     return found.group(1) if found else ""
 
 
+def hold_reason(card):
+    found = re.search(r"\bHOLD: ?(.*)", card.fields)
+    return found.group(1).strip().rstrip(".").strip() if found else ""
+
+
 def brief(card):
-    return {"title": card.title, "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"), "hold": card.hold}
+    return {"title": card.title, "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"), "hold": hold_reason(card)}
 
 
 def shipped_versions(text):
@@ -1297,6 +1307,21 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
                         "asked": "2026-01-01", "step": "", "next_action": "Write the test."}, pane
+        # hold reason and plan progress by task heading (box count is the fallback when a plan has no headings)
+        keep = read()
+        backlog = {c["title"]: c["hold"] for c in json.loads(do("json")[1])["backlog"]}
+        assert backlog == {"Held": "not yet", "Beta": ""}, backlog
+        by_task = "docs/superpowers/plans/tasks.md"
+        write("# Plan\n\n### Task 1: one\n- [x] a\n- [x] b\n\n### Task 2: two\n- [x] c\n- [ ] d\n\n### Task 3: three\n- [ ] e\n", os.path.join(root, by_task))
+        write(sample.replace(linked, "Branch: alpha. Plan: `%s`." % by_task))
+        pane = json.loads(do("json")[1])["doing"]
+        assert (pane["plan_done"], pane["plan_total"]) == (1, 3), pane
+        boxes = "docs/superpowers/plans/boxes.md"
+        write("# Plan\n\n- [x] a\n- [ ] b\n- [ ] c\n- [ ] d\n", os.path.join(root, boxes))
+        write(sample.replace(linked, "Branch: alpha. Plan: `%s`." % boxes))
+        pane = json.loads(do("json")[1])["doing"]
+        assert (pane["plan_done"], pane["plan_total"]) == (1, 4), pane
+        write(keep)
         current = read()
         write(current.replace("Waits.", "Waits on Apple: the entitlement.").replace(
             "Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).", "Shipped: 1.1.0 (one) and 1.2.0 (two)."))

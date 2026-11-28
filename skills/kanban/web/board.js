@@ -11,7 +11,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var seq = 0, applied = 0, fails = 0, timer = null, inflight = false;
   var forbidden = false, offline = false, data = null, shownStr = null, latestStr = null;
-  var project = "", toastTimer = null, forceNext = false;
+  var project = "", toastTimer = null, forceNext = false, pendingReload = false, savedKey = null, fallback = "";
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -40,9 +40,8 @@
     var t = $("toast");
     t.textContent = msg;
     t.className = "toast" + (isError ? " toast--error" : "");
-    t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+    toastTimer = setTimeout(function () { t.textContent = ""; }, 4000);
   }
 
   function api(path, body) {
@@ -65,6 +64,7 @@
     var mine = ++seq;
     api("/api/board").then(function (r) {
       inflight = false;
+      if (pendingReload) { pendingReload = false; return load(); }
       if (mine < seq) return schedule();
       if (r.status === 403) return showForbidden();
       if (r.status !== 200) throw new Error("status " + r.status);
@@ -77,9 +77,11 @@
       schedule();
     }).catch(function () {
       inflight = false;
+      if (pendingReload) { pendingReload = false; return load(); }
       if (mine < seq) return schedule();
       fails++;
-      if (fails >= 3) { offline = true; $("alert").textContent = "Board server stopped — run /kanban web again"; $("updated").textContent = ""; }
+      if (fails >= 3) { offline = true; $("alert").textContent = "Board server stopped — run /kanban web again"; $("updated").textContent = "";
+        if (!data) { $("loading").textContent = "Board server stopped — run /kanban web again"; setPill("offline", "Offline"); document.title = "● Offline — Kanban"; } }
       else $("alert").textContent = "Reconnecting…";
       draw(true);
       schedule();
@@ -126,12 +128,12 @@
       return;
     }
     var key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
-    shownStr = str; forceNext = false;
+    key = key || savedKey; var fb = fallback;
+    shownStr = str; forceNext = false; savedKey = null; fallback = "";
     renderAll(state);
-    if (key) {
-      var again = document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
-      if (again) again.focus();
-    }
+    var again = key && document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
+    if (!again && fb) again = fb === "hdr" ? document.querySelector("#actions button") : $(fb);
+    if (again) again.focus();
   }
   document.addEventListener("focusout", function () { setTimeout(function () { if (!formOpen() && !focusInActions()) draw(false); }, 0); });
 
@@ -195,8 +197,8 @@
 
   function chips(parent, c) {
     var m = el("div", "meta");
-    if (c.phase) m.appendChild(el("span", "chip", "Phase: " + c.phase));
-    if (c.size) m.appendChild(el("span", "chip", "Size: " + c.size));
+    if (c.phase && c.phase !== "?") m.appendChild(el("span", "chip", "Phase: " + c.phase));
+    if (c.size && c.size !== "?") m.appendChild(el("span", "chip", "Size: " + c.size));
     if (c.asked) {
       var days = Math.floor((Date.now() - new Date(c.asked + "T00:00:00").getTime()) / 864e5);
       var txt = days <= 0 ? "asked today" : days === 1 ? "asked 1 day ago" : "asked " + days + " days ago";
@@ -205,7 +207,7 @@
       ch.title = isNaN(d) ? c.asked : d.toLocaleDateString(undefined, { dateStyle: "full" });
       m.appendChild(ch);
     }
-    if (c.hold) m.appendChild(el("span", "badge", (typeof c.hold === "string" ? "Held: " + c.hold : "Held")));
+    if (c.hold) m.appendChild(el("span", "badge", "Held" + (typeof c.hold === "string" && c.hold ? ": " + c.hold : "")));
     if (m.childNodes.length) parent.appendChild(m);
   }
 
@@ -216,12 +218,12 @@
     b.className = "";
     b.appendChild(el("h3", null, d.title));
     chips(b, d);
-    if (d.plan_total) {
+    if (d.plan_done > 0) {
       var p = el("progress", "progress"); p.max = d.plan_total; p.value = d.plan_done;
       p.setAttribute("aria-label", "Plan progress");
       b.appendChild(p);
       b.appendChild(el("p", "status", d.plan_done + " of " + d.plan_total + " tasks"));
-    }
+    } else if (d.plan_total > 0) b.appendChild(el("p", "status", d.plan_total + " tasks planned"));
     if (d.step) { var s = el("p"); s.appendChild(el("strong", null, "Step: ")); s.appendChild(document.createTextNode(d.step)); b.appendChild(s); }
     if (d.next_action) { var n = el("p"); n.appendChild(el("strong", null, "Next action: ")); n.appendChild(document.createTextNode(d.next_action)); b.appendChild(n); }
   }
@@ -260,7 +262,6 @@
         move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
       }));
       var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title); });
-      blk.setAttribute("aria-haspopup", "true");
       row.appendChild(blk);
       card.appendChild(row);
       list.appendChild(card);
@@ -304,7 +305,11 @@
   function busy(row, on) {
     row.querySelectorAll("button").forEach(function (b) { b.disabled = on; });
   }
-  function after() { shownStr = null; forceNext = true; clearTimeout(timer); load(); }
+  function after() { shownStr = null; forceNext = true; clearTimeout(timer); if (inflight) pendingReload = true; else load(); }
+  function mark(fb) {
+    var a = document.activeElement;
+    savedKey = a && a.dataset && a.dataset.key || null; fallback = fb;
+  }
   function fail(msg) { toast(msg, true); after(); }
   function handle(r, row, okMsg) {
     if (r.status === 403) return showForbidden();
@@ -314,12 +319,12 @@
     after();
   }
   function act(row, path, body) {
-    busy(row, true);
+    mark("hdr"); busy(row, true);
     api(path, body).then(function (r) { handle(r, row); })
       .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
   }
   function move(row, title, from, to, reason, msg) {
-    busy(row, true);
+    mark(to === "blocked" ? "blocked-h" : "backlog-h"); busy(row, true);
     var body = { title: title, from: from, to: to };
     if (reason) body.reason = reason;
     api("/api/move", body).then(function (r) { handle(r, row, msg); })
