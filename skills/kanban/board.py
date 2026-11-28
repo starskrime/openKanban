@@ -738,31 +738,48 @@ def add_event(root, text):
 
 
 def unread_events(root):
-    """"Changed on the web board: a; b" once, then the events are marked read. Empty when none; never raises."""
+    """"Changed on the web board: a; b" once. The file is claimed by a rename first, so an event added meanwhile is kept for next time; read rows are deleted. Empty when none; never raises."""
+    path, mine = events_path(root), events_path(root) + ".reading"
     try:
-        with open(events_path(root), encoding="utf-8") as f:
-            rows = [json.loads(l) for l in f if l.strip()]
-        new = [r["text"] for r in rows if not r.get("read")]
-        if not new:
+        if os.path.exists(path):
+            if os.path.exists(mine):  # left by a crash: read it too, first
+                with open(mine, encoding="utf-8") as f, open(path, encoding="utf-8") as g:
+                    rest = f.read() + g.read()
+                with open(mine, "w", encoding="utf-8") as f:
+                    f.write(rest)
+                os.remove(path)
+            else:
+                os.replace(path, mine)
+        if not os.path.exists(mine):
             return ""
-        with open(events_path(root), "w", encoding="utf-8") as f:
-            f.write("".join(json.dumps(dict(r, read=True)) + "\n" for r in rows))
-        return "Changed on the web board: " + "; ".join(new)
+        with open(mine, encoding="utf-8") as f:
+            rows = [json.loads(l) for l in f if l.strip()]
+        os.remove(mine)
+        new = [r["text"] for r in rows if not r.get("read")]
+        return "Changed on the web board: " + "; ".join(new) if new else ""
     except Exception:
         return ""
 
 
-def move_card(root, title, to):
+def move_card(root, title, to, frm=None, reason=None):
     """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
     board = Board(root)
     if to not in ("backlog", "blocked", "backlog-top"):
         raise BoardError("unknown column")
-    src = next((n for n in ("Backlog", "Blocked") if any(c.title == title for c in board.cards(n))), None)
-    if not src:
-        raise BoardError("only a card in Backlog or Blocked can move (Doing and Shipped are read-only)")
-    dest = "Blocked" if to == "blocked" else "Backlog"
+    reason = " ".join((reason or "").replace('"', "").split())[:200].strip()
+    if to == "blocked" and not reason:
+        raise BoardError("Say what the card waits for.")
     if git(root, "diff", "--quiet", "HEAD", "--", "backlog.md").returncode:
-        raise BoardError("backlog.md has uncommitted changes (Claude is editing it); try again in a moment", 409)
+        raise BoardError("backlog.md has uncommitted changes (yours or Claude's). Commit or wait, then try again.", 409)
+    if frm:
+        src = {"backlog": "Backlog", "blocked": "Blocked"}.get(frm)
+        if not src or not any(c.title == title for c in board.cards(src)):
+            raise BoardError("The board changed; try again.", 409)
+    else:
+        src = next((n for n in ("Backlog", "Blocked") if any(c.title == title for c in board.cards(n))), None)
+        if not src:
+            raise BoardError("only a card in Backlog or Blocked can move (Doing and Shipped are read-only)")
+    dest = "Blocked" if to == "blocked" else "Backlog"
 
     def section_end(lines, h):
         return next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -778,6 +795,9 @@ def move_card(root, title, to):
     while end < len(lines) and lines[end].startswith(" "):
         end += 1
     block = lines[start:end]
+    block[0] = re.sub(r"\s*Waits on [^.]*\.", "", block[0])
+    if to == "blocked":
+        block[0] += " Waits on user: %s." % reason
     del lines[start:end]
     if lines[start - 1] == "" and start < len(lines) and lines[start] == "":
         del lines[start]  # the section just lost its only card: one blank line, not two
@@ -917,7 +937,8 @@ def make_server(root, setup):
             elif not post and path == "/api/board":
                 return 200, dict(pane_data(Board(root)), project=os.path.basename(root))
             elif post and path == "/api/move":
-                move_card(root, str(body.get("title", "")), str(body.get("to", "")))
+                move_card(root, str(body.get("title", "")), str(body.get("to", "")),
+                          body.get("from") and str(body["from"]), body.get("reason") and str(body["reason"]))
                 return 200, {"ok": True}
             elif post and path in ("/api/pause", "/api/resume"):
                 board, now = Board(root), bool(body.get("now"))
@@ -1449,18 +1470,18 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/board")[1]["project"] == os.path.basename(web)
                 assert call(srv, "wrong", "/api/board")[0] == 403
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held", "Beta"]
-                assert call(srv, tok, "/api/move", {"title": "Beta", "to": "blocked"})[0] == 200
+                assert call(srv, tok, "/api/move", {"title": "Beta", "from": "backlog", "to": "blocked", "reason": "later"})[0] == 200
                 assert [c.title for c in Board(web).cards("Blocked")] == ["Gamma", "Beta"]
                 assert g("log", "-1", "--format=%s", at=web) == "backlog.md: Beta moved to Blocked (web)"
-                assert call(srv, tok, "/api/move", {"title": "Beta", "to": "backlog-top"})[0] == 200
+                assert call(srv, tok, "/api/move", {"title": "Beta", "from": "blocked", "to": "backlog-top"})[0] == 200
                 assert [c.title for c in Board(web).cards("Backlog")] == ["Beta", "Held"], "top of Backlog"
                 assert "Carried" in read(os.path.join(web, "backlog.md")) and g("status", "--short", "backlog.md", at=web) == ""
                 for title in ("Alpha", "Carried", "Nobody"):
-                    assert call(srv, tok, "/api/move", {"title": title, "to": "blocked"})[0] == 400, title
-                assert call(srv, tok, "/api/move", {"title": "Held", "to": "shipped"})[0] == 400
+                    assert call(srv, tok, "/api/move", {"title": title, "from": "backlog", "to": "blocked"})[0] == 400, title
+                assert call(srv, tok, "/api/move", {"title": "Held", "from": "backlog", "to": "shipped"})[0] == 400
                 with open(os.path.join(web, "backlog.md"), "a") as f:
                     f.write("\n")
-                assert call(srv, tok, "/api/move", {"title": "Beta", "to": "blocked"})[0] == 409, "uncommitted backlog.md"
+                assert call(srv, tok, "/api/move", {"title": "Beta", "from": "backlog", "to": "blocked", "reason": "later"})[0] == 409, "uncommitted backlog.md"
                 g("checkout", "--", "backlog.md", at=web)
                 assert call(srv, tok, "/api/pause", {"now": True})[0] == 200 and Board(web).state == "paused"
                 assert call(srv, tok, "/api/resume", {})[1]["ok"] is False and Board(web).state == "paused", "resume keeps its gap check"
@@ -1486,6 +1507,51 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert refused == {"ok": False, "state": "paused", "message": "Can't resume from here: the board needs a repair. Ask Claude to run /kanban resume."}, refused
                 assert unread_events(web) == "", "a refused resume adds no event"
                 write(sample, os.path.join(web, "backlog.md"))
+
+                # Task 3: moves check the source column, record why a card waits, keep the Prompt line, refuse a dirty file
+                path = os.path.join(web, "backlog.md")
+
+                def restore(text):
+                    write(text, path)
+                    g("commit", "-qam", "test: restore the sample board", "--allow-empty", at=web)
+
+                def first_line(t):
+                    return next(l for l in read(path).split("\n") if l.startswith("- **%s**" % t))
+
+                title = 'A "<b>" & co'
+                restore(sample.replace("## Backlog\n\n", "## Backlog\n\n- **%s** (asked 2026-01-01) \u2014 user: \"x\". Size: small.\n  Prompt: keep this line.\n"
+                                       "- **Delta** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Waits on someone: x.\n" % title))
+                assert call(srv, tok, "/api/move", {"title": title, "from": "backlog", "to": "blocked", "reason": "needs a key"})[0] == 200
+                assert first_line(title).endswith("Waits on user: needs a key."), first_line(title)
+                pane = pane_data(Board(web))
+                assert title in [c["title"] for c in pane["blocked"]], pane["blocked"]
+                assert any("needs a key" in w for w in pane["blocked_waits"]), pane["blocked_waits"]
+                assert call(srv, tok, "/api/move", {"title": "Delta", "from": "backlog", "to": "blocked", "reason": "later"})[0] == 200
+                assert first_line("Delta").count("Waits on") == 1 and first_line("Delta").endswith("Waits on user: later."), first_line("Delta")
+                assert call(srv, tok, "/api/move", {"title": title, "from": "blocked", "to": "backlog"})[0] == 200
+                assert Board(web).cards("Backlog")[-1].title == title, "unblocked card is the last backlog card"
+                lines = read(path).split("\n")
+                at = lines.index(first_line(title))
+                assert "Waits on" not in lines[at] and lines[at + 1] == "  Prompt: keep this line.", lines[at:at + 2]
+                assert call(srv, tok, "/api/move", {"title": "Delta", "from": "blocked", "to": "backlog"}) == (409, {"error": "The board changed; try again."})
+                for extra in ({}, {"reason": "  "}):
+                    body = dict({"title": "Delta", "from": "backlog", "to": "blocked"}, **extra)
+                    assert call(srv, tok, "/api/move", body) == (400, {"error": "Say what the card waits for."}), body
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write("\n")
+                dirty = read(path)
+                assert call(srv, tok, "/api/move", {"title": "Delta", "from": "backlog", "to": "blocked", "reason": "later"}) == (
+                    409, {"error": "backlog.md has uncommitted changes (yours or Claude's). Commit or wait, then try again."})
+                assert read(path) == dirty, "a refused move leaves backlog.md alone"
+                g("checkout", "--", "backlog.md", at=web)
+
+                # events are claimed before they are read: an event added after a read is not lost, read rows are not kept
+                add_event(web, "a")
+                assert unread_events(web) == "Changed on the web board: a"
+                add_event(web, "b")
+                assert unread_events(web) == "Changed on the web board: b", "only the new event"
+                assert not os.path.exists(events_path(web)), "read rows are not kept"
+                restore(sample)
 
                 # one board server per repo: a live pid file makes serve refuse
                 child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "board.py"])
