@@ -13,19 +13,19 @@ fix/hooks-no-board
 .claude/worktrees/hooks-no-board
 
 ## Head
-none yet
+ff8d375
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review + final review in parallel)
 
 ## Done
-none
+- failing tests (tests role) + fix ff8d375 — why: one board rule (top part only) in uses_board/init; title and recall silent without a board. selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for audit findings 1 and 2 in the worktree.
+In flight: task review (sonnet) + final review (opus). Then fixes, tests validation, ship v0.4.1.
 
 ## Decisions
 - my call: Size small (a few lines in board.py: uses_board, init, title and recall branches of main).
@@ -36,7 +36,7 @@ Tests role writes failing selftests for audit findings 1 and 2 in the worktree.
 none
 
 ## Tests
-command: python3 skills/kanban/board.py selftest
+selftest passed on ff8d375 (worktree)
 
 ## External state
 v0.4.0 released. User's web board server runs from the main checkout's board.py (port 61560).

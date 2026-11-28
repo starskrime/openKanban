@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Hooks misfire in projects without a board** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/hooks-no-board. Scratchpad: `docs/superpowers/scratchpads/hooks-no-board.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 1 and 2.
+- ~~**Hooks misfire in projects without a board**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/hooks-no-board. Scratchpad: `docs/superpowers/scratchpads/hooks-no-board.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 1 and 2.
   Prompt: Fix hook misfires in projects without a board: make uses_board() read only the top part before the first heading, as Board() does, have init() call it, and return early in the title hook when it is false. Case: a plain backlog.md with a Board: line under a heading blocks every Agent call with exit 2, and one with Doing but no Board line renames the session. Also make recall print nothing and exit 0 when there is no board. Smallest fix, stdlib only, selftest cases in board.py selftest for each, and each must fail if the fix breaks.
 
 ## Backlog
