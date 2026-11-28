@@ -15,7 +15,7 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-dfc2a58
+3b9ae22
 
 ## Step
 7 Review (card struck)
@@ -40,13 +40,14 @@ dfc2a58
 - T8 dfc2a58 CHANGELOG [0.3.0] + README. my call: no separate T8 review; final review checks docs claims against code.
 - Drift check: no blocker; prompt corrected (added the follow-up: repo conventions). Only 2 browser pages exist. Keyboard paths were checked by T6/T7 implementers (Block… by keyboard, keyboard-only setup save).
 - Final review (opus): fix needed. Must: setup.js:277 ping skips hidden tabs -> setup cancelled after 5 min in background. Should: board.py:464 blocked_waits reads user quote (use c.fields); board.js:261,264,243 action buttons need card title in accessible name; CHANGELOG v-prefix wording. Nice: board.py:433 hold reason runs to line end / bare HOLD empty; board.js:177 offline disables only header; #sentence not live region; board.py:743/749 rename-claim microsecond race (my call: accept, not fixed).
+- Final fix wave 3b9ae22 (items 1-6, 8; blocked_waits uses c.fields or text after last quote). selftest passed; browser-rechecked.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-One fix wave: tests role writing tests for blocked_waits + hold reason (uncommitted); then implementer for items 1-6, 8; then scoped check (review role), tests role full selftest, then ship.
+In flight: scoped check (review) + tests validation (tests role). Then verification-before-completion, then ship: merge ff to main, push, release v0.3.0 via scripts/release.sh 0.3.0, graphify update, Shipped clause, remove worktree, delete scratchpad.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -62,7 +63,7 @@ One fix wave: tests role writing tests for blocked_waits + hold reason (uncommit
 - T1 minor: pane_data still returns `shipped` count (board.html reads it); drop in T6.
 
 ## Tests
-selftest passed on dfc2a58 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+selftest passed on 3b9ae22 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, now port 50609, restarted twice) from the installed 0.2.0 copy.
