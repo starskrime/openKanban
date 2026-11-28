@@ -29,7 +29,7 @@ d97b350 (no card commits yet)
 none
 
 ## Next action
-Task 1 implementer (sonnet) running; then review (sonnet)
+Task 1 implementer (sonnet) running (tests already written by tests role, uncommitted in worktree); then review (sonnet)
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -41,7 +41,7 @@ Task 1 implementer (sonnet) running; then review (sonnet)
 - my call: stdlib only, no build step, no external CDN/fonts (pages are local, token-protected; plugin ships plain files).
 
 ## Open findings
-none
+- T1 test gap: no assert that `status` lists 0.2.0 for a v-prefixed Shipped line (tests role to add in fix round).
 
 ## Tests
 baseline: selftest passed on d97b350 (worktree). Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
