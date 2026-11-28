@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**Edit and remove cards on the web board**~~ (asked 2026-11-28) — user: "i also want to have abilityt to remove and edit ticket". Size: small. Phase: review. Branch: feat/edit-remove-cards. Scratchpad: `docs/superpowers/scratchpads/edit-remove-cards.md`.
-  Prompt: Add editing and removing of cards to the local web board: in the card details panel, let the user edit a card's title and prompt, and add a remove action that deletes the card. Editing a title changes only the title, and editing the prompt changes only the Prompt line. The user's verbatim words stay as the untouched source of truth, shown but not editable. Both actions are committed to backlog.md and reach Claude as Changed on the web board. Claude runs Doing and Shipped cards, so removing one of those must not delete its worktree, branch, scratchpad or archived story on its own: either leave such a card alone or hand the removal to Claude as a change it acts on. Done when a card edited or removed on the page shows the change in backlog.md and on the board, and Doing and Shipped cards are never silently destroyed.
 
 ## Backlog
 
@@ -31,6 +29,7 @@ Board: running
 
 ## Shipped
 
+- **Edit and remove cards on the web board** — v0.8.0 (2026-11-28): edit a Backlog or Blocked card's title and prompt and remove cards from the web board, always exactly the card you opened; your original words stay as written. Story: `docs/superpowers/cards/edit-remove-cards.md`.
 - **Start button on the web board** — v0.7.0 (2026-11-28): a Start button on the web board asks Claude to start the board (and resumes a paused one), shown when nothing is in Doing and a card is ready. Story: `docs/superpowers/cards/start-button.md`.
 - **Feature branch and worktree per card, tested, merged, cleaned up** — v0.6.0 (2026-11-28): every card works on a feat/ or fix/ branch in its own worktree, ships only after "Tests passed", and `board.py cleanup` removes the worktree and merged branch with nothing left behind and no risk to unmerged work. Story: `docs/superpowers/cards/branch-per-card.md`.
 - **Graphify button on the web board** — v0.5.0 (2026-11-28): a Code map button on the web board opens graphify's graph in a new tab when graphify is installed, sandboxed so it cannot touch the board. Story: `docs/superpowers/cards/graphify-button.md`.

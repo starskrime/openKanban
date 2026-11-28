@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-11-28
+
+### Added
+- Web board: edit a Backlog or Blocked card's title and prompt in its details panel, and remove a card (asks to confirm; git history keeps it). Your original words stay as written. Doing and Shipped cards are read-only there. Each change is a commit and reaches Claude.
+- `POST /api/edit` and `POST /api/remove`: they act only on the card you opened (its column and current title are checked, so a stale page or a duplicate title can never change another card), refuse titles that would clash with a shipped card or look like card fields, and never touch a nested card's prompt.
+
 ## [0.7.0] - 2026-11-28
 
 ### Added
