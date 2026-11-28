@@ -741,6 +741,10 @@ def unread_events(root):
     """"Changed on the web board: a; b" once. The file is claimed by a rename first, so an event added meanwhile is kept for next time; read rows are deleted. Empty when none; never raises."""
     path, mine = events_path(root), events_path(root) + ".reading"
     try:
+        if os.path.exists(mine + ".new"):  # crash between replace and remove: fold it in
+            with open(mine, "a", encoding="utf-8") as f, open(mine + ".new", encoding="utf-8") as g:
+                f.write(g.read())
+            os.remove(mine + ".new")
         if os.path.exists(path):
             if os.path.exists(mine):  # left by a crash: read it too, first
                 fresh = mine + ".new"
@@ -795,7 +799,7 @@ def move_card(root, title, to, frm=None, reason=None):
     while end < len(lines) and lines[end].startswith(" "):
         end += 1
     block = lines[start:end]
-    block[0] = re.sub(r"(?<=\.)\s+Waits on [^\n]*?\.\s*$", "", block[0])
+    block[0] = re.sub(r"\s+Waits on user: [^\n]*\.\s*$", "", block[0])
     if to == "blocked":
         block[0] += " Waits on user: %s." % reason
     del lines[start:end]
@@ -853,6 +857,8 @@ def check_setup(body):
             raise BoardError("release_commands must be a list of text")
         for p in patterns:
             try:
+                if not p.strip():
+                    raise re.error("blank")
                 re.compile(p)
             except re.error:
                 raise BoardError("Not a valid pattern: " + p)
@@ -1548,7 +1554,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
 
                 title = 'A "<b>" & co'
                 restore(sample.replace("## Backlog\n\n", "## Backlog\n\n- **%s** (asked 2026-01-01) \u2014 user: \"x\". Size: small.\n  Prompt: keep this line.\n"
-                                       "- **Delta** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Waits on someone: x.\n" % title))
+                                       "- **Delta** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Waits on user: old.\n"
+                                       "- **R** (asked 2026-01-01) \u2014 user: \"x\"\n" % title))
                 assert call(srv, tok, "/api/move", {"title": title, "from": "backlog", "to": "blocked", "reason": "needs a key"})[0] == 200
                 assert first_line(title).endswith("Waits on user: needs a key."), first_line(title)
                 pane = pane_data(Board(web))
@@ -1556,6 +1563,11 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert any("needs a key" in w for w in pane["blocked_waits"]), pane["blocked_waits"]
                 assert call(srv, tok, "/api/move", {"title": "Delta", "from": "backlog", "to": "blocked", "reason": "later"})[0] == 200
                 assert first_line("Delta").count("Waits on") == 1 and first_line("Delta").endswith("Waits on user: later."), first_line("Delta")
+                r_line = first_line("R")
+                assert call(srv, tok, "/api/move", {"title": "R", "from": "backlog", "to": "blocked", "reason": "r"})[0] == 200
+                assert first_line("R").endswith("Waits on user: r."), first_line("R")
+                assert call(srv, tok, "/api/move", {"title": "R", "from": "blocked", "to": "backlog"})[0] == 200
+                assert first_line("R") == r_line, (first_line("R"), r_line)
                 assert call(srv, tok, "/api/move", {"title": title, "from": "blocked", "to": "backlog"})[0] == 200
                 assert Board(web).cards("Backlog")[-1].title == title, "unblocked card is the last backlog card"
                 lines = read(path).split("\n")
@@ -1580,6 +1592,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 add_event(web, "b")
                 assert unread_events(web) == "Changed on the web board: b", "only the new event"
                 assert not os.path.exists(events_path(web)), "read rows are not kept"
+                with open(events_path(web) + ".reading.new", "w", encoding="utf-8") as f:
+                    f.write(json.dumps({"at": "2026-01-01", "text": "left", "read": False}) + "\n")
+                assert unread_events(web) == "Changed on the web board: left", "a leftover .reading.new is read"
                 restore(sample)
 
                 # a reason with a dot, and a quoted user line with a dot, survive a block and unblock intact
@@ -1628,6 +1643,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 for bad in (bad_fw, bad_model):
                     assert call(srv, tok, "/api/save", bad)[0] == 400 and not os.path.exists(os.path.join(web, ".claude", "kanban.json"))
                 assert call(srv, tok, "/api/save", bad_pattern) == (400, {"error": "Not a valid pattern: ("}), bad_pattern
+                for blank in ([""], ["  "]):
+                    code, body = call(srv, tok, "/api/save", dict(good, release_commands=blank))
+                    assert code == 400 and body.get("error", "").startswith("Not a valid pattern"), (blank, body)
+                    assert not os.path.exists(os.path.join(web, ".claude", "kanban.json")), blank
                 with contextlib.redirect_stdout(io.StringIO()):
                     assert call(srv, tok, "/api/save", good)[0] == 200
                 saved = load_config(web)
