@@ -1321,6 +1321,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`." % boxes))
         pane = json.loads(do("json")[1])["doing"]
         assert (pane["plan_done"], pane["plan_total"]) == (1, 4), pane
+        os.remove(os.path.join(root, by_task))
+        os.remove(os.path.join(root, boxes))
         write(keep)
         current = read()
         write(current.replace("Waits.", "Waits on Apple: the entitlement.").replace(
