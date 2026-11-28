@@ -4,12 +4,12 @@ Board: running
 
 ## Doing
 
+- **Safe backlog.md writes: web pause and git lock retry** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/safe-board-writes. Scratchpad: `docs/superpowers/scratchpads/safe-board-writes.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 7 and 8.
+  Prompt: Make backlog.md writes safe. Case one: web Pause or Resume commits Claude's uncommitted edits to backlog.md, because Board.set lacks the uncommitted-changes check that move_card has. Case two: a web commit that fails on .git/index.lock leaves later moves answering a false 409. Fix: one save_board(root, text, message) helper used by Board.set and move_card, run the uncommitted check in the web pause and resume routes, and retry the commit about 5 times, 0.2 s apart, on index.lock. Smallest fix, stdlib only, selftests in board.py selftest that fail if either breaks.
 
 ## Backlog
 
 - **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: ?. Phase: intake. HOLD: left out of 0.1.0.
-- **Safe backlog.md writes: web pause and git lock retry** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 7 and 8.
-  Prompt: Make backlog.md writes safe. Case one: web Pause or Resume commits Claude's uncommitted edits to backlog.md, because Board.set lacks the uncommitted-changes check that move_card has. Case two: a web commit that fails on .git/index.lock leaves later moves answering a false 409. Fix: one save_board(root, text, message) helper used by Board.set and move_card, run the uncommitted check in the web pause and resume routes, and retry the commit about 5 times, 0.2 s apart, on index.lock. Smallest fix, stdlib only, selftests in board.py selftest that fail if either breaks.
 - **Release command matching while paused** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 10 and 11.
   Prompt: Fix release command matching while paused. Case one: release_commands set to the string npm publish is walked letter by letter, so nearly every Bash command, including board.py resume, is blocked; fix with a not-a-list check that uses an empty list. Case two: git merge-base is wrongly blocked and git -C with a quoted directory then push is missed; fix with (push|merge)(?![\w-]) and a quoted value allowed after -C and -c. Smallest fix, stdlib only, selftest lines in board.py selftest for each case.
 - **Faster board.py tokens and dead code** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: ?. Phase: intake. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 13 and 14.
