@@ -35,6 +35,7 @@ import json
 import os
 import re
 import secrets
+import select
 import signal
 import subprocess
 import sys
@@ -360,6 +361,7 @@ def pause(board, now):
         print("Already paused since %s." % board.since)
     elif now or not board.doing:
         board.set("paused (%s)" % today, "board paused")
+        drop_lead(board.root)
         print("Paused." + (' "%s" is in Doing: follow "Pause now" in SKILL.md.' % board.doing.title
                            if board.doing else ""))
     elif board.state == "pausing":
@@ -370,6 +372,7 @@ def pause(board, now):
 
 
 def resume(board, repaired):
+    drop_lead(board.root)
     if board.state == "running":
         print("Already running.")
         return 0
@@ -677,16 +680,29 @@ def lead_reason(root, board, call):
     if lead.get("card") == card.title:
         if lead.get("session") == sid:
             return None
-        return ('Another session owns the Doing card "%s". Work it there, or start this call\'s description with `other:` if it is not board work.' % card.title)
+        return ('Another session owns the Doing card "%s". To take it over, run /kanban resume in this session; '
+                'for work outside the board, start the description with `other:`.' % card.title)
+    return None
+
+
+def write_lead(root, card, sid):
+    """Atomically record that session sid owns the Doing card. Never raises."""
+    path = os.path.join(root, ".claude", "kanban-lead")
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".tmp%d" % os.getpid()
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"card": card.title, "session": sid}, f)
+            json.dump({"card": card, "session": sid}, f)
         os.replace(tmp, path)
     except OSError:
         pass
-    return None
+
+
+def drop_lead(root):
+    try:
+        os.remove(os.path.join(root, ".claude", "kanban-lead"))
+    except OSError:
+        pass
 
 
 def hook(root, call):
@@ -713,6 +729,8 @@ def hook(root, call):
     elif command is None:
         reason = board.pad_reason()
     if not reason:
+        if command is None and call.get("session_id") and board.doing and uses_board(root):
+            write_lead(root, board.doing.title, call["session_id"])
         return None
     return {"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -1069,6 +1087,14 @@ def main(args):
             root = main_checkout()
             if not uses_board(root):
                 return 0
+            try:
+                d = json.loads(sys.stdin.read() or "{}") if select.select([sys.stdin], [], [], 2)[0] else {}
+                board = Board(root)
+                if (isinstance(d, dict) and d.get("session_id") and board.doing and re.match(
+                        r"/kanban(?::kanban)?\s+(resume|start|continue)\b", str(d.get("prompt") or "").strip(), re.I)):
+                    write_lead(root, board.doing.title, d["session_id"])
+            except Exception:
+                pass
             out = {"hookEventName": "UserPromptSubmit", "sessionTitle": session_title(Board(root))}
             changed = unread_events(root)
             if changed:
@@ -1684,6 +1710,39 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert "Y" in read(lead) and "B" in read(lead), "kanban-lead names card Y and session B"
         assert hook(owner, {"tool_input": {"description": "build Y"}}) is None, "a payload without session_id takes no lock"
         shutil.rmtree(owner)
+        # takeover: the UserPromptSubmit hook (title) claims the lock for a start/resume prompt; other prompts leave it alone
+        taken = plain_repo("# Todo\n\nBoard: running\n\n## Doing\n\n- **X** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/x.md`.\n\n## Backlog\n\n## Shipped\n\n")
+        write("# Scratchpad: X\n", os.path.join(taken, "pads", "x.md"))
+        taken_lead = os.path.join(taken, ".claude", "kanban-lead")
+
+        def prompt_run(d, sid, prompt):
+            return subprocess.run([sys.executable, here, "title"], input=json.dumps({"session_id": sid, "prompt": prompt}), universal_newlines=True,
+                                  cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        for prompt in ("/kanban resume", "/kanban:kanban start", "/kanban continue"):
+            write(json.dumps({"card": "X", "session": "A"}), taken_lead)
+            prompt_run(taken, "B", prompt)
+            assert json.loads(read(taken_lead)) == {"card": "X", "session": "B"}, (prompt, read(taken_lead))
+            assert hook(taken, {"session_id": "B", "tool_input": {"description": "build X"}}) is None, "B's board call is allowed after the takeover"
+            assert hook(taken, {"session_id": "A", "tool_input": {"description": "build X"}}), "A's board call is denied after the takeover"
+        write(json.dumps({"card": "X", "session": "A"}), taken_lead)
+        prompt_run(taken, "C", "fix the bug")
+        assert json.loads(read(taken_lead)) == {"card": "X", "session": "A"}, "a non-start prompt does not change the lock"
+        # resume and pause now release the lock
+        tool_run(taken, "pause", "now")
+        assert not os.path.exists(taken_lead), "pause now removes the lock"
+        write(json.dumps({"card": "X", "session": "A"}), taken_lead)
+        tool_run(taken, "resume")
+        assert not os.path.exists(taken_lead), "resume removes the lock"
+        # a call refused for the pause does not claim the lock
+        tool_run(taken, "pause", "now")
+        refused = hook(taken, {"session_id": "C", "tool_input": {"description": "build X"}})
+        assert refused and "pause" in refused["hookSpecificOutput"]["permissionDecisionReason"].lower(), refused
+        assert not os.path.exists(taken_lead), "a call refused for the pause does not claim the lock"
+        write(json.dumps({"card": "X", "session": "A"}), taken_lead)
+        foreign = hook(taken, {"session_id": "C", "tool_input": {"description": "build X"}})
+        assert "/kanban resume" in foreign["hookSpecificOutput"]["permissionDecisionReason"], foreign
+        shutil.rmtree(taken)
         # invalid UTF-8 is not a board: no exception, and init reports it as a plain backlog.md
         bad = plain_repo(None)
         with open(os.path.join(bad, "backlog.md"), "wb") as f:

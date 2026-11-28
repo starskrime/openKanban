@@ -63,7 +63,7 @@ Run `board.py pick`. It names the card, and it skips cards marked `HOLD: <why>` 
 - `Next: …` → move that Backlog card into Doing.
 - It refuses (exit 1) → print `board.py status` and stop.
 
-Start each of steps 3 to 8, and each step inside Ship, with `board.py gate`. Do what a refusal (the gate's, or the hook's on a subagent or a release command) says: no scratchpad → make it; the board is paused → it was paused from somewhere else, follow **Pause now**; the card is no longer in Doing → step 2. The pause wins over any framework's rule about not stopping between tasks. Work outside the board passes the hook with a description or message that starts with `other:`; never use that for a card. Intake's optimizer uses `intake:` (Agent calls only).
+Start each of steps 3 to 8, and each step inside Ship, with `board.py gate`. Do what a refusal (the gate's, or the hook's on a subagent or a release command) says: no scratchpad → make it; the board is paused → it was paused from somewhere else, follow **Pause now**; the card is no longer in Doing → step 2; another session owns the card → `/kanban resume` in this session takes it over. The pause wins over any framework's rule about not stopping between tasks. Work outside the board passes the hook with a description or message that starts with `other:`; never use that for a card. Intake's optimizer uses `intake:` (Agent calls only).
 
 WIP limit 1: one card in Doing, ever. Update the card's `Phase` at every step below so a fresh session (even after `/clear`) can resume it.
 
