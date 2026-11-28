@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Audit small items** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/audit-small-items. Scratchpad: `docs/superpowers/scratchpads/audit-small-items.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, the 5 smaller ones under Left out. Also: a no-op web move (top card to top) answers "nothing to commit"; return before writing when the text is unchanged (board.py ~1252).
+- ~~**Audit small items**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/audit-small-items. Scratchpad: `docs/superpowers/scratchpads/audit-small-items.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, the 5 smaller ones under Left out. Also: a no-op web move (top card to top) answers "nothing to commit"; return before writing when the text is unchanged (board.py ~1252).
   Prompt: Fix the five small audit items listed under Left out: non-atomic writes of .claude/kanban.json and .claude/settings.json, set-model accepting any model name, a card renamed while the board is pausing leaving it stuck in pausing, move_card answering a vague 400 on a heading with a trailing space, and the docstring missing the json command. Smallest fix each, stdlib only, board.py selftest case for each behavior change that fails if it breaks.
 
 ## Backlog

@@ -13,19 +13,19 @@ fix/audit-small-items
 .claude/worktrees/audit-small-items
 
 ## Head
-none yet
+6f514e5
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review, final review, tests validation in parallel)
 
 ## Done
-none
+- tests + six fixes 6f514e5 — why: all six still reproduced; write_atomic for kanban.json/settings.json, set-model check, pick resolves pausing for a renamed card, heading trailing spaces, docstring json, no-op move answers 'Already there.' without a commit. Implementer added cleanup to two tests (accepted, tests role checks). selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for the six items.
+In flight: task review + final review (pause semantics, settings.json symlink/keys) + tests validation. Then ship v0.4.7.
 
 ## Decisions
 - my call: Size small (six independent one-liners). Release v0.4.7.
