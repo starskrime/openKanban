@@ -3,3 +3,6 @@
 graphify-out/
 __pycache__/
 .DS_Store
+# claude-kanban
+.claude/kanban-web.pid
+.claude/kanban-events.jsonl
