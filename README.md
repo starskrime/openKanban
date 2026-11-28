@@ -61,7 +61,7 @@ Committed with the project. No file means framework `none` and these defaults.
 
 ## In the browser
 
-`/kanban setup` can open a setup page (framework, models per role, tools, optimizer, tests, ship steps) instead of asking in the terminal. `/kanban web` opens a live board: the four columns, the Doing card's step, Pause / Pause now / Resume, and a drop-down to move a Backlog or Blocked card (Doing and Shipped are read-only). It is `board.py serve`: Python standard library only, bound to 127.0.0.1 with a random token; `/kanban web stop` ends it. Set `KANBAN_NO_BROWSER=1` to print the URL without opening it.
+`/kanban setup` can open a setup page (framework, models per role, tools, optimizer, tests, ship steps; it explains what happens after Save, saves once, and closes about 5 minutes after you leave the page) instead of asking in the terminal. `/kanban web` opens a live board: a status sentence, the four columns, a Now panel for the Doing card's step, a Needs you list, and actions that fit the state: Pause, Pause now (asks to confirm), Resume, and on a card Block… (asks why), Unblock and To top (Doing and Shipped are read-only). It updates live without losing focus and shows when it is offline. It is `board.py serve`: Python standard library only, bound to 127.0.0.1 with a random token; `/kanban web stop` ends it. Set `KANBAN_NO_BROWSER=1` to print the URL without opening it.
 
 ## Frameworks
 

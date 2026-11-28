@@ -2,6 +2,32 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-11-28
+
+### Added
+- Board page: a status sentence and actions that fit the state, a Now panel, a Needs you list, Block… (asks for a reason), Unblock and To top, the held reason on Blocked cards, and tasks planned.
+- Board page: live updates that keep focus, an offline state, a reload that keeps working, and the project name in the tab title.
+- Setup page: role help, Superpowers preselected on a new project, release commands that block while paused (with suggestions), and a note on what happens after Save.
+- `/api/ping`; the setup server stops after about 5 minutes without the page.
+
+### Changed
+- Pause now asks to confirm on the board page.
+- Setup page: one-shot save.
+- Both pages share one design: light and dark, AA contrast, keyboard and screen reader support.
+- `/api/move` checks the source column and needs a reason to move a card to Blocked.
+- Pause and resume reply with `ok`, `state` and `message`; web events are written only on a real change.
+- Shipped versions are listed newest first, with a `v` prefix in `status` and on the web.
+- The API token is read only from the `X-Token` header.
+
+### Fixed
+- The events file no longer loses events after a crash or keeps events already read.
+- One board server per repo.
+- `release_commands` are validated; blank patterns are rejected.
+- The Waits clause is read only at the end of a card's first line, and only the board's own marker counts.
+
+### Security
+- Static page files are served with a CSP, `nosniff` and a referrer policy.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
