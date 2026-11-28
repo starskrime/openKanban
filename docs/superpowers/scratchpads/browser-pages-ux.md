@@ -15,7 +15,7 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-22af239
+4c7beb7 (selftest red on a wrong test expectation; tests-role fix in flight)
 
 ## Step
 6 Build, task 2 of 8
@@ -25,13 +25,14 @@ browser-pages-ux (from main d97b350)
 - design written (approach 2: shared app.css + board.js/setup.js, strict CSP), builder check settled (7 my calls in spec)
 - T1 f961290: STATIC allow-list, security headers, X-Token only, project field, shipped_versions (status keeps old 'X.Y.Z label' format to match its selftest; pane_data 'X.Y.Z (label)'; pane_data `shipped` kept until T6). selftest passed.
 - T1 review: approved. Fix round 22af239: tests for Referrer-Policy and v-prefixed status (status assert weak: also passes on old regex; shipped_versions assert covers the prefix).
+- T2 4c7beb7: /api/pause|resume reply {ok,state,message}, event only on change, send outside lock, live_pid() helper shared with serve stop, serve refuses second server.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-Task 2 implementer (sonnet) running; T2 failing tests uncommitted in worktree. Then T2 review.
+Tests role fixing T2 test (read resume event before pause-now assert); then T2 review (sonnet).
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -53,6 +54,8 @@ not pushed. Last release v0.2.0. Web board server running for the user (/kanban 
 Side task (not this card): ponytail audit done (session scratchpad audit.md, 14 findings). Folded into plan: audit #4 (events on change), #5 (shipped versions), #9 (events claim). Others not this card's scope; offered to user as cards.
 
 ## Notes
+- No `timeout` binary on this mac: briefs must not use it.
+- New backlog cards added mid-card (not this card): Jira-style web board (DnD, details panel, search), and 7 audit cards (docs/audits/2026-11-28-repo-audit.md).
 - Pages: skills/kanban/web/board.html (61 lines), skills/kanban/web/setup.html (62 lines). Server: board.py make_server L847, route L891, serve L939, check_setup L802, move_card L753.
 - board.py is 1495 lines; selftest at L1048.
 - Repo == installed plugin 0.2.0 (diff -rq clean).
