@@ -15,7 +15,7 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-a21a541
+bb7e659 (+ uncommitted T4 fix-round tests)
 
 ## Step
 6 Build, task 4 review + task 5 (parallel)
@@ -30,13 +30,15 @@ a21a541
 - T3 2d38c7b: move_card(frm, reason), Waits-on clause replace/strip, unblock to bottom, unread_events claims via os.replace.
 - T3 test fixes e23291a. T3 review: fix needed (Waits regex: dotted reason leaves '2.'; 'Waits on' inside user quote mangled; minor: crash-leftover branch can lose an event). Fix round = one implementer dispatch together with T4 code.
 - T3 fix round + T4 a21a541: Waits regex (?<=\.)\s+Waits on [^\n]*?\.\s*$; crash-leftover via .reading.new; fresh, release_commands, /api/ping, SETUP_IDLE=300, wait_setup(srv), exit_code default None; setup.md step 0 5-min note. selftest passed.
+- T4 review: fix needed (blank release pattern matches all; Waits strip misses lines ending in quote; .reading.new leftover). Fix round in flight (tests written, implementer running). my call: Waits regex now only matches the board's own 'Waits on user:' marker.
+- T5 bb7e659: app.css tokens/components (+ .page--narrow, tint tokens), favicon.svg; min contrast 4.56 light / 5.23 dark (scratchpad contrast.py). Review running.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-In flight: T4 review (sonnet) and T5 app.css/favicon implementer (sonnet). Then T6 board page.
+In flight: T4 fix-round implementer, T5 review. Then T6 board page (after T5 review settles CSS).
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
