@@ -55,7 +55,7 @@ HEADINGS = ["Card", "Branch", "Worktree", "Head", "Step", "Done", "In flight", "
             "Decisions", "Open findings", "Tests", "External state", "Notes", "Ledger"]
 COLUMN = 22
 # What ships a card: blocked while paused, along with starting subagents. The config's release_commands add to it.
-RELEASE = r"\bgh pr merge|\bgit(\s+-[Cc]\s+\S+|\s+-\S+)*\s+(push|merge)\b"
+RELEASE = r"""\bgh pr merge|\bgit(\s+-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|\s+-\S+)*\s+(push|merge)(?![\w-])"""
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
 DEFAULTS = {"version": 1, "framework": "none", "graphify": False, "prompt_optimizer": False,
             "models": {"orchestrator": {"model": "opus"},
@@ -678,7 +678,8 @@ def set_session_model(root, model):
 
 def release_pattern(root):
     extra = []
-    for r in load_config(root).get("release_commands") or []:
+    patterns = load_config(root).get("release_commands")
+    for r in patterns if isinstance(patterns, list) else []:
         try:
             re.compile(r)
             extra.append("(?:%s)" % r)
@@ -1991,6 +1992,13 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert not denies(description="Other: unrelated") and not denies(message="other: unrelated")
         assert not denies(description="intake: optimize X"), "the optimizer runs on a paused board"
         assert denies(command="git push", description="intake: x") and denies(description="research X"), "intake: opens nothing else"
+        write('{"release_commands": "npm publish"}', os.path.join(root, ".claude", "kanban.json"))
+        assert not denies(command="ls src") and not denies(command="python3 board.py resume"), "a string release_commands is ignored"
+        assert not denies(command="npm publish"), "a string release_commands adds no patterns"
+        assert not denies(command="git merge-base main HEAD"), "read-only merge-base is not a release"
+        for command in ("git push", "git merge feature", 'git -C "my dir" push', "git -C 'my dir' push origin main", "gh pr merge 3"):
+            assert denies(command=command), command
+        os.remove(os.path.join(root, ".claude", "kanban.json"))
         assert do("resume")[0] == 0 and Board(root).state == "running", "nothing in Doing, nothing to verify"
 
         # pause with Doing empty is paused at once
