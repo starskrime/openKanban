@@ -2,7 +2,7 @@
 
 ## Card
 user: "I want you to first understand the whole project, and then we need to improve the UI and UX of the pages of which opens in browser. For example, Kanban board, or for browser Kanban setup. That was just go over, review it, make a UX UI is correct, and this solution is correct. It follows best practices, and work on a good design of this."
-Asked 2026-11-28. Size: project. Spec: docs/superpowers/specs/2026-11-28-browser-pages-ux-design.md (review: ...-ux-review.md). Plan: none yet.
+Asked 2026-11-28. Size: project. Spec: docs/superpowers/specs/2026-11-28-browser-pages-ux-design.md (review: ...-ux-review.md). Plan: docs/superpowers/plans/2026-11-28-browser-pages-ux.md (8 tasks).
 Follow-up (2026-11-28, in chat): "current project is actually maintains Claude Kanban plugin... we're in the root of this repo and we're maintaining. Follow the best practices from previous one and continue."
 
 ## Prompt
@@ -18,23 +18,26 @@ none
 none
 
 ## Step
-4 Spec and plan: spec written, builder check running
+5 Isolate (next)
 
 ## Done
 - review written (23 findings: B1-B11, U1-U12)
-- design written (approach 2: shared app.css + board.js/setup.js, strict CSP)
+- design written (approach 2: shared app.css + board.js/setup.js, strict CSP), builder check settled (7 my calls in spec)
+- plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-Settle builder-check questions as my calls in the design, commit, then superpowers:writing-plans
+Create worktree .claude/worktrees/browser-pages-ux on branch browser-pages-ux, then Task 1 implementer
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
 - my call: this repo is the plugin source; edit repo files, never ~/.claude/plugins/cache.
 - my call: follow prior release practice: commits "v0.3.0: ...", CHANGELOG [0.3.0] section, ship with scripts/release.sh 0.3.0 (bumps plugin.json, tags, pushes, gh release). Minor bump: user-visible UI change.
 - design my calls listed inline in the spec (no DnD/undo/ETag/up-down; ping deadline 90s, no pagehide beacon; static files without token; X-Token header only on /api).
+- my call: pid: refuse a second serve (spec), not kill the first (audit #12 suggested stop): refusing never kills a server someone else uses.
+- my call: no dirty-file check on web Pause (audit #7): pause is the safety switch and must always work.
 - my call: stdlib only, no build step, no external CDN/fonts (pages are local, token-protected; plugin ships plain files).
 
 ## Open findings
@@ -45,7 +48,7 @@ none run yet. Command: python3 skills/kanban/board.py selftest (from scripts/rel
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
-Side task (not this card): ponytail audit agent writing scratchpad/audit.md for the user.
+Side task (not this card): ponytail audit done (session scratchpad audit.md, 14 findings). Folded into plan: audit #4 (events on change), #5 (shipped versions), #9 (events claim). Others not this card's scope; offered to user as cards.
 
 ## Notes
 - Pages: skills/kanban/web/board.html (61 lines), skills/kanban/web/setup.html (62 lines). Server: board.py make_server L847, route L891, serve L939, check_setup L802, move_card L753.
