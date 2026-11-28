@@ -25,7 +25,7 @@ b6708e9
 none
 
 ## Next action
-In flight: task review + final review (plumbing safety: update-ref old-sha check, gpgsign, hooks, partial staging, rebase, detached HEAD) + tests validation. Then fixes, ship v0.4.4.
+Tests role writing fix-wave tests (uncommitted); then one implementer; scoped check; validation; ship v0.4.4.
 
 ## Decisions
 - my call (overrides the prompt's refusal): web Pause/Resume are NEVER refused for a dirty backlog.md — pause is the safety switch (decided in v0.3.0). Instead the Board-line write commits ONLY the Board line: build the commit from HEAD's backlog.md with the new Board line (git hash-object + update-index --cacheinfo, or equivalent), and update the Board line in the working file too, so Claude's uncommitted edits stay uncommitted and intact. Why: finding 7's harm is capturing Claude's half-done edits in a pause commit; this removes the harm without blocking the switch.
@@ -34,7 +34,7 @@ In flight: task review + final review (plumbing safety: update-ref old-sha check
 - my call: release v0.4.4.
 
 ## Open findings
-none
+- Fix wave pending (task + final review): MUST race: read HEAD once, commit-tree -p h, update-ref HEAD new h (old-value check); SHOULD: HEAD without Board line -> plain path; index update rc checked, skip+warn when index entry != HEAD blob; CRLF: bytes/--path for show+hash-object; gpgsign -> -S (fail like clean path); mode from ls-tree; rebase/merge in progress -> no commit, warn (my call); hooks skipped on Board-line path -> accepted, documented (my call). Experiments: scratchpad/exp/t.py.
 
 ## Tests
 command: python3 skills/kanban/board.py selftest
