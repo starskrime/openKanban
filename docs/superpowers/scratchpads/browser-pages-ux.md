@@ -9,16 +9,16 @@ Follow-up (2026-11-28, in chat): "current project is actually maintains Claude K
 First understand the whole kanban plugin (board.py, how it serves pages, the commands and skills around it, and what each page is for), then review and improve every page that opens in the browser, with the live kanban board (board.py serve) and the setup page (board.py serve --setup) as the main examples. Check each page for UI and UX correctness and for whether the underlying solution is correct and works as intended. Fix what is wrong or weak so the pages follow web UI and UX best practices (clear hierarchy, readable layout, usable controls, sensible states, accessibility) and have a good, coherent design. Done when every browser page has been reviewed, the problems found are fixed, and each page loads and works in the browser.
 
 ## Branch
-none
+browser-pages-ux (from main d97b350)
 
 ## Worktree
-none
+.claude/worktrees/browser-pages-ux
 
 ## Head
-none
+d97b350 (no card commits yet)
 
 ## Step
-5 Isolate (next)
+6 Build, task 1 of 8
 
 ## Done
 - review written (23 findings: B1-B11, U1-U12)
@@ -29,7 +29,7 @@ none
 none
 
 ## Next action
-Create worktree .claude/worktrees/browser-pages-ux on branch browser-pages-ux, then Task 1 implementer
+Task 1 implementer (sonnet) running; then review (sonnet)
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -44,7 +44,7 @@ Create worktree .claude/worktrees/browser-pages-ux on branch browser-pages-ux, t
 none
 
 ## Tests
-none run yet. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+baseline: selftest passed on d97b350 (worktree). Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
