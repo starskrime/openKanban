@@ -95,7 +95,7 @@
   function showForbidden() {
     forbidden = true; clearTimeout(timer);
     $("loading").hidden = false; $("loading").textContent = "Open the link Claude printed when it ran /kanban web.";
-    ["now", "blocked", "backlog", "releases"].forEach(function (s) { $(s + "-section").hidden = true; });
+    $("cols").hidden = true;
     $("actions").textContent = "";
     $("sentence").textContent = "";
     $("alert").textContent = ""; $("updated").textContent = "";
@@ -149,7 +149,9 @@
     renderSentence();
     renderActions(state);
     $("loading").hidden = true;
-    renderNow(); renderBlocked(); renderBacklog(); renderReleases();
+    $("cols").hidden = false;
+    renderBacklog(); renderNow(); renderBlocked(); renderShipped();
+    applyFilter();
     headerOnly(state);
   }
   function renderSentence() {
@@ -214,31 +216,48 @@
     if (m.childNodes.length) parent.appendChild(m);
   }
 
+  var query = "", searchTimer = null;
+  function listOf(col) { return document.querySelector('.col[data-col="' + col + '"] .col__list'); }
+  function tile(c, hay) {
+    var li = el("li", "tile");
+    li.dataset.slug = c.slug || "";
+    li._hay = hay.filter(Boolean).join("\n").toLowerCase();
+    var open = el("button", "tile__open", c.title);
+    open.type = "button";
+    open.addEventListener("click", function () {
+      document.dispatchEvent(new CustomEvent("card:open", { detail: { slug: c.slug } }));
+    });
+    var h = el("h3", "tile__title"); h.appendChild(open); li.appendChild(h);
+    return li;
+  }
+  function cardHay(c) { return [c.title, c.quote, c.prompt, c.phase, c.size]; }
+  function emptyItem(list, text) {
+    var li = el("li", "col__empty empty");
+    if (Array.isArray(text)) withCode(li, text); else li.textContent = text;
+    list.appendChild(li);
+  }
+
   function renderNow() {
-    var d = data.doing, b = $("now-body"); b.textContent = "";
-    $("now-section").hidden = false;
-    if (!d) { withCode(b, ["Idle. Run ", "/kanban start", " in Claude Code."]); b.className = "empty"; return; }
-    b.className = "";
-    b.appendChild(el("h3", null, d.title));
-    chips(b, d);
+    var d = data.doing, list = listOf("doing"); list.textContent = "";
+    if (!d) { emptyItem(list, ["Idle. Run ", "/kanban start", " in Claude Code."]); return; }
+    var li = tile(d, cardHay(d)); li.classList.add("tile--doing");
+    chips(li, d);
     if (d.plan_done > 0) {
       var p = el("progress", "progress"); p.max = d.plan_total; p.value = d.plan_done;
       p.setAttribute("aria-label", "Plan progress");
-      b.appendChild(p);
-      b.appendChild(el("p", "status", d.plan_done + " of " + d.plan_total + " tasks"));
-    } else if (d.plan_total > 0) b.appendChild(el("p", "status", d.plan_total + " tasks planned"));
-    if (d.step) { var s = el("p"); s.appendChild(el("strong", null, "Step: ")); s.appendChild(document.createTextNode(d.step)); b.appendChild(s); }
-    if (d.next_action) { var n = el("p"); n.appendChild(el("strong", null, "Next action: ")); n.appendChild(document.createTextNode(d.next_action)); b.appendChild(n); }
+      li.appendChild(p);
+      li.appendChild(el("p", "status", d.plan_done + " of " + d.plan_total + " tasks"));
+    } else if (d.plan_total > 0) li.appendChild(el("p", "status", d.plan_total + " tasks planned"));
+    if (d.step) { var s = el("p"); s.appendChild(el("strong", null, "Step: ")); s.appendChild(document.createTextNode(d.step)); li.appendChild(s); }
+    if (d.next_action) { var n = el("p"); n.appendChild(el("strong", null, "Next action: ")); n.appendChild(document.createTextNode(d.next_action)); li.appendChild(n); }
+    list.appendChild(li);
   }
 
   function renderBlocked() {
-    var list = $("blocked-list"); list.textContent = "";
-    $("blocked-section").hidden = false;
-    $("blocked-h").textContent = "Needs you (" + data.blocked.length + ")";
-    if (!data.blocked.length) { list.appendChild(el("p", "empty", "Nothing is waiting on you.")); return; }
+    var list = listOf("blocked"); list.textContent = "";
+    if (!data.blocked.length) { emptyItem(list, "Nothing is waiting on you."); return; }
     data.blocked.forEach(function (c, i) {
-      var card = el("article", "card");
-      card.appendChild(el("h3", null, c.title));
+      var card = tile(c, cardHay(c));
       chips(card, c);
       var w = data.blocked_waits[i];
       if (w) card.appendChild(el("p", null, "Waits on " + w));
@@ -253,13 +272,10 @@
   }
 
   function renderBacklog() {
-    var list = $("backlog-list"); list.textContent = "";
-    $("backlog-section").hidden = false;
-    $("backlog-h").textContent = "Backlog (" + data.backlog.length + ")";
-    if (!data.backlog.length) { withCode(list.appendChild(el("p", "empty")), ["Backlog is empty. Add a card with ", "/kanban backlog add <task>", "."]); return; }
+    var list = listOf("backlog"); list.textContent = "";
+    if (!data.backlog.length) { emptyItem(list, ["Backlog is empty. Add a card with ", "/kanban backlog add <task>", "."]); return; }
     data.backlog.forEach(function (c, i) {
-      var card = el("article", "card");
-      card.appendChild(el("h3", null, c.title));
+      var card = tile(c, cardHay(c));
       chips(card, c);
       var row = el("div", "card__actions");
       if (i > 0) row.appendChild(button("To top", "btn--secondary", c.title + "|top", function () {
@@ -272,6 +288,58 @@
       list.appendChild(card);
     });
   }
+
+  function renderShipped() {
+    var list = listOf("shipped"); list.textContent = "";
+    var items = data.shipped || [];
+    if (!items.length) { emptyItem(list, "Nothing shipped yet."); return; }
+    items.forEach(function (s) {
+      var li = tile({ title: s.title, slug: s.slug }, [s.title, s.clause, s.version]);
+      li.classList.add("tile--shipped");
+      var m = el("div", "meta");
+      m.appendChild(el("span", "chip", "v" + s.version));
+      if (s.date) m.appendChild(el("span", "chip", s.date));
+      li.appendChild(m);
+      if (s.clause) li.appendChild(el("p", "tile__clause", s.clause));
+      list.appendChild(li);
+    });
+  }
+
+  // ---- search
+  function applyFilter() {
+    var q = query.trim().toLowerCase(), all = 0, hit = 0;
+    Array.prototype.forEach.call(document.querySelectorAll(".col"), function (col) {
+      var tiles = col.querySelectorAll(".tile"), shown = 0, list = col.querySelector(".col__list");
+      Array.prototype.forEach.call(tiles, function (t) {
+        var ok = !q || t._hay.indexOf(q) !== -1;
+        t.hidden = !ok; if (ok) shown++;
+      });
+      all += tiles.length; hit += shown;
+      var h = col.querySelector("h2");
+      h.textContent = h.textContent.replace(/ \(\d+\)$/, "") + " (" + shown + ")";
+      var none = list.querySelector(".col__nomatch");
+      if (tiles.length && !shown) {
+        if (!none) { none = el("li", "col__empty empty col__nomatch", "No cards match."); list.appendChild(none); }
+      } else if (none) none.remove();
+    });
+    $("search-status").textContent = hit + " of " + all + " cards";
+  }
+  (function () {
+    var inp = $("search");
+    inp.addEventListener("input", function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { query = inp.value; applyFilter(); }, 100);
+    });
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && inp.value) { e.preventDefault(); clearTimeout(searchTimer); inp.value = ""; query = ""; applyFilter(); }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      var t = e.target, tag = t && t.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+      e.preventDefault(); inp.focus(); inp.select();
+    });
+  })();
   function openBlock(card, row, trigger, title) {
     if (card.querySelector(".inline-form")) return;
     var f = el("form", "inline-form");
@@ -295,15 +363,6 @@
     });
     card.appendChild(f);
     inp.focus();
-  }
-
-  function renderReleases() {
-    var v = data.shipped_versions || [], sec = $("releases-section");
-    sec.hidden = !v.length;
-    if (!v.length) return;
-    $("releases-sum").textContent = "Recent releases (" + v.length + ")";
-    var ul = $("releases-list"); ul.textContent = "";
-    v.forEach(function (x) { ul.appendChild(el("li", null, x)); });
   }
 
   // ---- actions

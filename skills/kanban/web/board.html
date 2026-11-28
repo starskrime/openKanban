@@ -9,11 +9,16 @@
 <script src="/board.js" defer></script>
 </head>
 <body>
-<div class="page">
+<div class="page page--board">
   <header class="header" id="header">
     <h1 id="project">Kanban</h1>
     <span id="pill" class="pill pill--offline"><span id="pill-text">Loading</span></span>
     <div id="actions" class="card__actions"></div>
+    <div class="search">
+      <label class="sr-only" for="search">Search cards</label>
+      <input id="search" type="search" placeholder="Search cards (press /)" autocomplete="off">
+      <span id="search-status" class="status" role="status" aria-live="polite"></span>
+    </div>
   </header>
   <p id="sentence" role="status" aria-live="polite"></p>
   <p class="status"><span id="alert" role="status"></span> <span id="updated"></span></p>
@@ -21,21 +26,12 @@
 
   <main id="main">
     <p class="empty" id="loading">Loading board…</p>
-    <section id="now-section" aria-labelledby="now-h" hidden>
-      <div class="panel now" id="now"><h2 id="now-h">Now</h2><div id="now-body"></div></div>
-    </section>
-    <section id="blocked-section" aria-labelledby="blocked-h" hidden>
-      <h2 id="blocked-h" tabindex="-1">Needs you</h2>
-      <div id="blocked-list"></div>
-    </section>
-    <section id="backlog-section" aria-labelledby="backlog-h" hidden>
-      <h2 id="backlog-h" tabindex="-1">Backlog</h2>
-      <div id="backlog-list"></div>
-    </section>
-    <section id="releases-section" aria-labelledby="releases-h" hidden>
-      <h2 id="releases-h" class="sr-only">Releases</h2>
-      <details id="releases"><summary id="releases-sum"></summary><ul id="releases-list"></ul></details>
-    </section>
+    <div class="cols" id="cols" hidden>
+      <section class="col" data-col="backlog" aria-labelledby="backlog-h"><h2 id="backlog-h" tabindex="-1">Backlog</h2><ol class="col__list"></ol></section>
+      <section class="col" data-col="doing" aria-labelledby="doing-h"><h2 id="doing-h" tabindex="-1">Doing</h2><ol class="col__list"></ol></section>
+      <section class="col" data-col="blocked" aria-labelledby="blocked-h"><h2 id="blocked-h" tabindex="-1">Blocked</h2><ol class="col__list"></ol></section>
+      <section class="col" data-col="shipped" aria-labelledby="shipped-h"><h2 id="shipped-h" tabindex="-1">Shipped</h2><ol class="col__list"></ol></section>
+    </div>
   </main>
   <footer><p class="status">Changes you make here reach Claude at its next step.</p></footer>
 </div>
