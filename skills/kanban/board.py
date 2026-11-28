@@ -130,21 +130,29 @@ def git(root, *args, timeout=None):
 
 
 def git_retry(root, *args, env=None, stdin=None):
-    """git, tried again (5 times, 0.2 s apart) while another git process holds index.lock."""
+    """git, tried again (5 times, 0.2 s apart) while another git process holds index.lock. Bytes stdin stays bytes."""
+    raw = isinstance(stdin, bytes)
     for n in range(5):
         try:
             done = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  universal_newlines=True, env=env, input=stdin, timeout=60)
+                                  universal_newlines=not raw, env=env, input=stdin, timeout=60)
         except (subprocess.TimeoutExpired, OSError):
             return subprocess.CompletedProcess(["git"], 1, "", "git failed or timed out")
+        if raw:
+            done.stdout, done.stderr = done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
         if not done.returncode or "index.lock" not in done.stderr or n == 4:
             return done
         time.sleep(0.2)
 
 
+def warn(message):
+    print("WARNING: " + message)
+
+
 def save_board(root, text, message, only_board_line=False):
     """Writes backlog.md atomically, then commits it. With only_board_line, a backlog.md that differs from HEAD
-    beyond the Board line commits just the Board line; the other edits stay in the working file, uncommitted."""
+    beyond the Board line commits just the Board line; the other edits stay in the working file, uncommitted.
+    During a rebase or merge nothing is committed."""
     path = os.path.join(root, "backlog.md")
     fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -156,38 +164,67 @@ def save_board(root, text, message, only_board_line=False):
         err = (done.stderr or done.stdout).strip()
         raise BoardError("the commit failed" + (" (git's index.lock stayed busy)" if "index.lock" in err else "") + ": " + err)
 
-    shown = git(root, "show", "HEAD:backlog.md")
-    head = shown.stdout
-    board_re = r"^Board: .*$"
-    if not only_board_line or shown.returncode or re.sub(board_re, "", head, flags=re.M) == re.sub(board_re, "", text, flags=re.M):
-        done = git_retry(root, "commit", "-q", "-m", message, "--", "backlog.md")
-        if done.returncode:
-            fail(done)
-        return
-    new = re.search(board_re, text, re.M)
-    committed = re.sub(board_re, lambda _: new.group(0), head, count=1, flags=re.M) if new else head
-    blob = git_retry(root, "hash-object", "-w", "--stdin", stdin=committed)
-    if blob.returncode:
-        fail(blob)
-    sha = blob.stdout.strip()
-    tmp = tempfile.mkdtemp()
-    try:
-        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
-        steps = [("read-tree", "HEAD"), ("update-index", "--cacheinfo", "100644,%s,backlog.md" % sha), ("write-tree",)]
-        for step in steps:
-            done = git_retry(root, *step, env=env)
+    for name in ("rebase-merge", "rebase-apply", "MERGE_HEAD"):
+        where = git(root, "rev-parse", "--git-path", name).stdout.strip()
+        if where and os.path.exists(os.path.join(root, where)):
+            warn("the board line is not committed during a rebase or merge; it will be in the file")
+            return
+
+    board_re = rb"^Board: [^\r\n]*"
+    data = text.encode("utf-8")
+    new = re.search(board_re, data, re.M)
+    signed = git(root, "config", "--type=bool", "commit.gpgsign").stdout.strip() == "true"
+    for attempt in range(3):
+        h = git(root, "rev-parse", "HEAD").stdout.strip()
+        try:
+            shown = subprocess.run(["git", "-C", root, "show", h + ":backlog.md"], stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, timeout=60)
+        except (subprocess.TimeoutExpired, OSError):
+            shown = subprocess.CompletedProcess([], 1, b"", b"")
+        head = shown.stdout
+        if (not only_board_line or not h or shown.returncode or not new or not re.search(board_re, head, re.M)
+                or re.sub(board_re, b"", head, flags=re.M) == re.sub(board_re, b"", data, flags=re.M)):
+            done = git_retry(root, "commit", "-q", "-m", message, "--", "backlog.md")
             if done.returncode:
                 fail(done)
-        tree = done.stdout.strip()
-        done = git_retry(root, "commit-tree", tree, "-p", "HEAD", "-m", message)
-        if done.returncode:
-            fail(done)
-        done = git_retry(root, "update-ref", "-m", "commit: " + message, "HEAD", done.stdout.strip())
-        if done.returncode:
-            fail(done)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    git_retry(root, "update-index", "--cacheinfo", "100644,%s,backlog.md" % sha)  # the index follows HEAD
+            return
+        committed = re.sub(board_re, lambda _: new.group(0), head, count=1, flags=re.M)
+        blob = git_retry(root, "hash-object", "-w", "--path=backlog.md", "--stdin", stdin=committed)
+        if blob.returncode:
+            fail(blob)
+        sha = blob.stdout.strip()
+        listed = git(root, "ls-tree", h, "backlog.md").stdout.split()
+        mode = listed[0] if listed else "100644"
+        old = git(root, "rev-parse", h + ":backlog.md").stdout.strip()
+        staged = git(root, "rev-parse", ":backlog.md").stdout.strip()
+        tmp = tempfile.mkdtemp()
+        try:
+            env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
+            steps = [("read-tree", h), ("update-index", "--cacheinfo", "%s,%s,backlog.md" % (mode, sha)), ("write-tree",)]
+            for step in steps:
+                done = git_retry(root, *step, env=env)
+                if done.returncode:
+                    fail(done)
+            tree = done.stdout.strip()
+            cmd = ["commit-tree", tree, "-p", h, "-m", message] + (["-S"] if signed else [])
+            done = git_retry(root, *cmd)
+            if done.returncode:
+                if signed:
+                    warn("the board line was not committed (signing failed: %s); it is in the file" % (done.stderr.strip() or "no reason given"))
+                    return
+                fail(done)
+            done = git_retry(root, "update-ref", "-m", "commit: " + message, "HEAD", done.stdout.strip(), h)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        if not done.returncode:
+            break
+    else:
+        warn("HEAD kept moving; the board line is not committed, it is in the file")
+        return
+    if staged != old:
+        warn("backlog.md has staged changes; the board line was committed, your staged version was left as is")
+    elif git_retry(root, "update-index", "--cacheinfo", "%s,%s,backlog.md" % (mode, sha)).returncode:
+        warn("the board line was committed, but the index could not follow; run git reset -q -- backlog.md")
 
 
 def main_checkout():
@@ -2845,6 +2882,84 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             srv.server_close()
         assert reply["ok"] is True and reply["state"] == "paused", reply
         assert "Board: paused" in head_backlog(repo) and "Draft" not in head_backlog(repo), head_backlog(repo)
+
+        # race: a real commit lands between the HEAD read and update-ref: it must stay in HEAD's history
+        repo = safe_repo()
+        add_draft(repo)
+        real_retry = globals()["git_retry"]
+        raced = []
+
+        def racing(root, *args, **kw):
+            if args[:1] == ("update-ref",) and not raced:
+                raced.append(True)
+                write("claude\n", os.path.join(repo, "other.txt"))
+                git(repo, "commit", "-qm", "CLAUDE COMMIT", "--", "other.txt")
+            return real_retry(root, *args, **kw)
+
+        globals()["git_retry"] = racing
+        try:
+            code, out = run_in(repo, "pause", "now")
+        finally:
+            globals()["git_retry"] = real_retry
+        assert raced and "CLAUDE COMMIT" in git(repo, "log", "--format=%s").stdout, out
+
+        # fresh board: HEAD's backlog.md has no Board line yet; pause adds it and really commits (tree changes)
+        repo = safe_repo()
+        write(mini.replace("Board: running\n\n", ""), os.path.join(repo, "backlog.md"))
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "no board line")
+        add_draft(repo)
+        tree_before = git(repo, "rev-parse", "HEAD^{tree}").stdout
+        code, out = run_in(repo, "pause", "now")
+        assert "Board: paused" in head_backlog(repo), head_backlog(repo)
+        assert git(repo, "rev-parse", "HEAD^{tree}").stdout != tree_before, "an empty commit"
+
+        # partial staging: a staged backlog.md (Draft in the index) keeps its index entry; a warning says so
+        repo = safe_repo()
+        add_draft(repo)
+        git(repo, "add", "backlog.md")
+        staged = git(repo, "ls-files", "-s", "backlog.md").stdout
+        write(read(os.path.join(repo, "backlog.md")) + "tail\n", os.path.join(repo, "backlog.md"))
+        code, out = run_in(repo, "pause", "now")
+        assert git(repo, "ls-files", "-s", "backlog.md").stdout == staged, "the staged backlog.md was replaced"
+        assert "WARNING" in out, out
+        assert "Draft" in read(os.path.join(repo, "backlog.md")) and "Board: paused" in read(os.path.join(repo, "backlog.md"))
+
+        # CRLF: the commit changes exactly one line of backlog.md
+        repo = safe_repo()
+        crlf_path = os.path.join(repo, "backlog.md")
+        open(crlf_path, "w", newline="").write(mini.replace("\n", "\r\n"))
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "crlf")
+        text = open(crlf_path, newline="").read()
+        open(crlf_path, "w", newline="").write(text.replace("## Backlog\r\n\r\n", "## Backlog\r\n\r\n" + draft.replace("\n", "\r\n") + "\r\n", 1))
+        code, out = run_in(repo, "pause", "now")
+        assert git(repo, "diff", "--numstat", "HEAD~1", "HEAD", "--", "backlog.md").stdout.strip() == "1\t1\tbacklog.md", \
+            git(repo, "show", "--stat", "HEAD").stdout
+
+        # gpg: commit.gpgsign with a failing gpg.program: the dirty path makes no unsigned commit and warns
+        repo = safe_repo()
+        git(repo, "config", "commit.gpgsign", "true")
+        git(repo, "config", "gpg.program", "/usr/bin/false")
+        add_draft(repo)
+        head_before = git(repo, "rev-parse", "HEAD").stdout
+        code, out = run_in(repo, "pause", "now")
+        assert git(repo, "rev-parse", "HEAD").stdout == head_before, "an unsigned commit was made"
+        assert "WARNING" in out, out
+
+        # rebase or merge in progress: no commit; the Board line stays in the working file with a warning
+        for marker in ("rebase-merge", "MERGE_HEAD"):
+            repo = safe_repo()
+            add_draft(repo)
+            if marker == "rebase-merge":
+                os.mkdir(os.path.join(repo, ".git", "rebase-merge"))
+            else:
+                write("0" * 40 + "\n", os.path.join(repo, ".git", "MERGE_HEAD"))
+            head_before = git(repo, "rev-parse", "HEAD").stdout
+            code, out = run_in(repo, "pause", "now")
+            assert git(repo, "rev-parse", "HEAD").stdout == head_before, "a commit during " + marker
+            assert "Board: paused" in read(os.path.join(repo, "backlog.md")), out
+            assert "WARNING" in out and ("rebase" in out or "merge" in out), out
     finally:
         for repo in repos:
             shutil.rmtree(repo)

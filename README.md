@@ -28,7 +28,7 @@ Setup is interactive and safe to re-run. It creates `backlog.md`, asks which fra
 | `/kanban resume` / `continue` | Carry on. |
 | `/kanban status` | Print the board. |
 
-A `start` run is fully autonomous: it never asks questions; assumptions are recorded as "my call" and anything only you can do goes to Blocked. The pause switch is one line: `/kanban pause` (after the current card) or `/kanban pause now`; `/kanban resume` undoes it. New boards start RUNNING. While the board is paused, a hook blocks subagents and ship commands (`git push`, `git merge`, `gh pr merge`, plus your `release_commands`).
+A `start` run is fully autonomous: it never asks questions; assumptions are recorded as "my call" and anything only you can do goes to Blocked. The pause switch is one line: `/kanban pause` (after the current card) or `/kanban pause now`; `/kanban resume` undoes it. When Claude has uncommitted edits to `backlog.md`, pause and resume commit only the Board line and skip git hooks. New boards start RUNNING. While the board is paused, a hook blocks subagents and ship commands (`git push`, `git merge`, `gh pr merge`, plus your `release_commands`).
 
 ## Config: `.claude/kanban.json`
 
