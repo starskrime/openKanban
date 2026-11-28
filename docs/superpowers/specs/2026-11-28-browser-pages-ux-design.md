@@ -53,9 +53,9 @@ Layout, top to bottom:
 2. **Now** panel (hero): the Doing card's title, chips (Phase, Size, asked N days ago with full date in `title`), plan progress bar with text "3 of 5 tasks", Step and Next action at body size. Empty: "Idle. Run `/kanban start` in Claude Code."
 3. **Needs you** (Blocked), shown above Backlog with a count in its heading; each card shows its "Waits on …" reason and an "Unblock" (to backlog) action. Empty: "Nothing is waiting on you."
 4. **Backlog**: list in board order; each card shows title, chips, a "Held" badge with the hold reason when `hold`, and actions "To top" (hidden on the first card) and "Block…". "Block…" opens an inline form asking "What does it wait for?" (required, one line); the reason is written on the card as `Waits on user: <reason>.` (**my call** on wording, matching SKILL.md's Blocked form). Empty: "Backlog is empty. Add a card with `/kanban backlog add <task>`."
-5. **Shipped**: a plain list of the last versions, collapsed under a `<details>` "Shipped (N)".
+5. **Recent releases**: a plain list of `shipped_versions`, collapsed under a `<details>` "Recent releases (N)" where N is the length of that list.
 - A footer line: "Changes you make here reach Claude at its next step."
-- Pause now asks inline before it fires: "Stop work now? The current card is saved to its scratchpad and resumes with Resume." [Pause now] [Keep running].
+- Pause now asks inline before it fires: "Stop work now? Claude stops at its next step and saves the current card so Resume can pick it up." [Pause now] [Keep running].
 - After an action: buttons in that row disabled while in flight; result in the toast ("Moved X to Blocked", or the error in danger style); `ok:false` is always shown as an error.
 
 Behaviour:
@@ -78,7 +78,7 @@ Behaviour:
 - Load failure: hide the form, show the error and "Retry".
 - Save: one-shot; button shows "Saving…" and both buttons disable; server-side errors re-enable and show the error next to the field when it names one, else in the status region.
 - Success: the page shows a result panel "Saved. Claude continues in the terminal; you can close this tab." with the summary; title "Setup saved". Cancel: "Setup cancelled. Run `/kanban setup` again to restart."
-- Lifetime: page sends `POST /api/ping` every 10 s; the server deadline becomes "no ping for 90 s, or 30 min with no ping at all since start" → exit 3 (**my call**: no `pagehide` beacon, because it fires on reload too and would cancel a reload). A request after the server is gone shows "Setup session ended. Run `/kanban setup` again." The `setup.md` step 0 text says a closed tab ends setup after about 90 s.
+- Lifetime: page sends `POST /api/ping` every 10 s; the server deadline becomes "no ping for 5 min" → exit 3 (5 min survives hidden-tab timer throttling, see Builder check) (**my call**: no `pagehide` beacon, because it fires on reload too and would cancel a reload). A request after the server is gone shows "Setup session ended. Run `/kanban setup` again." The `setup.md` step 0 text says a closed tab ends setup after about 5 minutes.
 
 ## Server changes (board.py)
 - Static allow-list: `/`, `/app.css`, `/board.js`, `/setup.js`, `/favicon.svg`, served with correct `Content-Type`. Static files are served on the Host check alone, without the token (**my call**: they hold no data; the token guards `/api/*`). `/` without or with a wrong token serves the HTML page too; its JS shows "Open the link Claude printed (`/kanban web`)" when the API answers 403.
@@ -91,6 +91,15 @@ Behaviour:
 - `serve` refuses to start when the pid file names a live process, printing that server's URL is not possible (token unknown), so it says "A board server is already running (pid N). `/kanban web stop` first." (**my call**).
 - Events: `unread_events` and `add_event` take the same lock file (`fcntl.flock`) so a move between read and rewrite is not lost (**my call**: smallest fix; growth is bounded because read events are removed).
 - Setup lifetime: `/api/ping` resets the idle deadline (above).
+
+## Builder check: settled (all my calls)
+1. Resume refused for gaps: the page never repairs. It shows "Can't resume from here: the board needs a repair. Ask Claude to run `/kanban resume`." (`ok:false`), no agent text. No repaired flag on the API.
+2. Block… writes ` Waits on user: <reason>.` at the end of the card's first line, replacing any existing `Waits on …` clause there. Unblock moves the card to the bottom of Backlog (`to: "backlog"`) and strips the `Waits on …` clause from the first line. Prompt lines are never touched.
+3. Token: kept in `sessionStorage` (key `kanban-token-<port>`) after it is stripped from the URL, so a reload in the same tab works; a new tab without the link gets the "Open the link Claude printed" page.
+4. Release list count = `len(shipped_versions)`; the separate `shipped` count is not shown.
+5. Setup idle cutoff 5 min without a ping (ping every 10 s while visible; browsers may throttle hidden tabs to ~1/min).
+6. Pause now copy promises only what Claude does (see Board page).
+7. The live-pid refusal applies to `serve` only, reusing the `serve stop` liveness test; `--setup` writes no pid file and is unaffected.
 
 ## Left to the builder
 - Exact copy, icon shapes, spacing within the scale.
