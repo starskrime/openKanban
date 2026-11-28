@@ -13,19 +13,19 @@ fix/move-keeps-subcards
 .claude/worktrees/move-keeps-subcards
 
 ## Head
-none yet
+9f5d6e0
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review, final review, tests validation in parallel)
 
 ## Done
-none
+- tests + fix 9f5d6e0 — why: card_block() is one rule for a card's extent in Board.cards() and move_card, so a web move never leaves indented lines behind after a blank line. selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for audit finding 6.
+In flight: task review + final review (round-trip every card of the real board) + tests validation. Then ship v0.4.3.
 
 ## Decisions
 - my call: Size small (move_card block boundaries + selftest). Release v0.4.3.

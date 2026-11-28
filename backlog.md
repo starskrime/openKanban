@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Web move keeps a card's sub-cards** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/move-keeps-subcards. Scratchpad: `docs/superpowers/scratchpads/move-keeps-subcards.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 6.
+- ~~**Web move keeps a card's sub-cards**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/move-keeps-subcards. Scratchpad: `docs/superpowers/scratchpads/move-keeps-subcards.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, finding 6.
   Prompt: Stop the web move from leaving sub-cards behind. Case: a loose-list card, A with a note line, a blank line, then an indented Sub card. Moving A to Blocked copies only the first two lines, so Sub stays in Backlog with no parent and vanishes from the board. Fix: in move_card, extend the block over blank lines when the next non-blank line is indented, as cards() does. Smallest fix, stdlib only, one board.py selftest move with a blank line inside the card.
 
 ## Backlog
