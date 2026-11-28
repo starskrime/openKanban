@@ -15,7 +15,7 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-8afef45
+2d38c7b (selftest red on 2 wrong T3 test lines; tests-role fix in flight)
 
 ## Step
 6 Build, task 3 of 8
@@ -27,13 +27,14 @@ browser-pages-ux (from main d97b350)
 - T1 review: approved. Fix round 22af239: tests for Referrer-Policy and v-prefixed status (status assert weak: also passes on old regex; shipped_versions assert covers the prefix).
 - T2 4c7beb7: /api/pause|resume reply {ok,state,message}, event only on change, send outside lock, live_pid() helper shared with serve stop, serve refuses second server.
 - T2 fix 8afef45 (test read resume event). T2 review: approved, no issues.
+- T3 2d38c7b: move_card(frm, reason), Waits-on clause replace/strip, unblock to bottom, unread_events claims via os.replace.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-T3 tests role writing failing tests (uncommitted); then T3 implementer (sonnet), then review.
+In flight: tests role (T3 test fix commit + T4 failing tests uncommitted) and T3 review (sonnet). Then T3 fix round if needed, T4 implementer.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
