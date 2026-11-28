@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**Audit small items**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/audit-small-items. Scratchpad: `docs/superpowers/scratchpads/audit-small-items.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, the 5 smaller ones under Left out. Also: a no-op web move (top card to top) answers "nothing to commit"; return before writing when the text is unchanged (board.py ~1252).
-  Prompt: Fix the five small audit items listed under Left out: non-atomic writes of .claude/kanban.json and .claude/settings.json, set-model accepting any model name, a card renamed while the board is pausing leaving it stuck in pausing, move_card answering a vague 400 on a heading with a trailing space, and the docstring missing the json command. Smallest fix each, stdlib only, board.py selftest case for each behavior change that fails if it breaks.
 
 ## Backlog
 
@@ -26,6 +24,7 @@ Board: running
 
 ## Shipped
 
+- **Audit small items** — v0.4.7 (2026-11-28): safe writes of the settings files (symlinks and mode kept), set-model knows real model names, a clearer pause after a renamed card, tolerant headings, and no-op web moves that just say so. Story: `docs/superpowers/cards/audit-small-items.md`.
 - **Faster board.py tokens and dead code** — v0.4.6 (2026-11-28): `board.py tokens` finds the last /kanban session without reading every transcript, and dead code is gone. Story: `docs/superpowers/cards/tokens-dead-code.md`.
 - **Release command matching while paused** — v0.4.5 (2026-11-28): a bad or match-all release pattern can no longer block every command, and the pause check blocks the right git and gh push and merge commands. Story: `docs/superpowers/cards/release-matching.md`.
 - **Safe backlog.md writes: web pause and git lock retry** — v0.4.4 (2026-11-28): Pause and Resume always work and commit only the Board line, never Claude's unsaved edits or your staged work, and board commits retry on git's lock. Story: `docs/superpowers/cards/safe-board-writes.md`.

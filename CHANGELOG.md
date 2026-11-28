@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.7] - 2026-11-28
+
+### Fixed
+- `.claude/kanban.json` and `.claude/settings.json` are written atomically; a symlinked settings file stays a symlink, keeps its mode and its other keys.
+- `board.py set-model` accepts real model names (`opus`, `sonnet`, `haiku`, `default`, `opusplan`, `claude-…`, with `[1m]`), does nothing for `inherit`, and refuses anything else.
+- A pausing board whose Doing card was renamed now pauses with a message naming that card.
+- A section heading with a trailing space no longer breaks web moves or shipping.
+- A web move that changes nothing answers "Already there." instead of a failed commit.
+- The command list in `board.py`'s help includes `json`.
+
 ## [0.4.6] - 2026-11-28
 
 ### Fixed
