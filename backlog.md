@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**Hooks misfire in projects without a board**~~ (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: review. Branch: fix/hooks-no-board. Scratchpad: `docs/superpowers/scratchpads/hooks-no-board.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 1 and 2.
-  Prompt: Fix hook misfires in projects without a board: make uses_board() read only the top part before the first heading, as Board() does, have init() call it, and return early in the title hook when it is false. Case: a plain backlog.md with a Board: line under a heading blocks every Agent call with exit 2, and one with Doing but no Board line renames the session. Also make recall print nothing and exit 0 when there is no board. Smallest fix, stdlib only, selftest cases in board.py selftest for each, and each must fail if the fix breaks.
 
 ## Backlog
 
@@ -38,6 +36,7 @@ Board: running
 
 ## Shipped
 
+- **Hooks misfire in projects without a board** — v0.4.1 (2026-11-28): the plugin's hooks stay silent in projects that do not use the board (no blocked agents, no renamed sessions, no errors after compaction). Story: `docs/superpowers/cards/hooks-no-board.md`.
 - **Agent-driven Jira-style web board: card details, flow, drag and drop** — v0.4.0 (2026-11-28): a Jira-style web board with four columns, search, drag and drop, and a details panel that shows each card's full story (your words, prompt, steps and why, decisions, release), kept for shipped cards. Story: `docs/superpowers/cards/jira-board.md`.
 - **Browser pages UI/UX review and redesign** — v0.3.0 (2026-11-28): redesigned web board and setup pages (live status and safe actions, Pause now confirmation, Block with a reason, light and dark, keyboard and screen reader friendly) and the server fixes behind them. Story: `docs/superpowers/cards/browser-pages-ux.md`.
 

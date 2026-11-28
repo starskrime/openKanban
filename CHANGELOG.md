@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-11-28
+
+### Fixed
+- Hooks in projects that do not use the board: one check everywhere (a real `Board: running|pausing|paused` line before the first `## ` heading). A plain `backlog.md` with a `Board:` line under a heading, or a heading on line 1, no longer blocks Agent and release commands; `title` no longer renames the session; `recall` prints nothing after compaction in projects without a board; a `backlog.md` that is not valid UTF-8 counts as no board.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
