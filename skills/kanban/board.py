@@ -17,6 +17,7 @@
   board.py set-model <model>   write "model" into .claude/settings.json, keeping its other keys
   board.py serve [--setup]     the live board (or the setup page) in the browser: 127.0.0.1, token, stdlib only
   board.py serve stop          stop the web board
+  board.py json                the board as JSON (what the web pane reads)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
@@ -149,6 +150,15 @@ def git_retry(root, *args, env=None, stdin=None):
 
 def warn(message):
     print("WARNING: " + message)
+
+
+def write_atomic(path, text):
+    """Writes text to path through a temp file in the same directory, then os.replace."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(temp, path)
 
 
 def save_board(root, text, message, only_board_line=False):
@@ -504,7 +514,7 @@ def resume(board, repaired):
 
 
 def pick(board):
-    if board.state == "pausing" and not board.doing:
+    if board.state == "pausing" and (not board.doing or board.doing.title != board.last_card):
         last = board.last_card
         board.set("paused (%s)" % date.today().isoformat(), "board paused")
         print('Paused: "%s" is done. Stop here.' % last)
@@ -672,10 +682,7 @@ def set_session_model(root, model):
     if not isinstance(settings, dict):
         raise BoardError(".claude/settings.json is not an object; left unchanged")
     settings["model"] = model
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(settings, f, indent=2)
-        f.write("\n")
+    write_atomic(path, json.dumps(settings, indent=2) + "\n")
 
 
 def release_match(root, command):
@@ -1156,6 +1163,9 @@ def run(args, root):
     elif args == ["updates"]:
         print(json.dumps(UPDATES, indent=2))
     elif command == "set-model" and len(args) == 2:
+        if args[1] not in MODELS and not re.fullmatch(r"claude-[a-z0-9-]+", args[1]):
+            print("Not a model: %s. Use %s or a full claude-* id." % (args[1], ", ".join(MODELS)))
+            return 1
         set_session_model(root, args[1])
     elif command == "gitignore" and len(args) in (2, 3) and args[1] in FRAMEWORKS and args[2:] in ([], ["--graphify"]):
         gitignore(root, args[1], len(args) == 3)
@@ -1318,21 +1328,24 @@ def move_card(root, title, to, frm=None, reason=None, before=None):
         return found.group(1) if found else None
 
     lines = board.text.split("\n")
-    h = lines.index("## " + src)
+    def heading(name):
+        return next(i for i, l in enumerate(lines) if l.rstrip() == "## " + name)
+
+    h = heading(src)
     start = next(i for i in range(h + 1, section_end(lines, h)) if card_title(lines[i]) == title)
     end = card_block(lines, start)
     block = lines[start:end]
     if before and src == "Backlog":
         nxt = next((i for i in range(end, section_end(lines, h)) if lines[i].strip()), None)
         if before == title or (nxt is not None and card_title(lines[nxt]) == before):
-            return  # already there: no write, no commit
+            return "Already there."
     block[0] = re.sub(r"\s+Waits on user: [^\n]*\.\s*$", "", block[0])
     if to == "blocked":
         block[0] += " Waits on user: %s." % reason
     del lines[start:end]
     if lines[start - 1] == "" and start < len(lines) and lines[start] == "":
         del lines[start]  # the section just lost its only card: one blank line, not two
-    h = lines.index("## " + dest)
+    h = heading(dest)
     body_end = section_end(lines, h)
     filled = [i for i in range(h + 1, body_end) if lines[i].strip()]
     if before:
@@ -1343,6 +1356,8 @@ def move_card(root, title, to, frm=None, reason=None, before=None):
     else:
         at = filled[0] if to == "backlog-top" else filled[-1] + 1
         lines[at:at] = block
+    if "\n".join(lines) == board.text:
+        return "Already there."
     label = "top of Backlog" if to == "backlog-top" else "Backlog, before " + before if before else dest
     try:
         save_board(root, "\n".join(lines), "backlog.md: %s moved to %s (web)" % (title, label))
@@ -1404,10 +1419,7 @@ def write_config(root, chosen):
     except (OSError, ValueError):
         mine = {}
     mine.update(chosen, version=1)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(mine, f, indent=2)
-        f.write("\n")
+    write_atomic(path, json.dumps(mine, indent=2) + "\n")
     return mine
 
 
@@ -1488,10 +1500,10 @@ def make_server(root, setup):
             elif not post and path == "/api/card":
                 return 200, card_story(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])
             elif post and path == "/api/move":
-                move_card(root, str(body.get("title", "")), str(body.get("to", "")),
-                          body.get("from") and str(body["from"]), body.get("reason") and str(body["reason"]),
-                          body.get("before") and str(body["before"]))
-                return 200, {"ok": True}
+                said = move_card(root, str(body.get("title", "")), str(body.get("to", "")),
+                                 body.get("from") and str(body["from"]), body.get("reason") and str(body["reason"]),
+                                 body.get("before") and str(body["before"]))
+                return 200, {"ok": True, "message": said} if said else {"ok": True}
             elif post and path in ("/api/pause", "/api/resume"):
                 board, now = Board(root), bool(body.get("now"))
                 before = board.state
@@ -1698,6 +1710,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     root = os.path.realpath(tempfile.mkdtemp())
     board_file = os.path.join(root, "backlog.md")
     here = os.path.abspath(__file__)
+    assert "  board.py json" in __doc__ and "archive" in __doc__, "the docstring lists the json and archive commands"
 
     def read(path=board_file):
         with open(path, encoding="utf-8") as f:
@@ -1755,6 +1768,18 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write('{"permissions": {"allow": ["x"]}, "model": "haiku"}', settings)
         assert do("set-model", "opus")[0] == 0
         assert json.load(open(settings)) == {"permissions": {"allow": ["x"]}, "model": "opus"}, "other keys survive"
+        assert do("set-model", "gpt-4")[0] == 1 and json.load(open(settings))["model"] == "opus", "an unknown model name exits 1 and changes nothing"
+        assert do("set-model", "claude-opus-5-5")[0] == 0, "a full claude-* model id is accepted"
+        replaced = []
+        real_replace = os.replace
+        os.replace = lambda src, dst: (replaced.append(dst), real_replace(src, dst))[1]
+        try:
+            do("set-model", "haiku")
+            write_config(root, {"framework": "bmad"})
+        finally:
+            os.replace = real_replace
+        assert settings in replaced and os.path.join(root, ".claude", "kanban.json") in replaced, "config writes go through a temp file and os.replace"
+        os.remove(os.path.join(root, ".claude", "kanban.json"))
         os.remove(settings)
         assert do("init")[0] == 0 and read() == sample, "init must not overwrite"
         fresh = os.path.join(root, "fresh")
@@ -2042,6 +2067,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         do("pause")
         do("pause", "now")
         assert read() == before, "pausing a paused board changes nothing"
+        write('# Project\n\nBoard: pausing (2026-01-01) — after "Alpha"\n\n## Doing\n\n- **Alpha2** (asked 2026-01-01) — user: "x". Size: small.\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n')
+        assert do("pick")[0] == 1 and Board(root).state == "paused", "a renamed Doing card must not leave the board stuck in pausing"
+        write(before)
 
         # from a worktree, the main checkout's board changes
         tree = os.path.join(root, ".claude", "worktrees", "alpha")
@@ -2216,6 +2244,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/move", {"title": "Beta", "from": "blocked", "to": "backlog-top"})[0] == 200
                 assert [c.title for c in Board(web).cards("Backlog")] == ["Beta", "Held"], "top of Backlog"
                 assert "Carried" in read(os.path.join(web, "backlog.md")) and g("status", "--short", "backlog.md", at=web) == ""
+                head_before = g("rev-list", "--count", "HEAD", at=web)
+                st, body = call(srv, tok, "/api/move", {"title": "Beta", "from": "backlog", "to": "backlog-top"})
+                assert st == 200 and "already" in body.get("message", "").lower() and g("rev-list", "--count", "HEAD", at=web) == head_before, (st, body)
                 for title in ("Alpha", "Carried", "Nobody"):
                     assert call(srv, tok, "/api/move", {"title": title, "from": "backlog", "to": "blocked"})[0] == 400, title
                 assert call(srv, tok, "/api/move", {"title": "Held", "from": "backlog", "to": "shipped"})[0] == 400
@@ -2820,6 +2851,15 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         cards = Board(lroot).cards("Backlog")
         assert [c.title for c in cards] == ["B", "A"] and cards[1].carried == 1, cards
         assert cards[0].text == b_line.rstrip("\n"), cards[0].text
+        fresh(a_block + b_line)
+        write(open(lpath, encoding="utf-8").read().replace("## Backlog\n", "## Backlog \n", 1), lpath)
+        git(lroot, "commit", "-qam", "trailing space in the heading")
+        try:
+            move_card(lroot, "B", "backlog-top", frm="backlog")
+            err = ""
+        except Exception as e:
+            err = repr(e)
+        assert not err, "a '## Backlog ' heading with a trailing space: " + err
 
         fresh(b_line + a_block)
         move_card(lroot, "A", "backlog", frm="backlog", before="B")
