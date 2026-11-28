@@ -1185,6 +1185,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert "Held HOLD" in out and "+1 carried" in out and "project · build" in out
         assert "Alpha HOLD" not in out and "Beta HOLD" not in out
         assert out.index("1.10.0 new thing") < out.index("1.9.0 old thing")
+        write(sample.replace("Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).", "v0.2.0 (2026-11-28): x. v0.1.0 (2026-11-28): y."))
+        assert "0.2.0" in do("status")[1], "v-prefixed shipped versions"
+        write(sample)
         assert Board(root).doing.field("Branch") == "alpha", "the user's words are not fields"
         dotted = Card('- **A** — user: "x". Size: small. Phase: build. Branch: `fix/v1.2-x`. Note: not on HOLD yet.')
         assert dotted.field("Branch") == "fix/v1.2-x" and dotted.field("Phase") == "build" and not dotted.hold
@@ -1415,6 +1418,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert st == 200 and h["Content-Type"].startswith("text/html"), (st, h)
                 assert h["Content-Security-Policy"] == "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", h["Content-Security-Policy"]
                 assert h["X-Content-Type-Options"] == "nosniff"
+                assert h["Referrer-Policy"] == "no-referrer", h["Referrer-Policy"]
                 st, h, body = raw(srv, "/app.css", {})
                 assert st == 200 and h["Content-Type"].startswith("text/css"), (st, h)
                 assert raw(srv, "/nope.js", {})[0] == 404
