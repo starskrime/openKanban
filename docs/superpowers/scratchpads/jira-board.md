@@ -2,7 +2,7 @@
 
 ## Card
 user: "I don't know you did or no, but also I realized actually in a browser that Kanban board actually not very interactive, you know, and not all information is here. Like I want to see like a Jira board, you know, like I click on it, I want to see what was a prompt inside of, you know, inside of the ticket, and what tasks happened, what AI decision did make, you know, that I can see the flow. And also I want to like a drag and drop between boards, not just a move. And also I want to see like a really inside of this tickets. Like I see, for example, ship it 1 line, but I don't see what was developed, why it's developed, what it fixed, you know. So just imagine this Kanban board actually it's a new way agent driven Jira board, which is user can click, but I don't want it to open multiple sites. Like everything should be like it's one page, and you're clicking on it, it opens like a small window on this in same view, and you're searching, you're clicking, you view, you're doing, you see everything. So what was the prompt, what he built, what's the release, what AI make a decision, what was the steps, why each step did it, you know, reason. So it will be like a nice, you know, that how to say, tool for the people to understand what's happening."
-Asked 2026-11-28. Size: project. Spec: none yet. Plan: none yet.
+Asked 2026-11-28. Size: project. Spec: docs/superpowers/specs/2026-11-28-jira-board-design.md (research: ...-jira-board-research.md). Plan: none yet.
 
 ## Prompt
 Turn the kanban web board (the page board.py serve shows, building on the UI/UX redesign card already in progress) into an agent-driven Jira-style board that is fully interactive and lives on one page, so people can see what is happening. Clicking a card opens a small panel or modal in the same view, never a new page or site, and shows everything about that card: the prompt, what was built, the tasks or steps with the reason each was done, the AI decisions with their reasons, the release, and what it fixed and why, including for Shipped cards that now show only a one-line entry. Add drag and drop of cards between columns, not just a move control, plus search. Add nothing else. Acceptance: in the browser I can search, click any card, read its full story in the panel without leaving the page, and drag a card to another column.
@@ -17,20 +17,24 @@ none
 none
 
 ## Step
-3 Size -> 4 Spec and plan
+4 Spec and plan: design written, builder check running
 
 ## Done
-none
+- research written (story sources, what ship loses, options A-D, DnD limits, 10 open questions)
+- design written (archive scratchpad at ship to docs/superpowers/cards/, structured Shipped line, /api/card, columns, panel, pointer DnD incl. Backlog reorder via before:, client search, timeline from git, v0.4.0)
 
 ## In flight
 none
 
 ## Next action
-Research agent: map where each card's story lives today (card line, spec, plan, scratchpad, commits, CHANGELOG, Shipped line) and what is lost at ship (scratchpad deleted); write docs/superpowers/specs/2026-11-28-jira-board-research.md
+Settle builder-check questions as my calls in the design, commit, then writing-plans.
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
 - my call: builds on the v0.3.0 pages (shipped 2026-11-28).
+- my call: DnD = Backlog<->Blocked + reorder inside Backlog (adds `before:` to /api/move); Doing/Shipped never drop targets.
+- my call: persistence = archive scratchpad at ship (board.py archive) + structured Shipped line; one-off backfill of browser-pages-ux from git; 0.1/0.2 show CHANGELOG only.
+- my call: timeline from git log of backlog.md commits whose subject has the title.
 - my call: same conventions as v0.3.0 (stdlib, no build, no external requests, CSP default-src 'self', selftest, CHANGELOG, scripts/release.sh).
 
 ## Open findings
