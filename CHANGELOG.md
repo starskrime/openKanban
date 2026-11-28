@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-11-28
+
+### Added
+- Board page: four columns (Backlog, Doing, Blocked, Shipped) and a search box that filters cards.
+- Card details panel with the card's full story: your words, the task prompt, a timeline, plan tasks, what was done and why, decisions and why, and the release with its changelog section.
+- Drag and drop with pointer events (mouse, touch, pen): move cards between Backlog and Blocked, and reorder the backlog.
+- `board.py archive <slug> [--from <sha>]`: keeps a card's story in `docs/superpowers/cards/`.
+- `GET /api/card`: returns a card's story, read-only.
+- `/api/move` takes `before` to place a backlog card ahead of another.
+
+### Changed
+- Ship archives the card's scratchpad to `docs/superpowers/cards/` and adds a structured Shipped line to `backlog.md`.
+- Scratchpad template: Done and Decisions entries carry `why:`, and there is a new Release section.
+- The Recent releases list on the board page is replaced by the Shipped column.
+
+### Fixed
+- Legacy shipped clauses in `backlog.md` are parsed whole.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added
