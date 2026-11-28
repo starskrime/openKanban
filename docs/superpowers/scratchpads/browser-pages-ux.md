@@ -6,7 +6,7 @@ Asked 2026-11-28. Size: project. Spec: docs/superpowers/specs/2026-11-28-browser
 Follow-up (2026-11-28, in chat): "current project is actually maintains Claude Kanban plugin... we're in the root of this repo and we're maintaining. Follow the best practices from previous one and continue."
 
 ## Prompt
-First understand the whole kanban plugin (board.py, how it serves pages, the commands and skills around it, and what each page is for), then review and improve every page that opens in the browser, with the live kanban board (board.py serve) and the setup page (board.py serve --setup) as the main examples. Check each page for UI and UX correctness and for whether the underlying solution is correct and works as intended. Fix what is wrong or weak so the pages follow web UI and UX best practices (clear hierarchy, readable layout, usable controls, sensible states, accessibility) and have a good, coherent design. Done when every browser page has been reviewed, the problems found are fixed, and each page loads and works in the browser.
+First understand the whole kanban plugin (board.py, how it serves pages, the commands and skills around it, and what each page is for), then review and improve every page that opens in the browser, with the live kanban board (board.py serve) and the setup page (board.py serve --setup) as the main examples. Check each page for UI and UX correctness and for whether the underlying solution is correct and works as intended. Fix what is wrong or weak so the pages follow web UI and UX best practices (clear hierarchy, readable layout, usable controls, sensible states, accessibility) and have a good, coherent design. Done when every browser page has been reviewed, the problems found are fixed, and each page loads and works in the browser. Follow this plugin repo's existing conventions (CHANGELOG, selftest, release habits) while doing it.
 
 ## Branch
 browser-pages-ux (from main d97b350)
@@ -38,6 +38,7 @@ dfc2a58
 - T6 test cleanup 97315f0; selftest passed. T6 done.
 - T7 c2836fd setup.html/setup.js (+app.css setup block). Browser-verified on scratchpad/t7copy: fresh preselect, keyboard save, one request on double submit, JSON line has release_commands, inline cancel confirm. Screenshots scratchpad/setup-*.png. T7 review: fix needed, 7 findings (suggest skips built-in blocked cmds; notes beside buttons; save errors near Save; 'after Save' panel accurate to setup.md; \b only at word edges; unknown saved model kept as '(current)'; mode column width). Fix round c0f15df, browser-verified (scratchpad/setup-fix-*.png).
 - T8 dfc2a58 CHANGELOG [0.3.0] + README. my call: no separate T8 review; final review checks docs claims against code.
+- Drift check: no blocker; prompt corrected (added the follow-up: repo conventions). Only 2 browser pages exist. Keyboard paths were checked by T6/T7 implementers (Block… by keyboard, keyboard-only setup save).
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
