@@ -15,6 +15,8 @@
   board.py config              .claude/kanban.json merged over the defaults, as JSON
   board.py tools               the installable tools (graphify, ponytail) and their install commands
   board.py set-model <model>   write "model" into .claude/settings.json, keeping its other keys
+  board.py serve [--setup]     the live board (or the setup page) in the browser: 127.0.0.1, token, stdlib only
+  board.py serve stop          stop the web board
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
   board.py version             the plugin version
@@ -22,14 +24,23 @@
 
 The project is the main checkout of the git repository at $CLAUDE_PROJECT_DIR (else the current directory).
 """
+import contextlib
 import glob
+import hmac
+import io
 import json
 import os
 import re
+import secrets
+import signal
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 from datetime import date
 
 HEADINGS = ["Card", "Branch", "Worktree", "Head", "Step", "Done", "In flight", "Next action",
@@ -485,7 +496,7 @@ def init(root):
 
 def gitignore(root, framework, graphify):
     """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
-    want = [".claude/worktrees/"] + ([".superpowers/"] if framework == "superpowers" else []) \
+    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-events.jsonl"] + ([".superpowers/"] if framework == "superpowers" else []) \
         + (["graphify-out/"] if graphify else [])
     path = os.path.join(root, ".gitignore")
     text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
@@ -549,6 +560,8 @@ def run(args, root):
     command = args[0] if args else "status"
     if args == ["init"]:
         return init(root)
+    if args[:1] == ["serve"]:
+        return serve(root, args[1:])
     if command in ("config", "gitignore", "version", "tools", "set-model"):
         board = None
     else:
@@ -563,7 +576,8 @@ def run(args, root):
         return pick(board)
     elif args == ["gate"]:
         reason = board.stop_reason() or board.pad_reason()
-        print(reason or "Go on.")
+        changed = unread_events(root)
+        print((changed + "\n" if changed else "") + (reason or "Go on."))
         return 1 if reason else 0
     elif command == "tokens" and len(args) <= 2:
         tokens(args[1] if len(args) == 2 else last_kanban_session(root))
@@ -617,8 +631,12 @@ def main(args):
     if args == ["title"]:
         # Fails open: a title is never worth blocking a prompt.
         try:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
-                                                     "sessionTitle": session_title(Board(main_checkout()))}}))
+            root = main_checkout()
+            out = {"hookEventName": "UserPromptSubmit", "sessionTitle": session_title(Board(root))}
+            changed = unread_events(root)
+            if changed:
+                out["additionalContext"] = changed
+            print(json.dumps({"hookSpecificOutput": out}))
         except Exception:
             pass
         return 0
@@ -627,6 +645,255 @@ def main(args):
     except BoardError as e:
         print("board.py: %s" % e)
         return 2
+
+
+# MARK: web
+
+MODELS = ("opus", "sonnet", "haiku", "inherit")
+MODES = ("subagent", "native")
+POST_CAP = 64 * 1024
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+
+
+def events_path(root):
+    return os.path.join(root, ".claude", "kanban-events.jsonl")
+
+
+def add_event(root, text):
+    os.makedirs(os.path.join(root, ".claude"), exist_ok=True)
+    with open(events_path(root), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"at": date.today().isoformat(), "text": text, "read": False}) + "\n")
+
+
+def unread_events(root):
+    """"Changed on the web board: a; b" once, then the events are marked read. Empty when none; never raises."""
+    try:
+        with open(events_path(root), encoding="utf-8") as f:
+            rows = [json.loads(l) for l in f if l.strip()]
+        new = [r["text"] for r in rows if not r.get("read")]
+        if not new:
+            return ""
+        with open(events_path(root), "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(dict(r, read=True)) + "\n" for r in rows))
+        return "Changed on the web board: " + "; ".join(new)
+    except Exception:
+        return ""
+
+
+def move_card(root, title, to):
+    """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
+    board = Board(root)
+    if to not in ("backlog", "blocked", "backlog-top"):
+        raise BoardError("unknown column")
+    src = next((n for n in ("Backlog", "Blocked") if any(c.title == title for c in board.cards(n))), None)
+    if not src:
+        raise BoardError("only a card in Backlog or Blocked can move (Doing and Shipped are read-only)")
+    dest = "Blocked" if to == "blocked" else "Backlog"
+
+    def section_end(lines, h):
+        return next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+
+    def card_title(line):
+        found = re.match(r"- (?:~~)?\*\*(.+?)\*\*", line)
+        return found.group(1) if found else None
+
+    lines = board.text.split("\n")
+    h = lines.index("## " + src)
+    start = next(i for i in range(h + 1, section_end(lines, h)) if card_title(lines[i]) == title)
+    end = start + 1
+    while end < len(lines) and lines[end].startswith(" "):
+        end += 1
+    block = lines[start:end]
+    del lines[start:end]
+    if lines[start - 1] == "" and start < len(lines) and lines[start] == "":
+        del lines[start]  # the section just lost its only card: one blank line, not two
+    h = lines.index("## " + dest)
+    body_end = section_end(lines, h)
+    filled = [i for i in range(h + 1, body_end) if lines[i].strip()]
+    if not filled:
+        lines[h + 1:h + 1] = [""] + block
+    else:
+        at = filled[0] if to == "backlog-top" else filled[-1] + 1
+        lines[at:at] = block
+    fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    os.chmod(temp, os.stat(board.path).st_mode & 0o777)
+    os.replace(temp, board.path)
+    label = "top of Backlog" if to == "backlog-top" else dest
+    done = git(root, "commit", "-q", "-m", "backlog.md: %s moved to %s (web)" % (title, label), "--", "backlog.md")
+    if done.returncode:
+        raise BoardError("moved in backlog.md, but the commit failed: " + (done.stderr or done.stdout).strip())
+    add_event(root, '"%s" moved to %s' % (title, label))
+
+
+def check_setup(body):
+    """(config to write, tools to install), or BoardError. Every hook reads this file, so everything is checked."""
+    if not isinstance(body, dict) or body.get("framework") not in FRAMEWORKS:
+        raise BoardError("framework must be one of " + ", ".join(FRAMEWORKS))
+    models = body.get("models")
+    if not isinstance(models, dict) or set(models) - set(DEFAULTS["models"]):
+        raise BoardError("models must be an object of known roles")
+    out = {}
+    for role, v in models.items():
+        if not isinstance(v, dict) or v.get("model") not in MODELS:
+            raise BoardError("%s: model must be one of %s" % (role, ", ".join(MODELS)))
+        out[role] = {"model": v["model"]}
+        if role != "orchestrator":
+            if v.get("mode") not in MODES:
+                raise BoardError("%s: mode must be subagent or native" % role)
+            out[role]["mode"] = v["mode"]
+    tools = body.get("tools", [])
+    if not isinstance(tools, list) or any(t not in TOOLS for t in tools):
+        raise BoardError("tools must be a list of: " + ", ".join(TOOLS))
+    release = body.get("release", [])
+    if not isinstance(body.get("tests", ""), str) or not isinstance(release, list) or not all(isinstance(r, str) for r in release):
+        raise BoardError("tests must be text and release a list of text")
+    if not isinstance(body.get("prompt_optimizer", False), bool):
+        raise BoardError("prompt_optimizer must be true or false")
+    return {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
+            "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()]}, tools
+
+
+def write_config(root, chosen):
+    """The chosen answers over the file's other keys (release_commands stays)."""
+    path = os.path.join(root, ".claude", "kanban.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            mine = json.load(f)
+        mine = mine if isinstance(mine, dict) else {}
+    except (OSError, ValueError):
+        mine = {}
+    mine.update(chosen, version=1)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(mine, f, indent=2)
+        f.write("\n")
+    return mine
+
+
+def make_server(root, setup):
+    """(server, token). After a setup page finishes, server.exit_code is 0 (saved) or 3 (cancelled)."""
+    token = secrets.token_urlsafe(16)
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def send(self, code, body, kind="application/json"):
+            data = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body)).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", kind + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def authed(self):
+            given = self.headers.get("X-Token") or (parse_qs(urlparse(self.path).query).get("token") or [""])[0]
+            return hmac.compare_digest(given.encode(), token.encode())
+
+        def handle_any(self, post):
+            if not self.authed():
+                return self.send(403, {"error": "token required"})
+            try:
+                body = {}
+                if post:
+                    size = int(self.headers.get("Content-Length") or 0)
+                    if size > POST_CAP:
+                        return self.send(413, {"error": "body too large"})
+                    body = json.loads(self.rfile.read(size) or b"{}")
+                self.send(*self.route(urlparse(self.path).path, post, body))
+            except BoardError as e:
+                self.send(400, {"error": str(e)})
+            except Exception as e:
+                self.send(400, {"error": "bad request: %s" % e})
+
+        def route(self, path, post, body):
+            if not post and path == "/":
+                with open(os.path.join(WEB, "setup.html" if setup else "board.html"), "rb") as f:
+                    return 200, f.read(), "text/html"
+            if setup:
+                if not post and path == "/api/setup":
+                    return 200, {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
+                                 "models": MODELS, "modes": MODES, "defaults": DEFAULTS}
+                if post and path == "/api/save":
+                    chosen, tools = check_setup(body)
+                    print(json.dumps(dict(write_config(root, chosen), tools=tools)), flush=True)
+                    self.finish_with(0)
+                    return 200, {"ok": True}
+                if post and path == "/api/cancel":
+                    self.finish_with(3)
+                    return 200, {"ok": True}
+            elif not post and path == "/api/board":
+                return 200, pane_data(Board(root))
+            elif post and path == "/api/move":
+                move_card(root, str(body.get("title", "")), str(body.get("to", "")))
+                return 200, {"ok": True}
+            elif post and path in ("/api/pause", "/api/resume"):
+                board, out = Board(root), io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = pause(board, bool(body.get("now"))) if path == "/api/pause" else resume(board, False)
+                add_event(root, path[5:] + (" now" if body.get("now") else ""))
+                return 200, {"ok": not code, "message": out.getvalue().strip()}
+            return 404, {"error": "not found"}
+
+        def finish_with(self, code):
+            self.server.exit_code = code
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+
+        def do_GET(self):
+            self.handle_any(False)
+
+        def do_POST(self):
+            self.handle_any(True)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.exit_code = 3
+    return server, token
+
+
+def pid_file(root):
+    return os.path.join(root, ".claude", "kanban-web.pid")
+
+
+def serve(root, args):
+    if args == ["stop"]:
+        try:
+            with open(pid_file(root)) as f:
+                os.kill(int(f.read()), signal.SIGTERM)
+            print("Stopped the web board.")
+        except (OSError, ValueError):
+            print("No web board is running.")
+        with contextlib.suppress(OSError):
+            os.remove(pid_file(root))
+        return 0
+    if args not in ([], ["--setup"]):
+        print(__doc__)
+        return 64
+    setup = bool(args)
+    if not setup:
+        Board(root)  # no board, no page
+    server, token = make_server(root, setup)
+    url = "http://127.0.0.1:%d/?token=%s" % (server.server_address[1], token)
+    print(url, flush=True)
+    if os.environ.get("KANBAN_NO_BROWSER") != "1":
+        webbrowser.open(url)
+    if not setup:
+        os.makedirs(os.path.dirname(pid_file(root)), exist_ok=True)
+        with open(pid_file(root), "w") as f:
+            f.write(str(os.getpid()))
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        server.serve_forever()
+    except (KeyboardInterrupt, SystemExit):
+        pass
+    finally:
+        server.server_close()
+        if not setup:
+            with contextlib.suppress(OSError):
+                os.remove(pid_file(root))
+    return server.exit_code if setup else 0
 
 
 # MARK: tokens
@@ -810,7 +1077,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             for _ in range(2):
                 run(["gitignore", "superpowers", "--graphify"], fresh)
         block = read(os.path.join(fresh, ".gitignore"))
-        assert block == "node_modules/\n# claude-kanban\n.claude/worktrees/\n.superpowers/\ngraphify-out/\n", block
+        assert block == "node_modules/\n# claude-kanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-events.jsonl\n.superpowers/\ngraphify-out/\n", block
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
@@ -1012,6 +1279,72 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         with contextlib.redirect_stdout(out):
             tokens(session)
         assert "agents   agent-model" in out.getvalue(), out.getvalue()
+        # web: a real server on an ephemeral port, in its own repo; no browser
+        import urllib.error
+        import urllib.request
+        web = os.path.realpath(tempfile.mkdtemp())
+        try:
+            for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                      ["config", "commit.gpgsign", "false"]):
+                g(*a, at=web)
+            write(sample, os.path.join(web, "backlog.md"))
+            g("add", "-A", at=web)
+            g("commit", "-qm", "start", at=web)
+
+            def call(srv, tok, path, body=None, header=True):
+                req = urllib.request.Request("http://127.0.0.1:%d%s" % (srv.server_address[1], path),
+                                             data=None if body is None else json.dumps(body).encode(),
+                                             headers={"X-Token": tok} if header else {})
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        return r.status, json.loads(r.read())
+                except urllib.error.HTTPError as e:
+                    return e.code, json.loads(e.read())
+
+            srv, tok = make_server(web, False)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                assert call(srv, tok, "/api/board", header=False)[0] == 403, "no token, no answer"
+                assert call(srv, "wrong", "/api/board")[0] == 403
+                assert call(srv, tok, "/api/board")[1]["backlog"] == ["Held", "Beta"]
+                assert call(srv, tok, "/api/move", {"title": "Beta", "to": "blocked"})[0] == 200
+                assert [c.title for c in Board(web).cards("Blocked")] == ["Gamma", "Beta"]
+                assert g("log", "-1", "--format=%s", at=web) == "backlog.md: Beta moved to Blocked (web)"
+                assert call(srv, tok, "/api/move", {"title": "Beta", "to": "backlog-top"})[0] == 200
+                assert [c.title for c in Board(web).cards("Backlog")] == ["Beta", "Held"], "top of Backlog"
+                assert "Carried" in read(os.path.join(web, "backlog.md")) and g("status", "--short", "backlog.md", at=web) == ""
+                for title in ("Alpha", "Carried", "Nobody"):
+                    assert call(srv, tok, "/api/move", {"title": title, "to": "blocked"})[0] == 400, title
+                assert call(srv, tok, "/api/move", {"title": "Held", "to": "shipped"})[0] == 400
+                assert call(srv, tok, "/api/pause", {"now": True})[0] == 200 and Board(web).state == "paused"
+                assert call(srv, tok, "/api/resume", {})[1]["ok"] is False and Board(web).state == "paused", "resume keeps its gap check"
+
+                # events: printed once, then read
+                first = unread_events(web)
+                assert first.startswith("Changed on the web board: ") and "Beta" in first, first
+                assert unread_events(web) == "", "events are printed once"
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+            srv, tok = make_server(web, True)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                good = {"framework": "bmad", "tools": ["ponytail"], "prompt_optimizer": True, "tests": "make test", "release": [],
+                        "models": {"orchestrator": {"model": "opus"}, "review": {"model": "haiku", "mode": "native"}}}
+                bad_fw = dict(good, framework="rails")
+                bad_model = dict(good, models={"review": {"model": "gpt", "mode": "native"}})
+                for bad in (bad_fw, bad_model):
+                    assert call(srv, tok, "/api/save", bad)[0] == 400 and not os.path.exists(os.path.join(web, ".claude", "kanban.json"))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    assert call(srv, tok, "/api/save", good)[0] == 200
+                saved = load_config(web)
+                assert saved["framework"] == "bmad" and saved["models"]["review"] == {"model": "haiku", "mode": "native"}
+            finally:
+                srv.shutdown()
+                srv.server_close()
+        finally:
+            shutil.rmtree(web)
     finally:
         shutil.rmtree(root)
     print("board.py: selftest passed")

@@ -1,7 +1,7 @@
 ---
 name: kanban
 description: Work the project's backlog.md Kanban board one card at a time, through to ship, with the framework the project chose (Superpowers, Spec Kit, BMAD or none). `setup` configures it; `backlog add <task>` only adds a card; `start` works the board. Also pauses, resumes and shows the board.
-argument-hint: "[setup | start | backlog add <task> | pause | pause now | resume | continue | status]"
+argument-hint: "[setup | web | web stop | start | backlog add <task> | pause | pause now | resume | continue | status]"
 disable-model-invocation: true
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py" *)
 ---
@@ -32,10 +32,12 @@ The input is a command only when the whole of it, trimmed and in any case, is on
 
 | Input | Do |
 |---|---|
-| empty | Print the command list: `setup`, `start`, `backlog add <task>`, `pause`, `pause now`, `resume`, `continue`, `status`. Change nothing. Stop (skip step 0). |
+| empty | Print the command list: `setup`, `web`, `web stop`, `start`, `backlog add <task>`, `pause`, `pause now`, `resume`, `continue`, `status`. Change nothing. Stop (skip step 0). |
 | `status` | Print the board above verbatim in a code block. Stop. Read and change nothing (skip step 0). |
 | `pause` | `board.py pause`. If this session was already working the Doing card, carry on with it through ship or Blocked; step 2 then pauses. If not, print `board.py status` and stop: another session may be working it. |
-| `setup` | Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/setup.md` and follow it. That file is not templated, so use these resolved values in it: board.py = `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`; flows are in `${CLAUDE_PLUGIN_ROOT}/skills/kanban/flows/`. It is interactive. Stop when it is done (skip step 0). |
+| `setup` | Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/setup.md` and follow it. That file is not templated, so use these resolved values in it: board.py = `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`; flows are in `${CLAUDE_PLUGIN_ROOT}/skills/kanban/flows/`. Ask first: "Continue here, or open the setup page in your browser?" It is interactive. Stop when it is done (skip step 0). |
+| `web` | Run `board.py serve` in the background (Bash `run_in_background`), read its first output line (the URL with the token), and tell the user it is open in their browser; it keeps running until `/kanban web stop`. Changes made on the page reach you as "Changed on the web board: …" in the next prompt or `board.py gate`. Stop (skip step 0). |
+| `web stop` | `board.py serve stop`. Stop (skip step 0). |
 | `pause now` | Follow **Pause now**. |
 | `resume`, `continue` | Follow **Resume**, then step 2. |
 | `start` | Step 2 onwards. On a paused board, follow **Resume** first; the reply starts with "Starting". |

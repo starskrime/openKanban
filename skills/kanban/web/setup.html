@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanban setup</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#1c2128;--mute:#5d6673;--line:#d8dce2;--accent:#2457d6;--warn:#b25e00}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#9aa4b2;--line:#323843;--accent:#7aa2ff;--warn:#f0a04b}}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto}h1{font-size:20px}fieldset{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:0 0 14px;padding:10px 14px}
+legend{font-weight:600;padding:0 6px}label{display:block;margin:4px 0}.m{color:var(--mute);font-size:13px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+input[type=text],textarea,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}input[type=text],textarea{width:100%}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 14px;cursor:pointer}button.go{background:var(--accent);border-color:var(--accent);color:#fff}
+#err{color:var(--warn);min-height:1.3em}
+</style></head><body><main>
+<h1>Kanban setup</h1>
+<form id="f" onsubmit="return false">
+<fieldset><legend>Framework</legend><div id="fw"></div></fieldset>
+<fieldset><legend>Models per role</legend><table id="roles"></table>
+<p class="m" id="warn"></p><button type="button" id="defaults">Use defaults</button></fieldset>
+<fieldset><legend>Tools to install</legend><div id="tools"></div><p class="m">Installing happens in your terminal, where you see every command.</p></fieldset>
+<fieldset><legend>Prompt optimizer</legend><label><input type="checkbox" id="opt"> Rewrite each new card's words as a clear task prompt (the verbatim words are kept)</label></fieldset>
+<fieldset><legend>Test command</legend><input type="text" id="tests" placeholder="empty: read it from CLAUDE.md"></fieldset>
+<fieldset><legend>Ship steps</legend><textarea id="ship" rows="3" placeholder="one per line; empty: merge fast-forward to main and push"></textarea></fieldset>
+<div id="err" role="status"></div>
+<button class="go" id="save">Save</button> <button id="cancel">Cancel</button>
+</form>
+<script>
+const token=new URLSearchParams(location.search).get('token')||'';
+const $=id=>document.getElementById(id);
+const LABELS={superpowers:'Superpowers (recommended)',speckit:'Spec Kit',bmad:'BMAD',none:'None'};
+let S;
+function el(tag,text,props){const e=document.createElement(tag);if(text!=null)e.textContent=text;return Object.assign(e,props||{})}
+async function api(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+function fill(c,defaults){
+  $('fw').textContent='';
+  S.frameworks.forEach(f=>{const l=el('label'),r=el('input',null,{type:'radio',name:'fw',value:f,checked:f===c.framework});l.append(r,' '+(LABELS[f]||f));$('fw').append(l)});
+  const t=$('roles');t.textContent='';
+  const h=el('tr');['Role','Model','Mode'].forEach(x=>h.append(el('th',x)));t.append(h);
+  Object.entries(c.models).forEach(([role,v])=>{
+    const tr=el('tr'),m=el('select',null,{id:'m-'+role});
+    S.models.forEach(x=>m.append(el('option',x,{value:x,selected:x===v.model})));
+    tr.append(el('td',role),el('td'),el('td'));tr.children[1].append(m);
+    if(role==='orchestrator')tr.children[2].append(el('span','session model','m'));
+    else{const d=el('select',null,{id:'d-'+role});S.modes.forEach(x=>d.append(el('option',x,{value:x,selected:x===v.mode})));d.onchange=warn;tr.children[2].append(d)}
+    t.append(tr)});
+  $('tools').textContent='';
+  Object.entries(S.tools).forEach(([k,v])=>{const l=el('label'),b=el('input',null,{type:'checkbox',value:k,checked:defaults?false:(k==='graphify'?!!c.graphify:false)});l.append(b,' '+v.label);$('tools').append(l)});
+  $('opt').checked=!!c.prompt_optimizer;$('tests').value=c.tests||'';$('ship').value=(c.release||[]).join('\n');warn()}
+function warn(){const d=$('d-final_review');$('warn').textContent=d&&d.value==='native'?'A native final review is less independent: the same session reviews its own work.':''}
+function collect(){
+  const models={};Object.keys(S.config.models).forEach(r=>{models[r]={model:$('m-'+r).value};if(r!=='orchestrator')models[r].mode=$('d-'+r).value});
+  return {framework:(document.querySelector('input[name=fw]:checked')||{}).value,models,
+    tools:[...document.querySelectorAll('#tools input:checked')].map(b=>b.value),prompt_optimizer:$('opt').checked,
+    tests:$('tests').value,release:$('ship').value.split('\n')}}
+function done(msg){document.body.textContent=msg}
+$('save').onclick=async()=>{try{await api('/api/save',collect());done('Saved. Go back to the terminal.')}catch(e){$('err').textContent=e.message}};
+$('cancel').onclick=async()=>{try{await api('/api/cancel',{})}catch(e){}done('Cancelled. Go back to the terminal.')};
+$('defaults').onclick=()=>fill(Object.assign({},S.defaults,{framework:'superpowers'}),true);
+api('/api/setup').then(s=>{S=s;fill(s.config)}).catch(e=>{$('err').textContent=e.message});
+</script></main></body></html>

@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Prompt optimizer (`prompt_optimizer`, off by default): intake rewrites the user's words as a task prompt, kept on the card as `Prompt:` and in the scratchpad, with a drift check against the verbatim words.
 - `TOOLS` table in board.py (graphify, ponytail), `board.py tools`, and ponytail as an optional setup install.
 
+- `board.py serve --setup`: the setup page in the browser (`skills/kanban/web/setup.html`); `/kanban setup` asks whether to continue in the terminal or in the browser.
+- `/kanban web` and `/kanban web stop`: a live board in the browser (`board.py serve`, polls every 2 s) with Pause, Pause now, Resume and moving Backlog and Blocked cards (committed as `backlog.md: <title> moved to <column> (web)`). 127.0.0.1 only, a random token on every request, size-capped POSTs. Web changes reach Claude as "Changed on the web board: …" once, from the UserPromptSubmit hook and `board.py gate`.
+
 ### Changed
 - The role `code` is now `implement`. The 0.1.0 string form still loads and is migrated.
 

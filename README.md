@@ -59,6 +59,10 @@ Committed with the project. No file means framework `none` and these defaults.
 
 **Prompt optimizer.** With `"prompt_optimizer": true`, `/kanban backlog add` still stores your words verbatim, then the `optimizer` role rewrites them as a clear task prompt (goal, scope, constraints, acceptance check) in your own style. The card gets `Prompt: <one line>`, the scratchpad a `## Prompt` section; later steps work from it and are checked against your verbatim words.
 
+## In the browser
+
+`/kanban setup` can open a setup page (framework, models per role, tools, optimizer, tests, ship steps) instead of asking in the terminal. `/kanban web` opens a live board: the four columns, the Doing card's step, Pause / Pause now / Resume, and a drop-down to move a Backlog or Blocked card (Doing and Shipped are read-only). It is `board.py serve`: Python standard library only, bound to 127.0.0.1 with a random token; `/kanban web stop` ends it. Set `KANBAN_NO_BROWSER=1` to print the URL without opening it.
+
 ## Frameworks
 
 - **Superpowers**: brainstorming, writing-plans, worktrees, subagent-driven-development, code review, finishing a branch.
