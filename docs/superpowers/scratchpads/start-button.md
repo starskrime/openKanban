@@ -13,19 +13,19 @@ feat/start-button
 .claude/worktrees/start-button
 
 ## Head
-none yet
+79c2e59
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review, final review, tests validation in parallel)
 
 ## Done
-none
+- tests + feature 79c2e59 — why: the user wants a button to start the board from the web; POST /api/start (resume first when paused, then start event), header Start when Doing empty, note + hint, SKILL rule, README. Browser-checked (scratchpad/start-button.png). selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for POST /api/start.
+In flight: task review + final review (start while mid-card, second session vs lock, resume-on-start) + validation. Then ship v0.7.0.
 
 ## Decisions
 - my call: POST /api/start → reply {ok, state, message}; on a paused board it resumes first (same as Resume, same gap refusal); adds the event `start` (reaches Claude as "Changed on the web board: start"); message: "Start requested. Claude picks the next card at its next step. No Claude Code session open? Run /kanban start there."

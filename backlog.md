@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Start button on the web board** (asked 2026-11-28) — user: "we need to add button to kanboard to start the process also". Size: small. Phase: build. Branch: feat/start-button. Scratchpad: `docs/superpowers/scratchpads/start-button.md`.
+- ~~**Start button on the web board**~~ (asked 2026-11-28) — user: "we need to add button to kanboard to start the process also". Size: small. Phase: review. Branch: feat/start-button. Scratchpad: `docs/superpowers/scratchpads/start-button.md`.
   Prompt: Add a Start button to the kanban web board header, next to the existing Pause, Pause now and Resume buttons, which stay unchanged. The page cannot launch Claude Code, so Start works like those buttons: it records the action, and Claude sees it as Changed on the web board: start at its next prompt or gate check, then begins working the board, the same as /kanban start (or /kanban resume on a paused board). The page also shows that start was requested and tells the user to run /kanban start in Claude Code if no session is open. Done when clicking Start on an idle board shows the request on the page and the start reaches Claude.
 
 ## Backlog
