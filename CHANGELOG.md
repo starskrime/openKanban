@@ -5,12 +5,17 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- `/kanban update`: updates the plugin, then the project's framework and tools (`UPDATES` table, `board.py updates`), offers automatic updates once (`auto_update_offered` in `.claude/kanban.json`), ends with `/reload-plugins`.
+- Update check: a SessionStart hook (`board.py update-check`) prints one line when a newer GitHub release exists; at most once per 24 h, 3 s timeout, silent on errors, off with `KANBAN_NO_UPDATE_CHECK=1`.
 - Models per role: each role in `.claude/kanban.json` `models` has a `model` and a `mode` (`native` or `subagent`); new `orchestrator` and `optimizer` roles. Setup asks per role with defaults preselected, and writes the orchestrator model to `.claude/settings.json` without touching other keys (`board.py set-model`).
 - Prompt optimizer (`prompt_optimizer`, off by default): intake rewrites the user's words as a task prompt, kept on the card as `Prompt:` and in the scratchpad, with a drift check against the verbatim words.
 - `TOOLS` table in board.py (graphify, ponytail), `board.py tools`, and ponytail as an optional setup install.
 
 - `board.py serve --setup`: the setup page in the browser (`skills/kanban/web/setup.html`); `/kanban setup` asks whether to continue in the terminal or in the browser.
 - `/kanban web` and `/kanban web stop`: a live board in the browser (`board.py serve`, polls every 2 s) with Pause, Pause now, Resume and moving Backlog and Blocked cards (committed as `backlog.md: <title> moved to <column> (web)`). 127.0.0.1 only, a random token on every request, size-capped POSTs. Web changes reach Claude as "Changed on the web board: …" once, from the UserPromptSubmit hook and `board.py gate`.
+
+### Fixed
+- Setup page: "Use defaults" no longer clears the test command and ship steps.
 
 ### Changed
 - The role `code` is now `implement`. The 0.1.0 string form still loads and is migrated.

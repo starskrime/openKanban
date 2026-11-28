@@ -20,6 +20,8 @@
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
   board.py version             the plugin version
+  board.py update-check        one line if a newer release exists (once a day, silent on any error)
+  board.py updates             the update commands per framework or tool, as JSON
   board.py selftest
 
 The project is the main checkout of the git repository at $CLAUDE_PROJECT_DIR (else the current directory).
@@ -38,6 +40,9 @@ import sys
 import tempfile
 import textwrap
 import threading
+import time
+import urllib.error
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -68,6 +73,17 @@ TOOLS = {
                              "claude plugin install ponytail@ponytail --scope project"],
                  "after": "/reload-plugins"},
 }
+# What `/kanban update` runs per tool or framework (update.md reads this via `board.py updates`).
+# "ask" commands may rewrite files the project owns: warn and ask first.
+UPDATES = {
+    "superpowers": {"run": ["claude plugin update superpowers@claude-plugins-official -y"], "after": "/reload-plugins"},
+    "speckit": {"run": ["uv tool install --force specify-cli"],
+                "ask": ["specify init --here --force --non-interactive --integration claude"]},
+    "bmad": {"run": [], "note": "v6: npx -y bmad-method@latest install (flags from --help); v7: the npx skills add commands in setup.md; use what setup detected"},
+    "graphify": {"run": ["uv tool install --upgrade graphifyy", "graphify update ."]},
+    "ponytail": {"run": ["claude plugin update ponytail@ponytail -y"], "after": "/reload-plugins"},
+}
+RELEASES_URL = "https://api.github.com/repos/starskrime/claude-kanban/releases/latest"
 MARKER = "# claude-kanban"
 SKELETON = """# Backlog
 
@@ -521,6 +537,39 @@ def version():
         return json.load(f)["version"]
 
 
+def semver(text):
+    """(major, minor, patch) from 'v1.2.3' or '1.2.3', else None."""
+    m = re.match(r"v?(\d+)\.(\d+)\.(\d+)", str(text).strip())
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def update_check(url=RELEASES_URL, now=None):
+    """One line when a newer release exists, else ''. At most once per 24 h; every error is silence."""
+    if os.environ.get("KANBAN_NO_UPDATE_CHECK") == "1":
+        return ""
+    try:
+        folder = os.environ.get("CLAUDE_PLUGIN_DATA") or os.path.join(os.path.expanduser("~"), ".cache", "claude-kanban")
+        stamp = os.path.join(folder, "update-check")
+        now = time.time() if now is None else now
+        try:
+            if now - os.path.getmtime(stamp) < 24 * 3600:
+                return ""
+        except OSError:
+            pass
+        os.makedirs(folder, exist_ok=True)
+        with open(stamp, "w") as f:  # stamped before the request: an offline machine is not retried every session
+            f.write(str(now))
+        req = urllib.request.Request(url, headers={"User-Agent": "claude-kanban", "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=3) as r:
+            tag = json.load(r)["tag_name"]
+        have = version()
+        if semver(tag) and semver(tag) > semver(have):
+            return "kanban v%s is available (you have v%s): run /kanban update" % (".".join(map(str, semver(tag))), have)
+    except Exception:
+        pass
+    return ""
+
+
 def uses_board(root):
     """A project is on the board only when its backlog.md has a Board: line."""
     try:
@@ -562,7 +611,7 @@ def run(args, root):
         return init(root)
     if args[:1] == ["serve"]:
         return serve(root, args[1:])
-    if command in ("config", "gitignore", "version", "tools", "set-model"):
+    if command in ("config", "gitignore", "version", "tools", "updates", "set-model"):
         board = None
     else:
         board = Board(root)
@@ -585,6 +634,8 @@ def run(args, root):
         print(json.dumps(load_config(root), indent=2))
     elif args == ["tools"]:
         print(json.dumps(TOOLS, indent=2))
+    elif args == ["updates"]:
+        print(json.dumps(UPDATES, indent=2))
     elif command == "set-model" and len(args) == 2:
         set_session_model(root, args[1])
     elif args == ["version"]:
@@ -627,6 +678,11 @@ def main(args):
             return 2
         if denied:
             print(json.dumps(denied))
+        return 0
+    if args == ["update-check"]:
+        msg = update_check()
+        if msg:
+            print(json.dumps({"systemMessage": msg, "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": msg}}))
         return 0
     if args == ["title"]:
         # Fails open: a title is never worth blocking a prompt.
@@ -1343,10 +1399,57 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             finally:
                 srv.shutdown()
                 srv.server_close()
+            assert srv.exit_code == 0  # saved
+            srv, tok = make_server(web, True)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                assert call(srv, tok, "/api/cancel", {})[0] == 200
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            assert srv.exit_code == 3  # cancelled
         finally:
             shutil.rmtree(web)
     finally:
         shutil.rmtree(root)
+    # update check: semver, 24 h throttle, silence on errors
+    assert semver("v0.10.0") > semver("0.9.0") and semver("0.2.0") == semver("v0.2.0") and semver("x") is None
+    data = tempfile.mkdtemp()
+    saved_env = {k: os.environ.get(k) for k in ("CLAUDE_PLUGIN_DATA", "KANBAN_NO_UPDATE_CHECK")}
+    try:
+        os.environ["CLAUDE_PLUGIN_DATA"] = data
+        os.environ.pop("KANBAN_NO_UPDATE_CHECK", None)
+
+        class Latest(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b'{"tag_name": "v99.0.0"}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        fake = ThreadingHTTPServer(("127.0.0.1", 0), Latest)
+        threading.Thread(target=fake.serve_forever, daemon=True).start()
+        try:
+            url = "http://127.0.0.1:%d/" % fake.server_address[1]
+            first = update_check(url)
+            assert "v99.0.0 is available" in first and "/kanban update" in first
+            assert update_check(url) == ""  # inside 24 h
+            assert "available" in update_check(url, now=time.time() + 25 * 3600)  # a day later
+        finally:
+            fake.shutdown()
+            fake.server_close()
+        os.remove(os.path.join(data, "update-check"))
+        assert update_check(url) == ""  # server gone: silent
+        os.remove(os.path.join(data, "update-check"))
+        os.environ["KANBAN_NO_UPDATE_CHECK"] = "1"
+        assert update_check(url) == "" and not os.path.exists(os.path.join(data, "update-check"))
+    finally:
+        for k, v in saved_env.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        shutil.rmtree(data)
     print("board.py: selftest passed")
     return 0
 

@@ -57,6 +57,6 @@ function collect(){
 function done(msg){document.body.textContent=msg}
 $('save').onclick=async()=>{try{await api('/api/save',collect());done('Saved. Go back to the terminal.')}catch(e){$('err').textContent=e.message}};
 $('cancel').onclick=async()=>{try{await api('/api/cancel',{})}catch(e){}done('Cancelled. Go back to the terminal.')};
-$('defaults').onclick=()=>fill(Object.assign({},S.defaults,{framework:'superpowers'}),true);
+$('defaults').onclick=()=>fill(Object.assign({},S.defaults,{framework:'superpowers',tests:$('tests').value,release:$('ship').value.split('\n')}),true);
 api('/api/setup').then(s=>{S=s;fill(s.config)}).catch(e=>{$('err').textContent=e.message});
 </script></main></body></html>

@@ -80,6 +80,12 @@ Optional, per project. `/kanban setup` installs it (`graphifyy` from PyPI), buil
 
 `/kanban setup` can also install ponytail (`claude plugin marketplace add DietrichGebert/ponytail`, then `claude plugin install ponytail@ponytail --scope project`, then `/reload-plugins`). `board.py tools` lists what setup can install.
 
+## Updating
+
+`/kanban update` updates the plugin (`claude plugin marketplace update kanban-plugins`, then `claude plugin update kanban@kanban-plugins -y`), then this project's framework and tools (Superpowers, Spec Kit, BMAD, graphify, ponytail; commands in `board.py updates`), offers once to turn on automatic updates, and ends with `/reload-plugins`. Spec Kit's `specify init --force` is only run after you say yes.
+
+A session start checks GitHub for a newer release at most once a day (3 s timeout, silent on any error) and prints one line if there is one. `KANBAN_NO_UPDATE_CHECK=1` turns it off. To update automatically instead, enable auto-update for `kanban-plugins` in `/plugin` > Marketplaces.
+
 ## Versioning
 
 Semantic versioning. `.claude-plugin/plugin.json` holds the version; `CHANGELOG.md` has a section per release; each release is tagged `vX.Y.Z` with a GitHub Release. Updates reach you only when the version changes. Maintainers: `scripts/release.sh X.Y.Z`.

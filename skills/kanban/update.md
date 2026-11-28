@@ -1,0 +1,11 @@
+# /kanban update
+
+Updates the plugin, then this project's framework and tools. Run from the project's main checkout. `board.py` below is the command given in SKILL.md's `update` row (already resolved). Say what you run; show old -> new versions. If a command fails or the `claude` CLI is missing, give the user the exact command instead.
+
+1. **Plugin.** Note the installed version and scope: `claude plugin list --json` (the entry `kanban@kanban-plugins`: `version`, `scope`). Then `claude plugin marketplace update kanban-plugins` and `claude plugin update kanban@kanban-plugins -s <scope> -y`; read the version again and print `old -> new` (or "already latest"). No `claude` CLI: tell the user to run `/plugin`, open Marketplaces, update `kanban-plugins`, then update `kanban`.
+
+2. **Framework and tools.** `board.py config` gives the project's `framework` and `graphify`; `claude plugin list --json` shows whether ponytail is installed here. `board.py updates` is the table of commands (JSON: `run`, `ask`, `after`, `note`). For each of these that applies (the framework, graphify if true, ponytail if installed), run its `run` commands in order and show the version. For an `ask` command (Spec Kit's `specify init`): warn it may rewrite files at Spec Kit's managed paths, run `git status --porcelain` first, and run it only if the user says yes. BMAD has no fixed command: use its `note` and what setup detected, and run it only after asking.
+
+3. **Automatic updates, offered once.** If `board.py config` has no `auto_update_offered: true`, explain: third-party marketplaces do not auto-update by default; the user can turn it on in `/plugin` > Marketplaces > `kanban-plugins` > enable auto-update, or set `"autoUpdate": true` on `kanban-plugins` in `extraKnownMarketplaces` in their settings. Ask whether they want it on (do not edit their settings yourself; give the steps). Whatever the answer, set `"auto_update_offered": true` in `.claude/kanban.json` (keep other keys) so it is not asked again.
+
+4. **End.** Tell the user to run `/reload-plugins` (or start a new session): the running session does not see updated plugins until then.
