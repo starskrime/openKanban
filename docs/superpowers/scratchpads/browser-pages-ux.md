@@ -1,0 +1,53 @@
+# Scratchpad: Browser pages UI/UX review and redesign
+
+## Card
+user: "I want you to first understand the whole project, and then we need to improve the UI and UX of the pages of which opens in browser. For example, Kanban board, or for browser Kanban setup. That was just go over, review it, make a UX UI is correct, and this solution is correct. It follows best practices, and work on a good design of this."
+Asked 2026-11-28. Size: project. Spec: none yet. Plan: none yet.
+Follow-up (2026-11-28, in chat): "current project is actually maintains Claude Kanban plugin... we're in the root of this repo and we're maintaining. Follow the best practices from previous one and continue."
+
+## Prompt
+First understand the whole kanban plugin (board.py, how it serves pages, the commands and skills around it, and what each page is for), then review and improve every page that opens in the browser, with the live kanban board (board.py serve) and the setup page (board.py serve --setup) as the main examples. Check each page for UI and UX correctness and for whether the underlying solution is correct and works as intended. Fix what is wrong or weak so the pages follow web UI and UX best practices (clear hierarchy, readable layout, usable controls, sensible states, accessibility) and have a good, coherent design. Done when every browser page has been reviewed, the problems found are fixed, and each page loads and works in the browser.
+
+## Branch
+none
+
+## Worktree
+none
+
+## Head
+none
+
+## Step
+3 Size -> 4 Spec and plan
+
+## Done
+none
+
+## In flight
+none
+
+## Next action
+Research agent: read the plugin + web pages, write findings to docs/superpowers/specs/2026-11-28-browser-pages-ux-review.md
+
+## Decisions
+- my call: Size project (new design for 2 pages + serve routes in board.py).
+- my call: this repo is the plugin source; edit repo files, never ~/.claude/plugins/cache.
+- my call: follow prior release practice: commits "v0.3.0: ...", CHANGELOG [0.3.0] section, ship with scripts/release.sh 0.3.0 (bumps plugin.json, tags, pushes, gh release). Minor bump: user-visible UI change.
+- my call: stdlib only, no build step, no external CDN/fonts (pages are local, token-protected; plugin ships plain files).
+
+## Open findings
+none
+
+## Tests
+none run yet. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+
+## External state
+not pushed. Last release v0.2.0.
+
+## Notes
+- Pages: skills/kanban/web/board.html (61 lines), skills/kanban/web/setup.html (62 lines). Server: board.py make_server L847, route L891, serve L939, check_setup L802, move_card L753.
+- board.py is 1495 lines; selftest at L1048.
+- Repo == installed plugin 0.2.0 (diff -rq clean).
+
+## Ledger
+none
