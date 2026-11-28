@@ -15,7 +15,7 @@ browser-pages-ux (from main d97b350)
 .claude/worktrees/browser-pages-ux
 
 ## Head
-d97b350 (no card commits yet)
+f961290
 
 ## Step
 6 Build, task 1 of 8
@@ -23,13 +23,14 @@ d97b350 (no card commits yet)
 ## Done
 - review written (23 findings: B1-B11, U1-U12)
 - design written (approach 2: shared app.css + board.js/setup.js, strict CSP), builder check settled (7 my calls in spec)
+- T1 f961290: STATIC allow-list, security headers, X-Token only, project field, shipped_versions (status keeps old 'X.Y.Z label' format to match its selftest; pane_data 'X.Y.Z (label)'; pane_data `shipped` kept until T6). selftest passed.
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-Task 1 implementer (sonnet) running (tests already written by tests role, uncommitted in worktree); then review (sonnet)
+Task 1 review (sonnet) running; then at most one fix round, then Task 2 tests role
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
@@ -44,7 +45,7 @@ Task 1 implementer (sonnet) running (tests already written by tests role, uncomm
 - T1 test gap: no assert that `status` lists 0.2.0 for a v-prefixed Shipped line (tests role to add in fix round).
 
 ## Tests
-baseline: selftest passed on d97b350 (worktree). Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
+selftest passed on f961290 (worktree). Note: until T6/T7 the old inline-script pages are blocked by the new CSP. Command: python3 skills/kanban/board.py selftest (from scripts/release.sh:14; config tests empty, no CLAUDE.md).
 
 ## External state
 not pushed. Last release v0.2.0. Web board server running for the user (/kanban web, port 62204) from the installed 0.2.0 copy.
