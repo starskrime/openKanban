@@ -1074,7 +1074,7 @@ def unread_events(root):
         return ""
 
 
-def move_card(root, title, to, frm=None, reason=None):
+def move_card(root, title, to, frm=None, reason=None, before=None):
     """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
     board = Board(root)
     if to not in ("backlog", "blocked", "backlog-top"):
@@ -1082,6 +1082,8 @@ def move_card(root, title, to, frm=None, reason=None):
     reason = " ".join((reason or "").replace('"', "").split())[:200].strip()
     if to == "blocked" and not reason:
         raise BoardError("Say what the card waits for.")
+    if before and to != "backlog":
+        raise BoardError("before only works within the Backlog.")
     if git(root, "diff", "--quiet", "HEAD", "--", "backlog.md").returncode:
         raise BoardError("backlog.md has uncommitted changes (yours or Claude's). Commit or wait, then try again.", 409)
     if frm:
@@ -1093,6 +1095,8 @@ def move_card(root, title, to, frm=None, reason=None):
         if not src:
             raise BoardError("only a card in Backlog or Blocked can move (Doing and Shipped are read-only)")
     dest = "Blocked" if to == "blocked" else "Backlog"
+    if before and not any(c.title == before for c in board.cards("Backlog")):
+        raise BoardError("The board changed; try again.", 409)
 
     def section_end(lines, h):
         return next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -1108,6 +1112,10 @@ def move_card(root, title, to, frm=None, reason=None):
     while end < len(lines) and lines[end].startswith(" "):
         end += 1
     block = lines[start:end]
+    if before and src == "Backlog":
+        nxt = next((i for i in range(end, section_end(lines, h)) if lines[i].strip()), None)
+        if before == title or (nxt is not None and card_title(lines[nxt]) == before):
+            return  # already there: no write, no commit
     block[0] = re.sub(r"\s+Waits on user: [^\n]*\.\s*$", "", block[0])
     if to == "blocked":
         block[0] += " Waits on user: %s." % reason
@@ -1117,7 +1125,10 @@ def move_card(root, title, to, frm=None, reason=None):
     h = lines.index("## " + dest)
     body_end = section_end(lines, h)
     filled = [i for i in range(h + 1, body_end) if lines[i].strip()]
-    if not filled:
+    if before:
+        at = next(i for i in filled if card_title(lines[i]) == before)
+        lines[at:at] = block
+    elif not filled:
         lines[h + 1:h + 1] = [""] + block
     else:
         at = filled[0] if to == "backlog-top" else filled[-1] + 1
@@ -1127,7 +1138,7 @@ def move_card(root, title, to, frm=None, reason=None):
         f.write("\n".join(lines))
     os.chmod(temp, os.stat(board.path).st_mode & 0o777)
     os.replace(temp, board.path)
-    label = "top of Backlog" if to == "backlog-top" else dest
+    label = "top of Backlog" if to == "backlog-top" else "Backlog, before " + before if before else dest
     done = git(root, "commit", "-q", "-m", "backlog.md: %s moved to %s (web)" % (title, label), "--", "backlog.md")
     if done.returncode:
         raise BoardError("moved in backlog.md, but the commit failed: " + (done.stderr or done.stdout).strip())
@@ -1270,7 +1281,8 @@ def make_server(root, setup):
                 return 200, card_story(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])
             elif post and path == "/api/move":
                 move_card(root, str(body.get("title", "")), str(body.get("to", "")),
-                          body.get("from") and str(body["from"]), body.get("reason") and str(body["reason"]))
+                          body.get("from") and str(body["from"]), body.get("reason") and str(body["reason"]),
+                          body.get("before") and str(body["before"]))
                 return 200, {"ok": True}
             elif post and path in ("/api/pause", "/api/resume"):
                 board, now = Board(root), bool(body.get("now"))
@@ -1920,6 +1932,28 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     409, {"error": "backlog.md has uncommitted changes (yours or Claude's). Commit or wait, then try again."})
                 assert read(path) == dirty, "a refused move leaves backlog.md alone"
                 g("checkout", "--", "backlog.md", at=web)
+
+                # Task 4: web moves can put a card before another Backlog card
+                board4 = "# Project\n\n## Doing\n\n## Backlog\n\n- **A** (asked 2026-01-01) — user: \"x\". Size: small.\n- **B** (asked 2026-01-01) — user: \"x\". Size: small.\n- **C** (asked 2026-01-01) — user: \"x\". Size: small.\n\n## Blocked\n\n- **D** (asked 2026-01-01) — user: \"x\". Size: small. Waits on user: old.\n\n## Shipped\n\n"
+                restore(board4)
+                assert call(srv, tok, "/api/move", {"title": "C", "from": "backlog", "to": "backlog", "before": "A"})[0] == 200
+                assert [c.title for c in Board(web).cards("Backlog")] == ["C", "A", "B"]
+                restore(board4)
+                assert call(srv, tok, "/api/move", {"title": "D", "from": "blocked", "to": "backlog", "before": "B"})[0] == 200
+                assert [c.title for c in Board(web).cards("Backlog")] == ["A", "D", "B", "C"]
+                assert "Waits on" not in first_line("D"), first_line("D")
+                restore(board4)
+                head = g("rev-list", "--count", "HEAD", at=web)
+                assert call(srv, tok, "/api/move", {"title": "A", "from": "backlog", "to": "backlog", "before": "B"})[0] == 200
+                assert g("rev-list", "--count", "HEAD", at=web) == head, "already directly before: no commit"
+                assert call(srv, tok, "/api/move", {"title": "C", "from": "backlog", "to": "backlog", "before": "Zed"}) == (409, {"error": "The board changed; try again."})
+                assert call(srv, tok, "/api/move", {"title": "C", "from": "backlog", "to": "blocked", "before": "A", "reason": "x"})[0] == 400, "before needs to backlog"
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write("\n")
+                assert call(srv, tok, "/api/move", {"title": "C", "from": "backlog", "to": "backlog", "before": "A"}) == (
+                    409, {"error": "backlog.md has uncommitted changes (yours or Claude's). Commit or wait, then try again."})
+                g("checkout", "--", "backlog.md", at=web)
+                restore(sample)
 
                 # events are claimed before they are read: an event added after a read is not lost, read rows are not kept
                 unread_events(web)  # drain events queued by earlier steps
