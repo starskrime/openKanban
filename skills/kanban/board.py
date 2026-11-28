@@ -1130,7 +1130,7 @@ def run(args, root):
             print("ERROR: %s" % e)
             return 1
         return 0
-    if command in ("config", "gitignore", "version", "tools", "updates", "set-model"):
+    if command in ("config", "gitignore", "tools", "updates", "set-model"):
         board = None
     else:
         board = Board(root)
@@ -1157,8 +1157,6 @@ def run(args, root):
         print(json.dumps(UPDATES, indent=2))
     elif command == "set-model" and len(args) == 2:
         set_session_model(root, args[1])
-    elif args == ["version"]:
-        print(version())
     elif command == "gitignore" and len(args) in (2, 3) and args[1] in FRAMEWORKS and args[2:] in ([], ["--graphify"]):
         gitignore(root, args[1], len(args) == 3)
     elif args == ["recall"]:
@@ -1650,21 +1648,26 @@ def tokens(path):
 
 def last_kanban_session(root):
     folder = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", root))
-    found = []
+    files = []
     for path in glob.glob(os.path.join(folder, "*.jsonl")):
-        with open(path, encoding="utf-8", errors="replace") as f:
-            if "<command-name>/kanban</command-name>" in f.read():
-                found.append((os.path.getmtime(path), path))
-    if not found:
-        raise BoardError("no /kanban session in %s" % folder)
-    return max(found)[1]
+        try:
+            if os.path.isfile(path):
+                files.append((os.path.getmtime(path), path))
+        except OSError:
+            pass
+    for _, path in sorted(files, reverse=True):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if "<command-name>/kanban</command-name>" in f.read():
+                    return path
+        except OSError:
+            pass
+    raise BoardError("no /kanban session in %s" % folder)
 
 
 # MARK: selftest
 
 def selftest():
-    import contextlib
-    import io
     import shutil
 
     sample = """# Project
@@ -2138,6 +2141,26 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         with contextlib.redirect_stdout(out):
             tokens(session)
         assert "agents   agent-model" in out.getvalue(), out.getvalue()
+        # last_kanban_session: newest marker file wins, and older files are never read (a directory named x.jsonl would raise)
+        home, proj = os.environ.get("HOME"), os.path.realpath(tempfile.mkdtemp())
+        try:
+            os.environ["HOME"] = os.path.realpath(tempfile.mkdtemp())
+            folder = os.path.join(os.environ["HOME"], ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", proj))
+            os.makedirs(folder)
+            marker = "<command-name>/kanban</command-name>"
+            old_dir = os.path.join(folder, "x.jsonl")
+            os.mkdir(old_dir)
+            middle = os.path.join(folder, "middle.jsonl")
+            newest = os.path.join(folder, "newest.jsonl")
+            write("no marker here\n", middle)
+            write(marker + "\n", newest)
+            for path, mtime in ((old_dir, 1000), (middle, 2000), (newest, 3000)):
+                os.utime(path, (mtime, mtime))
+            assert last_kanban_session(proj) == newest
+        finally:
+            shutil.rmtree(os.environ["HOME"])
+            os.environ["HOME"] = home
+            shutil.rmtree(proj)
         assert [v.split()[0] for v in shipped_versions("## Shipped\n\nv0.2.0 (b): x. v0.1.0 (a): y. 0.10.0 (c)")] == ["0.10.0", "0.2.0", "0.1.0"]
         # web: a real server on an ephemeral port, in its own repo; no browser
         import urllib.error
