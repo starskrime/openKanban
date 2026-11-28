@@ -33,13 +33,14 @@ e429adf
 - T4 review: fix needed (blank release pattern matches all; Waits strip misses lines ending in quote; .reading.new leftover). Fix round done 7b77706 (selftest passed). my call: Waits regex now only matches the board's own 'Waits on user:' marker.
 - T5 bb7e659: app.css tokens/components (+ .page--narrow, tint tokens), favicon.svg; min contrast 4.56 light / 5.23 dark (scratchpad contrast.py). T5 review: fix needed (disabled hover inherit, mobile toast overlap, search input 44px). Fix round folded into the T6 implementer as its own commit.
 - T5 fix ed176a6; T6 e429adf board.html/board.js (+app.css bits; pane_data `shipped` removed). Browser-verified via Playwright+Chrome on scratchpad copy t6copy: block/unblock by keyboard, pause-now confirm, reload, no-token state, no console errors. Screenshots scratchpad/board-*.png. Lead saw: 'Held: true', '0 of 34 tasks', 'Size: ?' -> in T6 review.
+- T6 review: fix needed, 8 findings: (1) hold bool->reason string; (2) plan progress counts step boxes -> count ### Task headings, done = tasks with all boxes ticked, fallback box count; page hides bar when done==0 and shows 'N tasks planned' (my call); (3) hide Size/Phase '?'; (4) focus lost after actions -> focus destination section heading / header action; (5) after() reload dropped while poll in flight -> pendingReload; (6) toast hidden attr -> keep live region, :empty hidden; (7) first-load failure stays 'Loading' -> offline pill; (8) drop aria-haspopup on Block….
 - plan written: T1 static+headers+token+shipped_versions, T2 pause/resume replies+lock+pid, T3 moves from/reason+events claim, T4 setup fresh/release_commands/ping, T5 app.css, T6 board page, T7 setup page, T8 docs+CHANGELOG
 
 ## In flight
 none
 
 ## Next action
-In flight: T6 review (sonnet). Then T6 fix round (implement+tests), then T7 setup page.
+T6 fix round: tests role writing hold/plan-progress tests (uncommitted); then implementer for all 8 findings + browser recheck; then T7.
 
 ## Decisions
 - my call: Size project (new design for 2 pages + serve routes in board.py).
