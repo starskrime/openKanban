@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-11-28
+
+### Added
+- Web board: a small "Code map" button in the header opens graphify's interactive graph (`graphify-out/graph.html`) in a new tab. It shows only when graphify is installed and the graph exists.
+
+### Security
+- The code map page is served in a sandbox (`Content-Security-Policy: sandbox allow-scripts`, opaque origin), so its scripts cannot read the board's token or call the board's API; every other page keeps `default-src 'self'`.
+
 ## [0.4.7] - 2026-11-28
 
 ### Fixed

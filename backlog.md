@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**Graphify button on the web board**~~ (asked 2026-11-28) — user: "And also in our dashboard, I want to have a link to Graphify, just a small like a, you know, like a memory or something like that, like a button. So on click on it, it can open Graphify web UI because Graphify installed. If Graphify not installed, that button can be hidden.". Size: small. Phase: review. Branch: feat/graphify-button. Scratchpad: `docs/superpowers/scratchpads/graphify-button.md`.
-  Prompt: Add a small button to the web board (the dashboard served by board.py serve), such as a memory-style icon, that opens graphify's web UI (the interactive graph page graphify-out/graph.html) on click. Constraints: keep it small, and hide it completely when graphify is not installed (not found on PATH); add nothing else. Acceptance check: with graphify installed the button shows and opens the graph UI, and with graphify missing the button is not shown.
 
 ## Backlog
 
@@ -36,6 +34,7 @@ Board: running
 
 ## Shipped
 
+- **Graphify button on the web board** — v0.5.0 (2026-11-28): a Code map button on the web board opens graphify's graph in a new tab when graphify is installed, sandboxed so it cannot touch the board. Story: `docs/superpowers/cards/graphify-button.md`.
 - **Agentic SDLC best practices: ideas for the board** — v0.4.7 (2026-11-28): research only, no release: 14 best-practice ideas in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`, each now a Backlog card on HOLD until you choose it. Story: `docs/superpowers/cards/agentic-sdlc-ideas.md`.
 - **Audit small items** — v0.4.7 (2026-11-28): safe writes of the settings files (symlinks and mode kept), set-model knows real model names, a clearer pause after a renamed card, tolerant headings, and no-op web moves that just say so. Story: `docs/superpowers/cards/audit-small-items.md`.
 - **Faster board.py tokens and dead code** — v0.4.6 (2026-11-28): `board.py tokens` finds the last /kanban session without reading every transcript, and dead code is gone. Story: `docs/superpowers/cards/tokens-dead-code.md`.
