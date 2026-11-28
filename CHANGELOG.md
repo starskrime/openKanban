@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 - Board page: four columns (Backlog, Doing, Blocked, Shipped) and a search box that filters cards.
 - Card details panel with the card's full story: your words, the task prompt, a timeline, plan tasks, what was done and why, decisions and why, and the release with its changelog section.
-- Drag and drop with pointer events (mouse, touch, pen): move cards between Backlog and Blocked, and reorder the backlog.
+- Drag and drop with pointer events (mouse, touch, pen): move cards between Backlog and Blocked, and reorder the backlog. Doing and Shipped are run by Claude.
 - `board.py archive <slug> [--from <sha>]`: keeps a card's story in `docs/superpowers/cards/`.
 - `GET /api/card`: returns a card's story, read-only.
 - `/api/move` takes `before` to place a backlog card ahead of another.

@@ -62,6 +62,7 @@ The user wants the web board to work like a Jira board for agent-driven work: on
 4. Timeline: union of (a) `git log -- backlog.md` commits whose subject contains the title and (b) `git log --follow` of the card's scratchpad/archive path; deduplicated, newest first, capped at 50. Partial history is acceptable for old cards.
 5. This card ships with the new flow: at ship the lead runs the repo's own `python3 skills/kanban/board.py archive jira-board` (merged code), so v0.4.0 ships with a self-hosted example. The SKILL.md and flow edits are part of this card.
 6. `before`: dropping a Backlog card on itself or on the card right after it is a no-op (200, no commit). On 409 (dirty backlog.md or board changed) the card snaps back and the toast says "Claude is writing to the board; try again in a moment." No automatic retry.
+7. The board shows the 200 newest Shipped entries; /api/card resolves any shipped slug.
 
 ## Left to the builder
 - Exact visuals within the v0.3.0 design system; drag ghost style.

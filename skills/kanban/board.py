@@ -106,10 +106,10 @@ class BoardError(Exception):
         self.code = code
 
 
-def git(root, *args):
+def git(root, *args, timeout=None):
     try:
         return subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              universal_newlines=True, timeout=5)
+                              universal_newlines=True, timeout=timeout)
     except (subprocess.TimeoutExpired, OSError):
         return subprocess.CompletedProcess(["git"] + list(args), 1, "", "git failed or timed out")
 
@@ -328,12 +328,12 @@ def status(board):
         return lines + (["  +%d carried" % card.carried] if card.carried else [])
 
     doing, backlog, blocked = (board.cards(s) for s in ("Doing", "Backlog", "Blocked"))
-    first = board.sections.get("Shipped", "").strip().split("\n\n")[0]
+    first = board.sections.get("Shipped", "")
     columns = [
         ("DOING %d/1" % len(doing), [l for c in doing for l in cell(c)]),
         ("BACKLOG %d" % len(backlog), [l for c in backlog for l in cell(c)]),
         ("BLOCKED %d" % len(blocked), [l for c in blocked for l in cell(c, detail=False)]),
-        ("SHIPPED", [l for v in shipped_versions(first)[:3]
+        ("SHIPPED", [l for v in shipped_versions(first)[:4]
                      for l in textwrap.wrap(re.split(r"[:;,—]", v.replace(" (", " ", 1)[:-1])[0], COLUMN, subsequent_indent="  ")]),
     ]
     try:
@@ -478,7 +478,7 @@ def shipped_entries(text):
 LEGACY = re.compile(r"v?(\d+\.\d+\.\d+) \(([^()]*)\):? ?(.*?)(?=\.?\s+v?\d+\.\d+\.\d+ \(|\.?\s*\Z)", re.S)
 
 
-def shipped_all(text, cap=40):
+def shipped_all(text, cap=200):
     """Structured entries plus a legacy entry per prose version they do not cover, newest first."""
     out = shipped_entries(text)
     seen = {e["version"] for e in out}
@@ -715,12 +715,12 @@ def archive(root, slug, frm=None):
         raise BoardError("%s already exists" % dest)
     shipped_board = ""
     if frm:
-        pad = git(root, "show", "%s^:%s" % (frm, rel))
-        back = git(root, "show", "%s^:backlog.md" % frm)
+        pad = git(root, "show", "%s^:%s" % (frm, rel), timeout=5)
+        back = git(root, "show", "%s^:backlog.md" % frm, timeout=5)
         if pad.returncode or back.returncode:
             raise BoardError("%s^ has no %s" % (frm, rel))
         pad, back = pad.stdout, back.stdout
-        shipped_board = git(root, "show", "%s:backlog.md" % frm)
+        shipped_board = git(root, "show", "%s:backlog.md" % frm, timeout=5)
         if shipped_board.returncode:
             raise BoardError("%s has no readable backlog.md" % frm)
         shipped_board = shipped_board.stdout
@@ -855,7 +855,7 @@ def card_timeline(root, title, path):
     for args in (["log", "-n", "200", "--format=%h%x09%aI%x09%s", "--", "backlog.md"],
                  ["log", "-n", "200", "--format=%h%x09%aI%x09%s", "-F", "-i", "--grep=backlog.md: " + title],
                  ["log", "-n", "200", "--follow", "--format=%h%x09%aI%x09%s", "--", path] if path else None):
-        done = git(root, *args) if args else None
+        done = git(root, *args, timeout=5) if args else None
         if not done or done.returncode:
             continue
         for l in done.stdout.split("\n"):
@@ -2402,6 +2402,38 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for k, v in saved_env.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         shutil.rmtree(data)
+    # a slow pre-commit hook still commits; shipped keeps all 120 structured lines; status lists every shipped version
+    nr = os.path.realpath(tempfile.mkdtemp())
+    try:
+        write(sample, os.path.join(nr, "backlog.md"))
+        for args in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                     ["config", "commit.gpgsign", "false"], ["add", "-A"], ["commit", "-qm", "start"]):
+            subprocess.run(["git", "-C", nr] + args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        pc_hook = os.path.join(nr, ".git", "hooks", "pre-commit")
+        write("#!/bin/sh\nsleep 6\n", pc_hook)
+        os.chmod(pc_hook, 0o755)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = run(["pause"], nr)
+        finally:
+            os.remove(pc_hook)
+        assert code == 0 and 'after "Alpha"' in read(os.path.join(nr, "backlog.md")), code
+        assert git(nr, "status", "--porcelain").stdout == "" and not os.path.exists(os.path.join(nr, ".git", "index.lock")), "commit cut off"
+
+        head = "# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+        many = "".join("- **Card %d** — v1.%d.0 (2026-11-28): did %d. Story: `docs/superpowers/cards/card%d.md`.\n" % (n, n, n, n)
+                       for n in range(1, 121))
+        write(head + many, os.path.join(nr, "backlog.md"))
+        assert len(pane_data(Board(nr))["shipped"]) == 120, len(pane_data(Board(nr))["shipped"])
+
+        write(head + "- **Alpha** — v0.4.0 (2026-11-29): a. Story: `docs/superpowers/cards/a.md`.\n"
+                     "- **Beta** — v0.3.0 (2026-11-28): b. Story: `docs/superpowers/cards/b.md`.\n\n"
+                     "v0.2.0 (2026-11-27): x. v0.1.0 (2026-11-26): y.\n", os.path.join(nr, "backlog.md"))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            run(["status"], nr)
+        assert all(v in out.getvalue() for v in ("0.4.0", "0.3.0", "0.2.0", "0.1.0")), out.getvalue()
+    finally:
+        shutil.rmtree(nr)
     print("board.py: selftest passed")
     return 0
 

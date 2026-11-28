@@ -413,7 +413,7 @@
   // ---- drag and drop (Pointer Events: mouse, touch, pen)
   var dragging = false, drag = null, suppressUntil = 0, dropLine = null;
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var DRAG_MSG = { busy: "Claude is writing to the board; try again in a moment.", fixed: "Doing and Shipped are run by Claude." };
+  var DRAG_MSG = { busy: "Claude is writing to the board; try again in a moment.", doing: "Doing is Claude's slot: it picks the next card itself.", shipped: "Shipped is set when Claude ships a card." };
 
   function gripIcon() {
     var s = document.createElementNS(SVG, "svg");
@@ -575,7 +575,7 @@
   }
   function dropOn(d, t) {
     var title = d.title;
-    if (t.col === "doing" || t.col === "shipped") { toast(DRAG_MSG.fixed); return; }
+    if (t.col === "doing" || t.col === "shipped") { toast(t.col === "doing" ? DRAG_MSG.doing : DRAG_MSG.shipped); return; }
     if (!t.ok || t.noop || !t.col) return;
     if (t.col === "blocked") {
       var live = Array.prototype.filter.call(document.querySelectorAll(".tile"), function (n) { return n.dataset.title === title; })[0];
