@@ -1437,7 +1437,7 @@ def write_config(root, chosen):
     return mine
 
 # graphify's own page loads vis-network from unpkg, so /graph (only) gets a looser policy
-GRAPH_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline'; "
+GRAPH_CSP = ("sandbox allow-scripts; default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline'; "
              "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
@@ -1486,9 +1486,10 @@ def make_server(root, setup):
                 given = (parse_qs(urlparse(self.path).query).get("token") or [""])[0]
                 if not hmac.compare_digest(given.encode(), token.encode()):
                     return self.send(403, {"error": "token required"})
-                if not graph_page(root):
+                page = graph_page(root)
+                if not page:
                     return self.send(404, {"error": "not found"})
-                with open(graph_page(root), "rb") as f:
+                with open(page, "rb") as f:
                     return self.send(200, f.read(), "text/html", GRAPH_CSP)
             if not path.startswith("/api/"):
                 return self.send(404, {"error": "not found"})
@@ -2311,6 +2312,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     assert st == 200 and h["Content-Type"].startswith("text/html") and b"hi" in body, (st, h)
                     script_src = h["Content-Security-Policy"].split("script-src")[1].split(";")[0]
                     assert "https://unpkg.com" in script_src, h["Content-Security-Policy"]
+                    assert "sandbox allow-scripts" in h["Content-Security-Policy"], h["Content-Security-Policy"]
+                    assert "allow-same-origin" not in h["Content-Security-Policy"], h["Content-Security-Policy"]
+                    assert h["Referrer-Policy"] == "no-referrer", h
                     assert raw(srv, "/", {})[1]["Content-Security-Policy"] == strict, "the other pages keep the strict CSP"
                     assert raw(srv, "/graph", {})[0] == 403, "no token, no graph"
                     assert raw(srv, "/graph?token=wrong", {})[0] == 403, "wrong token, no graph"
