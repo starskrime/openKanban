@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-11-28
+
+### Added
+- Web board: a Start button in the header, shown when nothing is in Doing and a card is ready. It records a start request that reaches Claude as "Changed on the web board: start (the user asked to start the board: run /kanban start)", resumes a paused board first, and tells you to run `/kanban start` if no Claude Code session is open. It never resumes a card you paused in Doing (use Resume for that).
+- `/api/board` reports `pickable` (a Backlog card without HOLD exists).
+
 ## [0.6.0] - 2026-11-28
 
 ### Added
