@@ -755,7 +755,7 @@
     f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); } });
     f.addEventListener("submit", function (e) {
       e.preventDefault(); err.textContent = ""; save.disabled = true;
-      var body = { slug: openSlug };
+      var body = { slug: openSlug, was: d.title };
       if (ti.value !== d.title) body.title = ti.value;
       if (pi.value !== (d.prompt || "")) body.prompt = pi.value;
       api("/api/edit", body).then(function (r) {
@@ -796,7 +796,7 @@
     function close() { c.remove(); opener.focus(); }
     var keep = button("Keep", "btn--secondary", "", close), go = button("Remove", "btn--danger", "", function () {
       go.disabled = true;
-      api("/api/remove", { slug: openSlug, from: d.column }).then(function (r) {
+      api("/api/remove", { slug: openSlug, from: d.column, title: d.title }).then(function (r) {
         go.disabled = false;
         if (r.status !== 200) { err.textContent = (r.body && r.body.error) || "Could not remove."; return; }
         closeCard(); toast("Removed " + d.title + "."); load();

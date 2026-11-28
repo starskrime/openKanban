@@ -343,3 +343,5 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .form-error { color: var(--danger); margin: 0 0 var(--s2); }
 .form-error:empty { display: none; }
 .edit-form textarea { width: 100%; resize: vertical; }
+.edit-form { margin-bottom: var(--s4); }
+.edit-form .field { margin-bottom: var(--s3); }
