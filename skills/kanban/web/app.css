@@ -225,3 +225,5 @@ main > section { margin-bottom: var(--s5); }
   .role select { min-height: 44px; }
   .form-actions .btn { flex: 1 1 auto; }
 }
+.card__actions > .help, .form-actions > .form-error { margin: 0; align-self: center; }
+#reset-note { margin-left: var(--s2); display: inline-block; }

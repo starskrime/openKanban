@@ -51,10 +51,10 @@
         </div>
         <div class="field">
           <label for="block">Commands to block while paused</label>
-          <textarea id="block" rows="3" autocomplete="off" spellcheck="false" aria-describedby="help-block err-block"></textarea>
+          <textarea id="block" rows="3" autocomplete="off" spellcheck="false" aria-describedby="help-block err-block suggest-note"></textarea>
           <span class="help" id="help-block">One regular expression per line. While the board is paused, a command that matches is refused. Git push, git merge and gh pr merge are always blocked.</span>
           <span class="form-error" id="err-block" role="alert"></span>
-          <div class="card__actions"><button type="button" class="btn btn--secondary" id="suggest">Use suggestions</button></div>
+          <div class="card__actions"><button type="button" class="btn btn--secondary" id="suggest">Use suggestions</button> <span class="help" id="suggest-note" role="status"></span></div>
         </div>
       </fieldset>
 
@@ -67,6 +67,7 @@
           <div id="roles" class="roles"></div>
           <p class="warn-note" id="native-warn" aria-live="polite"></p>
           <button type="button" class="btn btn--secondary" id="reset-models">Reset models to defaults</button>
+          <span class="help" id="reset-note" role="status"></span>
         </details>
         <p class="form-error" id="err-models" role="alert"></p>
       </fieldset>
@@ -86,6 +87,7 @@
       <div class="card__actions form-actions">
         <button type="submit" class="btn btn--primary" id="save">Save setup</button>
         <button type="button" class="btn btn--secondary" id="cancel">Cancel</button>
+        <span class="form-error" id="save-err" role="alert"></span>
       </div>
       <div id="cancel-confirm" class="panel" hidden>
         <p>Discard your changes and cancel setup?</p>

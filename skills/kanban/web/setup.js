@@ -105,6 +105,11 @@
     refresh();
   }
 
+  function opts(sel, all, cur, label) {
+    all.forEach(function (x) { var o = el("option", null, label(x)); o.value = x; o.selected = x === cur; sel.appendChild(o); });
+    if (cur && all.indexOf(cur) < 0) { var o = el("option", null, cur + " (current)"); o.value = cur; o.selected = true; sel.appendChild(o); }
+  }
+
   function buildRoles(models) {
     var box = $("roles"); box.textContent = "";
     Object.keys(S.defaults.models).forEach(function (role) {
@@ -112,12 +117,12 @@
       var row = el("div", "role"), left = el("div");
       left.append(el("span", "name", info[0]), el("span", "help", info[1]));
       var m = el("select"); m.id = "m-" + role; m.setAttribute("aria-label", info[0] + " model");
-      S.models.forEach(function (x) { var o = el("option", null, x); o.value = x; o.selected = x === v.model; m.appendChild(o); });
+      opts(m, S.models, v.model, function (x) { return x; });
       row.append(left, m);
       if (role === "orchestrator") row.appendChild(el("span", "none", "Always your session"));
       else {
         var d = el("select"); d.id = "d-" + role; d.setAttribute("aria-label", info[0] + " mode");
-        S.modes.forEach(function (x) { var o = el("option", null, MODE_LABEL[x] || x); o.value = x; o.selected = x === v.mode; d.appendChild(o); });
+        opts(d, S.modes, v.mode, function (x) { return MODE_LABEL[x] || x; });
         row.appendChild(d);
       }
       box.appendChild(row);
@@ -166,26 +171,40 @@
     list(after, installs.length ? installs : ["Nothing to install."]);
     after.appendChild(el("h3", null, "Files it writes"));
     var files = [".claude/kanban.json (these choices)"];
+    if (cfg.tools.indexOf("graphify") >= 0) files.push("CLAUDE.md (a short graphify note)");
     if (cfg.models.orchestrator.model !== "inherit") files.push(".claude/settings.json (the orchestrator model)");
     files.push(".gitignore (a few lines under a claude-kanban marker)");
     list(after, files);
     after.appendChild(el("h3", null, "Commit"));
-    list(after, ["One commit, \"kanban: setup (" + cfg.framework + ")\", with only those files."]);
+    var fwf = { speckit: ", .specify/ and specs/", bmad: ", the _bmad* folders" }[cfg.framework] || "";
+    list(after, ["One commit, \"kanban: setup (" + cfg.framework + ")\", with only these paths: .claude/kanban.json, .claude/settings.json (if changed), .gitignore, backlog.md" + fwf + (cfg.tools.indexOf("graphify") >= 0 ? ", CLAUDE.md" : "") + "."]);
+    var then = [];
+    if (cfg.framework === "speckit") then.push("Spec Kit: Claude checks for uncommitted changes first and may ask you to commit, because specify init --force can replace files it manages.");
+    if (cfg.framework === "superpowers" || cfg.tools.indexOf("ponytail") >= 0) then.push("Run /reload-plugins afterwards so the new plugin loads.");
+    if (cfg.framework === "bmad") then.push("BMAD: you may be asked to run one command yourself.");
+    if (then.length) { after.appendChild(el("h3", null, "You may need to")); list(after, then); }
   }
   function list(parent, items) {
     var ul = el("ul"); items.forEach(function (t) { ul.appendChild(el("li", null, t)); }); parent.appendChild(ul);
   }
 
+  var BUILTIN = /\bgh\s+pr\s+merge\b|\bgit(\s+-[Cc]\s+\S+|\s+-\S+)*\s+(push|merge)\b/;
+  function note(id, msg) { $(id).textContent = msg; }
   function suggest() {
     var have = lines("block"), added = 0;
-    lines("ship").forEach(function (line) {
+    var skipped = 0, ship = lines("ship");
+    ship.forEach(function (line) {
+      if (BUILTIN.test(line)) { skipped++; return; }
       var words = line.split(/\s+/).slice(0, 2).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); });
-      var p = "\\b" + words.join("\\s+") + "\\b";
+      var p = words.join("\\s+");
+      if (/^\w/.test(p)) p = "\\b" + p;
+      if (/\w$/.test(words[words.length - 1].replace(/\\(.)/g, "$1"))) p += "\\b";
       if (have.indexOf(p) < 0) { have.push(p); added++; }
     });
     $("block").value = have.join("\n");
-    setStatus(added ? "Added " + added + " suggested pattern" + (added > 1 ? "s" : "") + ". Check them before saving."
-      : (lines("ship").length ? "Every ship step already has a pattern." : "Add ship steps first, then suggestions can be built from them."));
+    note("suggest-note", added ? "Added " + added + " suggested pattern" + (added > 1 ? "s" : "") + ". Check them before saving."
+      : !ship.length ? "Add ship steps first, then suggestions can be built from them."
+      : skipped === ship.length ? "These are already blocked while paused." : "Every ship step already has a pattern.");
     refresh();
   }
 
@@ -209,14 +228,15 @@
       setStatus("");
       var t = { fw: "fw", tools: "tools", tests: "tests", ship: "ship", block: "block", models: "models-details", opt: "opt" }[k];
       var target = $(t); if (target) { if (target.scrollIntoView) target.scrollIntoView({ block: "center" }); if (/^(tests|block|ship|opt)$/.test(t)) target.focus(); }
-    } else setStatus(msg);
+    } else formErr(msg);
   }
+  function formErr(msg) { $("save-err").textContent = msg; }
 
   // ---- save / cancel
   function busy(on) { $("save").disabled = on; $("cancel").disabled = on; $("save").textContent = on ? "Saving…" : "Save setup"; }
   function save() {
     if (saving || finished) return;
-    saving = true; busy(true); clearErrors(); setStatus("");
+    saving = true; busy(true); clearErrors(); setStatus(""); formErr("");
     var cfg = collect();
     api("/api/save", cfg).then(function (r) {
       if (r.status === 200 && !r.body.error) return saved(cfg);
@@ -266,7 +286,7 @@
   $("form").addEventListener("input", function () { refresh(); });
   $("form").addEventListener("change", function () { refresh(); });
   $("suggest").addEventListener("click", suggest);
-  $("reset-models").addEventListener("click", function () { buildRoles(S.defaults.models); refresh(); setStatus("Models reset to defaults. Nothing else changed."); });
+  $("reset-models").addEventListener("click", function () { buildRoles(S.defaults.models); refresh(); note("reset-note", "Models reset to defaults. Nothing else changed."); });
   $("cancel").addEventListener("click", function () {
     if (!dirty()) return cancelNow();
     $("cancel-confirm").hidden = false; $("cancel-yes").focus();
