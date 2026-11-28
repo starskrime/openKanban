@@ -55,8 +55,13 @@ The user wants the web board to work like a Jira board for agent-driven work: on
 - Panel: `<aside>` (role=complementary, labelled) at ≥ 900 px beside the columns; `role=dialog` + `aria-modal` + focus trap under 600 px; between, an overlay panel. Sections in this order: header (title, column, chips, close), Your words, Prompt, Release (Shipped), Timeline, Plan tasks + Done, Decisions, Open findings, Tests, Notes, Spec/Plan paths. Story text rendered by a tiny renderer: paragraphs, `-` lists, `code` spans, headings, all via `textContent`.
 - Search filters tiles live (debounced 100 ms), shows "N of M cards"; Esc clears.
 
-## Builder check: settled
-(filled after the builder check)
+## Builder check: settled (all my calls)
+1. Archive header: `board.py archive` writes, right after the `# Scratchpad:` title, a section `## Card line` holding the card's exact backlog.md lines at ship (first line + its indented `Prompt:` line), plus `## Release`. `/api/card` parses `## Card line` with the same `Card` parser as the board, so Size, Phase, Branch, Spec, Plan (and from Plan, the task list) work for Shipped cards. A missing section → those fields are empty, not an error.
+2. Shipped tiles: one tile per structured Shipped line (slug = its Story file name), plus one tile per old-prose version not covered by a structured line (slug `v0-2-0` style, from the version), served by `/api/card` from the CHANGELOG section only. The backfill (`board.py archive browser-pages-ux --from <ship-commit>`) also writes the structured Shipped line for that card and removes its `v0.3.0 (…)` clause from the old prose paragraph, so v0.3.0 shows once.
+3. Slug: the linked scratchpad's file name when the card has one; else lowercase title with runs of non-alphanumerics as `-`; duplicate slugs get `-2`, `-3` in board order. A `#card=` that no longer resolves (renamed or moved card) closes the panel with a toast "That card is no longer on the board." `/api/card` maps slug → card on the server; no client path.
+4. Timeline: union of (a) `git log -- backlog.md` commits whose subject contains the title and (b) `git log --follow` of the card's scratchpad/archive path; deduplicated, newest first, capped at 50. Partial history is acceptable for old cards.
+5. This card ships with the new flow: at ship the lead runs the repo's own `python3 skills/kanban/board.py archive jira-board` (merged code), so v0.4.0 ships with a self-hosted example. The SKILL.md and flow edits are part of this card.
+6. `before`: dropping a Backlog card on itself or on the card right after it is a no-op (200, no commit). On 409 (dirty backlog.md or board changed) the card snaps back and the toast says "Claude is writing to the board; try again in a moment." No automatic retry.
 
 ## Left to the builder
 - Exact visuals within the v0.3.0 design system; drag ghost style.
