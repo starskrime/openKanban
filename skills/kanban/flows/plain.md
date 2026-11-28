@@ -1,0 +1,22 @@
+# Flow: no framework (steps 3 to 8)
+
+Start each step with `board.py gate`. Update the card's `Phase` at each step. Models come from `board.py config` `models`.
+
+## 3. Size
+`small` (a few files, no new design: skip step 4) or `project`. Write `Size:` on the card.
+
+## 4. Plan (project only)
+Write a short plan in the card's scratchpad (goal, tasks of one commit each, files, how to check each). Re-read the user's words on the card and fix the plan where it drifts. Commit.
+
+## 5. Isolate
+`git worktree add .claude/worktrees/<slug> -b <slug>`. Write `Branch:` on the card.
+
+## 6. Build
+One subagent (`models.code`) per task, in the worktree. Each brief gives the card text, the task, the files, the CLAUDE.md rules, and ends: **"Reply in <=10 lines: what changed (files), test result, open issues."** Anything about tests goes to a `models.tests` subagent, which runs config `tests` (empty: the command CLAUDE.md names). Each task gets **one** review (`models.review`, spec and quality together) and **at most one** fix round, with no re-review; leftovers go into the scratchpad's Open findings. Red tests: find the root cause, never patch around it.
+
+## 7. Review
+Strike the card. Phase: review. One review of the whole branch (`models.final_review`), one fix wave, one scoped check that each finding is fixed. A `models.tests` subagent runs the full tests; you need evidence before you claim green.
+
+## 8. Ship
+Merge the branch fast-forward into main and push, then do each step in config `release`, in order. A step an agent cannot do goes to the card's Blocked note. When shipped: take the card out of Doing, delete its scratchpad, add a clause to `## Shipped`, remove the worktree, commit.
+If config `graphify` is true, run `graphify update .` after the merge.

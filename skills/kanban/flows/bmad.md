@@ -1,0 +1,24 @@
+# Flow: BMAD Method (steps 3 to 8)
+
+Needs BMAD in the project (`/kanban setup` installs it). Names differ between v6 and v7, so list what is installed first: `ls .claude/skills .claude/commands 2>/dev/null | grep -i bmad`, and use the names present. Where an agent or workflow asks the user something, answer it yourself and record "my call"; the board stays autonomous. `_bmad/` and `_bmad-output/` are committed.
+
+Start each step with `board.py gate`. Update the card's `Phase`. Models come from `board.py config` `models`.
+
+## 3. Size
+`small` (a few files, no new design): skip step 4; use a build skill that takes a plain change (v7: `bmad-build`) or the plain flow's step 6. `project`: anything else. Write `Size:` on the card.
+
+## 4. Spec and plan (project only)
+Map the card onto BMAD's phases with the skills that exist: clarify (analyst; brainstorming or product brief), plan (PM: PRD), architecture (architect), then stories/tickets (PO or sprint planning). Outputs go where BMAD puts them (`_bmad-output/`); link them on the card. Drift check against the user's words. Commit.
+
+## 5. Isolate
+A worktree in `.claude/worktrees/`. Write `Branch:` on the card.
+
+## 6. Build
+For each story, the dev agent/skill (v6 `dev-story`; v7 `bmad-agent-dev` or `bmad-build`), in the worktree. Anything about tests by `models.tests` only, running config `tests`. Each story gets **one** review (BMAD's code review skill, `bmad-code-review` where present, run as `models.review`) and **at most one** fix round; leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
+
+## 7. Review
+Strike the card. Phase: review. One review of the whole branch (`models.final_review`), one fix wave, one scoped check. A `models.tests` subagent runs the full tests; evidence before you claim green. If BMAD has a retrospective skill, skip it: the board's Shipped line is the record.
+
+## 8. Ship
+Merge fast-forward to main and push, then each step in config `release`. A step an agent cannot do goes to the card's Blocked note. When shipped: card out of Doing, scratchpad deleted, clause in `## Shipped`, worktree removed, commit.
+If config `graphify` is true, run `graphify update .` after the merge.

@@ -1,0 +1,68 @@
+# claude-kanban
+
+A Claude Code plugin that turns a `backlog.md` file into a Kanban board (Doing, Backlog, Blocked, Shipped) and works it one card at a time, through to ship. It follows the framework you pick per project: Superpowers, GitHub Spec Kit, BMAD Method, or none.
+
+## Install
+
+```
+/plugin marketplace add starskrime/claude-kanban
+/plugin install kanban@kanban-plugins
+```
+
+Then, in your project:
+
+```
+/kanban setup
+```
+
+Setup is interactive and safe to re-run. It creates `backlog.md`, asks which framework to use, installs the latest version of it, optionally installs graphify (token economy), asks for your test command and ship steps, writes `.claude/kanban.json`, and updates `.gitignore`.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `/kanban setup` | Per-project setup (above). |
+| `/kanban backlog add <task>` | Adds a card to Backlog; starts nothing. |
+| `/kanban start` | Works the board one card at a time through to ship. |
+| `/kanban pause` / `pause now` | Pause after the current card / at once (work saved to a scratchpad). |
+| `/kanban resume` / `continue` | Carry on. |
+| `/kanban status` | Print the board. |
+
+A `start` run is fully autonomous: it never asks questions; assumptions are recorded as "my call" and anything only you can do goes to Blocked. The pause switch is one line: `/kanban pause` (after the current card) or `/kanban pause now`; `/kanban resume` undoes it. New boards start RUNNING. While the board is paused, a hook blocks subagents and ship commands (`git push`, `git merge`, `gh pr merge`, plus your `release_commands`).
+
+## Config: `.claude/kanban.json`
+
+Committed with the project. No file means framework `none` and these defaults.
+
+```json
+{ "version": 1,
+  "framework": "superpowers",
+  "graphify": false,
+  "models": { "code": "sonnet", "tests": "haiku", "review": "sonnet", "final_review": "opus", "research": "sonnet" },
+  "tests": "",
+  "release": [],
+  "release_commands": [] }
+```
+
+`framework` is `superpowers`, `speckit`, `bmad` or `none`. `tests` is your test command (empty: the board asks CLAUDE.md). `release` lists ship steps in words (empty: merge and push). `release_commands` are regexes the pause gate also blocks. `python3 skills/kanban/board.py config` prints the merged result.
+
+## Frameworks
+
+- **Superpowers**: brainstorming, writing-plans, worktrees, subagent-driven-development, code review, finishing a branch.
+- **Spec Kit**: `/speckit-specify`, `-clarify`, `-plan`, `-tasks`, `-analyze`, `-implement`; specs in `specs/NNN-*/`.
+- **BMAD**: clarify, PRD, architecture, story, dev, code review, with the skills your installed version has.
+- **None**: a short plan, a build with the code model, one review, ship.
+
+Each flow keeps the board's limits: one review per task, at most one fix round, tests only by the tests model.
+
+## graphify
+
+Optional, per project. `/kanban setup` installs it (`graphifyy` from PyPI), builds a code-only map (`graphify extract . --code-only`, no model calls) and tells agents in `CLAUDE.md` to use `graphify query` / `explain` instead of reading whole files. `graphify-out/` is git-ignored.
+
+## Versioning
+
+Semantic versioning. `.claude-plugin/plugin.json` holds the version; `CHANGELOG.md` has a section per release; each release is tagged `vX.Y.Z` with a GitHub Release. Updates reach you only when the version changes. Maintainers: `scripts/release.sh X.Y.Z`.
+
+## License
+
+MIT

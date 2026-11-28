@@ -1,0 +1,964 @@
+#!/usr/bin/env python3
+"""The Kanban board's state, kept in the main checkout's backlog.md (its `Board:` line is the only switch).
+
+  board.py status              the board in columns (changes nothing)
+  board.py pause               pause when the card in Doing is done
+  board.py pause now           pause at once
+  board.py resume [--repaired] run again, after `verify`
+  board.py pick                the next card, or a refusal while paused
+  board.py gate                exit 1 when board work must stop
+  board.py hook                the gate as a PreToolUse hook (JSON on stdin)
+  board.py recall              the Doing card's scratchpad, without its ledger (JSON with the session title)
+  board.py title               UserPromptSubmit hook: sets the session title (never fails)
+  board.py verify              is the paused card's scratchpad complete and true?
+  board.py tokens [session.jsonl]  what the last /kanban session spent, per model
+  board.py config              .claude/kanban.json merged over the defaults, as JSON
+  board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
+  board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
+  board.py version             the plugin version
+  board.py selftest
+
+The project is the main checkout of the git repository at $CLAUDE_PROJECT_DIR (else the current directory).
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import textwrap
+from datetime import date
+
+HEADINGS = ["Card", "Branch", "Worktree", "Head", "Step", "Done", "In flight", "Next action",
+            "Decisions", "Open findings", "Tests", "External state", "Notes", "Ledger"]
+COLUMN = 22
+# What ships a card: blocked while paused, along with starting subagents. The config's release_commands add to it.
+RELEASE = r"\bgh pr merge|\bgit(\s+-[Cc]\s+\S+|\s+-\S+)*\s+(push|merge)\b"
+FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
+DEFAULTS = {"version": 1, "framework": "none", "graphify": False,
+            "models": {"code": "sonnet", "tests": "haiku", "review": "sonnet", "final_review": "opus", "research": "sonnet"},
+            "tests": "", "release": [], "release_commands": []}
+MARKER = "# claude-kanban"
+SKELETON = """# Backlog
+
+Board: RUNNING
+
+## Doing
+
+## Backlog
+
+## Blocked
+
+## Shipped
+"""
+
+
+class BoardError(Exception):
+    pass
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          universal_newlines=True)
+
+
+def main_checkout():
+    """The main checkout, also from inside a worktree: a worktree's own backlog.md is not the board."""
+    start = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    out = git(start, "rev-parse", "--git-common-dir")
+    if out.returncode:
+        raise BoardError("not in a git repository")
+    common = os.path.join(start, out.stdout.strip())
+    return os.path.dirname(os.path.realpath(common))
+
+
+class Card:
+    def __init__(self, line):
+        self.title = re.search(r"\*\*(.+?)\*\*", line).group(1)
+        self.text = line
+        self.carried = 0
+
+    @property
+    def fields(self):
+        """The card after the user's quoted words, which may say anything ("Branch:", "HOLD")."""
+        found = re.search(r'"\.?\s+(Size:.*)', self.text.split("\n")[0])
+        return found.group(1) if found else ""
+
+    def field(self, name):
+        found = re.search(r"\b%s: ?(?:`([^`]+)`|([^\s,;(]+))" % name, self.fields)
+        return (found.group(1) or found.group(2)).rstrip(".") if found else ""
+
+    @property
+    def hold(self):
+        return bool(re.search(r"\bHOLD:", self.fields))
+
+    @property
+    def scratchpad(self):
+        found = re.search(r"\bScratchpad: ?`?([^\s`]+\.md)", self.fields)
+        return found.group(1) if found else ""
+
+
+class Board:
+    def __init__(self, root):
+        self.root = root
+        self.path = os.path.join(root, "backlog.md")
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                self.text = f.read()
+        except OSError as e:
+            raise BoardError("cannot read backlog.md: %s" % e)
+        self.sections = {}
+        for part in re.split(r"^## ", self.text, flags=re.M)[1:]:
+            name, _, body = part.partition("\n")
+            self.sections[name.strip()] = body
+        intro = self.text.split("\n## ")[0]
+        found = re.search(r"^Board: (.*)$", intro, re.M)
+        self.line = found.group(1).strip() if found else ""
+
+    @property
+    def state(self):
+        word = self.line.split(" ")[0].lower()
+        if word not in ("running", "pausing", "paused"):
+            raise BoardError('backlog.md has no readable "Board:" line (found "%s")' % self.line)
+        return word
+
+    @property
+    def since(self):
+        found = re.search(r"\((\d{4}-\d\d-\d\d)\)", self.line)
+        return found.group(1) if found else "?"
+
+    @property
+    def last_card(self):
+        found = re.search(r'after "(.*)"$', self.line)
+        return found.group(1) if found else ""
+
+    def cards(self, section):
+        if section not in self.sections:
+            raise BoardError('backlog.md has no "## %s" section' % section)
+        cards = []
+        for line in self.sections[section].split("\n"):
+            if re.match(r"- (~~)?\*\*.+?\*\*", line):
+                cards.append(Card(line))
+            elif cards and line.startswith(" "):
+                cards[-1].text += "\n" + line
+                cards[-1].carried += bool(re.match(r"\s+- (~~)?\*\*", line))
+        return cards
+
+    @property
+    def doing(self):
+        cards = self.cards("Doing")
+        return cards[0] if cards else None
+
+    def stop_reason(self):
+        """Why board work must stop now; empty when it may go on."""
+        if self.state == "paused":
+            return "The board is paused (%s)." % self.since
+        if self.state == "pausing" and (not self.doing or self.doing.title != self.last_card):
+            return 'The board pauses after "%s", and that card is no longer in Doing.' % self.last_card
+        return ""
+
+    def pad_reason(self):
+        """Why no subagent may start yet: the Doing card's memory is not on disk."""
+        card = self.doing
+        if not card or (card.scratchpad and os.path.isfile(os.path.join(self.root, card.scratchpad))):
+            return ""
+        return '"%s" is in Doing without a scratchpad: make it first ("Scratchpad" in SKILL.md).' % card.title
+
+    def set(self, line, message):
+        """Writes the Board line in one step, then commits backlog.md alone."""
+        new = "Board: " + line
+        if re.search(r"^Board: .*$", self.text.split("\n## ")[0], re.M):
+            text = re.sub(r"^Board: .*$", lambda _: new, self.text, count=1, flags=re.M)
+        else:
+            text = self.text.replace("\n## ", "\n%s\n\n## " % new, 1)
+        fd, temp = tempfile.mkstemp(dir=self.root, prefix=".backlog-")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(temp, os.stat(self.path).st_mode & 0o777)
+        os.replace(temp, self.path)
+        done = git(self.root, "commit", "-q", "-m", "backlog.md: " + message, "--", "backlog.md")
+        if done.returncode:
+            print("WARNING: backlog.md says it, but the commit failed, commit it yourself: "
+                  + (done.stderr or done.stdout).strip())
+        self.__init__(self.root)
+
+
+# MARK: scratchpad
+
+def scratchpad_sections(text):
+    """Heading → body. The ledger is a verbatim copy with headings of its own, so it comes last and is not split."""
+    head, _, ledger = text.partition("\n## Ledger\n")
+    found = {"Ledger": ledger.strip()}
+    for part in re.split(r"^## ", head, flags=re.M)[1:]:
+        name, _, body = part.partition("\n")
+        found[name.strip()] = body.strip()
+    return found
+
+
+def worktree_of(root, branch):
+    path = ""
+    for line in git(root, "worktree", "list", "--porcelain").stdout.split("\n"):
+        if line.startswith("worktree "):
+            path = line[len("worktree "):]
+        elif line == "branch refs/heads/" + branch:
+            return path
+    return ""
+
+
+def gaps(board):
+    """What a resume would lose or get wrong. A paused board with nothing in Doing has nothing to lose."""
+    card = board.doing
+    if board.state != "paused" or not card:
+        return []
+    if not card.scratchpad:
+        return ['"%s" has no "Scratchpad:" link on its card' % card.title]
+    path = os.path.join(board.root, card.scratchpad)
+    if not os.path.isfile(path):
+        return ["%s does not exist" % card.scratchpad]
+    with open(path, encoding="utf-8") as f:
+        parts = scratchpad_sections(f.read())
+    found = ['"## %s" is missing or empty (write "none")' % h for h in HEADINGS if not parts.get(h)]
+    if len([l for l in parts.get("Next action", "").split("\n") if l.strip()]) > 1:
+        found.append('"## Next action" must be exactly one line')
+    if git(board.root, "status", "--porcelain", "--", card.scratchpad).stdout.strip():
+        found.append("%s is not committed" % card.scratchpad)
+    if card.scratchpad not in git(board.root, "show", "HEAD:backlog.md").stdout:
+        found.append("the card's Scratchpad link is not committed")
+
+    branch = (parts.get("Branch") or "none").split()[0].strip("`")
+    if card.field("Branch") and card.field("Branch") != branch:
+        found.append("the card's Branch is %s, the scratchpad's is %s" % (card.field("Branch"), branch))
+    if branch == "none":
+        if git(board.root, "status", "--porcelain", "--", "docs/superpowers").stdout.strip():
+            found.append("docs/superpowers has uncommitted drafts")
+        return found
+    tip = git(board.root, "rev-parse", "--verify", "-q", "refs/heads/" + branch).stdout.strip()
+    if not tip:
+        return found + ["branch %s does not exist" % branch]
+    head = (parts.get("Head") or "none").split()[0].strip("`")
+    if len(head) < 7 or not tip.startswith(head):
+        found.append("Head is %s, but %s is at %s" % (head, branch, tip[:10]))
+    tree = worktree_of(board.root, branch)
+    # A worktree that is gone loses nothing: everything in it was committed, and resume makes it again.
+    if tree and os.path.isdir(tree) and git(tree, "status", "--porcelain").stdout.strip():
+        found.append("the worktree %s has uncommitted work" % tree)
+    ledgers = glob.glob(os.path.join(glob.escape(tree), ".superpowers", "sdd", "**", "progress.md"),
+                        recursive=True) if tree else []
+    for ledger in ledgers:
+        with open(ledger, encoding="utf-8") as f:
+            if f.read().strip() not in parts["Ledger"]:
+                found.append("the ledger %s is not in the scratchpad word for word" % ledger)
+    return found
+
+
+# MARK: commands
+
+def status(board):
+    def cell(card, detail=True):
+        lines = textwrap.wrap(card.title + (" HOLD" if card.hold else ""), COLUMN, subsequent_indent="  ")
+        facts = " · ".join(x for x in (card.field("Size"), card.field("Phase")) if x)
+        if detail and facts:
+            lines += textwrap.wrap(facts, COLUMN, initial_indent="  ", subsequent_indent="  ")
+        return lines + (["  +%d carried" % card.carried] if card.carried else [])
+
+    doing, backlog, blocked = (board.cards(s) for s in ("Doing", "Backlog", "Blocked"))
+    first = board.sections.get("Shipped", "").strip().split("\n\n")[0]
+    versions = {}
+    for version, what in re.findall(r"\b(\d+\.\d+\.\d+) \(([^)]*)", first):
+        versions[tuple(int(n) for n in version.split("."))] = "%s %s" % (version, re.split(r"[:;,—]", what)[0])
+    columns = [
+        ("DOING %d/1" % len(doing), [l for c in doing for l in cell(c)]),
+        ("BACKLOG %d" % len(backlog), [l for c in backlog for l in cell(c)]),
+        ("BLOCKED %d" % len(blocked), [l for c in blocked for l in cell(c, detail=False)]),
+        ("SHIPPED", [l for v in sorted(versions, reverse=True)[:3]
+                     for l in textwrap.wrap(versions[v], COLUMN, subsequent_indent="  ")]),
+    ]
+    try:
+        state = {"running": "RUNNING", "paused": "PAUSED since " + board.since,
+                 "pausing": 'PAUSING after "%s"' % board.last_card}[board.state]
+    except BoardError:
+        state = "NO BOARD LINE"
+    rule = "-+-".join("-" * COLUMN for _ in columns)
+    rows = [[name for name, _ in columns]]
+    for i in range(max(len(lines) for _, lines in columns)):
+        rows.append([lines[i] if i < len(lines) else "" for _, lines in columns])
+    out = [" | ".join(c.ljust(COLUMN) for c in row).rstrip() for row in rows]
+    out = ["Board: " + state, "", out[0], rule] + out[1:]
+    if doing and doing[0].scratchpad:
+        out += ["", "Scratchpad: " + doing[0].scratchpad]
+    if state.startswith("PAUS"):
+        out += ["", "/kanban resume to continue"]
+    print("\n".join(out))
+
+
+def pause(board, now):
+    today = date.today().isoformat()
+    if board.line and board.state == "paused":
+        print("Already paused since %s." % board.since)
+    elif now or not board.doing:
+        board.set("paused (%s)" % today, "board paused")
+        print("Paused." + (' "%s" is in Doing: follow "Pause now" in SKILL.md.' % board.doing.title
+                           if board.doing else ""))
+    elif board.state == "pausing":
+        print('Already pausing after "%s".' % board.last_card)
+    else:
+        board.set('pausing (%s) — after "%s"' % (today, board.doing.title), "board pausing")
+        print('Pausing after "%s". No new card starts.' % board.doing.title)
+
+
+def resume(board, repaired):
+    if board.state == "running":
+        print("Already running.")
+        return 0
+    found = gaps(board)
+    if found and not repaired:
+        print("Not resumed. Reconcile each gap with git, correct the scratchpad, then `resume --repaired`:")
+        print("\n".join("- " + g for g in found))
+        return 1
+    board.set("running", "board running")
+    print("Running." + (' Resume "%s"%s.' % (board.doing.title, " from " + board.doing.scratchpad
+                                             if board.doing.scratchpad else "") if board.doing else ""))
+    return 0
+
+
+def pick(board):
+    if board.state == "pausing" and not board.doing:
+        last = board.last_card
+        board.set("paused (%s)" % date.today().isoformat(), "board paused")
+        print('Paused: "%s" is done. Stop here.' % last)
+        return 1
+    reason = board.stop_reason()
+    if reason:
+        print(reason + " Stop here.")
+        return 1
+    if board.doing:
+        print('Doing: "%s"' % board.doing.title)
+        return 0
+    ready = [c for c in board.cards("Backlog") if not c.hold]
+    if not ready:
+        print("Nothing to pick: Backlog is empty or on HOLD.")
+        return 1
+    print('Next: "%s"' % ready[0].title)
+    return 0
+
+
+def recall(board):
+    """Puts the card back in front of a lead whose context was compacted. The ledger is long: read it where it is."""
+    card = board.doing
+    path = os.path.join(board.root, card.scratchpad) if card and card.scratchpad else ""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        pad = f.read().partition("\n## Ledger\n")[0]
+    context = ("The Kanban board is %s. The card in Doing is \"%s\"; its scratchpad (%s) is your memory of it, "
+               "over your own recollection:\n\n%s" % (board.state, card.title, card.scratchpad, pad.strip()))
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context,
+                                             "sessionTitle": session_title(board)}}))
+
+
+def session_title(board):
+    card = board.doing
+    if card:
+        return "Kanban · %s · %s" % (card.title, card.field("Phase") or "?")
+    return "Kanban · " + ("paused" if board.state == "paused" else "idle")
+
+
+def plan_progress(board, card):
+    """(done, total) of the `- [x]` / `- [ ]` boxes in the card's plan file; the card's worktree may hold a newer copy."""
+    plan = card.field("Plan").strip("`")
+    branch = card.field("Branch")
+    for base in (worktree_of(board.root, branch) if branch else "", board.root):
+        if plan and base and os.path.isfile(os.path.join(base, plan)):
+            with open(os.path.join(base, plan), encoding="utf-8") as f:
+                boxes = re.findall(r"^\s*- \[([ xX])\]", f.read(), re.M)
+            return sum(b != " " for b in boxes), len(boxes)
+    return 0, 0
+
+
+def pane_data(board):
+    card = board.doing
+    doing = None
+    if card:
+        done, total = plan_progress(board, card)
+        pad = os.path.join(board.root, card.scratchpad) if card.scratchpad else ""
+        nxt = ""
+        if os.path.isfile(pad):
+            with open(pad, encoding="utf-8") as f:
+                nxt = scratchpad_sections(f.read()).get("Next action", "")
+        doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
+                 "next_action": nxt.split("\n")[0].strip()}
+    return {"state": board.state, "doing": doing,
+            "backlog": [c.title for c in board.cards("Backlog")],
+            "blocked": [c.title for c in board.cards("Blocked")],
+            "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.text) or [0, ""])[1] for c in board.cards("Blocked")],
+            "shipped": len(board.cards("Shipped")) if "Shipped" in board.sections else 0,
+            # Shipped is prose, not cards: the last versions named in it, newest first, "1.2.0 (Faster sync)".
+            "shipped_versions": ["%s (%s)" % v for v in re.findall(
+                r"(\d+\.\d+\.\d+) \(([^()]*)\)", board.sections.get("Shipped", "").strip().split("\n\n")[0])][-8:][::-1]}
+
+
+def load_config(root):
+    """The project's .claude/kanban.json over DEFAULTS (models merge key by key); unreadable means defaults."""
+    config = json.loads(json.dumps(DEFAULTS))
+    try:
+        with open(os.path.join(root, ".claude", "kanban.json"), encoding="utf-8") as f:
+            mine = json.load(f)
+    except (OSError, ValueError):
+        return config
+    if isinstance(mine, dict):
+        models = mine.pop("models", None)
+        config.update(mine)
+        if isinstance(models, dict):
+            config["models"].update(models)
+    return config
+
+
+def release_pattern(root):
+    extra = []
+    for r in load_config(root).get("release_commands") or []:
+        try:
+            re.compile(r)
+            extra.append("(?:%s)" % r)
+        except (re.error, TypeError):
+            pass
+    return "|".join([RELEASE] + extra)
+
+
+def init(root):
+    """Returns 0 when a board exists or was made, 1 when a backlog.md that is not a board is in the way."""
+    path = os.path.join(root, "backlog.md")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            if re.search(r"^Board: ", f.read(), re.M):
+                print("backlog.md exists; left as it is.")
+                return 0
+        print("backlog.md exists but has no `Board:` line, so it is not a board. Nothing was changed.\n"
+              "Move or rename it and run init again, or add this skeleton to it by hand:\n\n" + SKELETON)
+        return 1
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(SKELETON)
+    print("Created backlog.md (Board: RUNNING; `board.py pause` is the switch).")
+    return 0
+
+
+def gitignore(root, framework, graphify):
+    """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
+    want = [".claude/worktrees/"] + ([".superpowers/"] if framework == "superpowers" else []) \
+        + (["graphify-out/"] if graphify else [])
+    path = os.path.join(root, ".gitignore")
+    text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+    have = {l.strip() for l in text.split("\n")}
+    add = [w for w in want if w not in have]
+    if add:
+        if text and not text.endswith("\n"):
+            text += "\n"
+        if MARKER not in have:
+            text += MARKER + "\n"
+            text += "\n".join(add) + "\n"
+        else:  # the block exists: put new lines right under the marker
+            text = text.replace(MARKER + "\n", MARKER + "\n" + "\n".join(add) + "\n", 1)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    print("gitignore: added %s" % ", ".join(add) if add else "gitignore: nothing to add.")
+
+
+def version():
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "..", "..", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+        return json.load(f)["version"]
+
+
+def uses_board(root):
+    """A project is on the board only when its backlog.md has a Board: line."""
+    try:
+        with open(os.path.join(root, "backlog.md"), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return False
+    return bool(re.search(r"^Board: ", text, re.M))
+
+
+def hook(root, call):
+    """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first."""
+    asked = call.get("tool_input") or {}
+    command = asked.get("command")
+    if command is not None and not re.search(release_pattern(root), str(command)):
+        return None
+    said = [str(asked.get(k) or "") for k in ("description", "message", "summary")]
+    if any(s.strip().lower().startswith("other:") for s in said):
+        return None
+    board = Board(root)
+    reason = board.stop_reason()
+    # While pausing, a shipped card's last push may come after it left Doing.
+    if command is not None and board.state != "paused":
+        return None
+    if reason:
+        reason += " Follow \"Pause now\" in the kanban plugin's skills/kanban/SKILL.md."
+    elif command is None:
+        reason = board.pad_reason()
+    if not reason:
+        return None
+    return {"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny",
+        "permissionDecisionReason": reason + " Only if this is not board work, start the description or message with `other:`."}}
+
+
+def run(args, root):
+    command = args[0] if args else "status"
+    if args == ["init"]:
+        return init(root)
+    if command in ("config", "gitignore", "version"):
+        board = None
+    else:
+        board = Board(root)
+    if command == "status" and len(args) < 2:
+        status(board)
+    elif command == "pause" and args[1:] in ([], ["now"]):
+        pause(board, now=args[1:] == ["now"])
+    elif command == "resume" and args[1:] in ([], ["--repaired"]):
+        return resume(board, repaired=bool(args[1:]))
+    elif args == ["pick"]:
+        return pick(board)
+    elif args == ["gate"]:
+        reason = board.stop_reason() or board.pad_reason()
+        print(reason or "Go on.")
+        return 1 if reason else 0
+    elif command == "tokens" and len(args) <= 2:
+        tokens(args[1] if len(args) == 2 else last_kanban_session(root))
+    elif args == ["config"]:
+        print(json.dumps(load_config(root), indent=2))
+    elif args == ["version"]:
+        print(version())
+    elif command == "gitignore" and len(args) in (2, 3) and args[1] in FRAMEWORKS and args[2:] in ([], ["--graphify"]):
+        gitignore(root, args[1], len(args) == 3)
+    elif args == ["recall"]:
+        recall(board)
+    elif args == ["json"]:
+        print(json.dumps(pane_data(board)))
+    elif args == ["verify"]:
+        found = gaps(board)
+        print("\n".join("- " + g for g in found) or "Nothing would be lost.")
+        return 1 if found else 0
+    else:
+        print(__doc__)
+        return 64
+    return 0
+
+
+def main(args):
+    if args == ["selftest"]:
+        return selftest()
+    if args == ["version"]:
+        print(version())
+        return 0
+    if args == ["hook"]:
+        # Any failure to find a board means no board: allow. Only a real board (backlog.md with a Board: line)
+        # that cannot be read fails closed (exit 2 blocks the call).
+        try:
+            root = main_checkout()
+            if not uses_board(root):
+                return 0  # a plugin hook fires in every project: only boards are gated
+        except Exception:
+            return 0  # no git, not a repo, no backlog.md, unreadable file: no board here
+        try:
+            denied = hook(root, json.load(sys.stdin))
+        except Exception as e:
+            print("kanban board unreadable, so this is blocked: %s" % e, file=sys.stderr)
+            return 2
+        if denied:
+            print(json.dumps(denied))
+        return 0
+    if args == ["title"]:
+        # Fails open: a title is never worth blocking a prompt.
+        try:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                                     "sessionTitle": session_title(Board(main_checkout()))}}))
+        except Exception:
+            pass
+        return 0
+    try:
+        return run(args, main_checkout())
+    except BoardError as e:
+        print("board.py: %s" % e)
+        return 2
+
+
+# MARK: tokens
+
+def transcript_usage(path):
+    """(model, calls, tokens, contexts) of one transcript; a message id counts once, as it is logged per block."""
+    seen, calls, tokens, contexts, model, sends = set(), 0, 0, [], "?", 0
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            message = row.get("message")
+            if not isinstance(message, dict):
+                continue
+            for block in message.get("content") or []:
+                sends += isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "SendMessage"
+            if row.get("type") != "assistant" or "usage" not in message or message.get("id") in seen:
+                continue
+            seen.add(message.get("id"))
+            used = message["usage"]
+            context = sum(used.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens",
+                                                     "cache_read_input_tokens"))
+            calls, tokens, model = calls + 1, tokens + context + (used.get("output_tokens") or 0), message.get("model", model)
+            contexts.append(context)
+    return model, calls, tokens, contexts, sends
+
+
+def tokens(path):
+    """The lead and its agents, per model. Agents live in <session>/subagents/."""
+    def m(n):
+        return "%.1fM" % (n / 1e6)
+    model, calls, total, contexts, sends = transcript_usage(path)
+    contexts.sort()
+    median = contexts[len(contexts) // 2] if contexts else 0
+    agents = {}
+    for agent in glob.glob(os.path.join(path[:-len(".jsonl")], "subagents", "*.jsonl")):
+        a_model, _, a_tokens, _, _ = transcript_usage(agent)
+        count, spent = agents.get(a_model, (0, 0))
+        agents[a_model] = (count + 1, spent + a_tokens)
+    everything = total + sum(t for _, t in agents.values()) or 1
+    print("Session %s" % os.path.basename(path))
+    print("lead     %-20s %4d calls  %7s  %3d%%  context median %dk, max %dk, %d SendMessage"
+          % (model, calls, m(total), 100 * total // everything, median // 1000,
+             (contexts[-1] if contexts else 0) // 1000, sends))
+    for a_model, (count, spent) in sorted(agents.items(), key=lambda x: -x[1][1]):
+        print("agents   %-20s %4d agents %7s  %3d%%" % (a_model, count, m(spent), 100 * spent // everything))
+    print("total    %s" % m(everything))
+
+
+def last_kanban_session(root):
+    folder = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", root))
+    found = []
+    for path in glob.glob(os.path.join(folder, "*.jsonl")):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            if "<command-name>/kanban</command-name>" in f.read():
+                found.append((os.path.getmtime(path), path))
+    if not found:
+        raise BoardError("no /kanban session in %s" % folder)
+    return max(found)[1]
+
+
+# MARK: selftest
+
+def selftest():
+    import contextlib
+    import io
+    import shutil
+
+    sample = """# Project
+
+Intro.
+
+Board: running
+
+## Doing
+
+- **Alpha** (asked 2026-01-01) — user: "say Branch: lies and HOLD it". Size: project. Phase: build, task 2. Branch: alpha.
+  - **Carried** (asked 2026-01-01) — user: "x". Size: small.
+
+## Backlog
+
+- **Held** (asked 2026-01-01) — user: "x". Size: small. Phase: intake. HOLD: not yet.
+- **Beta** (asked 2026-01-01) — user: "do not HOLD". Size: small. Phase: intake.
+
+## Blocked
+
+- **Gamma** (asked 2026-01-01). Waits.
+
+## Shipped
+
+Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
+"""
+    alpha = re.search(r"- \*\*Alpha.*\n.*Carried.*\n", sample).group(0)
+    root = os.path.realpath(tempfile.mkdtemp())
+    board_file = os.path.join(root, "backlog.md")
+    here = os.path.abspath(__file__)
+
+    def read(path=board_file):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
+    def write(text, path=board_file):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def do(*args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(list(args), root)
+        return code, out.getvalue()
+
+    def denies(**tool_input):
+        return hook(root, {"tool_input": tool_input}) is not None
+
+    def g(*args, **kw):
+        done = git(kw.get("at", root), *args)
+        assert done.returncode == 0, (args, done.stderr)
+        return done.stdout.strip()
+
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
+    try:
+        g("init", "-q", "-b", "main")
+        g("config", "user.email", "t@example.com")
+        g("config", "user.name", "t")
+        g("config", "commit.gpgsign", "false")
+        tool = os.path.join(root, ".claude", "skills", "kanban", "board.py")
+        write(read(here), tool)
+        write(sample)
+        write(".superpowers/\n", os.path.join(root, ".gitignore"))
+        g("add", "-A")
+        g("commit", "-qm", "start")
+
+        # config: defaults, merge, bad file; init and gitignore never clobber
+        assert json.loads(do("config")[1]) == DEFAULTS
+        write('{"framework": "bmad", "models": {"code": "opus"}, "release_commands": ["npm publish", "("]}',
+              os.path.join(root, ".claude", "kanban.json"))
+        merged = json.loads(do("config")[1])
+        assert merged["framework"] == "bmad" and merged["models"]["code"] == "opus" and merged["models"]["tests"] == "haiku"
+        assert denies(command="npm publish") is False, "release_commands bite only while paused"
+        write("{oops", os.path.join(root, ".claude", "kanban.json"))
+        assert json.loads(do("config")[1]) == DEFAULTS
+        os.remove(os.path.join(root, ".claude", "kanban.json"))
+        assert do("init")[0] == 0 and read() == sample, "init must not overwrite"
+        fresh = os.path.join(root, "fresh")
+        os.makedirs(fresh)
+        with contextlib.redirect_stdout(io.StringIO()):
+            run(["init"], fresh)
+        assert Board(fresh).state == "running" and [c for n in ("Doing", "Backlog", "Blocked", "Shipped")
+                                                    for c in Board(fresh).cards(n)] == []
+        assert hook(fresh, {"tool_input": {"command": "git push"}}) is None, "new board gates nothing"
+        assert hook(fresh, {"tool_input": {"description": "explore"}}) is None, "new board allows subagents"
+        # a backlog.md without a Board: line is not a board: init changes nothing, the hook ignores it
+        plain = os.path.join(root, "plain")
+        write("# Todo\n- a thing\n", os.path.join(plain, "backlog.md"))
+        write("{}", os.path.join(plain, ".claude", "kanban.json"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert run(["init"], plain) == 1
+        assert read(os.path.join(plain, "backlog.md")) == "# Todo\n- a thing\n" and not uses_board(plain)
+        # outside any git repo the hook allows, even without git on PATH
+        for path in (None, "/nonexistent"):
+            env = dict(os.environ, PATH=path or os.environ["PATH"], CLAUDE_PROJECT_DIR=plain)
+            assert subprocess.run([sys.executable, here, "hook"], input="{}", universal_newlines=True, env=env,
+                                  cwd=tempfile.gettempdir(), stderr=subprocess.PIPE).returncode == 0
+        shutil.rmtree(plain)
+        write("node_modules/", os.path.join(fresh, ".gitignore"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            for _ in range(2):
+                run(["gitignore", "superpowers", "--graphify"], fresh)
+        block = read(os.path.join(fresh, ".gitignore"))
+        assert block == "node_modules/\n# claude-kanban\n.claude/worktrees/\n.superpowers/\ngraphify-out/\n", block
+        with contextlib.redirect_stdout(io.StringIO()):
+            run(["gitignore", "speckit"], fresh)
+        assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
+        shutil.rmtree(fresh)
+
+        # status changes nothing
+        code, out = do("status")
+        assert code == 0 and read() == sample and not g("status", "--porcelain")
+        assert "Board: RUNNING" in out and "DOING 1/1" in out and "BACKLOG 2" in out and "BLOCKED 1" in out
+        assert "Held HOLD" in out and "+1 carried" in out and "project · build" in out
+        assert "Alpha HOLD" not in out and "Beta HOLD" not in out
+        assert out.index("1.10.0 new thing") < out.index("1.9.0 old thing")
+        assert Board(root).doing.field("Branch") == "alpha", "the user's words are not fields"
+        dotted = Card('- **A** — user: "x". Size: small. Phase: build. Branch: `fix/v1.2-x`. Note: not on HOLD yet.')
+        assert dotted.field("Branch") == "fix/v1.2-x" and dotted.field("Phase") == "build" and not dotted.hold
+
+        # a card in Doing needs its scratchpad before any subagent starts
+        assert do("gate")[0] == 1 and "scratchpad" in do("gate")[1] and denies(description="x")
+        assert not denies(command="git push"), "only subagents wait for the scratchpad"
+        assert do("recall") == (0, "")
+        pad = "docs/superpowers/scratchpads/alpha.md"
+        linked = "Branch: alpha. Scratchpad: `%s`." % pad
+        unlinked, sample = sample, sample.replace("Branch: alpha.", linked)
+        alpha = alpha.replace("Branch: alpha.", linked)
+        write(sample)
+        assert do("gate")[0] == 1, "linked, but not written"
+        write("# Pad\n\n## Notes\nkeep this\n\n## Ledger\nlong\n", os.path.join(root, pad))
+        g("add", "-A")
+        g("commit", "-qm", "pad")
+        code, out = do("recall")
+        hook_out = json.loads(out)["hookSpecificOutput"]
+        context = hook_out["additionalContext"]
+        assert code == 0 and "keep this" in context and "long" not in context and pad in context, "recall gives the pad without the ledger"
+        assert hook_out["sessionTitle"] == "Kanban · Alpha · build", "the session is named for the Doing card"
+
+        # json and title: the pane's data and the session title read the Doing card, its plan and its scratchpad
+        plan = "docs/superpowers/plans/alpha.md"
+        pad_text = read(os.path.join(root, pad))
+        write("# Plan\n\n- [x] one\n- [x] two\n- [ ] three\n", os.path.join(root, plan))
+        write(pad_text.replace("\n## Ledger\n", "\n## Next action\n\nWrite the test.\n\n## Ledger\n"), os.path.join(root, pad))
+        write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
+        pane = json.loads(do("json")[1])["doing"]
+        assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
+                        "next_action": "Write the test."}, pane
+        current = read()
+        write(current.replace("Waits.", "Waits on Apple: the entitlement.").replace(
+            "Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).", "Shipped: 1.1.0 (one) and 1.2.0 (two)."))
+        waits = json.loads(do("json")[1])
+        assert waits["blocked_waits"] == ["Apple: the entitlement"] and waits["shipped_versions"] == ["1.2.0 (two)", "1.1.0 (one)"], waits
+        write(current)
+        title = subprocess.run([sys.executable, tool, "title"], stdout=subprocess.PIPE, universal_newlines=True, cwd=root)
+        assert title.returncode == 0 and json.loads(title.stdout)["hookSpecificOutput"]["sessionTitle"] == "Kanban · Alpha · build"
+        write(sample.replace(alpha, ""))
+        title = subprocess.run([sys.executable, tool, "title"], stdout=subprocess.PIPE, universal_newlines=True, cwd=root)
+        assert title.returncode == 0, "no Doing card still gives a title"
+        write(sample)
+        write(pad_text, os.path.join(root, pad))
+        os.remove(os.path.join(root, plan))
+
+        # running: pick, gate and hook let work through
+        assert do("pick") == (0, 'Doing: "Alpha"\n') and do("gate")[0] == 0 and not denies(description="x")
+        write(sample.replace(alpha, ""))
+        assert do("pick") == (0, 'Next: "Beta"\n'), "HOLD is skipped"
+        write(sample)
+
+        # pause: Alpha goes on, nothing after it
+        assert do("pause")[0] == 0
+        assert 'after "Alpha"' in read() and not g("status", "--porcelain"), "committed"
+        assert do("gate")[0] == 0 and do("pick")[0] == 0 and not denies(description="x")
+        write(read().replace("- **Alpha**", "- ~~**Alpha**~~"))
+        assert do("gate")[0] == 0, "a struck card in review is still the card"
+        write(read().replace("- ~~**Alpha**~~", "- **Beta**"))
+        assert do("gate")[0] == 1 and denies(description="x"), "another card slipped into Doing"
+        write(read().replace(alpha.replace("**Alpha**", "**Beta**"), ""))
+        code, out = do("pick")
+        assert code == 1 and Board(root).state == "paused", "the board pauses once Alpha has left Doing"
+        assert do("pick")[0] == 1 and denies(description="x") and denies(message="x")
+        for command in ("git push", "git -C /x merge --ff-only a", "gh pr merge 3"):
+            assert denies(command=command) and not denies(command=command, description="other: not the board")
+        for command in ("git status; make test", "git log --grep merge", "git commit -m 'wip(kanban): paused — push it'"):
+            assert not denies(command=command), command
+        assert not denies(description="Other: unrelated") and not denies(message="other: unrelated")
+        assert do("resume")[0] == 0 and Board(root).state == "running", "nothing in Doing, nothing to verify"
+
+        # pause with Doing empty is paused at once
+        assert do("pause")[0] == 0 and Board(root).state == "paused"
+        do("resume")
+        write(sample)
+        g("commit", "-qam", "back")
+
+        # resume cancels a pending pause; pause now upgrades one
+        do("pause")
+        assert do("resume")[0] == 0 and Board(root).state == "running"
+        do("pause")
+        do("pause", "now")
+        assert Board(root).state == "paused" and do("gate")[0] == 1
+        before = read()
+        do("pause")
+        do("pause", "now")
+        assert read() == before, "pausing a paused board changes nothing"
+
+        # from a worktree, the main checkout's board changes
+        tree = os.path.join(root, ".claude", "worktrees", "alpha")
+        g("worktree", "add", "-q", "-b", "alpha", tree)
+        write(".claude/worktrees/\n.superpowers/\n", os.path.join(root, ".gitignore"))
+        g("commit", "-qam", "ignore")
+        inner = os.path.join(tree, ".claude", "skills", "kanban", "board.py")
+        mine = read(os.path.join(tree, "backlog.md"))
+        subprocess.run([sys.executable, inner, "resume", "--repaired"], check=True, cwd=tree, stdout=subprocess.PIPE)
+        assert Board(root).state == "running" and read(os.path.join(tree, "backlog.md")) == mine
+        for state, expected in (("running", ""), ("paused", "deny")):
+            write(re.sub(r"^Board: .*$", "Board: " + state, read(), flags=re.M))
+            done = subprocess.run([sys.executable, inner, "hook"], cwd=tree, input='{"tool_input":{"description":"x"}}',
+                                  stdout=subprocess.PIPE, universal_newlines=True)
+            assert done.returncode == 0 and (expected in done.stdout if expected else not done.stdout)
+        write(re.sub(r"^Board: .*$", "Board: garbled", read(), flags=re.M))
+        done = subprocess.run([sys.executable, inner, "hook"], cwd=tree, input='{"tool_input":{"description":"x"}}',
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        assert done.returncode == 2, "a real board that cannot be read fails closed"
+        write(re.sub(r"^Board: .*\n", "", read(), flags=re.M))
+        write("{}", os.path.join(root, ".claude", "kanban.json"))
+        assert "NO BOARD LINE" in do("status")[1]
+        done = subprocess.run([sys.executable, inner, "hook"], cwd=tree, input="{}", stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, universal_newlines=True)
+        assert done.returncode == 0, "a backlog.md without a Board line is not a board, config or not"
+        write(sample)
+
+        # verify: each gap is named, and a true scratchpad is clean
+        do("pause", "now")
+        write("unfinished\n", os.path.join(tree, "code.txt"))
+        write("half\n", os.path.join(tree, "backlog.md"))
+        before_wip = {n: read(os.path.join(tree, n)) for n in ("code.txt", "backlog.md")}
+        write(read().replace(linked, "Branch: alpha."))
+        assert "no \"Scratchpad:\" link" in do("verify")[1] and do("resume")[0] == 1
+        assert Board(root).state == "paused", "gaps stop a resume"
+        note = pad
+        g("commit", "-qam", "unlinked")
+        write(read().replace("Branch: alpha.", linked))
+        os.remove(os.path.join(root, note))
+        assert "does not exist" in do("verify")[1]
+
+        def scratchpad(head, **other):
+            parts = dict.fromkeys(HEADINGS, "none")
+            parts.update({"Branch": "`alpha`", "Head": head, "Next action": "Task 3",
+                          "Ledger": "# SDD ledger\n## Branch\nbogus"})
+            parts.update({k.replace("_", " "): v for k, v in other.items()})
+            return "# Scratchpad\n\n" + "\n\n".join("## %s\n%s" % (h, parts[h]) for h in HEADINGS) + "\n"
+
+        path = os.path.join(root, note)
+        write(scratchpad(g("rev-parse", "alpha"), Decisions="", Next_action="one\ntwo"), path)
+        out = do("verify")[1]
+        for gap in ('"## Decisions" is missing', "exactly one line", "is not committed", "link is not committed",
+                    "uncommitted work"):
+            assert gap in out, (gap, out)
+        g("add", "-A", at=tree)
+        g("commit", "-qm", "wip(kanban): paused — Alpha", at=tree)
+        write(scratchpad(g("rev-parse", "alpha~1")), path)
+        g("add", "-A")
+        g("commit", "-qm", "scratchpad")
+        assert "but alpha is at" in do("verify")[1]
+        write(scratchpad(g("rev-parse", "--short=10", "alpha")), path)
+        g("commit", "-qam", "scratchpad")
+        assert do("verify") == (0, "Nothing would be lost.\n"), do("verify")
+        write(scratchpad(g("rev-parse", "alpha"), Branch="none"), path)
+        assert "the scratchpad's is none" in do("verify")[1]
+        g("checkout", "-q", "--", note)
+        ledger = os.path.join(tree, ".superpowers", "sdd", "plan", "progress.md")
+        write("# SDD ledger\n## Branch\ntask 1 done\n", ledger)
+        assert "ledger" in do("verify")[1], "the ledger must be in the scratchpad, word for word"
+        write("# SDD ledger\n## Branch\nbogus\n", ledger)
+        assert do("verify")[0] == 0
+
+        # resume, and the unfinished work is back as it was
+        assert do("resume")[0] == 0 and Board(root).state == "running"
+        g("reset", "-q", "--soft", "HEAD~1", at=tree)
+        assert {n: read(os.path.join(tree, n)) for n in before_wip} == before_wip
+
+        # a locked git: the state is kept, and the missing commit is said
+        write("", os.path.join(root, ".git", "index.lock"))
+        assert "WARNING" in do("pause", "now")[1] and Board(root).state == "paused"
+        assert do("pause", "later")[0] == 64
+
+        # tokens: a message id counts once, a garbage line is skipped, the agent gets its own model line
+        def turn(message_id, model, content):
+            usage = {"input_tokens": 10, "cache_creation_input_tokens": 20, "cache_read_input_tokens": 30,
+                     "output_tokens": 5}
+            message = {"id": message_id, "model": model, "usage": usage, "content": content}
+            return json.dumps({"type": "assistant", "message": message})
+
+        send = [{"type": "tool_use", "name": "SendMessage"}]
+        session = os.path.join(root, "s.jsonl")
+        write("\n".join([turn("m1", "lead-model", send), turn("m1", "lead-model", []), "not json {",
+                         turn("m2", "lead-model", [])]) + "\n", session)
+        write(turn("a1", "agent-model", []) + "\n", os.path.join(root, "s", "subagents", "agent-1.jsonl"))
+        assert transcript_usage(session) == ("lead-model", 2, 130, [60, 60], 1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            tokens(session)
+        assert "agents   agent-model" in out.getvalue(), out.getvalue()
+    finally:
+        shutil.rmtree(root)
+    print("board.py: selftest passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

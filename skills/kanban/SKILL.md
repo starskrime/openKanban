@@ -1,0 +1,173 @@
+---
+name: kanban
+description: Work the project's backlog.md Kanban board one card at a time, through to ship, with the framework the project chose (Superpowers, Spec Kit, BMAD or none). `setup` configures it; `backlog add <task>` only adds a card; `start` works the board. Also pauses, resumes and shows the board.
+argument-hint: "[setup | start | backlog add <task> | pause | pause now | resume | continue | status]"
+disable-model-invocation: true
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py" *)
+---
+
+# /kanban
+
+You are the lead. You keep the board, make decisions and dispatch subagents. Subagents read, code, test and review. Your own context stays small, because every call re-reads all of it:
+- When `board.py config` has `graphify: true`, you read no code: `graphify explain "<Symbol>"` or `graphify query "<question>"` tells you where things are; anything bigger goes to an agent. Otherwise search normally (grep, glob, an Explore agent) but still read only line ranges and hand anything bigger to an agent.
+- Shell output stays short (`| tail -20`, quiet flags). Long output goes to a file, and only its path comes back.
+- Sessions compact; the scratchpad carries the card through it.
+- `board.py tokens` shows what the last `/kanban` session spent, per model.
+
+A run is **fully autonomous**: never ask the user a question during `start`, `resume` or `continue`. Every assumption you make is written down as "my call" in the spec or on the card. Anything only the user can do goes to **Blocked**, and you move on. (`/kanban setup` is the one interactive command.)
+
+User's input: `$ARGUMENTS`
+
+The board now:
+
+!`python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py" status 2>&1 || true`
+
+`board.py` below means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. It owns the `Board:` line in the main checkout's `backlog.md`, which is the only pause switch: never edit that line by hand. The user can run the script from a second terminal too.
+
+## 0. Read
+Read `CLAUDE.md` if there is one (its rules bind every step and every subagent brief) and `backlog.md`. backlog.md is the board. Run `board.py config`: its JSON gives the framework, the models, the test command and the ship steps used below. Without `.claude/kanban.json` the framework is `none`; suggest `/kanban setup` once in the reply.
+
+## 0.5 Route
+The input is a command only when the whole of it, trimmed and in any case, is one of the rows below, or when its first two words are `backlog add`. Take the first row that fits.
+
+| Input | Do |
+|---|---|
+| empty | Print the command list: `setup`, `start`, `backlog add <task>`, `pause`, `pause now`, `resume`, `continue`, `status`. Change nothing. Stop (skip step 0). |
+| `status` | Print the board above verbatim in a code block. Stop. Read and change nothing (skip step 0). |
+| `pause` | `board.py pause`. If this session was already working the Doing card, carry on with it through ship or Blocked; step 2 then pauses. If not, print `board.py status` and stop: another session may be working it. |
+| `setup` | Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/setup.md` and follow it. That file is not templated, so use these resolved values in it: board.py = `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`; flows are in `${CLAUDE_PLUGIN_ROOT}/skills/kanban/flows/`. It is interactive. Stop when it is done (skip step 0). |
+| `pause now` | Follow **Pause now**. |
+| `resume`, `continue` | Follow **Resume**, then step 2. |
+| `start` | Step 2 onwards. On a paused board, follow **Resume** first; the reply starts with "Starting". |
+| `backlog add`, with nothing after it | Print "`/kanban backlog add <your task>`". Change nothing. Stop. |
+| `backlog add <task>` | Step 1 with the words after `backlog add`. Start nothing: no sizing, research, pick or subagents, and no change to the `Board:` line. Print one line per card: board running: "Added: <title>. The running board will get to it."; board paused or pausing: "Added: <title>. `/kanban resume` to start." Then stop. If this session was already working the board, go back to exactly where it was; the new card waits its turn at the bottom. |
+| anything else, including `add …` or a free-text task | Print "Use `/kanban backlog add <task>`." Change nothing. Stop. |
+
+## 1. Intake (only for `backlog add <task>`)
+The user's words are everything after `backlog add`, exactly as typed. Re-read `backlog.md` first, another session may have changed it, then add a card at the bottom of `## Backlog`:
+
+```
+- **<short title>** (asked YYYY-MM-DD) — user: "<their words, verbatim>". Size: ?. Phase: intake.
+```
+
+Several tasks in one input become several cards: each quotes its own part verbatim, and words that belong to all of them go in each. Commit only that file on main: `git commit -m "backlog.md: card — <title>" -- backlog.md`.
+
+## 2. Pick
+Run `board.py pick`. It names the card, and it skips cards marked `HOLD: <why>` after `Size:`.
+- `Doing: …` → resume it at its `Phase`, reading the card's Branch, Spec, Plan and Scratchpad links.
+- `Next: …` → move that Backlog card into Doing.
+- It refuses (exit 1) → print `board.py status` and stop.
+
+Start each of steps 3 to 8, and each step inside Ship, with `board.py gate`. Do what a refusal (the gate's, or the hook's on a subagent or a release command) says: no scratchpad → make it; the board is paused → it was paused from somewhere else, follow **Pause now**; the card is no longer in Doing → step 2. The pause wins over any framework's rule about not stopping between tasks. Work outside the board passes the hook with a description or message that starts with `other:`; never use that for a card.
+
+WIP limit 1: one card in Doing, ever. Update the card's `Phase` at every step below so a fresh session (even after `/clear`) can resume it.
+
+## Scratchpad
+Your context is small and gets compacted; the card's scratchpad is its memory. One per card: `docs/superpowers/scratchpads/<slug>.md` in the main checkout, linked on the card as ``Scratchpad: `<path>`.`` after `Phase:`.
+
+- **Make it** right after the pick, from the template under **Pause now**, before any subagent: the gate and the hook refuse until it exists. An existing one: read it all before anything else.
+- **Write to it at once**, not at the end: the user's words and limits, each decision and why, what was tried and dropped, facts found (with file:line), exact values (versions, ids, commands), open findings. Anything the card would go wrong without.
+- **Keep it current**: at every step and after every subagent report, bring Step, Done, Next action and Open findings up to date, and commit it on main with the card's `Phase`.
+- **Keep it short**: replace what is no longer true instead of adding below it; about 150 lines, the ledger aside. Long output stays in its own file, with the path here. No secrets.
+- **Only you write it.** Briefs give subagents the part they need and the path to read; what they report, you put in.
+- **Re-read it** at the start of each step 3 to 8, after compaction (a hook puts it back for you), and before every decision about what the user wants. Where it and your recollection differ, the scratchpad is right; where it and git differ, git is.
+
+## 3. Size
+Read `board.py config`'s `framework` (`superpowers`, `speckit`, `bmad`; `none` means plain). Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/flows/<framework>.md` (`plain.md` for `none`) (the flows say `board.py` too: it is the path above) and follow it for steps 3 to 8: Size, Spec and plan, Isolate, Build, Review, Ship. Its limits and this file's both bind.
+
+Models: every subagent gets the `model` from config `models`:
+| Role | `model` |
+|---|---|
+| writes code | `models.code` |
+| anything about tests: writes, runs, validates, fixes, maintains | `models.tests`, only |
+| per-task review (spec and quality in one) | `models.review` |
+| final whole-branch review (the code) | `models.final_review` |
+| research, sizing, drift checks | `models.research` |
+
+Config `tests` is the project's test command (empty: CLAUDE.md says); config `release` lists the ship steps (empty: merge fast-forward to main and push).
+
+Steps 3 to 8, in outline (the flow file has the details):
+3. **Size**: `small` (a few files, no new design; skip step 4) or `project`. Write `Size:` on the card.
+4. **Spec and plan** (project only), linked on the card and committed.
+5. **Isolate**: a worktree in `.claude/worktrees/`; write `Branch:` on the card.
+6. **Build**: one review per task, at most one fix round.
+7. **Review**: strike the card, one final review of the whole branch, evidence before "green".
+8. **Ship**: when done, never held for a batch. Then take the card out of Doing, delete its scratchpad file, add one clause to `## Shipped` (version and what the user gets), remove the worktree, commit.
+
+## 9. Loop
+Print 3 lines: shipped, next, blocked. Then go back to step 2.
+
+## Pause now
+Order matters: the switch first, so nothing new starts while you save.
+
+1. `board.py pause now`.
+2. A release command already running finishes; a half-done upload can't be resumed. Start no next one.
+3. `TaskStop` every subagent of this card. Note each one's task and how far it got. It will not come back: its transcript is not something resume may rely on.
+4. Work in the worktree that isn't committed: read `git status`, put any file that may hold a secret in `.git/info/exclude` (name it under In flight), then `git add -A` and commit `wip(kanban): paused — <title>` on the card's branch. Never push or merge that commit. A card with no branch commits its draft spec or plan on main.
+5. Complete the card's scratchpad for a reader who has seen nothing of this session, with the ledger copied in. Commit it and the card.
+6. `board.py verify`. Fix each gap it names and run it again until it says "Nothing would be lost."
+7. Print `board.py status`. Stop.
+
+With nothing in Doing, only steps 1 and 7 apply. If this session wasn't working the card, another one may be: when `find <worktree> -mmin -10 -type f` lists files, do only steps 1 and 7; that session saves its own work when the gate or the hook stops it.
+
+Every heading is filled in; write "none" where there is nothing. Facts come from git and command output, not memory.
+
+```
+# Scratchpad: <title>
+
+## Card
+<the user's words, verbatim; asked date, Size, spec and plan paths>
+
+## Branch
+<branch, or none>
+
+## Worktree
+<path, or none>
+
+## Head
+<full sha of the branch tip, the WIP commit included, or none>
+
+## Step
+<step number and name above; the plan task, e.g. "6 Build, task 3 of 5">
+
+## Done
+<each finished task with its commit>
+
+## In flight
+<each stopped subagent: its task, its model, how far it got, the files it had touched; say if the tip is the WIP commit>
+
+## Next action
+<exactly one line: the first thing to do on resume>
+
+## Decisions
+<each "my call" and why, and what was tried and dropped>
+
+## Open findings
+<review findings not handled yet, with file:line>
+
+## Tests
+<last command run, its result, and the commit it ran on>
+
+## External state
+<pushed? released? version or tag; anything else outside the repo>
+
+## Notes
+<facts found, with file:line; exact values; limits the user set>
+
+## Ledger
+<verbatim copy of .superpowers/sdd/<plan>/progress.md: it is git-ignored (superpowers only; else "none"); last heading, always>
+```
+
+## Resume
+1. `board.py resume`. If it names gaps, find out from git what is true, correct the scratchpad, commit, then `board.py resume --repaired`. Never drop commits or uncommitted work to make a gap go away.
+2. Read the card, the scratchpad, and `git log` and `git status` on the branch. Where they disagree, git is right.
+3. Worktree gone → make it again from the branch. Ledger gone → restore it from the scratchpad.
+4. The tip is the `wip(kanban)` commit → `git reset --soft HEAD~1` in the worktree. The unfinished work is back as it was.
+5. Run the scratchpad's last test command again: its result may be stale.
+6. Send each in-flight task to a fresh subagent, with that part of the scratchpad in its brief. Then take the next action. The scratchpad stays until the card ships.
+
+## Blocked
+A card that waits on the user or on a third party moves to `## Blocked` with what it waits for and the exact action that unblocks it ("Waits on <who>: <action>."). Examples: a deploy only the user can approve, a credential, a review by someone else. Then pick the next card.
+
+## Never
+Rules in CLAUDE.md bind every subagent too: put the ones that apply in each brief. Besides those: never delete the user's data, never push or merge a `wip(kanban)` commit, never edit the `Board:` line by hand.

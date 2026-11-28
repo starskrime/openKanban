@@ -1,0 +1,42 @@
+# Flow: Superpowers (steps 3 to 8)
+
+Needs the `superpowers` plugin (`/kanban setup` installs it). The skills below are Superpowers' own; where one asks the user a question or says to keep going between tasks, the board's rules win: autonomous (record "my call"), and the pause wins over "do not stop between tasks".
+
+Start each step with `board.py gate`. Update the card's `Phase` at each step.
+
+## 3. Size
+- **small**: a few files, no new design. Skip step 4.
+- **project**: anything else.
+Write `Size:` on the card.
+
+## 4. Spec and plan (project only)
+1. `superpowers:brainstorming` with the questions opted out: write `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` straight from the card and the code, each assumption marked "my call". Run its builder check. Settle its "theirs" pile yourself as marked calls.
+2. `superpowers:writing-plans` -> `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`.
+3. Drift check: re-read the user's words on the card. Fix the plan wherever it builds something they did not ask for, or misses something they did.
+4. Link the spec and plan on the card. Commit.
+
+## 5. Isolate
+`superpowers:using-git-worktrees`. Worktrees go in `.claude/worktrees/`. Write `Branch:` on the card.
+
+## 6. Build
+For a project, follow `superpowers:subagent-driven-development` with the review limits below. For a small card, one implementer subagent does it with `superpowers:test-driven-development`, within CLAUDE.md's testing rules.
+
+Models come from `board.py config` `models` (table in SKILL.md): code `models.code`, anything about tests `models.tests` only, per-task review `models.review`, final review `models.final_review`.
+
+Every brief gives the card text, the plan task, the files with line ranges, the CLAUDE.md rules that apply, and (when `graphify` is true) "Use `graphify explain` before reading code; read only the lines you need (`sed -n a,bp`), never whole files; keep shell output short." It ends: **"Reply in <=10 lines: what changed (files), test result, open issues."**
+
+Tests: the test agent runs config `tests` (empty: the command CLAUDE.md names). You never run tests yourself. Anything red goes to `superpowers:systematic-debugging`: fix the root cause, never patch around it.
+
+Review limits (they override superpowers' fix loop): each task gets **one** review, spec and quality together. Then **at most one** fix round, with no re-review: the tests agent re-runs the task's tests. Findings left go into the scratchpad's Open findings, for the final review.
+
+## 7. Review
+1. Strike the card (`~~**title**~~`). Phase: review.
+2. `superpowers:requesting-code-review` on the whole branch with `models.final_review`, once. Handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each finding is fixed (`models.review`, not a new review). A `models.tests` subagent validates the branch's tests.
+3. A `models.tests` subagent runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green.
+
+## 8. Ship
+`superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:
+1. Fast-forward main and push.
+2. Do each step in config `release`, in order, checking each result.
+If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: take the card out of Doing, delete its scratchpad, add a clause to `## Shipped`, remove the worktree, commit.
+If config `graphify` is true, run `graphify update .` after the merge.

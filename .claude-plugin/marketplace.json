@@ -1,0 +1,16 @@
+{
+  "name": "kanban-plugins",
+  "owner": {
+    "name": "starskrime"
+  },
+  "plugins": [
+    {
+      "name": "kanban",
+      "source": "./",
+      "description": "A backlog.md Kanban board that Claude works one card at a time through to ship, following the framework you pick per project."
+    }
+  ],
+  "metadata": {
+    "description": "Plugins by starskrime."
+  }
+}

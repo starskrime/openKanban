@@ -1,0 +1,24 @@
+# Flow: GitHub Spec Kit (steps 3 to 8)
+
+Needs Spec Kit in the project (`/kanban setup` runs `specify init`). Its commands exist as skills named with a hyphen (`/speckit-specify`) or a dot (`/speckit.specify`): look at what is installed (`ls .claude/skills .claude/commands 2>/dev/null | grep -i speckit`) and use that form. Where a command asks the user a question, answer it yourself and record "my call"; the board stays autonomous. Spec files are committed.
+
+Start each step with `board.py gate`. Update the card's `Phase`. Models come from `board.py config` `models`.
+
+## 3. Size
+`small` (a few files, no new design): skip step 4 and build with the plain flow's step 6 against the card. `project`: anything else. Write `Size:` on the card.
+
+## 4. Spec and plan (project only)
+First isolate (step 5): `/speckit-specify` may create and check out a git branch, so make the worktree before it and run every Spec Kit command inside the worktree, which leaves the main checkout on main. Then run, in order, each with `models.research`/`models.code` as fits: `/speckit-specify` (from the card's words), `/speckit-clarify` (every question answered as "my call", written in the spec), `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze` (fix what it flags). They write `specs/NNN-<feature>/`. Link that folder on the card as `Spec:`. Drift check against the user's words on the card. Commit.
+
+## 5. Isolate (before step 4's commands)
+Create the worktree in `.claude/worktrees/` on a branch named for the card, before any Spec Kit command. If Spec Kit then switches that worktree to its own `NNN-<feature>` branch, keep it and write that name as `Branch:` on the card. Never let it touch the main checkout.
+
+## 6. Build
+`/speckit-implement` in the worktree, driven by `specs/NNN-*/tasks.md`; if a `/speckit-converge` command exists, repeat implement and converge until it says "Converged". The implement step and all code are done by `models.code` subagents (give them the command and the tasks file); anything about tests by `models.tests` only, running config `tests`. Each task gets **one** review (`models.review`) and **at most one** fix round; leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
+
+## 7. Review
+Strike the card. Phase: review. `/speckit-analyze` once more for spec/plan/tasks consistency, then one review of the whole branch (`models.final_review`), one fix wave, one scoped check. A `models.tests` subagent runs the full tests; evidence before you claim green.
+
+## 8. Ship
+Merge fast-forward to main and push, then each step in config `release`. A step an agent cannot do goes to the card's Blocked note. When shipped: card out of Doing, scratchpad deleted, clause in `## Shipped`, worktree removed, commit. The `specs/` folder stays.
+If config `graphify` is true, run `graphify update .` after the merge.

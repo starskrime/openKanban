@@ -1,0 +1,5 @@
+.claude/worktrees/
+.superpowers/
+graphify-out/
+__pycache__/
+.DS_Store
