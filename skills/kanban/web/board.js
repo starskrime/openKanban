@@ -152,6 +152,7 @@
     headerOnly(state);
     renderSentence();
     renderActions(state);
+    renderNote();
     $("loading").hidden = true;
     $("cols").hidden = false;
     renderBacklog(); renderNow(); renderBlocked(); renderShipped();
@@ -183,7 +184,17 @@
       button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow),
       button("Resume", "btn--primary", "hdr|resume", function () { act(box, "/api/resume", {}); })];
     else list = [button("Resume", "btn--primary", "hdr|resume", function () { act(box, "/api/resume", {}); })];
+    if (!data.doing && (data.state === "running" || data.state === "paused"))
+      list.unshift(button("Start", "btn--primary", "hdr|start", function () { act(box, "/api/start", {}, START_MSG); }));
     list.forEach(function (b) { b.disabled = dis; box.appendChild(b); });
+  }
+  var START_MSG = "Start requested \u2014 Claude picks the next card at its next step.", startAt = 0, noteTimer = null;
+  function renderNote() {
+    clearTimeout(noteTimer);
+    var on = startAt && !(data && data.doing) && Date.now() - startAt < 120000;
+    if (!on) startAt = 0;
+    $("start-note").textContent = on ? START_MSG + " No Claude Code session open? Run /kanban start there." : "";
+    if (on) noteTimer = setTimeout(renderNote, 120000 - (Date.now() - startAt) + 50);
   }
   function askPauseNow() {
     var c = $("confirm"); c.textContent = "";
@@ -400,9 +411,12 @@
     toast(okMsg || b.message || "Done");
     after();
   }
-  function act(row, path, body) {
+  function act(row, path, body, okMsg) {
     mark("hdr"); busy(row, true);
-    api(path, body).then(function (r) { handle(r, row); })
+    api(path, body).then(function (r) {
+      handle(r, row, okMsg);
+      if (path === "/api/start" && r.status === 200 && r.body && r.body.ok) { startAt = Date.now(); renderNote(); }
+    })
       .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
   }
   function move(row, title, from, to, reason, msg) {

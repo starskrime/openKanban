@@ -1638,6 +1638,21 @@ def make_server(root, setup):
                     message = {"pausing": "Pausing. Claude finishes the current card, then stops.",
                                "paused": "Paused. Claude stops at its next step.", "running": "Running."}[after]
                 return 200, {"ok": not code, "state": after, "message": message}
+            elif post and path == "/api/start":
+                board = Board(root)
+                code = 0
+                if board.state == "paused":
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        code = resume(board, False)
+                    if not code:
+                        add_event(root, "resume")
+                after = Board(root).state
+                if code:
+                    return 200, {"ok": False, "state": after,
+                                 "message": "Can't resume from here: the board needs a repair. Ask Claude to run /kanban resume."}
+                add_event(root, "start")
+                return 200, {"ok": True, "state": after, "message": "Start requested. Claude picks the next card at its next step. "
+                             "No Claude Code session open? Run /kanban start there."}
             return 404, {"error": "not found"}
 
         def finish_with(self, code):
@@ -2445,6 +2460,25 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 refused = call(srv, tok, "/api/resume", {})[1]
                 assert refused == {"ok": False, "state": "paused", "message": "Can't resume from here: the board needs a repair. Ask Claude to run /kanban resume."}, refused
                 assert unread_events(web) == "", "a refused resume adds no event"
+                write(sample, os.path.join(web, "backlog.md"))
+
+                # Start button: POST /api/start on an idle board, a paused one, a refused resume, and without the token
+                idle = re.sub(r"## Doing\n\n.*?(?=## Backlog)", "## Doing\n\n", sample, flags=re.S)
+                write(idle, os.path.join(web, "backlog.md"))
+                started = call(srv, tok, "/api/start", {})
+                assert started[0] == 200 and started[1]["ok"] is True and started[1]["state"] == "running", started
+                assert "Start requested" in started[1]["message"] and "/kanban start" in started[1]["message"], started
+                assert unread_events(web) == "Changed on the web board: start", "start on an idle board is an event"
+                write(idle.replace("Board: running", "Board: paused"), os.path.join(web, "backlog.md"))
+                resumed_start = call(srv, tok, "/api/start", {})[1]
+                assert resumed_start["ok"] is True and resumed_start["state"] == "running", resumed_start
+                assert unread_events(web) == "Changed on the web board: resume; start", "start on a paused board resumes, then starts"
+                write(sample, os.path.join(web, "backlog.md"))
+                assert call(srv, tok, "/api/pause", {"now": True})[0] == 200 and Board(web).state == "paused"
+                refused_start = call(srv, tok, "/api/start", {})[1]
+                assert refused_start["ok"] is False and refused_start["state"] == "paused", refused_start
+                assert unread_events(web) == "Changed on the web board: pause now", "a refused start adds no start event"
+                assert call(srv, tok, "/api/start", {}, header=False)[0] == 403, "start needs the X-Token header"
                 write(sample, os.path.join(web, "backlog.md"))
 
                 # Task 3: moves check the source column, record why a card waits, keep the Prompt line, refuse a dirty file
