@@ -14,13 +14,14 @@ feat/jira-board (from main 6270b63)
 .claude/worktrees/jira-board
 
 ## Head
-6270b63
+dd8d217
 
 ## Step
 6 Build, task 1 of 9
 
 ## Done
 - research written (story sources, what ship loses, options A-D, DnD limits, 10 open questions)
+- T1 dd8d217: card_slug, shipped_entries, shipped_all; pane_data slug/quote/prompt/shipped (cap 40); slug order Doing, Blocked, Backlog. selftest passed.
 - builder check settled (6 my calls in spec: archive keeps ## Card line; legacy version tiles; slugs with -2; timeline union; this card ships with new archive flow; before no-op/409 snap back)
 - plan written: T1 board data, T2 archive cmd, T3 /api/card, T4 move before, T5 SKILL/flows/README, T6 columns+search, T7 panel, T8 DnD, T9 changelog + backfill rehearsal
 - design written (archive scratchpad at ship to docs/superpowers/cards/, structured Shipped line, /api/card, columns, panel, pointer DnD incl. Backlog reorder via before:, client search, timeline from git, v0.4.0)
@@ -29,7 +30,7 @@ feat/jira-board (from main 6270b63)
 none
 
 ## Next action
-T1 tests role writing failing tests; then T1 implementer, review.
+In flight: T1 review (sonnet) + T2 failing tests (tests role, uncommitted). Then T2 implementer.
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
@@ -44,10 +45,10 @@ T1 tests role writing failing tests; then T1 implementer, review.
 none
 
 ## Tests
-baseline selftest passed on 6270b63 (worktree).
+selftest passed on dd8d217 (worktree).
 
 ## External state
-v0.3.0 released and pushed (tag v0.3.0). User's web board server runs from installed plugin 0.2.0 (port 50609).
+v0.3.0 released and pushed (tag v0.3.0). User's web board server runs from installed plugin 0.2.0 (now serving the repo's v0.3.0 board.py, port 53816, restarted at user's request).
 
 ## Notes
 - Subagent rules: NEVER pkill/killall; never board.py serve/serve stop from a worktree or the main checkout (board.py resolves a worktree to the main checkout); servers only in throwaway copies with their own git init, killed by pid. No `timeout` binary on this mac.
