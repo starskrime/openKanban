@@ -14,7 +14,7 @@ feat/jira-board (from main 6270b63)
 .claude/worktrees/jira-board
 
 ## Head
-0be5f97
+f88948a (T9 CHANGELOG commit may land on top)
 
 ## Step
 6 Build, task 8 review + task 9 (parallel)
@@ -35,6 +35,7 @@ feat/jira-board (from main 6270b63)
 - T7 77cdb4a: details panel (aside >=900, overlay 600-899, dialog <600 with focus trap), #card= hash, renderer via textContent, refetch on phase/Done change. Browser 21/22 (only failure = expected 404 log). Screenshots scratchpad/jira-panel-*.png.
 - T7 review: pass, 6 minors (inert background at <600, Back focus, history entries, refetch retry, renderer line breaks + ordered lists, scrollers tabindex) -> folded into T8 implementer.
 - T7 fixes 50360e3; T8 0be5f97 pointer-event DnD (handle on touch, tile body with mouse), Backlog<->Blocked, reorder, Doing/Shipped refused, 409 snap back. Browser 35/36 (only failure = expected 409 network log). Screenshots scratchpad/jira-dnd-*.png.
+- T8 review: approve + fixes (drop after redraw, stale press, lost capture/outside release, 409 helper, panel history, list siblings, pre tabindex, drag handle aria-hidden) -> f88948a, browser-rechecked. my call: keep <br> joins in paragraphs (scratchpads are line-based).
 - builder check settled (6 my calls in spec: archive keeps ## Card line; legacy version tiles; slugs with -2; timeline union; this card ships with new archive flow; before no-op/409 snap back)
 - plan written: T1 board data, T2 archive cmd, T3 /api/card, T4 move before, T5 SKILL/flows/README, T6 columns+search, T7 panel, T8 DnD, T9 changelog + backfill rehearsal
 - design written (archive scratchpad at ship to docs/superpowers/cards/, structured Shipped line, /api/card, columns, panel, pointer DnD incl. Backlog reorder via before:, client search, timeline from git, v0.4.0)
@@ -43,7 +44,7 @@ feat/jira-board (from main 6270b63)
 none
 
 ## Next action
-In flight: T8 review + T9 (backfill rehearsal on a clone + CHANGELOG [0.4.0]). Then step 7 final review.
+In flight: T9 (backfill rehearsal + CHANGELOG). Then step 7: strike card, final_review (opus) of 6270b63..HEAD, drift check, tests validation.
 
 ## Decisions
 - my call: Size project (new UI, card-details API, keeping card history after ship, drag and drop).
