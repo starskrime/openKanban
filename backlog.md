@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Faster board.py tokens and dead code** (asked 2026-11-28) — user: "yes, add audit findings as backlog cards". Size: small. Phase: build. Branch: fix/tokens-dead-code. Scratchpad: `docs/superpowers/scratchpads/tokens-dead-code.md`. Audit: `docs/audits/2026-11-28-repo-audit.md`, findings 13 and 14.
-  Prompt: Speed up tokens and remove dead code. Case: last_kanban_session reads every transcript jsonl before picking the newest, which takes minutes with many large sessions; fix by sorting files by modification time, newest first, and returning the first one containing the marker. Also delete the dead version branch and the version entry in the no-board-needed tuple in run(), and the duplicate contextlib and io imports in selftest(). Smallest fix, stdlib only, a board.py selftest for the tokens ordering, and selftest must still pass.
 
 ## Backlog
 
@@ -28,6 +26,7 @@ Board: running
 
 ## Shipped
 
+- **Faster board.py tokens and dead code** — v0.4.6 (2026-11-28): `board.py tokens` finds the last /kanban session without reading every transcript, and dead code is gone. Story: `docs/superpowers/cards/tokens-dead-code.md`.
 - **Release command matching while paused** — v0.4.5 (2026-11-28): a bad or match-all release pattern can no longer block every command, and the pause check blocks the right git and gh push and merge commands. Story: `docs/superpowers/cards/release-matching.md`.
 - **Safe backlog.md writes: web pause and git lock retry** — v0.4.4 (2026-11-28): Pause and Resume always work and commit only the Board line, never Claude's unsaved edits or your staged work, and board commits retry on git's lock. Story: `docs/superpowers/cards/safe-board-writes.md`.
 - **Web move keeps a card's sub-cards** — v0.4.3 (2026-11-28): moving a card on the web board moves all of it, including indented notes and sub-cards after a blank line. Story: `docs/superpowers/cards/move-keeps-subcards.md`.

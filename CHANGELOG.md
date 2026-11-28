@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.6] - 2026-11-28
+
+### Fixed
+- `board.py tokens` reads transcripts newest first and stops at the first `/kanban` session, instead of reading every transcript (same result, much faster on big histories); a folder or unreadable file named `*.jsonl` no longer crashes it.
+
+### Removed
+- Dead code: an unreachable `version` branch in `run()` and duplicate imports in `selftest()`.
+
 ## [0.4.5] - 2026-11-28
 
 ### Fixed
