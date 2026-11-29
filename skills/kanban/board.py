@@ -75,7 +75,7 @@ _ARG = r"""(?:"[^"]*"|'[^']*'|\S+)"""
 RELEASE = (r"""\bgh\b(?:\s+-\S+(?:\s+\S+)?)*\s+pr\s+merge\b|\b(?:git|hub)(?:\s+-[Cc]\s*""" + _ARG
            + r"""|\s+--(?:git-dir|work-tree|namespace)(?:=\S+|\s+""" + _ARG + r""")|\s+-\S+)*\s+(?:push|merge)(?![\w-])""")
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
-DEFAULTS = {"version": 1, "framework": "none", "graphify": False, "prompt_optimizer": False,
+DEFAULTS = {"version": 1, "framework": "none", "steps": True, "graphify": False, "prompt_optimizer": False,
             "models": {"orchestrator": {"model": "opus"},
                        "implement": {"model": "sonnet", "mode": "subagent"},
                        "tests": {"model": "haiku", "mode": "subagent"},
@@ -507,6 +507,9 @@ def status(board):
     out = ["Board: " + state, "", out[0], rule] + out[1:]
     if doing and doing[0].scratchpad:
         out += ["", "Scratchpad: " + doing[0].scratchpad]
+        skipped = sum(e["state"] == "skipped" for e in read_steps(read_text(os.path.join(board.root, doing[0].scratchpad))))
+        if skipped:
+            out.append("skipped steps: %d" % skipped)
     if state.startswith("PAUS"):
         out += ["", "/kanban resume to continue"]
     print("\n".join(out))
@@ -931,7 +934,7 @@ def hook(root, call):
         "permissionDecisionReason": reason + " Only if this is not board work, start the description or message with `other:`."}}
 
 
-KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Evidence", "Retro", "Release"]
+KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Steps", "Evidence", "Retro", "Release"]
 
 
 def shipped_runs(text):
@@ -989,6 +992,12 @@ def archive(root, slug, frm=None):
             if c.scratchpad == rel:
                 line = c.text.rstrip()
     parts = scratchpad_sections(pad)
+    missing = _steps_missing_in(root, slug, pad)
+    if missing == STEPS_NONE:
+        if load_config(root).get("steps") is not False:
+            print(_steps_warning(root, slug))
+    elif missing:
+        raise BoardError('cannot archive: missing step "%s" (%s)' % (missing, _steps_label(root, slug)))
     title = re.match(r"# Scratchpad: (.+)", pad)
     title = title.group(1).strip() if title else slug
     new_back, release = None, ""
@@ -1082,6 +1091,11 @@ def evidence(root, slug, tests, result, checks):
     """Write the scratchpad's `## Evidence` block (before ## Release, replacing an older one) from git output; prints it."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
         raise BoardError("not a card slug: %s" % slug)
+    with _steps_lock(root, slug):
+        _evidence(root, slug, tests, result, checks)
+
+
+def _evidence(root, slug, tests, result, checks):
     path = os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug)
     try:
         with open(path, encoding="utf-8") as f:
@@ -1089,6 +1103,17 @@ def evidence(root, slug, tests, result, checks):
     except OSError:
         raise BoardError("no scratchpad docs/superpowers/scratchpads/%s.md" % slug)
     parts = scratchpad_sections(text)
+    error, warning = steps_ship_check(root, slug)
+    if error:
+        raise BoardError(error)
+    if not warning and "Steps" in parts and load_config(root).get("steps") is not False:
+        entries = read_steps(text)
+        if red_unresolved(entries, parts.get("Tests", "")):
+            raise BoardError("red result without systematic-debugging: log it (with the root cause) and a new green tests step first")
+        shown = [re.sub(r"^RED\s+", "", e["note"]).partition(" -> ")[0].strip() for e in entries if e["name"] == "tests" and e["note"]]
+        want = str(load_config(root).get("tests", "")).strip() or (shown[-1] if shown else "")
+        if want and " ".join(tests.split()) != " ".join(want.split()):
+            raise BoardError("evidence tests command differs from the tests step: %s vs %s" % (tests.strip(), want))
     branch = parts.get("Branch", "").strip().split("\n")[0].strip()
     if not branch or branch.startswith("-") or not re.fullmatch(r"[\w./-]+", branch):
         raise BoardError("the scratchpad has no readable ## Branch")
@@ -1121,6 +1146,8 @@ def evidence(root, slug, tests, result, checks):
     head = head[:m.start()] + block + "\n" + head[m.start():] if m else head + "\n" + block
     write_atomic(path, head + (sep + ledger if sep else ""))
     print(block, end="")
+    if warning:
+        print(warning)
 
 
 # MARK: framework steps
@@ -1233,8 +1260,11 @@ def _steps_card(root, slug):
 
 def steps_missing(root, slug, upto=None):
     """The first required step not logged (stopping before `upto`), None when none is, STEPS_NONE when not enforced."""
+    return _steps_missing_in(root, slug, _steps_pad(root, slug)[1], upto)
+
+
+def _steps_missing_in(root, slug, text, upto=None):
     config = load_config(root)
-    path, text = _steps_pad(root, slug)
     if config.get("steps") is False or "Steps" not in scratchpad_sections(text):
         return STEPS_NONE
     card = _steps_card(root, slug)
@@ -1245,6 +1275,78 @@ def steps_missing(root, slug, upto=None):
         if not ok:
             return name
     return None
+
+
+def _steps_label(root, slug):
+    card = _steps_card(root, slug)
+    return "%s, %s" % (steps_framework(load_config(root)), steps_size(card.field("Size") if card else ""))
+
+
+def _steps_warning(root, slug):
+    """The one-line back-compat warning for a scratchpad with no Steps record; empty when steps are off."""
+    return "" if load_config(root).get("steps") is False else "WARNING: %s has no Steps record" % slug
+
+
+RED_WORDS = re.compile(r"\b(?:red|fail\w*)\b", re.I)
+
+
+def _is_red(text):
+    return bool(RED_WORDS.search(re.sub(r"\b0+\s+fail\w*", "", text or "", flags=re.I)))
+
+
+def red_unresolved(steps, tests_text):
+    """True when a red result (`RED`, `FAIL`, `failed`, `N failed` N>0) has no systematic-debugging line after it before the next
+    tests step; a red `## Tests` text counts as resolved by any systematic-debugging line."""
+    names = [s["name"] for s in steps]
+    for i, s in enumerate(steps):
+        if s["name"] == "tests" and _is_red(s.get("note", "")):
+            nxt = next((j for j in range(i + 1, len(steps)) if names[j] == "tests"), len(steps))
+            if "systematic-debugging" not in names[i + 1:nxt]:
+                return True
+    return _is_red(tests_text) and "systematic-debugging" not in names
+
+
+def steps_gate_message(root, slug, board=None):
+    """For `gate`: "Missing step ..." (refuse), "next: <name>" (mid-way), a WARNING (old scratchpad), or "" (all logged)."""
+    try:
+        path, text = _steps_pad(root, slug)
+    except BoardError:
+        return ""
+    missing = _steps_missing_in(root, slug, text)
+    if missing == STEPS_NONE:
+        return "" if load_config(root).get("steps") is False else _steps_warning(root, slug)
+    if missing is None:
+        return ""
+    config = load_config(root)
+    fw = steps_framework(config)
+    card = _steps_card(root, slug)
+    expected = steps_expected(fw, card.field("Size") if card else "")
+    logged = {e["name"] for e in read_steps(text)}
+    i = expected.index(missing)
+    refuse = [n for n in expected[i + 1:] if n in logged and n not in expected[:i + 1]]
+    stage = re.match(r"\s*(\d+)", scratchpad_sections(text).get("Step", ""))
+    if stage:
+        first = next((n for n in STAGE_FIRST[fw].get(int(stage.group(1)), ()) if n in expected), None)
+        if first and expected.index(first) > i:
+            refuse.append(first)
+    if refuse:
+        return 'Missing step "%s" (%s). Run it, then board.py step %s %s --note ...' % (missing, _steps_label(root, slug), slug, missing)
+    return "next: " + missing
+
+
+def steps_ship_check(root, slug):
+    """Before a merge: (error, warning). error is the `cannot ship` text for the first missing step except finishing."""
+    try:
+        path, text = _steps_pad(root, slug)
+    except BoardError:
+        return "", ""
+    missing = _steps_missing_in(root, slug, text, upto="finishing-a-development-branch")
+    if missing == STEPS_NONE:
+        return "", _steps_warning(root, slug)
+    if missing:
+        return ('cannot ship: missing step "%s" (%s). Run it, or board.py step %s %s --skip "<why>".'
+                % (missing, _steps_label(root, slug), slug, missing)), ""
+    return "", ""
 
 
 def branch_tip_ok(root, branch, sha):
@@ -1470,6 +1572,11 @@ def retro(root, slug, line, candidates):
     if not line:
         raise BoardError("--line says what slowed us (\"Nothing slowed us.\" is allowed)")
     candidates = [check_lesson_text(c) for c in candidates]
+    with _steps_lock(root, slug):
+        _retro(root, slug, line, candidates)
+
+
+def _retro(root, slug, line, candidates):
     rel = "docs/superpowers/scratchpads/%s.md" % slug
     path = os.path.join(root, rel)
     try:
@@ -1478,6 +1585,9 @@ def retro(root, slug, line, candidates):
     except OSError:
         raise BoardError("no scratchpad " + rel)
     parts = scratchpad_sections(text)
+    for e in read_steps(text):
+        if e["state"] == "skipped" and e["name"].lower() not in line.lower():
+            print('WARNING: skipped step "%s" is not named in the retro line' % e["name"])
     fixes = len(FIX_WAVE.findall(parts.get("Done", "")))
     found = " ".join(parts.get("Open findings", "").split())
     title = re.match(r"# Scratchpad: (.+)", text)
@@ -1953,7 +2063,12 @@ def run(args, root):
     elif args == ["gate"]:
         reason = board.stop_reason() or board.pad_reason()
         changed = unread_events(root)
-        print((changed + "\n" if changed else "") + (reason or "Go on."))
+        extra = ""
+        if not reason and board.doing:
+            extra = steps_gate_message(root, card_slug(board.doing, set()), board)
+            if extra.startswith("Missing step"):
+                reason, extra = extra, ""
+        print((changed + "\n" if changed else "") + (extra + "\n" if extra else "") + (reason or "Go on."))
         return 1 if reason else 0
     elif command == "tokens" and len(args) <= 2:
         tokens(args[1] if len(args) == 2 else last_kanban_session(root))
@@ -2729,6 +2844,16 @@ def approval(root, slug, gate, why=""):
     """Exit 0 when the Doing card may pass the gate; else moves it to Blocked with "Waits on you: approve <gate>" and returns 1."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug) or gate not in GATES:
         raise BoardError("usage: board.py approval <slug> <%s> [--why \"<reason>\"]" % "|".join(GATES))
+    warning = ""
+    if gate == "ship":
+        error, warning = steps_ship_check(root, slug)
+        if error:
+            return 1, "ERROR: " + error
+    code, said = _approval(root, slug, gate, why)
+    return code, "\n".join(x for x in (warning, said) if x)
+
+
+def _approval(root, slug, gate, why):
     if gate not in (load_config(root).get("gates") or []):
         return 0, ""
     board = Board(root)
@@ -4936,6 +5061,101 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write("b\n", os.path.join(d, "_bmad-output", "brief.md"))
         os.utime(os.path.join(d, "_bmad-output", "brief.md"), (1000000000, 1000000000))
         assert cap(["step", "fx", "analyst"], d)[0] == 1, "a file older than the card needs a note"
+
+        # enforcement: gate, evidence, approval ship, archive, retro, status
+        def st_pad(d, items, tip, drop=()):
+            """Write ## Steps straight into the scratchpad: items are names or (name, when, note); a tests-like name gets a green note."""
+            sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
+            lines = []
+            for it in items:
+                if it in drop:
+                    continue
+                name, when, note = (it, "2026-11-28T00:00:00", "ok") if isinstance(it, str) else it
+                if isinstance(it, str) and name in ("tests", "verification", "verification-before-completion"):
+                    note = "make test -> 12 passed on " + tip
+                lines.append("- %d %s — %s — %s" % (len(lines) + 1, name, when, note))
+            body = re.sub(r"^## Steps\n.*?(?=^## )", "", read(sp), flags=re.M | re.S)
+            write(body.replace("## Done", "## Steps\n\n" + "\n".join(lines) + "\n\n## Done", 1), sp)
+
+        for fw in ("superpowers", "speckit", "bmad", "none"):
+            full = steps_expected(fw, "project")
+            mid = full[2]
+            d, wt, first, tip = st_repo(fw)
+            st_pad(d, full, tip)
+            code, out = cap(["gate"], d)
+            assert code == 0 and "Go on." in out, (fw, code, out)
+            assert cap(["evidence", "fx", "--tests", "make test", "--result", "12 passed"], d)[0] == 0, fw
+            assert cap(["approval", "fx", "ship"], d)[0] == 0, fw
+            d, wt, first, tip = st_repo(fw)
+            st_pad(d, full, tip, drop=(mid,))
+            for argv in (["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"]):
+                code, out = cap(argv, d)
+                assert code == 1 and 'cannot ship: missing step "%s"' % mid in out, (fw, argv, code, out)
+            code, out = cap(["gate"], d)
+            assert code == 1 and 'Missing step "%s"' % mid in out, (fw, code, out)
+            d, wt, first, tip = st_repo(fw)
+            st_pad(d, full[:2], tip)
+            code, out = cap(["gate"], d)
+            assert code == 0 and "next: %s" % full[2] in out and "Go on." in out, (fw, code, out)
+            sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
+            write(read(sp).replace("## Done", "## Step\n\n7 Tests\n\n## Done", 1), sp)
+            code, out = cap(["gate"], d)
+            assert code == 1 and 'Missing step "%s"' % full[2] in out, "a stage past a missing step: %s %s %s" % (fw, code, out)
+
+        # finishing-a-development-branch: evidence passes without it, archive does not
+        full = steps_expected("superpowers", "project")
+        fin = "finishing-a-development-branch"
+        d, wt, first, tip = st_repo("superpowers")
+        st_pad(d, full, tip, drop=(fin,))
+        assert cap(["evidence", "fx", "--tests", "make test", "--result", "12 passed"], d)[0] == 0
+        code, out = cap(["archive", "fx"], d)
+        assert code == 1 and fin in out and not os.path.exists(os.path.join(d, "docs/superpowers/cards/fx.md")), (code, out)
+        st_pad(d, full, tip)
+        assert cap(["archive", "fx"], d)[0] == 0 and "## Steps" in read(os.path.join(d, "docs/superpowers/cards/fx.md")), "Steps is kept"
+
+        # red result: needs systematic-debugging after it, before the next tests
+        red = ("tests", "2026-11-28T00:00:00", "RED make test -> 1 failed on " + tip)
+        sd = ("systematic-debugging", "2026-11-28T00:00:00", "root cause: x")
+        seq = list(full)
+        seq[seq.index("tests")] = red
+        d, wt, first, tip = st_repo("superpowers")
+        red = ("tests", "2026-11-28T00:00:00", "RED make test -> 1 failed on " + tip)
+        seq[full.index("tests")] = red
+        st_pad(d, seq, tip)
+        code, out = cap(["evidence", "fx", "--tests", "make test", "--result", "1 failed"], d)
+        assert code == 1 and "red result without systematic-debugging" in out, (code, out)
+        i = full.index("tests")
+        st_pad(d, seq[:i + 1] + [sd, "tests"] + seq[i + 1:], tip)
+        assert cap(["evidence", "fx", "--tests", "make test", "--result", "12 passed"], d)[0] == 0
+        assert red_unresolved([{"name": "tests", "note": "0 failed"}], "") is False
+        assert red_unresolved([], "2 failed") is True and red_unresolved([], "12 passed") is False
+        code, out = cap(["evidence", "fx", "--tests", "make other", "--result", "ok"], d)
+        assert code == 1 and "evidence tests command differs from the tests step" in out, (code, out)
+
+        # back-compat: a scratchpad with no ## Steps (old template) passes with one warning; config steps:false is silent
+        d, wt, first, tip = st_repo("superpowers")
+        warn = "WARNING: fx has no Steps record"
+        for argv in (["gate"], ["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"]):
+            code, out = cap(argv, d)
+            assert code == 0 and out.count(warn) == 1, (argv, code, out)
+        code, out = cap(["archive", "fx"], d)
+        assert code == 0 and out.count(warn) == 1, (code, out)
+        d, wt, first, tip = st_repo("superpowers")
+        write(json.dumps({"framework": "superpowers", "tests": "make test", "steps": False}), os.path.join(d, ".claude/kanban.json"))
+        st_pad(d, full[:1], tip)
+        for argv in (["gate"], ["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"]):
+            code, out = cap(argv, d)
+            assert code == 0 and "WARNING: fx" not in out and "Missing" not in out, (argv, code, out)
+
+        # retro warns about an unnamed skipped step; status counts them
+        d, wt, first, tip = st_repo("superpowers")
+        st_pad(d, [("brainstorming", "SKIPPED", "hot fix, outage, no time")] + full[1:], tip)
+        code, out = cap(["retro", "fx", "--line", "Nothing slowed us."], d)
+        assert code == 0 and 'WARNING: skipped step "brainstorming"' in out, (code, out)
+        code, out = cap(["retro", "fx", "--line", "Skipped brainstorming for the outage."], d)
+        assert code == 0 and "WARNING" not in out, (code, out)
+        assert "skipped steps: 1" in cap(["status"], d)[1], cap(["status"], d)[1]
+        assert "Steps" in KEEP and load_config(d)["steps"] is True
 
         # approval gates: the card waits on the user unless the gate is off or approved
         ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '
