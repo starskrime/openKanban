@@ -22,6 +22,8 @@
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
+  board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count
+  board.py lessons accept <id> [--text "<edited>"]  you accept a candidate into .claude/kanban-lessons.md (one commit); `lessons reject <id>` records it as rejected
   board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
   board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
@@ -1155,6 +1157,118 @@ def retro(root, slug, line, candidates):
     print(block, end="")
 
 
+LESSONS_FILE, REJECTED_FILE, LESSONS_CAP = ".claude/kanban-lessons.md", ".claude/kanban-lessons-rejected.txt", 30
+LESSONS_HEAD = ("# Kanban lessons\n<!-- Accepted by the user. board.py lessons writes this file; the agent never does. Max %d lines. -->\n"
+                % LESSONS_CAP)
+
+
+def lessons_data(root):
+    """{accepted, candidates, rejected, used, cap}: candidates are the `Lesson candidate:` lines of archived stories' Retro blocks
+    that are neither accepted nor rejected, most repeated first, then newest story."""
+    text = read_text(os.path.join(root, LESSONS_FILE))
+    accepted = [{"id": m.group(2), "text": m.group(1), "cards": [c for c in m.group(3).split(", ") if c]}
+                for m in re.finditer(r"^- (.+) \[(L[0-9a-f]{6})\] \((.*)\)$", text, re.M)]
+    rejected = {m.group(1) for m in re.finditer(r"^(L[0-9a-f]{6}) ", read_text(os.path.join(root, REJECTED_FILE)), re.M)}
+    done = {a["id"] for a in accepted} | rejected
+    found = {}
+    files = glob.glob(os.path.join(root, "docs", "superpowers", "cards", "*.md"))
+    for path in sorted(files, key=lambda f: (-os.path.getmtime(f), f)):
+        slug = os.path.basename(path)[:-3]
+        retro_text = scratchpad_sections(read_text(path)).get("Retro", "")
+        for m in re.finditer(r"^Lesson candidate: (.+)$", retro_text, re.M):
+            try:
+                t = check_lesson_text(m.group(1))
+            except BoardError:
+                continue
+            i = lesson_id(t)
+            if i in done:
+                continue
+            c = found.setdefault(i, {"id": i, "text": t, "count": 0, "cards": []})
+            if slug not in c["cards"]:
+                c["cards"].append(slug)
+                c["count"] += 1
+    cands = sorted(found.values(), key=lambda c: -c["count"])  # stable: newest story first within a count
+    return {"accepted": accepted, "candidates": cands, "rejected": len(rejected), "used": len(text.splitlines()), "cap": LESSONS_CAP}
+
+
+def lessons_write(root, rel, new, message):
+    """Write rel atomically and commit just it; refuse (409) when it is dirty or a rebase or merge runs."""
+    for name in ("rebase-merge", "rebase-apply", "MERGE_HEAD"):
+        where = git(root, "rev-parse", "--git-path", name).stdout.strip()
+        if where and os.path.exists(os.path.join(root, where)):
+            raise BoardError("a rebase or merge is in progress: finish it, then try again", 409)
+    path = os.path.join(root, rel)
+    if git(root, "status", "--porcelain", "--", rel).stdout.strip():
+        raise BoardError("%s has uncommitted changes: commit or discard them, then try again" % rel, 409)
+    old = read_text(path) if os.path.exists(path) else None
+    write_atomic(path, new)
+    done = git_retry(root, "add", "--", rel)
+    if not done.returncode:
+        done = git_retry(root, "commit", "-q", "-m", message, "--", rel)
+    if done.returncode:
+        git(root, "reset", "-q", "--", rel)
+        if old is None:
+            os.remove(path)
+        else:
+            write_atomic(path, old)
+        raise BoardError("the commit failed: " + (done.stderr or done.stdout).strip())
+
+
+def lesson_candidate(root, id):
+    if not re.fullmatch(r"L[0-9a-f]{6}", str(id)):
+        raise BoardError("not a lesson id: %s" % id)
+    data = lessons_data(root)
+    found = next((c for c in data["candidates"] if c["id"] == id), None)
+    if not found:
+        raise BoardError("%s is not an open candidate (unknown, accepted or rejected)" % id)
+    return found, data
+
+
+def lessons_accept(root, id, text=None):
+    found, data = lesson_candidate(root, id)
+    text = check_lesson_text(found["text"] if text is None else text)
+    have = read_text(os.path.join(root, LESSONS_FILE))
+    if len(have.splitlines()) + 1 > LESSONS_CAP:
+        raise BoardError("lessons file is full (%d): remove one by hand, then accept" % len(data["accepted"]))
+    have = have or LESSONS_HEAD
+    have += ("" if have.endswith("\n") else "\n") + "- %s [%s] (%s)\n" % (text, id, ", ".join(found["cards"]))
+    lessons_write(root, LESSONS_FILE, have, "lessons: accept " + id)
+
+
+def lessons_reject(root, id):
+    found, _ = lesson_candidate(root, id)
+    have = read_text(os.path.join(root, REJECTED_FILE))
+    have += ("" if not have or have.endswith("\n") else "\n") + "%s %s\n" % (id, found["text"])
+    lessons_write(root, REJECTED_FILE, have, "lessons: reject " + id)
+
+
+def lessons_command(root, args):
+    try:
+        if args[:1] == ["accept"] and len(args) in (2, 4) and args[2:3] in ([], ["--text"]):
+            lessons_accept(root, args[1], args[3] if len(args) == 4 else None)
+            print("Accepted %s." % args[1])
+        elif args[:1] == ["reject"] and len(args) == 2:
+            lessons_reject(root, args[1])
+            print("Rejected %s." % args[1])
+        elif args in ([], ["--json"]):
+            data = lessons_data(root)
+            if args:
+                print(json.dumps(data))
+                return 0
+            print("Accepted: %d lessons, %d of %d lines used. Rejected: %d." % (len(data["accepted"]), data["used"], data["cap"], data["rejected"]))
+            for c in data["candidates"]:
+                print("%s  %d card%s  %s  (%s)" % (c["id"], c["count"], "" if c["count"] == 1 else "s", c["text"], ", ".join(c["cards"])))
+            if not data["candidates"]:
+                print("No candidates yet. They appear when a card ships with `board.py retro`.")
+        else:
+            print('ERROR: usage: board.py lessons [--json] | lessons accept <id> [--text "<edited>"] | lessons reject <id>')
+            return 1
+    except BoardError as e:
+        print("ERROR: %s" % e)
+        return 1
+    return 0
+
+
 CARD_CAP = 64 * 1024
 STORY_KEYS = {"done": "Done", "decisions": "Decisions", "open_findings": "Open findings", "tests": "Tests", "notes": "Notes", "evidence": "Evidence", "retro": "Retro", "release": "Release"}
 
@@ -1408,6 +1522,8 @@ def run(args, root):
             print("ERROR: %s" % e)
             return 1
         return 0
+    if command == "lessons":
+        return lessons_command(root, args[1:])
     if command == "approval" and len(args) in (3, 5) and args[3:4] in ([], ["--why"]):
         try:
             code, said = approval(root, args[1], args[2], args[4] if len(args) == 5 else "")
@@ -4798,6 +4914,77 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write("# Scratchpad: Old\n\n## Done\n\n- x\n", os.path.join(rr, "docs/superpowers/cards/old.md"))
         assert "Nothing slowed us." in card_story(rr, "rt")["sections"]["retro"]
         assert card_story(rr, "old")["sections"]["retro"] == ""
+
+        # lessons: candidates counted across archived stories, accept and reject commit, caps and refusals
+        def story(slug, *cands):
+            return {"docs/superpowers/cards/%s.md" % slug: "# Scratchpad: %s\n\n## Retro\n\n- Slowed us: x\n%s\n## Release\n\nv1\n" % (
+                slug, "".join("Lesson candidate: %s\n" % c for c in cands))}
+        LA, LB = "Run ship steps with set -e so a failed merge stops.", "Never pkill the user's web server, kill the pid."
+        ls_files = {"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"}
+        for sl, cs in (("s1", (LB, LA)), ("s2", (LA,)), ("s3", ())):
+            ls_files.update(story(sl, *cs))
+        ls_files["docs/superpowers/cards/old.md"] = "# Scratchpad: old\n\n## Done\n\n- x\n"
+        lr = git_repo(ls_files)
+        lf, lrej = os.path.join(lr, ".claude/kanban-lessons.md"), os.path.join(lr, ".claude/kanban-lessons-rejected.txt")
+        data = lessons_data(lr)
+        assert [c["id"] for c in data["candidates"]] == [lesson_id(LA), lesson_id(LB)], data
+        assert data["candidates"][0]["count"] == 2 and data["candidates"][0]["cards"] == ["s1", "s2"] or data["candidates"][0]["cards"] == ["s2", "s1"], data
+        assert data["candidates"][1]["count"] == 1 and data["accepted"] == [] and data["rejected"] == 0 and data["cap"] == 30 and data["used"] == 0, data
+        code, out = cap(["lessons", "--json"], lr)
+        assert code == 0 and set(json.loads(out)) == {"accepted", "candidates", "rejected", "used", "cap"}, out
+        code, out = cap(["lessons"], lr)
+        assert code == 0 and lesson_id(LA) in out and "2 cards" in out and "s1" in out, out
+        # accept
+        aid = lesson_id(LA)
+        code, out = cap(["lessons", "accept", aid], lr)
+        assert code == 0, out
+        assert read(lf).startswith("# Kanban lessons\n<!-- Accepted by the user.") and re.search(r"^- %s \[%s\] \(s[12], s[12]\)$" % (re.escape(LA), aid), read(lf), re.M), read(lf)
+        assert git(lr, "log", "-1", "--format=%s").stdout.strip() == "lessons: accept " + aid and git(lr, "status", "--porcelain").stdout == "", git(lr, "status", "--porcelain").stdout
+        data = lessons_data(lr)
+        assert [c["id"] for c in data["candidates"]] == [lesson_id(LB)] and data["accepted"][0]["id"] == aid and data["accepted"][0]["text"] == LA and data["used"] == 3, data
+        # twice and unknown id: exit 1, nothing changed
+        head = git(lr, "rev-parse", "HEAD").stdout
+        before = read(lf)
+        for argv in (["lessons", "accept", aid], ["lessons", "accept", "Lffffff"], ["lessons", "accept", "../x"], ["lessons", "reject", aid], ["lessons", "bogus"]):
+            assert cap(argv, lr)[0] == 1, argv
+        assert read(lf) == before and git(lr, "rev-parse", "HEAD").stdout == head and not os.path.exists(lrej)
+        # reject
+        bid = lesson_id(LB)
+        assert cap(["lessons", "reject", bid], lr)[0] == 0
+        assert read(lrej) == "%s %s\n" % (bid, LB) and git(lr, "log", "-1", "--format=%s").stdout.strip() == "lessons: reject " + bid and git(lr, "status", "--porcelain").stdout == ""
+        data = lessons_data(lr)
+        assert data["candidates"] == [] and data["rejected"] == 1, data
+        assert cap(["lessons", "reject", bid], lr)[0] == 1 and cap(["lessons", "accept", bid], lr)[0] == 1, "decided once"
+        assert "No candidates" in cap(["lessons"], lr)[1]
+        # edited text: id of the candidate kept; too long refused
+        er = git_repo(dict(ls_files))
+        edited = "Use set -e in every multi-step ship command."
+        assert cap(["lessons", "accept", aid, "--text", "x" * 161], er)[0] == 1 and not os.path.exists(os.path.join(er, ".claude/kanban-lessons.md"))
+        assert cap(["lessons", "accept", aid, "--text", edited], er)[0] == 0
+        assert "- %s [%s] (" % (edited, aid) in read(os.path.join(er, ".claude/kanban-lessons.md"))
+        # at the cap: 28 lessons present, refused, file unchanged
+        full = "# Kanban lessons\n<!-- Accepted by the user. board.py lessons writes this file; the agent never does. Max 30 lines. -->\n" + "".join(
+            "- Lesson number %02d is here. [L0000%02x] (s1)\n" % (i, i) for i in range(28))
+        cr = git_repo(dict(ls_files, **{".claude/kanban-lessons.md": full}))
+        code, out = cap(["lessons", "accept", aid], cr)
+        assert code == 1 and "full (28)" in out and read(os.path.join(cr, ".claude/kanban-lessons.md")) == full, out
+        assert lessons_data(cr)["used"] == 30
+        # a dirty lessons file is refused (409) and its edit kept; so is a rebase in progress
+        dr = git_repo(dict(ls_files, **{".claude/kanban-lessons.md": "# Kanban lessons\n<!-- c -->\n"}))
+        write("# Kanban lessons\n<!-- c -->\n- hand edit that is long. [L111111] (s1)\n", os.path.join(dr, ".claude/kanban-lessons.md"))
+        try:
+            lessons_accept(dr, aid)
+            raise AssertionError("dirty accepted")
+        except BoardError as e:
+            assert e.code == 409, e.code
+        assert "hand edit" in read(os.path.join(dr, ".claude/kanban-lessons.md")) and "lessons" not in git(dr, "log", "-1", "--format=%s").stdout
+        git(dr, "checkout", "-q", "--", ".claude/kanban-lessons.md")
+        os.makedirs(os.path.join(dr, ".git", "rebase-merge"))
+        try:
+            lessons_reject(dr, aid)
+            raise AssertionError("mid-rebase rejected")
+        except BoardError as e:
+            assert e.code == 409 and not os.path.exists(os.path.join(dr, ".claude/kanban-lessons-rejected.txt")), e.code
 
         d = cl_repo(True)
         wt = cl_branch(d, "feat/x", "x", push=True)
