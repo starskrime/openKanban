@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Rename the project to openKanban** (asked 2026-11-28) — user: "i want rename project to openKanban from project till github, everthin gwhat we have claude-kanbane to openKanban". Size: small. Phase: build. Branch: feat/rename-openkanban. Scratchpad: `docs/superpowers/scratchpads/rename-openkanban.md`.
+- ~~**Rename the project to openKanban**~~ (asked 2026-11-28) — user: "i want rename project to openKanban from project till github, everthin gwhat we have claude-kanbane to openKanban". Size: small. Phase: review. Branch: feat/rename-openkanban. Scratchpad: `docs/superpowers/scratchpads/rename-openkanban.md`.
   Prompt: Rename the project from claude-kanban to openKanban everywhere, from the repo itself through to GitHub: replace every claude-kanban in names, URLs (homepage and repository in .claude-plugin/plugin.json), README, CHANGELOG, docs, the update check that queries starskrime/claude-kanban releases, scripts/release.sh and tests; renaming the GitHub repository and the local folder are actions on the user's account and machine, so the board prepares them and puts them in Blocked with the exact commands. Keep the marketplace kanban-plugins, the plugin name kanban and the /kanban command (the user's words do not ask to change them), and existing installs must keep working through GitHub's redirect. Done when grep finds no claude-kanban left except old changelog history or deliberate redirect notes, the tests pass, and the update check points at starskrime/openKanban.
 
 ## Backlog

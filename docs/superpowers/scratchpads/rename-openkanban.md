@@ -13,19 +13,19 @@ feat/rename-openkanban
 .claude/worktrees/rename-openkanban
 
 ## Head
-none yet
+ce3ec7d
 
 ## Step
-6 Build (small: tests role then one implementer)
+7 Review (task review, final review, tests validation in parallel)
 
 ## Done
-none
+- tests + rename ce3ec7d — why: the user wants claude-kanban renamed to openKanban everywhere; 7 living files, RELEASES_URL and MARKER renamed, OLD_MARKER keeps old .gitignore blocks, README redirect note; implementer also renamed the update-check cache folder and User-Agent (harmless). selftest passed.
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests (update check URL, gitignore marker old+new).
+In flight: task review + final review (existing users after the repo rename; exact user steps) + validation. Then fixes, then card -> Blocked with the user's rename commands; ship v0.9.0 after the user renames.
 
 ## Decisions
 - my call: 17 occurrences in 9 files (git grep, excluding backlog.md): .claude-plugin/plugin.json, .gitignore, README.md, docs/spec-0.2.0.md, docs/spec.md, docs/superpowers/specs/2026-11-28-browser-pages-ux-design.md, skills/kanban/board.py, skills/kanban/setup.md, skills/kanban/web/setup.js.
