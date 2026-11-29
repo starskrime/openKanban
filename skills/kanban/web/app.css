@@ -368,3 +368,12 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .edit-form .field { flex: 1 1 100%; }
 .inline-form.pane__confirm { margin-top: var(--s3); }
 .inline-form.pane__confirm p { flex: 1 1 100%; margin: 0; }
+
+/* flow metrics strip */
+.flow { margin: 0 0 var(--s2); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: var(--s1) var(--s3); }
+.flow > summary { cursor: pointer; font-size: var(--t-sm); color: var(--muted); min-height: 24px; }
+.flow__list { list-style: none; margin: var(--s1) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s2); }
+.flow__item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.flow__label, .flow__sub, .flow__n { font-size: var(--t-sm); color: var(--muted); }
+.flow__value { font-size: var(--t-lg); color: var(--ink); font-weight: 600; }
+.flow .status { margin: 0 0 var(--s1); }

@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.17.0] - 2026-11-28
+
+### Added
+- Flow metrics: `board.py metrics [--json] [--days N]` and a collapsible strip on the web board (`GET /api/metrics`) show shipped per week, median and p85 cycle time (Doing to Shipped), blocked share, fix-round rate (an approximation from story text), reopened cards and rollbacks, each with its sample size and "too few cards" under 5. Everything is derived from one `git log -p` pass over `backlog.md` plus the archived stories, with no new fields on cards; the result is cached in `.claude/kanban-metrics.json` (added to the gitignore lines). It is not a score and Claude does not use it.
+
 ## [0.16.0] - 2026-11-28
 
 ### Added

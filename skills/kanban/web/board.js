@@ -57,6 +57,53 @@
     });
   }
 
+  // ---- flow metrics strip (read-only numbers; no scores, no judging colours)
+  var FLOW_KEY = "kanban-flow-open";
+  function span(sec) {
+    if (sec == null) return "–";
+    if (sec < 3600) return Math.round(sec / 60) + " min";
+    if (sec < 172800) return (sec / 3600).toFixed(1) + " h";
+    return (sec / 86400).toFixed(1) + " days";
+  }
+  function pct(x) { return x == null ? "–" : Math.round(x * 100) + "%"; }
+  function flowItems(w, days) {
+    var d = "in the last " + days + " days";
+    return [
+      ["Shipped", String(w.shipped.n), w.shipped.per_week + " per week", w.shipped, "Cards shipped " + d + ", and the weekly rate."],
+      ["Median cycle", span(w.cycle.median), "Doing to Shipped", w.cycle, "Middle time from a card entering Doing to being Shipped, " + d + ". Half of the cards were faster."],
+      ["Blocked share", pct(w.blocked.share), span(w.blocked.seconds) + " blocked", w.blocked, "Share of cycle time that cards sat in Blocked, " + d + "."],
+      ["Fix-round rate", pct(w.fix_rounds.rate), "approximate", w.fix_rounds, "Share of shipped cards whose story lists a fix wave, " + d + ". An approximation read from the story text."]
+    ];
+  }
+  function drawFlow(m) {
+    var box = $("flow"), list = $("flow-list");
+    list.textContent = "";
+    $("flow-title").textContent = "Flow, last " + m.days + " days";
+    flowItems(m.window, m.days).forEach(function (it) {
+      var li = el("li", "flow__item");
+      li.title = it[4];
+      li.appendChild(el("span", "flow__label", it[0]));
+      li.appendChild(el("strong", "flow__value", it[1]));
+      li.appendChild(el("span", "flow__sub", it[2]));
+      li.appendChild(el("span", "flow__n", "n=" + it[3].n + (it[3].few ? ", too few cards" : "")));
+      li.appendChild(el("span", "sr-only", ". " + it[4] + " Sample size " + it[3].n + (it[3].few ? ", too few cards to trust." : ".")));
+      list.appendChild(li);
+    });
+    $("flow-note").textContent = "From the git history of backlog.md. Not a score; Claude does not use it.";
+    box.hidden = false;
+  }
+  function loadFlow() {
+    if (forbidden || document.hidden) return;
+    api("/api/metrics").then(function (r) { if (r.status === 200 && r.body.window) drawFlow(r.body); }).catch(function () {});
+  }
+  (function () {
+    var box = $("flow");
+    try { if (localStorage.getItem(FLOW_KEY) === "0") box.open = false; } catch (e) {}
+    box.addEventListener("toggle", function () { try { localStorage.setItem(FLOW_KEY, box.open ? "1" : "0"); } catch (e) {} });
+    loadFlow();
+    setInterval(loadFlow, 60000);
+  })();
+
   // ---- polling
   function schedule() {
     clearTimeout(timer);

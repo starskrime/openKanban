@@ -22,6 +22,7 @@
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
+  board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
@@ -752,7 +753,7 @@ def init(root):
 
 def gitignore(root, framework, graphify):
     """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
-    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead"] + ([".superpowers/"] if framework == "superpowers" else []) \
+    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead", ".claude/kanban-metrics.json"] + ([".superpowers/"] if framework == "superpowers" else []) \
         + (["graphify-out/"] if graphify else [])
     path = os.path.join(root, ".gitignore")
     text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
@@ -1329,6 +1330,8 @@ def run(args, root):
         if said:
             print(said)
         return code
+    if command == "metrics":
+        return metrics_command(root, args[1:])
     if command == "approve" and len(args) == 3:
         try:
             approve_card(root, args[1], args[2])
@@ -1450,6 +1453,233 @@ def main(args):
     except BoardError as e:
         print("board.py: %s" % e)
         return 2
+
+
+# MARK: metrics
+
+METRICS_FEW = 5
+METRICS_COLS = ("Backlog", "Doing", "Blocked", "Shipped")
+
+
+def metrics_cache_path(root):
+    return os.path.join(root, ".claude", "kanban-metrics.json")
+
+
+def backlog_events(root):
+    """Every card's column over time, from ONE `git log -p` pass over backlog.md (first-parent, oldest first):
+    {title: [[unix time, column or None], ...]}. The file is replayed hunk by hunk, so no git call per card."""
+    done = git(root, "log", "--first-parent", "--reverse", "-p", "-U0", "--no-color", "--format=@@@%H %ct", "--", "backlog.md")
+    if done.returncode:
+        return {}
+    lines, events, last, ts = [], {}, {}, 0
+    hunks, hunk = [], None
+
+    def finish():
+        for a, b, added, _o, _n in reversed(hunks):
+            at = a - 1 if b else a
+            lines[at:at + b] = added
+        hunks.clear()
+        col, seen = None, {}
+        for line in lines:
+            if line.startswith("## "):
+                col = line[3:].strip()
+            m = re.match(r"- (?:~~)?\*\*(.+?)\*\*", line)
+            if m and col in METRICS_COLS:
+                seen[m.group(1)] = col
+        for title in set(seen) | set(last):
+            now = seen.get(title)
+            if last.get(title) != now:
+                events.setdefault(title, []).append([ts, now])
+                last[title] = now
+
+    started = False
+    for line in done.stdout.split("\n"):
+        if hunk and (hunk[3] > 0 or hunk[4] > 0) and line[:1] in ("+", "-", "\\"):
+            if line[0] == "+":
+                hunk[2].append(line[1:])
+                hunk[4] -= 1
+            elif line[0] == "-":
+                hunk[3] -= 1
+            continue
+        if line.startswith("@@@"):
+            if started:
+                finish()
+            started, hunk = True, None
+            try:
+                ts = int(line.split()[1])
+            except (IndexError, ValueError):
+                ts = 0
+            continue
+        m = re.match(r"@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@", line)
+        if m:
+            b = int(m.group(2) if m.group(2) is not None else 1)
+            d = int(m.group(3) if m.group(3) is not None else 1)
+            hunk = [int(m.group(1)), b, [], b, d]
+            hunks.append(hunk)
+    if started:
+        finish()
+    return events
+
+
+def _percentile(values, p):
+    """p50 is the true median (mean of the middle two when even); others are nearest-rank."""
+    values = sorted(values)
+    if p == 50:
+        mid = len(values) // 2
+        return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+    return values[max(0, -(-len(values) * p // 100) - 1)]
+
+
+def metrics_events(root):
+    """backlog_events, cached in .claude/kanban-metrics.json by the newest commit that touched backlog.md."""
+    head = git(root, "log", "-1", "--format=%H", "--", "backlog.md").stdout.strip()
+    path = metrics_cache_path(root)
+    try:
+        with open(path, encoding="utf-8") as f:
+            cached = json.load(f)
+        if head and cached.get("head") == head and isinstance(cached.get("events"), dict):
+            return head, cached["events"]
+    except (OSError, ValueError):
+        pass
+    events = backlog_events(root)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"head": head, "events": events}, f)
+    except OSError:
+        pass
+    return head, events
+
+
+def _span(seconds):
+    if seconds < 3600:
+        return "%d min" % round(seconds / 60)
+    if seconds < 86400 * 2:
+        return "%.1f h" % (seconds / 3600)
+    return "%.1f days" % (seconds / 86400)
+
+
+def flow_metrics(root, days=30, now=None):
+    """Flow numbers for the last `days` days and for all time, from history already kept (no new fields on cards).
+    Each metric carries n, its sample size, and `few` when n is under 5."""
+    now = int(now if now is not None else time.time())
+    head, events = metrics_events(root)
+    text = ""
+    try:
+        with open(os.path.join(root, "backlog.md"), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        pass
+    stories = {}
+    for m in re.finditer(r"^- \*\*(.+?)\*\* — .*? Story: `docs/superpowers/cards/([^`/]+)\.md`", text, re.M):
+        stories[m.group(1)] = m.group(2)
+    follow = [c for c in re.findall(r"^- \*\*.+$", text.split("## Shipped")[0], re.M) if re.search(r"follow-up", c, re.I)]
+    cards = []
+    for title, seq in events.items():
+        ship = next((t for t, c in seq if c == "Shipped"), None)
+        if ship is None:
+            continue
+        start = next((t for t, c in seq if c == "Doing" and t <= ship), None)
+        blocked = 0
+        if start is not None:
+            for i, (t, c) in enumerate(seq):
+                if c == "Blocked" and start <= t < ship:
+                    end = seq[i + 1][0] if i + 1 < len(seq) else ship
+                    blocked += max(0, min(end, ship) - t)
+        again = any(t > ship and c in ("Backlog", "Doing", "Blocked") for t, c in seq) or \
+            any(title in c and not c.startswith("- **%s**" % title) for c in follow)
+        cards.append({"title": title, "ship": ship, "cycle": ship - start if start is not None else None,
+                      "blocked": blocked, "reopened": again})
+    rev = git(root, "log", "--first-parent", "-i", "--grep=^revert", "--format=%ct").stdout.split()
+    revert_times = [int(x) for x in rev if x.isdigit()]
+    cl_text = ""
+    try:
+        with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as f:
+            cl_text = f.read()
+    except OSError:
+        pass
+    releases = []  # (date as unix time, rolled back?)
+    for part in re.split(r"^## ", cl_text, flags=re.M)[1:]:
+        m = re.match(r"\[?[\w.\-]+\]? - (\d{4}-\d\d-\d\d)", part)
+        if m:
+            when = int(datetime.strptime(m.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
+            releases.append((when, bool(re.search(r"^### (Removed|Reverted)", part, re.M))))
+
+    def story_fixed(slug):
+        try:
+            with open(os.path.join(root, "docs", "superpowers", "cards", slug + ".md"), encoding="utf-8") as f:
+                body = f.read()
+        except OSError:
+            return None
+        done = re.search(r"^## Done\n(.*?)(?=^## |\Z)", body, re.M | re.S)
+        if not done:
+            return None
+        return bool(re.search(r"^- .*\bfix", done.group(1), re.M | re.I))
+
+    def build(since, from_when=None):
+        mine = [c for c in cards if c["ship"] >= since]
+        span_days = max(7.0, (now - (from_when or since)) / 86400)  # per week is never stated over less than a week
+        timed = [c for c in mine if c["cycle"] is not None]
+        cyc = [c["cycle"] for c in timed]
+        fixes = [f for f in (story_fixed(stories[c["title"]]) for c in mine if c["title"] in stories) if f is not None]
+        tot = sum(cyc)
+        rel = [r for r in releases if r[0] >= since]
+        out = {
+            "shipped": {"n": len(mine), "value": len(mine), "per_week": round(len(mine) / (span_days / 7), 2),
+                        "text": "%d shipped, %.1f per week" % (len(mine), len(mine) / (span_days / 7))},
+            "cycle": {"n": len(cyc), "median": _percentile(cyc, 50) if cyc else None, "p85": _percentile(cyc, 85) if cyc else None},
+            "blocked": {"n": len(timed), "seconds": sum(c["blocked"] for c in timed),
+                        "share": round(sum(c["blocked"] for c in timed) / tot, 3) if tot else None},
+            "fix_rounds": {"n": len(fixes), "with_fix": sum(fixes), "rate": round(sum(fixes) / len(fixes), 3) if fixes else None},
+            "reopened": {"n": len(mine), "count": sum(c["reopened"] for c in mine)},
+            "rollbacks": {"n": len(rel), "count": sum(1 for r in rel if r[1]) + sum(1 for t in revert_times if t >= since)},
+        }
+        c = out["cycle"]
+        c["text"] = "median %s, p85 %s" % (_span(c["median"]), _span(c["p85"])) if cyc else "no data"
+        b = out["blocked"]
+        b["text"] = "%s blocked, %d%% of cycle time" % (_span(b["seconds"]), round(b["share"] * 100)) if b["share"] is not None else "no data"
+        f = out["fix_rounds"]
+        f["text"] = "%d of %d stories mention a fix (approximation)" % (f["with_fix"], f["n"]) if fixes else "no data"
+        out["reopened"]["text"] = "%d of %d shipped cards came back" % (out["reopened"]["count"], len(mine))
+        out["rollbacks"]["text"] = "%d rollbacks in %d releases" % (out["rollbacks"]["count"], len(rel))
+        for v in out.values():
+            v["few"] = v["n"] < METRICS_FEW
+        return out
+
+    first = min([c["ship"] for c in cards] or [now])
+    return {"head": head, "days": days, "now": now, "window": build(now - days * 86400), "all": build(0, first)}
+
+
+METRIC_NAMES = (("shipped", "Shipped"), ("cycle", "Cycle time (Doing to Shipped)"), ("blocked", "Blocked time"),
+                ("fix_rounds", "Fix-round rate"), ("reopened", "Reopened"), ("rollbacks", "Rollbacks"))
+
+
+def metrics_text(data):
+    out = []
+    for key, label in (("window", "Last %d days" % data["days"]), ("all", "All time")):
+        out.append(label)
+        for k, name in METRIC_NAMES:
+            v = data[key][k]
+            out.append("  %-30s %s (n=%d%s)" % (name, v["text"], v["n"], ", too few cards" if v["few"] else ""))
+        out.append("")
+    out.append("Derived from the git history of backlog.md and the archived stories; not a score, not used for sizing.")
+    return "\n".join(out)
+
+
+def metrics_command(root, args):
+    days, as_json, i = 30, False, 0
+    while i < len(args):
+        if args[i] == "--json":
+            as_json = True
+        elif args[i] == "--days" and i + 1 < len(args) and args[i + 1].isdigit() and int(args[i + 1]) > 0:
+            days, i = int(args[i + 1]), i + 1
+        else:
+            print("usage: board.py metrics [--json] [--days N]")
+            return 1
+        i += 1
+    data = flow_metrics(root, days)
+    print(json.dumps(data) if as_json else metrics_text(data))
+    return 0
 
 
 # MARK: web
@@ -1897,6 +2127,8 @@ def make_server(root, setup):
             elif not post and path == "/api/board":
                 return 200, dict(pane_data(Board(root)), project=os.path.basename(root), graph=bool(graph_page(root)),
                                   pickable=any(not c.hold for c in Board(root).cards("Backlog")))
+            elif not post and path == "/api/metrics":
+                return 200, flow_metrics(root)
             elif not post and path == "/api/card":
                 return 200, card_story(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])
             elif post and path == "/api/move":
@@ -2405,7 +2637,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             for _ in range(2):
                 run(["gitignore", "superpowers", "--graphify"], fresh)
         block = read(os.path.join(fresh, ".gitignore"))
-        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-web.url\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.superpowers/\ngraphify-out/\n", block
+        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-web.url\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.claude/kanban-metrics.json\n.superpowers/\ngraphify-out/\n", block
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
@@ -2746,6 +2978,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/board", header=False)[0] == 403, "no token, no answer"
                 assert call(srv, tok, "/api/board")[1]["project"] == os.path.basename(web)
                 assert call(srv, "wrong", "/api/board")[0] == 403
+                st, mm = call(srv, tok, "/api/metrics")
+                assert st == 200 and "window" in mm and "all" in mm, (st, mm)
+                assert call(srv, tok, "/api/metrics", header=False)[0] == 403, "metrics need the token like the other GETs"
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held", "Beta"]
                 assert call(srv, tok, "/api/board")[1]["pickable"] is True, "a Backlog card without HOLD is pickable"
                 write(sample.replace('- **Beta** (asked 2026-01-01) — user: "do not HOLD". Size: small. Phase: intake.\n', ""), os.path.join(web, "backlog.md"))
@@ -3617,6 +3852,64 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         code, out = cap(["pick"], d)
         assert out == 'Resume: "Ag" (Phase: build)\n', out
         assert cap(["approval", "ag", "ship"], d)[0] == 2, "no longer in Doing: an error, not Blocked"
+
+        # flow metrics: derived from backlog.md history with set commit dates; no per-card git calls
+        T0 = 1793491200  # 2026-11-01 00:00 UTC
+
+        def fm_commit(d, hours, files, msg="board"):
+            for rel, body in files.items():
+                write(body, os.path.join(d, rel))
+            env = dict(os.environ, GIT_AUTHOR_DATE="%d +0000" % (T0 + hours * 3600), GIT_COMMITTER_DATE="%d +0000" % (T0 + hours * 3600))
+            subprocess.run(["git", "-C", d, "add", "-A"], check=True, env=env)
+            subprocess.run(["git", "-C", d, "commit", "-q", "--allow-empty", "-m", msg], check=True, env=env)
+
+        def fm_board(doing="", backlog="", blocked="", shipped=""):
+            return "# P\n\nBoard: running\n\n## Doing\n\n%s\n## Backlog\n\n%s\n## Blocked\n\n%s\n## Shipped\n\n%s\n" % (doing, backlog, blocked, shipped)
+
+        def fm_card(t, extra=""):
+            return '- **%s** (asked 2026-11-01) \u2014 user: "x". Size: small.%s\n' % (t, extra)
+
+        def fm_ship(t, slug):
+            return "- **%s** \u2014 v0.1.0 (2026-11-02): done. Story: `docs/superpowers/cards/%s.md`.\n" % (t, slug)
+
+        fm = git_repo({"backlog.md": fm_board(backlog=fm_card("A") + fm_card("B"))})
+        fm_commit(fm, 0, {"backlog.md": fm_board(backlog=fm_card("A") + fm_card("B"), shipped="")})
+        fm_commit(fm, 1, {"backlog.md": fm_board(doing=fm_card("A"), backlog=fm_card("B"))})
+        fm_commit(fm, 11, {"backlog.md": fm_board(backlog=fm_card("B"), blocked=fm_card("A"))})
+        fm_commit(fm, 15, {"backlog.md": fm_board(doing=fm_card("A"), backlog=fm_card("B"))})
+        story = lambda fix: "# S\n\n## Done\n\n- build \u2014 abc\n%s\n## Notes\n\n- fix in notes does not count\n" % ("- fix wave \u2014 def\n" if fix else "")
+        fm_commit(fm, 25, {"backlog.md": fm_board(doing=fm_card("B"), shipped=fm_ship("A", "a")), "docs/superpowers/cards/a.md": story(True)})
+        fm_commit(fm, 27, {"backlog.md": fm_board(shipped=fm_ship("B", "b") + fm_ship("A", "a")), "docs/superpowers/cards/b.md": story(False)})
+        fm_commit(fm, 30, {"backlog.md": fm_board(backlog=fm_card("B") + fm_card("C", " Follow-up of **A**."), shipped=fm_ship("A", "a"))})
+        fm_commit(fm, 31, {"CHANGELOG.md": "# C\n\n## [0.1.0] - 2026-11-02\n\n### Removed\n- x\n\n## [0.0.1] - 2026-11-01\n\n### Added\n- y\n"}, "Revert: x")
+        calls = []
+        real_git = globals()["git"]
+        globals()["git"] = lambda r, *a, **k: (calls.append(a), real_git(r, *a, **k))[1]
+        try:
+            m = flow_metrics(fm, 30, now=T0 + 40 * 3600)
+        finally:
+            globals()["git"] = real_git
+        assert sum(1 for a in calls if "-p" in a) == 1, "one history pass, not a git call per card: %s" % calls
+        w = m["window"]
+        assert w["shipped"]["n"] == 2 and w["cycle"]["n"] == 2, w
+        assert w["cycle"]["median"] == 13 * 3600 and w["cycle"]["p85"] == 24 * 3600, w["cycle"]
+        assert w["blocked"]["seconds"] == 4 * 3600 and abs(w["blocked"]["share"] - 14400 / 93600) < 0.001, w["blocked"]
+        assert w["fix_rounds"]["n"] == 1 and w["fix_rounds"]["with_fix"] == 1 and w["fix_rounds"]["rate"] == 1.0, w["fix_rounds"]
+        assert w["reopened"]["count"] == 2, w["reopened"]  # B back in Backlog, A cited by a follow-up card (B has no story line now: not counted in fix rounds)
+        assert w["rollbacks"]["count"] == 2 and w["rollbacks"]["n"] == 2, w["rollbacks"]
+        assert all(v["few"] for v in w.values()) and m["all"]["shipped"]["n"] == 2, "under 5 cards: too few"
+        assert "too few cards" in metrics_text(m) and "n=2" in metrics_text(m)
+        assert flow_metrics(fm, 1, now=T0 + 100 * 3600)["window"]["shipped"]["n"] == 0, "outside the window"
+        head1 = json.load(open(metrics_cache_path(fm)))["head"]
+        fm_commit(fm, 33, {"backlog.md": fm_board(backlog=fm_card("B"), shipped=fm_ship("A", "a"))})
+        flow_metrics(fm, 30, now=T0 + 40 * 3600)
+        cached = json.load(open(metrics_cache_path(fm)))
+        assert cached["head"] != head1 and cached["head"] == git(fm, "log", "-1", "--format=%H", "--", "backlog.md").stdout.strip(), "new commit rebuilds the cache"
+        code, out = cap(["metrics", "--json", "--days", "30"], fm)
+        assert code == 0 and set(json.loads(out)["window"]) == {"shipped", "cycle", "blocked", "fix_rounds", "reopened", "rollbacks"}, out
+        code, out = cap(["metrics"], fm)
+        assert code == 0 and "Cycle time" in out and "Last 30 days" in out, out
+        assert cap(["metrics", "--days", "x"], fm)[0] == 1
 
         gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                                      "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})
