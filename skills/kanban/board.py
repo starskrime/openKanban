@@ -4676,6 +4676,25 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         g("reset", "-q", "--soft", "HEAD~1", at=tree)
         assert {n: read(os.path.join(tree, n)) for n in before_wip} == before_wip
 
+        # between checkpoints the scratchpad is edited on disk only: pause now, verify, commit, resume
+        g("add", "-A", at=tree)
+        g("commit", "-qm", "wip(kanban): paused — Alpha", at=tree)
+        write(scratchpad(g("rev-parse", "--short=10", "alpha")), path)
+        g("commit", "-qam", "checkpoint", "--allow-empty")
+        write(read(path) + "\n- fact between checkpoints\n", path)
+        assert do("pause", "now")[0] == 0 and Board(root).state == "paused"
+        assert "is not committed" in do("verify")[1], do("verify")
+        g("commit", "-qam", "checkpoint: pause")
+        assert do("verify") == (0, "Nothing would be lost.\n"), do("verify")
+        assert "fact between checkpoints" in g("show", "HEAD:" + note)
+        assert do("resume")[0] == 0 and "fact between checkpoints" in read(path)
+        g("reset", "-q", "--soft", "HEAD~1", at=tree)
+
+        skill_text = read(os.path.join(os.path.dirname(here), "SKILL.md"))
+        for word in ("intake", "build done", "review done", "commit before any long wait"):
+            assert word in skill_text, word
+        assert "at every step and after every subagent report" not in skill_text
+
         # a locked git: the state is kept, and the missing commit is said
         write("", os.path.join(root, ".git", "index.lock"))
         assert "WARNING" in do("pause", "now")[1] and Board(root).state == "paused"
