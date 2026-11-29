@@ -218,6 +218,26 @@ BOARD_LOCK_WAIT = 60.0
 SHIP_LOCK_WAIT = 1800.0
 
 
+LOCK_RANKS = {"ship": 0, "board": 1, "step": 2}
+
+
+@contextlib.contextmanager
+def _order_check(name):
+    """Locks are taken ship -> board -> step. Taking a lower rank while a higher one is held would deadlock two
+    processes, so it is refused. Same rank again is allowed (board in board, ship then board)."""
+    ranks = getattr(_BOARD_LOCKS, "ranks", None)
+    if ranks is None:
+        ranks = _BOARD_LOCKS.ranks = []
+    rank = LOCK_RANKS[name]
+    if ranks and max(ranks) > rank:
+        raise BoardError("lock order: ship -> board -> step")
+    ranks.append(rank)
+    try:
+        yield
+    finally:
+        ranks.pop()
+
+
 def write_shipping(root, title):
     """Marks a ship in progress: "pid<TAB>title" in the git dir. Waiters trust it only while that pid is alive."""
     with open(common_file(root, "kanban-shipping"), "w", encoding="utf-8") as f:
@@ -257,6 +277,12 @@ def board_lock(root, timeout=None):
         finally:
             held[path][1] -= 1
         return
+    with _order_check("board"):
+        yield from _board_lock_take(root, path, held, timeout)
+
+
+def _board_lock_take(root, path, held, timeout):
+    import fcntl
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
     start, told = time.time(), False
     ship_path = common_file(root, "kanban-shipping")  # once: not a git call per poll
@@ -288,6 +314,54 @@ def board_lock(root, timeout=None):
             del held[path]
     finally:
         os.close(fd)
+
+
+@contextlib.contextmanager
+def ship_lock(root, timeout=SHIP_LOCK_WAIT, title=""):
+    """One ship at a time, across processes (flock in the git dir). Records "pid<TAB>title" in kanban-shipping
+    while held and removes it on exit, even on an error. Re-entrant per thread. Rank 0: taken before the board lock."""
+    try:
+        import fcntl
+    except ImportError:
+        yield
+        return
+    path = common_file(root, "kanban-ship.lock")
+    held = getattr(_BOARD_LOCKS, "ships", None)
+    if held is None:
+        held = _BOARD_LOCKS.ships = {}
+    if path in held:
+        held[path] += 1
+        try:
+            yield
+        finally:
+            held[path] -= 1
+        return
+    with _order_check("ship"):
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
+        try:
+            start = time.time()
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    pass
+                if time.time() - start >= timeout:
+                    who = shipping_title(common_file(root, "kanban-shipping")) or "another card"
+                    raise BoardError("ship lock busy: %s is shipping; try again" % who, 409)
+                time.sleep(0.05)
+            held[path] = 1
+            try:
+                write_shipping(root, title)
+                yield
+            finally:
+                del held[path]
+                try:
+                    os.remove(common_file(root, "kanban-shipping"))
+                except OSError:
+                    pass
+        finally:
+            os.close(fd)
 
 
 def board_locked(fn):
@@ -1830,12 +1904,13 @@ def _steps_lock(root, slug):
         yield
         return
     common = git(root, "rev-parse", "--git-common-dir").stdout.strip() or ".git"
-    fd = os.open(os.path.join(root, common, "kanban-step-%s.lock" % slug), os.O_CREAT | os.O_RDWR, 0o644)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
-    finally:
-        os.close(fd)
+    with _order_check("step"):
+        fd = os.open(os.path.join(root, common, "kanban-step-%s.lock" % slug), os.O_CREAT | os.O_RDWR, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
 
 
 def _step_proof(root, entry, name, note, parts, card, config):
@@ -4118,6 +4193,66 @@ def selftest_board_lock():
         with board_lock(d):
             with board_lock(d):
                 pass
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def selftest_parallel_lock_order():
+    """ship -> board -> step: two threads serialize on the ship lock; the reverse order is refused, not deadlocked."""
+    d = os.path.realpath(tempfile.mkdtemp())
+    try:
+        git(d, "init", "-q")
+        spans, results = [], []
+
+        def worker():
+            try:
+                with ship_lock(d, timeout=20, title="card %d" % len(spans)):
+                    t0 = time.monotonic()
+                    with board_lock(d):
+                        with _steps_lock(d, "a"):
+                            time.sleep(0.3)
+                            results.append("ok")
+                    spans.append((t0, time.monotonic()))
+            except BaseException as e:
+                results.append(repr(e))
+        threads = [threading.Thread(target=worker) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(20)
+        assert results == ["ok", "ok"], results
+        spans.sort()
+        assert spans[0][1] <= spans[1][0], "two ships overlapped: %r" % spans
+        assert not os.path.exists(common_file(d, "kanban-shipping")), "shipping file left behind"
+        # the shipping file names the holder while held, and goes even when the body raises
+        try:
+            with ship_lock(d, title="  my\ncard "):
+                assert shipping_title(common_file(d, "kanban-shipping")) == "my card"
+                raise ValueError("boom")
+        except ValueError:
+            pass
+        assert not os.path.exists(common_file(d, "kanban-shipping"))
+        with ship_lock(d):
+            with ship_lock(d):
+                with board_lock(d):
+                    pass
+        with board_lock(d):
+            try:
+                with ship_lock(d):
+                    assert False, "ship under board was allowed"
+            except BoardError as e:
+                assert "lock order" in str(e), e
+            with board_lock(d):
+                pass
+        with _steps_lock(d, "a"):
+            try:
+                with board_lock(d):
+                    assert False, "board under step was allowed"
+            except BoardError as e:
+                assert "lock order" in str(e), e
+        with board_lock(d):
+            pass  # the failed attempts left no rank behind
+        assert not getattr(_BOARD_LOCKS, "ranks", None), _BOARD_LOCKS.ranks
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -7624,6 +7759,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             shutil.rmtree(d, ignore_errors=True)
     selftest_parallel_setting()
     selftest_board_lock()
+    selftest_parallel_lock_order()
     selftest_inflight()
     selftest_move()
     selftest_paths()
