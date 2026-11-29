@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Card details in a modal window** (asked 2026-11-28) — user: "And a third one, on click on name, it opens what's inside, but I don't want to open on right side. I want to open like a modal window, like a pop-up, and be everything there, like, you know, very nice, very high UX, high UI. So have these tickets and work on it.". Size: small. Phase: review. Branch: feat/details-modal. Scratchpad: `docs/superpowers/scratchpads/details-modal.md`.
-  Prompt: Card details as a modal: clicking a card title opens its details in a centred modal pop-up instead of the right-side panel. Scope: replace the side panel with a modal holding everything the panel shows today, with a very high quality UX and UI: clear layout, readable text, a close button, Escape and click-outside to close. The Edit and Remove buttons do not live inside it (they move onto the card tile, see the card Edit and remove buttons on the card itself). Done when clicking a card title opens a polished modal with all the card details, and the right-side panel is gone.
 
 ## Backlog
 
@@ -47,6 +45,7 @@ Board: running
 
 ## Shipped
 
+- **Card details in a modal window** — v0.14.0 (2026-11-28): clicking a card opens its details in a centred pop-up (two columns, full screen on phones; Esc, close or click outside); the right-side panel is gone. Story: `docs/superpowers/cards/details-modal.md`.
 - **Edit and remove buttons on the card itself** — v0.13.0 (2026-11-28): Edit and Remove are buttons on each Backlog and Blocked card, with inline forms, no pop-up needed. Story: `docs/superpowers/cards/card-buttons.md`.
 - **Board pane mod (/kanban-board)** — v0.12.0 (2026-11-28): a band above the Claude Code prompt shows the board (state, Doing card and step, counts) with an Open board button, and /kanban-board toggles it. Story: `docs/superpowers/cards/board-band-mod.md`.
 - **Web board uses the full screen** — v0.11.0 (2026-11-28): the web board uses the whole window width instead of a centred strip. Story: `docs/superpowers/cards/full-screen.md`.
