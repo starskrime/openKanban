@@ -44,6 +44,7 @@
 The project is the main checkout of the git repository at $CLAUDE_PROJECT_DIR (else the current directory).
 """
 import contextlib
+import functools
 import glob
 import hashlib
 import hmac
@@ -177,9 +178,9 @@ def project_name(root):
 
 
 def git_retry(root, *args, env=None, stdin=None):
-    """git, tried again (5 times, 0.2 s apart) while another git process holds index.lock. Bytes stdin stays bytes."""
+    """git, tried again (20 times, 0.25 s apart) while another git process holds index.lock. Bytes stdin stays bytes."""
     raw = isinstance(stdin, bytes)
-    for n in range(5):
+    for n in range(20):
         try:
             done = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   universal_newlines=not raw, env=env, input=stdin, timeout=60)
@@ -187,9 +188,9 @@ def git_retry(root, *args, env=None, stdin=None):
             return subprocess.CompletedProcess(["git"], 1, "", "git failed or timed out")
         if raw:
             done.stdout, done.stderr = done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
-        if not done.returncode or "index.lock" not in done.stderr or n == 4:
+        if not done.returncode or "index.lock" not in done.stderr or n == 19:
             return done
-        time.sleep(0.2)
+        time.sleep(0.25)
 
 
 def warn(message):
@@ -210,6 +211,81 @@ def write_atomic(path, text):
         if os.path.exists(temp):
             os.remove(temp)
         raise
+
+
+_BOARD_LOCKS = threading.local()
+BOARD_LOCK_WAIT = 60.0
+SHIP_LOCK_WAIT = 1800.0
+
+
+def shipping_title(root):
+    """The title of the card a ship is landing (task 7 writes kanban-shipping in the git dir), else ''."""
+    try:
+        with open(common_file(root, "kanban-shipping"), encoding="utf-8") as f:
+            return f.read().strip()
+    except (OSError, BoardError):
+        return ""
+
+
+@contextlib.contextmanager
+def board_lock(root, timeout=None):
+    """One writer of backlog.md at a time, across processes (flock in the git dir, pid written in it); re-entrant
+    per thread. Waits 60 s, or up to 1800 s while a ship holds it (printing "waiting: <title> is shipping")."""
+    try:
+        import fcntl
+    except ImportError:
+        yield
+        return
+    path = common_file(root, "kanban-board.lock")
+    held = getattr(_BOARD_LOCKS, "held", None)
+    if held is None:
+        held = _BOARD_LOCKS.held = {}
+    if path in held:
+        held[path][1] += 1
+        try:
+            yield
+        finally:
+            held[path][1] -= 1
+        return
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
+    start, told = time.time(), False
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                pass
+            ship = shipping_title(root)
+            if ship and not told:
+                print("waiting: %s is shipping" % ship)
+                told = True
+            limit = timeout if timeout is not None else (SHIP_LOCK_WAIT if ship else BOARD_LOCK_WAIT)
+            if time.time() - start >= limit:
+                try:
+                    pid = os.pread(fd, 32, 0).decode("ascii", "replace").strip() or "?"
+                except OSError:
+                    pid = "?"
+                raise BoardError("board lock busy (held by pid %s); try again" % pid, 409)
+            time.sleep(0.05)
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, str(os.getpid()).encode("ascii"), 0)
+        held[path] = [fd, 1]
+        try:
+            yield
+        finally:
+            del held[path]
+    finally:
+        os.close(fd)
+
+
+def board_locked(fn):
+    """Runs fn(root, ...) under board_lock(root): its whole read, edit and commit is one step."""
+    @functools.wraps(fn)
+    def run(root, *args, **kw):
+        with board_lock(root):
+            return fn(root, *args, **kw)
+    return run
 
 
 def save_board(root, text, message, only_board_line=False):
@@ -437,15 +513,17 @@ class Board:
     def set(self, line, message):
         """Writes the Board line in one step, then commits backlog.md alone."""
         new = "Board: " + line
-        if re.search(r"^Board: .*$", top_part(self.text), re.M):
-            text = re.sub(r"^Board: .*$", lambda _: new, self.text, count=1, flags=re.M)
-        else:
-            text = self.text.replace("\n## ", "\n%s\n\n## " % new, 1)
-        try:
-            save_board(self.root, text, "backlog.md: " + message, only_board_line=True)
-        except BoardError as e:
-            print("WARNING: backlog.md says it, but " + str(e) + ". Commit it yourself.")
-        self.__init__(self.root)
+        with board_lock(self.root):
+            self.__init__(self.root)  # read under the lock: another writer may have saved since this Board was made
+            if re.search(r"^Board: .*$", top_part(self.text), re.M):
+                text = re.sub(r"^Board: .*$", lambda _: new, self.text, count=1, flags=re.M)
+            else:
+                text = self.text.replace("\n## ", "\n%s\n\n## " % new, 1)
+            try:
+                save_board(self.root, text, "backlog.md: " + message, only_board_line=True)
+            except BoardError as e:
+                print("WARNING: backlog.md says it, but " + str(e) + ". Commit it yourself.")
+            self.__init__(self.root)
 
 
 # MARK: scratchpad
@@ -573,6 +651,12 @@ def status(board, width=None):
 
 
 def pause(board, now):
+    with board_lock(board.root):
+        board.__init__(board.root)
+        return _pause(board, now)
+
+
+def _pause(board, now):
     today = date.today().isoformat()
     if board.line and board.state == "paused":
         print("Already paused since %s." % board.since)
@@ -589,6 +673,12 @@ def pause(board, now):
 
 
 def resume(board, repaired):
+    with board_lock(board.root):
+        board.__init__(board.root)
+        return _resume(board, repaired)
+
+
+def _resume(board, repaired):
     drop_lead(board.root)
     if board.state == "running":
         print("Already running.")
@@ -1087,6 +1177,7 @@ def move_inflight(board, slug, target):
     return "\n".join(lines)
 
 
+@board_locked
 def move(root, slug, column):
     """Move an in-flight card to another column and commit; the file goes back to its old bytes if that fails."""
     board = Board(root)
@@ -1112,6 +1203,7 @@ def move(root, slug, column):
     print('Moved "%s" to %s.' % (title, column))
 
 
+@board_locked
 def archive(root, slug, frm=None):
     """Move a shipped card's scratchpad to docs/superpowers/cards/<slug>.md, trimmed. Prints; never commits. All or nothing."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
@@ -2898,6 +2990,7 @@ def find_editable(root, slug, frm=None, was=None):
     return board, lines, found[nth], card_block(lines, found[nth]), hit[0], titles
 
 
+@board_locked
 def edit_card(root, slug, title=None, prompt=None, was=None):
     """Rewrites a Backlog/Blocked card's title and/or Prompt line only; one commit."""
     require_clean(root)
@@ -2932,6 +3025,7 @@ def edit_card(root, slug, title=None, prompt=None, was=None):
     add_event(root, '"%s" edited%s' % (old, " (now \"%s\")" % title if title and title != old else ""))
 
 
+@board_locked
 def add_card(root, title, words, extra="", event=None):
     """Adds a Backlog card at the bottom, in the /kanban backlog add format; one commit. `extra` is server-written fields after Phase. Returns its title."""
     words = " ".join(str(words).split())
@@ -2999,6 +3093,7 @@ def followup_card(root, slug, kind, words):
     raise BoardError("Too many follow-ups with this title.", 409)
 
 
+@board_locked
 def hold_card(root, slug, note="", release=False, was=None):
     """Saves a dated Note line under a held Backlog/Blocked card and/or removes its HOLD clause; one commit."""
     require_clean(root)
@@ -3031,6 +3126,7 @@ def board_cards(root, name):
     return board.cards(name)
 
 
+@board_locked
 def remove_card(root, slug, frm, title=None):
     """Deletes a Backlog/Blocked card's whole block; one commit."""
     if not frm:
@@ -3044,6 +3140,7 @@ def remove_card(root, slug, frm, title=None):
     add_event(root, '"%s" removed' % card.title)
 
 
+@board_locked
 def move_card(root, title, to, frm=None, reason=None, before=None, approved=None):
     """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
     board = Board(root)
@@ -3117,6 +3214,7 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
     add_event(root, "approved %s on %s" % (approved, title) if approved else '"%s" moved to %s' % (title, label))
 
 
+@board_locked
 def approve_card(root, slug, gate):
     """The user approves the gate a Blocked card waits on: Approved line, card to the top of Backlog; one commit."""
     if gate not in GATES:
@@ -3246,6 +3344,7 @@ def remove_card_any(board, slug):
     raise BoardError("%s is not the card in flight (Doing, Ready for review or QA)" % slug)
 
 
+@board_locked
 def _approval(root, slug, gate, why):
     if gate not in (load_config(root).get("gates") or []):
         return 0, ""
@@ -3892,6 +3991,67 @@ def selftest_parallel_setting():
     html = open(os.path.join(web, "setup.html"), encoding="utf-8").read()
     assert "parallel" in js and "innerHTML" not in js and 'id="parallel"' in html and 'max="4"' in html
     assert re.search(r'ERR_FIELDS = \[[^\]]*"parallel"', js), "clearErrors must clear the parallel error"
+
+
+def _race(root, slug, tag, n=20):
+    """Module-level so a child process can run it: n notes on one held card, each a read-modify-write-commit."""
+    for i in range(n):
+        hold_card(root, slug, note="%s-%d" % (tag, i))
+
+
+def _hold_lock(root, ready, secs):
+    with board_lock(root):
+        open(ready, "w").close()
+        time.sleep(secs)
+
+
+def selftest_board_lock():
+    """Two processes write the board at once: no lost update, one commit per write; a busy lock times out."""
+    import multiprocessing
+    ctx = multiprocessing.get_context("fork")
+    d = os.path.realpath(tempfile.mkdtemp())
+    try:
+        git(d, "init", "-q", "-b", "main")
+        for a in (["config", "user.email", "t@example.com"], ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
+            git(d, *a)
+        cards = "".join('- **Card %s** (asked 2026-01-01) \u2014 user: "x". Size: small. HOLD: wait.\n  Prompt: P.\n\n' % t for t in "AB")
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n" + cards + "## Blocked\n\n## Shipped\n\n")
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        before = int(git(d, "rev-list", "--count", "HEAD").stdout)
+        procs = [ctx.Process(target=_race, args=(d, "card-%s" % t.lower(), t.lower())) for t in "AB"]
+        for p in procs:
+            p.start()
+        for p in procs:
+            p.join(120)
+        assert [p.exitcode for p in procs] == [0, 0], [p.exitcode for p in procs]
+        with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+            text = f.read()
+        for t in "ab":
+            for i in range(20):
+                assert re.search(r"^  Note \(you, [\d-]+\): %s-%d$" % (t, i), text, re.M), "lost update %s-%d" % (t, i)
+        Board(d)
+        assert int(git(d, "rev-list", "--count", "HEAD").stdout) - before == 40, "one commit per write"
+        assert git(d, "status", "--porcelain", "--", "backlog.md").stdout == "", "backlog.md committed"
+        ready = os.path.join(d, "ready")
+        holder = ctx.Process(target=_hold_lock, args=(d, ready, 3))
+        holder.start()
+        for _ in range(100):
+            if os.path.exists(ready):
+                break
+            time.sleep(0.05)
+        try:
+            with board_lock(d, timeout=0.5):
+                assert False, "lock was free"
+        except BoardError as e:
+            assert "board lock busy (held by" in str(e) and str(holder.pid) in str(e), e
+        holder.join(10)
+        with board_lock(d):
+            with board_lock(d):
+                pass
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def selftest_inflight():
@@ -7395,6 +7555,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for d in cl_dirs:
             shutil.rmtree(d, ignore_errors=True)
     selftest_parallel_setting()
+    selftest_board_lock()
     selftest_inflight()
     selftest_move()
     selftest_paths()
