@@ -39,6 +39,7 @@ Board: running
 - **we need to have configuration button where it** (asked 2026-11-28) — user: "we need to have configuration button where it will open the page what setup opens . and configuration chnage should affect imidiatle". Size: ?. Phase: intake.
   Prompt: Add a Configuration button to the web board header that opens the same settings page /kanban setup uses, prefilled from the current .claude/kanban.json and served by the running board server with the same token. Saving writes kanban.json at once, so the next board.py call and the next step use it (board.py reads it fresh; SKILL.md tells the lead to re-read board.py config at every step instead of relying on an earlier read). The page says the orchestrator model applies from the next session (or /model now). A framework change while a card is in Doing is warned or blocked. Done when changing a model and a gate in the page, saving, and running board.py config shows them, and the next step uses them.
 - **also i want to have ability to setup** (asked 2026-11-28) — user: "also i want to have ability to setup count of parallel running tickets and we need to have all that ecosystem to make sure it is really isolated and doe snot afecting each other". Size: ?. Phase: intake.
+- **we need to make sure if user select** (asked 2026-11-28) — user: "we need to make sure if user select other framework like speckit or bmad the board will adopt to that steps. also we need to make graphify by default and superpowers by default". Size: ?. Phase: intake.
 
 
 ## Blocked
