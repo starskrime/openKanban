@@ -76,8 +76,9 @@ COLUMN = 22
 _ARG = r"""(?:"[^"]*"|'[^']*'|\S+)"""
 RELEASE = (r"""\bgh\b(?:\s+-\S+(?:\s+\S+)?)*\s+pr\s+merge\b|\b(?:git|hub)(?:\s+-[Cc]\s*""" + _ARG
            + r"""|\s+--(?:git-dir|work-tree|namespace)(?:=\S+|\s+""" + _ARG + r""")|\s+-\S+)*\s+(?:push|merge)(?![\w-])""")
+MAX_PARALLEL = 4  # most cards the board may run at once
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
-DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False, "prompt_optimizer": False,
+DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False, "prompt_optimizer": False, "parallel": 1,
             "models": {"orchestrator": {"model": "opus"},
                        "implement": {"model": "sonnet", "mode": "subagent"},
                        "tests": {"model": "haiku", "mode": "subagent"},
@@ -351,6 +352,12 @@ class Board:
         except OSError as e:
             raise BoardError("cannot read backlog.md: %s" % e)
         self.parse()
+
+    @property
+    def limit(self):
+        """How many cards may run at once: the config's parallel, 1 when absent or not 1..MAX_PARALLEL."""
+        n = load_config(self.root).get("parallel")
+        return n if type(n) is int and 1 <= n <= MAX_PARALLEL else 1
 
     def parse(self):
         self.sections = {}
@@ -3295,6 +3302,9 @@ def check_setup(body):
         raise BoardError("tests must be text and release a list of text")
     if not isinstance(body.get("prompt_optimizer", False), bool):
         raise BoardError("prompt_optimizer must be true or false")
+    parallel = body.get("parallel", DEFAULTS["parallel"])
+    if type(parallel) is not int or not 1 <= parallel <= MAX_PARALLEL:
+        raise BoardError("parallel must be a whole number from 1 to %d" % MAX_PARALLEL)
     gates = body.get("gates", [])
     if not isinstance(gates, list) or any(g not in GATES for g in gates):
         raise BoardError("gates must be a list of: " + ", ".join(GATES))
@@ -3303,7 +3313,7 @@ def check_setup(body):
             or not isinstance(notify_in.get("bell", False), bool) or not isinstance(notify_in.get("command", ""), str)):
         raise BoardError("notify must be {desktop: true|false, bell: true|false, command: text}")
     config = {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
-              "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()],
+              "parallel": parallel, "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()],
               "gates": [g for g in GATES if g in gates],
               "notify": {"desktop": notify_in.get("desktop", False), "bell": notify_in.get("bell", False),
                          "command": notify_in.get("command", "").strip()[:500]}}
@@ -3844,6 +3854,43 @@ def selftest_pairs(st_repo, st_pad, cap, read, write):
         for argv in (["gate"], ["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"], ["verify"]):
             code, out = cap(argv, d)
             assert "issing step" not in out and code == 0, (slug, argv, code, out)
+
+
+def selftest_parallel_setting():
+    """The parallel setting: default 1, max 4, checked on save, read by Board.limit, shown on the setup page."""
+    assert DEFAULTS["parallel"] == 1 and MAX_PARALLEL == 4
+    base = {"framework": "none", "models": json.loads(json.dumps(DEFAULTS["models"]))}
+    assert check_setup(base)[0]["parallel"] == 1, "missing key saves the default"
+    for ok in (1, 2, 4):
+        assert check_setup({**base, "parallel": ok})[0]["parallel"] == ok
+    for bad in (0, 5, "2", True, 1.5):
+        try:
+            check_setup({**base, "parallel": bad})
+            assert False, bad
+        except BoardError as e:
+            assert str(e).startswith("parallel"), e
+    d = os.path.realpath(tempfile.mkdtemp())
+    try:
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(SKELETON)
+        assert load_config(d)["parallel"] == 1 and Board(d).limit == 1, "no config file reads 1"
+        os.makedirs(os.path.join(d, ".claude"))
+        cfg = os.path.join(d, ".claude", "kanban.json")
+        with open(cfg, "w", encoding="utf-8") as f:
+            f.write('{"framework": "bmad"}')
+        assert load_config(d)["parallel"] == 1 and Board(d).limit == 1, "old file without the key reads 1"
+        with open(cfg, "w", encoding="utf-8") as f:
+            f.write('{"parallel": 2}')
+        assert Board(d).limit == 2
+        with open(cfg, "w", encoding="utf-8") as f:
+            f.write('{"parallel": 9}')
+        assert Board(d).limit == 1, "a hand-edited bad value falls back to 1"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    web = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+    js = open(os.path.join(web, "setup.js"), encoding="utf-8").read()
+    html = open(os.path.join(web, "setup.html"), encoding="utf-8").read()
+    assert "parallel" in js and "innerHTML" not in js and 'id="parallel"' in html and 'max="4"' in html
 
 
 def selftest_inflight():
@@ -7346,6 +7393,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     finally:
         for d in cl_dirs:
             shutil.rmtree(d, ignore_errors=True)
+    selftest_parallel_setting()
     selftest_inflight()
     selftest_move()
     selftest_paths()

@@ -113,6 +113,7 @@
     $("ship").value = (c.release || []).join("\n");
     $("block").value = (c.release_commands || []).join("\n");
     $("opt").checked = !!c.prompt_optimizer;
+    $("parallel").value = c.parallel || 1;
     var nt = c.notify || {};
     $("n-bell").checked = nt.bell === true; $("n-desktop").checked = nt.desktop === true; $("n-command").value = nt.command || "";
     var gates = $("gates"); gates.textContent = "";
@@ -165,7 +166,7 @@
     return {
       framework: f ? f.value : "none", models: models,
       tools: Array.prototype.map.call(document.querySelectorAll("#tools input:checked"), function (b) { return b.value; }),
-      prompt_optimizer: $("opt").checked, tests: $("tests").value.trim(),
+      prompt_optimizer: $("opt").checked, parallel: Number($("parallel").value), tests: $("tests").value.trim(),
       release: lines("ship"), release_commands: lines("block"),
       gates: Array.prototype.map.call(document.querySelectorAll("#gates input:checked"), function (b) { return b.value; }),
       notify: { bell: $("n-bell").checked, desktop: $("n-desktop").checked, command: $("n-command").value.trim() }
@@ -243,6 +244,7 @@
     if (/^gates/.test(msg)) return "gates";
     if (/^notify/.test(msg)) return "notify";
     if (/^prompt_optimizer/.test(msg)) return "opt";
+    if (/^parallel/.test(msg)) return "parallel";
     if (/^models|^\w+: (model|mode)/.test(msg)) return "models";
     return null;
   }
@@ -252,8 +254,8 @@
       $("err-" + k).textContent = msg;
       if (k === "models") $("models-details").open = true;
       setStatus("");
-      var t = { fw: "fw", tools: "tools", tests: "tests", ship: "ship", block: "block", models: "models-details", opt: "opt" }[k];
-      var target = $(t); if (target) { if (target.scrollIntoView) target.scrollIntoView({ block: "center" }); if (/^(tests|block|ship|opt)$/.test(t)) target.focus(); }
+      var t = { fw: "fw", tools: "tools", tests: "tests", ship: "ship", block: "block", models: "models-details", opt: "opt", parallel: "parallel" }[k];
+      var target = $(t); if (target) { if (target.scrollIntoView) target.scrollIntoView({ block: "center" }); if (/^(tests|block|ship|opt|parallel)$/.test(t)) target.focus(); }
     } else formErr(msg);
   }
   function formErr(msg) { $("save-err").textContent = msg; }
@@ -289,6 +291,7 @@
       "Approval gates: " + ((cfg.gates || []).length ? cfg.gates.join(", ") : "none"),
       "Notifications: " + (function (n) { n = n || {}; var on = [n.bell && "bell", n.desktop && "desktop", n.command && "command"].filter(Boolean); return on.length ? on.join(", ") : "off"; })(cfg.notify),
       "Prompt optimizer: " + (cfg.prompt_optimizer ? "on" : "off"),
+      "Parallel cards: " + (cfg.parallel || 1),
       modelsSummary(cfg).replace(/^Current: /, "Models: ")];
     list(sum, items);
   }
