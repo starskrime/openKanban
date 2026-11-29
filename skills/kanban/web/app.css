@@ -306,6 +306,7 @@ main > section { margin-bottom: var(--s5); }
   padding: var(--s5); overflow-y: auto; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain;
 }
 .dm__body > .empty, .dm__body--solo { grid-template-columns: minmax(0, 1fr); }
+.dm__body--solo { align-content: start; }
 .dm__facts { padding-left: var(--s5); border-left: 1px solid var(--line); }
 .dm__body > :only-child, .dm__body--solo > .dm__facts { border-left: 0; padding-left: 0; }
 .pane__sec { margin-bottom: var(--s5); }
@@ -396,11 +397,11 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 }
 
 /* Lessons modal */
-.lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
-.lesson { display: grid; gap: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.lessons, .dm .lessons { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.lesson { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
 .lesson input[type="text"] { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: var(--s1) var(--s2); }
 .lesson .status, .lesson .card__actions { margin: 0; }
-.lessons--done { list-style: disc; padding-left: var(--s5); display: block; }
+.lessons--done, .dm .lessons--done { list-style: disc; padding-left: var(--s5); display: block; }
 .lessons--done li { margin-bottom: var(--s1); overflow-wrap: anywhere; }
 #lessons-btn .chip { margin-left: var(--s1); }
 @media (max-width: 599px) { .lesson input[type="text"] { min-height: 44px; } }

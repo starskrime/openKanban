@@ -1194,7 +1194,7 @@
       body.firstChild.appendChild(err);
       var al = el("ul", "lessons lessons--done");
       ac.forEach(function (a) { var li = el("li", null, a.text); li.appendChild(el("span", "status", " " + a.id + (a.cards.length ? " (" + a.cards.join(", ") + ")" : ""))); al.appendChild(li); });
-      section(body, "Accepted (" + ac.length + "/" + (d.cap - 2) + ")", ac.length ? al : el("p", "empty", "Nothing accepted yet."));
+      section(body, "Accepted (" + d.used + "/" + d.cap + ")", ac.length ? al : el("p", "empty", "Nothing accepted yet."));
       $("lessons-meta").textContent = "";
       if (d.rejected) $("lessons-meta").appendChild(el("span", "chip", d.rejected + " rejected"));
       setCount(cs.length);

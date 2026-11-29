@@ -56,6 +56,7 @@ import sys
 import tempfile
 import textwrap
 import threading
+import unicodedata
 import time
 import urllib.error
 import urllib.request
@@ -874,10 +875,28 @@ def drop_lead(root):
         pass
 
 
+LESSONS_DENY = ("Only the user accepts or rejects lessons: the Lessons panel on the web board, or their own terminal. "
+                "Do not run `board.py lessons accept|reject`, write the lessons files, or call /api/lessons.")
+
+
+def lessons_guard(command):
+    """True when a Bash command would decide or edit lessons: lessons accept|reject, a write to a lessons file, or /api/lessons."""
+    if re.search(r"board\.py\b.*\blessons\s+(accept|reject)\b", command, re.S):
+        return True
+    if "/api/lessons" in command and re.search(r"\b(curl|wget|http|python3?|node|nc|fetch)\b", command):
+        return True
+    if re.search(r"kanban-lessons", command):
+        if re.search(r">\s*['\"]?[^\s'\"]*kanban-lessons|\btee\b|\bsed\b[^|;&]*\s-\w*i|\b(mv|cp|rm|truncate|install|dd|ed|ex)\b|\b(python3?|node|perl|ruby|php)\b", command):
+            return True
+    return False
+
+
 def hook(root, call):
     """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first. Intake's optimizer says `intake:`."""
     asked = call.get("tool_input") or {}
     command = asked.get("command")
+    if command is not None and lessons_guard(str(command)):
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": LESSONS_DENY}}
     if command is not None and not release_match(root, str(command)):
         return None
     said = [str(asked.get(k) or "") for k in ("description", "message", "summary")]
@@ -1099,6 +1118,7 @@ def evidence(root, slug, tests, result, checks):
 
 
 LESSON_MIN, LESSON_MAX = 10, 160
+HIDDEN_CATEGORIES = {"Cc", "Cf", "Zl", "Zp", "Co"}  # control, format (zero-width, tags), line and paragraph separators, private use
 
 
 def check_lesson_text(text):
@@ -1108,9 +1128,14 @@ def check_lesson_text(text):
         raise BoardError("a lesson is one line")
     if "`" in text:
         raise BoardError("a lesson has no backticks")
+    if any(unicodedata.category(ch) in HIDDEN_CATEGORIES for ch in text):
+        raise BoardError("a lesson has no hidden or control characters")
     if not LESSON_MIN <= len(text) <= LESSON_MAX:
         raise BoardError("a lesson is %d-%d characters (this one is %d)" % (LESSON_MIN, LESSON_MAX, len(text)))
     return text
+
+
+FIX_WAVE = re.compile(r"^- .*(?:fix (?:wave|round)|review fix)", re.M | re.I)  # a Done line that records a fix round (retro and metrics)
 
 
 def lesson_id(text):
@@ -1137,7 +1162,7 @@ def retro(root, slug, line, candidates):
     except OSError:
         raise BoardError("no scratchpad " + rel)
     parts = scratchpad_sections(text)
-    fixes = len(re.findall(r"^- .*\bfix\b", parts.get("Done", ""), re.M | re.I))
+    fixes = len(FIX_WAVE.findall(parts.get("Done", "")))
     found = " ".join(parts.get("Open findings", "").split())
     title = re.match(r"# Scratchpad: (.+)", text)
     waits = 0
@@ -1157,8 +1182,8 @@ def retro(root, slug, line, candidates):
     print(block, end="")
 
 
-LESSONS_FILE, REJECTED_FILE, LESSONS_CAP = ".claude/kanban-lessons.md", ".claude/kanban-lessons-rejected.txt", 30
-LESSONS_HEAD = ("# Kanban lessons\n<!-- Accepted by the user. board.py lessons writes this file; the agent never does. Max %d lines. -->\n"
+LESSONS_FILE, REJECTED_FILE, LESSONS_CAP = ".claude/kanban-lessons.md", ".claude/kanban-lessons-rejected.txt", 28  # lesson lines (`- `)
+LESSONS_HEAD = ("# Kanban lessons\n<!-- Accepted by the user. board.py lessons writes this file; the agent never does. Max %d lessons. -->\n"
                 % LESSONS_CAP)
 
 
@@ -1171,8 +1196,13 @@ def lessons_data(root):
     rejected = {m.group(1) for m in re.finditer(r"^(L[0-9a-f]{6}) ", read_text(os.path.join(root, REJECTED_FILE)), re.M)}
     done = {a["id"] for a in accepted} | rejected
     found = {}
-    files = glob.glob(os.path.join(root, "docs", "superpowers", "cards", "*.md"))
-    for path in sorted(files, key=lambda f: (-os.path.getmtime(f), f)):
+    files = [f for f in glob.glob(os.path.join(root, "docs", "superpowers", "cards", "*.md"))
+             if re.fullmatch(r"[A-Za-z0-9][\w-]*", os.path.basename(f)[:-3])]
+
+    def story_date(f):  # commit date of the story (0 when untracked), not mtime
+        out = git(root, "log", "-1", "--format=%ct", "--", os.path.relpath(f, root), timeout=5).stdout.strip()
+        return int(out) if out.isdigit() else 0
+    for path in sorted(files, key=lambda f: (-story_date(f), os.path.basename(f))):
         slug = os.path.basename(path)[:-3]
         retro_text = scratchpad_sections(read_text(path)).get("Retro", "")
         for m in re.finditer(r"^Lesson candidate: (.+)$", retro_text, re.M):
@@ -1188,7 +1218,7 @@ def lessons_data(root):
                 c["cards"].append(slug)
                 c["count"] += 1
     cands = sorted(found.values(), key=lambda c: -c["count"])  # stable: newest story first within a count
-    return {"accepted": accepted, "candidates": cands, "rejected": len(rejected), "used": len(text.splitlines()), "cap": LESSONS_CAP}
+    return {"accepted": accepted, "candidates": cands, "rejected": len(rejected), "used": len(re.findall(r"^- ", text, re.M)), "cap": LESSONS_CAP}
 
 
 def lessons_write(root, rel, new, message):
@@ -1198,6 +1228,10 @@ def lessons_write(root, rel, new, message):
         if where and os.path.exists(os.path.join(root, where)):
             raise BoardError("a rebase or merge is in progress: finish it, then try again", 409)
     path = os.path.join(root, rel)
+    ign = git(root, "check-ignore", "-v", "--", rel)
+    if ign.returncode == 0 and ign.stdout.strip():
+        rule = ign.stdout.split("\t")[0].strip()
+        raise BoardError("%s is ignored by the gitignore rule %s: remove that rule, then try again" % (rel, rule))
     if git(root, "status", "--porcelain", "--", rel).stdout.strip():
         raise BoardError("%s has uncommitted changes: commit or discard them, then try again" % rel, 409)
     old = read_text(path) if os.path.exists(path) else None
@@ -1228,8 +1262,8 @@ def lessons_accept(root, id, text=None):
     found, data = lesson_candidate(root, id)
     text = check_lesson_text(found["text"] if text is None else text)
     have = read_text(os.path.join(root, LESSONS_FILE))
-    if len(have.splitlines()) + 1 > LESSONS_CAP:
-        raise BoardError("lessons file is full (%d): remove one by hand, then accept" % len(data["accepted"]))
+    if data["used"] + 1 > LESSONS_CAP:
+        raise BoardError("lessons file is full (%d of %d): remove one by hand, then accept" % (data["used"], LESSONS_CAP))
     have = have or LESSONS_HEAD
     have += ("" if have.endswith("\n") else "\n") + "- %s [%s] (%s)\n" % (text, id, ", ".join(found["cards"]))
     lessons_write(root, LESSONS_FILE, have, "lessons: accept " + id)
@@ -1854,7 +1888,7 @@ def flow_metrics(root, days=30, now=None):
         done = re.search(r"^## Done\n(.*?)(?=^## |\Z)", body, re.M | re.S)
         if not done:
             return None
-        return bool(re.search(r"^- .*(fix (wave|round)|review fix)", done.group(1), re.M | re.I))
+        return bool(FIX_WAVE.search(done.group(1)))
 
     first = min([c["ship"] for c in cards] or [now])
 
@@ -2839,6 +2873,14 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert Board(fresh).state == "running" and [c for n in ("Doing", "Backlog", "Blocked", "Shipped")
                                                     for c in Board(fresh).cards(n)] == []
         assert hook(fresh, {"tool_input": {"command": "git push"}}) is None, "new board gates nothing"
+        for bad in ("python3 skills/kanban/board.py lessons accept L123456", "board.py lessons reject L123456 && true",
+                    "echo hi >> .claude/kanban-lessons.md", "echo x | tee .claude/kanban-lessons-rejected.txt",
+                    "sed -i '' s/a/b/ .claude/kanban-lessons.md", "python3 -c \"open('.claude/kanban-lessons.md','a').write('x')\"",
+                    "curl -X POST localhost:8000/api/lessons -d x"):
+            out = hook(fresh, {"tool_input": {"command": bad}})
+            assert out and "Only the user accepts" in out["hookSpecificOutput"]["permissionDecisionReason"], bad
+        for ok in ("cat .claude/kanban-lessons.md", "board.py lessons --json", "grep -n lesson board.py"):
+            assert hook(fresh, {"tool_input": {"command": ok}}) is None, ok
         assert hook(fresh, {"tool_input": {"description": "explore"}}) is None, "new board allows subagents"
         # a backlog.md without a Board: line is not a board: init changes nothing, the hook ignores it
         plain = os.path.join(root, "plain")
@@ -4942,9 +4984,22 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
 
         # F/G. pushed, then rebased and fast-forwarded into main (main pushed): local and origin removed,
         # and the success message says so
+        d = cl_repo(True)
+        wt = cl_branch(d, "feat/x", "x", push=True)
+        write("m\n", os.path.join(d, "m.txt"))
+        cl_git(d, "add", "m.txt")
+        cl_git(d, "commit", "-qm", "m")
+        cl_git(wt, "rebase", "-q", "main")
+        cl_merge(d, "feat/x")
+        cl_git(d, "push", "-q", "origin", "main")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
+        assert cl_git(d, "ls-remote", "origin", "refs/heads/feat/x").stdout.strip() == "", "origin branch left"
+        assert "no worktree or branch left for feat/x" in r.stdout, r.stdout
+
         # retro: block before Release, replaced on rerun, candidates checked, facts from the scratchpad
         rr = git_repo({"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n",
-                       "docs/superpowers/scratchpads/rt.md": "# Scratchpad: Rt\n\n## Done\n\n- built it\n- fix: handle empty list\n\n## Open findings\n\nF9 still open\n\n## Evidence\n\n- Tests: ok\n\n## Release\n\nnone yet\n\n## Ledger\n\nL\n"})
+                       "docs/superpowers/scratchpads/rt.md": "# Scratchpad: Rt\n\n## Done\n\n- built it\n- review fix: handle empty list\n\n## Open findings\n\nF9 still open\n\n## Evidence\n\n- Tests: ok\n\n## Release\n\nnone yet\n\n## Ledger\n\nL\n"})
         rrp = os.path.join(rr, "docs/superpowers/scratchpads/rt.md")
         code, out = cap(["retro", "rt", "--line", "Review found two bugs.", "--candidate", "Run ship steps with set -e so a failed merge stops."], rr)
         t = read(rrp)
@@ -4958,7 +5013,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         before = read(rrp)
         three = ["retro", "rt", "--line", "x"] + sum((["--candidate", "Lesson number %d is long enough." % i] for i in range(3)), [])
         assert cap(three, rr)[0] == 1 and read(rrp) == before, "3 candidates refused, file unchanged"
-        for bad in ("too short", "x" * 161, "has a `tick` inside it", "two\nlines of text here"):
+        for bad in ("too short", "x" * 161, "has a `tick` inside it", "two\nlines of text here",
+                    "zero\u200bwidth in text", "tag\U000e0049 char in text", "sep\u2028arated line text", "vt\x0bchar in the text", "private\ue000use text"):
             try:
                 check_lesson_text(bad)
                 raise AssertionError("accepted: %r" % bad)
@@ -4984,7 +5040,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             return {"docs/superpowers/cards/%s.md" % slug: "# Scratchpad: %s\n\n## Retro\n\n- Slowed us: x\n%s\n## Release\n\nv1\n" % (
                 slug, "".join("Lesson candidate: %s\n" % c for c in cands))}
         LA, LB = "Run ship steps with set -e so a failed merge stops.", "Never pkill the user's web server, kill the pid."
-        ls_files = {"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"}
+        ls_base = {"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"}
+        ls_files = dict(ls_base)
         for sl, cs in (("s1", (LB, LA)), ("s2", (LA,)), ("s3", ())):
             ls_files.update(story(sl, *cs))
         ls_files["docs/superpowers/cards/old.md"] = "# Scratchpad: old\n\n## Done\n\n- x\n"
@@ -4993,7 +5050,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         data = lessons_data(lr)
         assert [c["id"] for c in data["candidates"]] == [lesson_id(LA), lesson_id(LB)], data
         assert data["candidates"][0]["count"] == 2 and data["candidates"][0]["cards"] == ["s1", "s2"] or data["candidates"][0]["cards"] == ["s2", "s1"], data
-        assert data["candidates"][1]["count"] == 1 and data["accepted"] == [] and data["rejected"] == 0 and data["cap"] == 30 and data["used"] == 0, data
+        assert data["candidates"][1]["count"] == 1 and data["accepted"] == [] and data["rejected"] == 0 and data["cap"] == 28 and data["used"] == 0, data
         code, out = cap(["lessons", "--json"], lr)
         assert code == 0 and set(json.loads(out)) == {"accepted", "candidates", "rejected", "used", "cap"}, out
         code, out = cap(["lessons"], lr)
@@ -5005,7 +5062,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert read(lf).startswith("# Kanban lessons\n<!-- Accepted by the user.") and re.search(r"^- %s \[%s\] \(s[12], s[12]\)$" % (re.escape(LA), aid), read(lf), re.M), read(lf)
         assert git(lr, "log", "-1", "--format=%s").stdout.strip() == "lessons: accept " + aid and git(lr, "status", "--porcelain").stdout == "", git(lr, "status", "--porcelain").stdout
         data = lessons_data(lr)
-        assert [c["id"] for c in data["candidates"]] == [lesson_id(LB)] and data["accepted"][0]["id"] == aid and data["accepted"][0]["text"] == LA and data["used"] == 3, data
+        assert [c["id"] for c in data["candidates"]] == [lesson_id(LB)] and data["accepted"][0]["id"] == aid and data["accepted"][0]["text"] == LA and data["used"] == 1, data
         # twice and unknown id: exit 1, nothing changed
         head = git(lr, "rev-parse", "HEAD").stdout
         before = read(lf)
@@ -5031,8 +5088,16 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             "- Lesson number %02d is here. [L0000%02x] (s1)\n" % (i, i) for i in range(28))
         cr = git_repo(dict(ls_files, **{".claude/kanban-lessons.md": full}))
         code, out = cap(["lessons", "accept", aid], cr)
-        assert code == 1 and "full (28)" in out and read(os.path.join(cr, ".claude/kanban-lessons.md")) == full, out
-        assert lessons_data(cr)["used"] == 30
+        assert code == 1 and "full (28 of 28)" in out and read(os.path.join(cr, ".claude/kanban-lessons.md")) == full, out
+        assert lessons_data(cr)["used"] == 28 and lessons_data(cr)["cap"] == 28
+        # hidden characters in archived candidates are dropped; non-slug story names skipped; a header line is not a lesson
+        hr = git_repo(dict(ls_base, **story("hid", "Zero\u200bwidth is hidden in here.", "A visible lesson stays here."),
+                           **{"docs/superpowers/cards/bad name.md": story("x", "Skipped by file name okay.")["docs/superpowers/cards/x.md"]}))
+        assert [c["text"] for c in lessons_data(hr)["candidates"]] == ["A visible lesson stays here."], lessons_data(hr)["candidates"]
+        # an ignored lessons file is refused with the rule named
+        ir = git_repo(dict(ls_base, **story("s1", LA), **{".gitignore": ".claude/\n"}))
+        code, out = cap(["lessons", "accept", lesson_id(LA)], ir)
+        assert code == 1 and ".gitignore" in out and ".claude/" in out and not os.path.exists(os.path.join(ir, ".claude/kanban-lessons.md")), out
         # a dirty lessons file is refused (409) and its edit kept; so is a rebase in progress
         dr = git_repo(dict(ls_files, **{".claude/kanban-lessons.md": "# Kanban lessons\n<!-- c -->\n"}))
         write("# Kanban lessons\n<!-- c -->\n- hand edit that is long. [L111111] (s1)\n", os.path.join(dr, ".claude/kanban-lessons.md"))
@@ -5063,19 +5128,6 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         never = skill_md[skill_md.index("## Never"):]
         assert "lessons accept" in never and "kanban-lessons.md" in never, "the Never rule names the lessons files and subcommands"
         assert "[0.20.0] - 2026-11-28" in read(os.path.join(os.path.dirname(os.path.dirname(kdir)), "CHANGELOG.md"))
-
-        d = cl_repo(True)
-        wt = cl_branch(d, "feat/x", "x", push=True)
-        write("m\n", os.path.join(d, "m.txt"))
-        cl_git(d, "add", "m.txt")
-        cl_git(d, "commit", "-qm", "m")
-        cl_git(wt, "rebase", "-q", "main")
-        cl_merge(d, "feat/x")
-        cl_git(d, "push", "-q", "origin", "main")
-        r = cl_run(d, "feat/x")
-        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
-        assert cl_git(d, "ls-remote", "origin", "refs/heads/feat/x").stdout.strip() == "", "origin branch left"
-        assert "no worktree or branch left for feat/x" in r.stdout, r.stdout
 
         # H. uncommitted changes in the worktree: refused, nothing removed
         d = cl_repo(False)
