@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.27.0] - 2026-11-29
+
+### Changed
+- Faster flow, same checks. The final review and the tests are dispatched together: each framework's review step and its tests step are an unordered pair that `board.py step`, the gate, evidence and archive accept in either order. The branch is rebased before the fix wave, so the tests role runs once in QA on the commit that ships (again only if main moves). Project cards review small related plan tasks in batches of 2-3, with one fix round per batch. The lead commits the card and scratchpad at checkpoints (intake, pick, spec and plan, build done, review done, ship) instead of every step, and `verify` now also reports an uncommitted backlog.md. The selftest's fixed waits became polls plus an instant timeout check (about 5 s). Old step logs of shipped cards stay valid.
+
 ## [0.26.0] - 2026-11-29
 
 ### Added
