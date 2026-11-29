@@ -3891,6 +3891,7 @@ def selftest_parallel_setting():
     js = open(os.path.join(web, "setup.js"), encoding="utf-8").read()
     html = open(os.path.join(web, "setup.html"), encoding="utf-8").read()
     assert "parallel" in js and "innerHTML" not in js and 'id="parallel"' in html and 'max="4"' in html
+    assert re.search(r'ERR_FIELDS = \[[^\]]*"parallel"', js), "clearErrors must clear the parallel error"
 
 
 def selftest_inflight():

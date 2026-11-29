@@ -234,7 +234,7 @@
   }
 
   // ---- errors
-  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt", "gates", "notify"];
+  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt", "gates", "notify", "parallel"];
   function clearErrors() { ERR_FIELDS.forEach(function (k) { $("err-" + k).textContent = ""; }); }
   function fieldFor(msg) {
     if (/^framework/.test(msg)) return "fw";
