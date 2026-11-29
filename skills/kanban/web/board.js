@@ -983,6 +983,34 @@
   }
   function mdSection(frag, title, text) { if (text && text.trim() && text.trim().toLowerCase() !== "none") section(frag, title, markdown(text)); }
 
+  function stepsBlock(d) {
+    var exp = (d.fields && d.fields.steps_expected) || [], text = (d.sections && d.sections.steps) || "", logged = [];
+    text.split("\n").forEach(function (line) {
+      var m = /^- (\d+) (\S+) \u2014 (.*?)(?: \u2014 (.*))?$/.exec(line.trim());
+      if (m) logged.push({ name: m[2], when: m[3], note: m[4] || "", used: false });
+    });
+    if (!logged.length) return el("p", "status", "Steps not recorded for this card");
+    var ul = el("ul", "pane__steps"), next = false;
+    function row(name, e) {
+      var state = !e ? (next ? "pending" : "next") : e.when === "SKIPPED" ? "skipped" : e.when === "ADOPTED" ? "adopted" : "done";
+      if (state === "next") next = true;
+      var li = el("li", "step step--" + state);
+      li.appendChild(el("span", "step__mark", state === "done" ? "[x]" : state === "skipped" ? "[-]" : state === "adopted" ? "[a]" : "[ ]"));
+      li.appendChild(el("strong", "step__name", " " + name));
+      var label = state === "next" ? "next" : state === "adopted" ? "adopted" : state === "skipped" ? "skipped" : e ? e.when : "";
+      if (label) li.appendChild(el("span", "status", " " + label));
+      if (e && e.note) li.appendChild(el("span", "step__note", ": " + e.note));
+      ul.appendChild(li);
+    }
+    exp.forEach(function (name) {
+      var e = null;
+      for (var i = 0; i < logged.length; i++) if (!logged[i].used && logged[i].name === name) { e = logged[i]; e.used = true; break; }
+      row(name, e);
+    });
+    logged.forEach(function (e) { if (!e.used) row(e.name, e); });
+    return ul;
+  }
+
   function cardActions(d) {
     if (d.column === "doing") { var b1 = el("div", "pane__actions"); b1.appendChild(el("p", "status", "Claude is working on this card.")); return b1; }
     if (d.column === "shipped") { var b2 = el("div", "pane__actions"); b2.appendChild(el("p", "status", "Shipped cards are history.")); return b2; }
@@ -1078,6 +1106,7 @@
       d.plan_tasks.forEach(function (t) { ol.appendChild(el("li", null, "Task " + t.n + ": " + t.title)); });
       section(facts, "Plan tasks", ol);
     }
+    section(facts, "Steps" + (x.framework ? " (" + (x.framework === "none" ? "plain" : x.framework) + ")" : ""), stepsBlock(d));
     mdSection(facts, "Done", s.done);
     if (x.spec || x.plan) {
       var paths = el("div");

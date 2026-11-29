@@ -320,6 +320,12 @@ main > section { margin-bottom: var(--s5); }
 .dm pre { margin: 0 0 var(--s3); padding: var(--s3); overflow-x: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); font: var(--t-sm)/1.4 var(--mono); }
 .dm .pane__timeline { list-style: none; padding-left: 0; }
 .pane__timeline li { margin-bottom: var(--s2); }
+.pane__steps { list-style: none; padding-left: 0; }
+.pane__steps .step { margin-bottom: var(--s1, 4px); overflow-wrap: anywhere; }
+.step--pending { color: var(--muted); }
+.step--skipped .step__name { text-decoration: line-through; }
+.step--next .step__name { color: var(--accent); }
+.step__mark { font-family: var(--mono); }
 body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 899px) {
   .dm__body { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }

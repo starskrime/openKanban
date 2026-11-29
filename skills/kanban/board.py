@@ -1852,7 +1852,7 @@ def lessons_command(root, args):
 
 
 CARD_CAP = 64 * 1024
-STORY_KEYS = {"done": "Done", "decisions": "Decisions", "open_findings": "Open findings", "tests": "Tests", "notes": "Notes", "evidence": "Evidence", "retro": "Retro", "release": "Release"}
+STORY_KEYS = {"steps": "Steps", "done": "Done", "decisions": "Decisions", "open_findings": "Open findings", "tests": "Tests", "notes": "Notes", "evidence": "Evidence", "retro": "Retro", "release": "Release"}
 
 
 def inside_docs(root, rel):
@@ -1943,13 +1943,18 @@ def card_story(root, slug):
         found_secs = scratchpad_sections(text)
         for k, name in STORY_KEYS.items():
             secs[k] = found_secs.get(name, "")
-    fields = {"size": "", "phase": "", "branch": "", "spec": "", "plan": "", "hold": "", "waits": ""}
+    fields = {"size": "", "phase": "", "branch": "", "spec": "", "plan": "", "hold": "", "waits": "", "framework": "", "steps_expected": []}
     quote = prompt = ""
     if card:
         w = re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", card.fields or card.text.split('"')[-1])
         fields = {"size": card.field("Size"), "phase": card.field("Phase"), "branch": card.field("Branch"), "spec": card.field("Spec"),
                   "plan": card.field("Plan").strip("`"), "hold": hold_reason(card), "waits": w.group(1) if w else ""}
         quote, prompt = card.quote, card.prompt
+    try:
+        fields["framework"] = steps_framework(load_config(root))
+        fields["steps_expected"] = steps_expected(fields["framework"], card.field("Size") if card else "")
+    except BoardError:
+        pass
     plan_tasks = []
     real = inside_docs(root, fields["plan"]) if fields["plan"] else ""
     if real:
@@ -5349,6 +5354,18 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for redo in ("tests", "requesting-code-review"):
             code, out = cap(["step", "fx", redo, "--note", "make test -> 12 passed on " + tip], d)
             assert code == 0, (redo, code, out)
+
+        # card modal data: Steps text and the expected list; old scratchpads (no Steps) load with empty steps
+        d, wt, first, tip = st_repo("superpowers")
+        st_pad(d, full[:2] + [("writing-plans", "SKIPPED", "<script>alert(1)</script> | hot fix")], tip)
+        story = card_story(d, "fx")
+        assert "<script>alert(1)</script>" in story["sections"]["steps"] and "- 1 " + full[0] in story["sections"]["steps"], story["sections"]
+        assert story["fields"]["framework"] == "superpowers" and story["fields"]["steps_expected"] == steps_expected("superpowers", "project"), story["fields"]
+        d, wt, first, tip = st_repo("superpowers")
+        story = card_story(d, "fx")
+        assert story["sections"]["steps"] == "" and story["fields"]["steps_expected"] == steps_expected("superpowers", "project"), story
+        d, wt, first, tip = st_repo("none", size="")
+        assert card_story(d, "fx-card")["fields"]["framework"] == "none" and card_story(d, "fx-card")["fields"]["steps_expected"] == steps_expected("none", ""), card_story(d, "fx-card")["fields"]
 
         # approval gates: the card waits on the user unless the gate is off or approved
         ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '
