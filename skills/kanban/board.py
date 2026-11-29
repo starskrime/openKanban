@@ -8439,7 +8439,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         # the real starting state: this repo's backlog.md, a Doing card that is sized and has Accept
         real_backlog = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "backlog.md")
         if os.path.isfile(real_backlog):
-            real = re.sub(r"(?s)(## Doing\n\n).*?(\n## Ready for review)", lambda m: m.group(1) + dd_head % ("small", "build", dd_accept) + m.group(2), read(real_backlog), count=1)
+            real = read(real_backlog)
+            for sec, body in (("Doing", "\n" + dd_head % ("small", "build", dd_accept) + "\n"), ("Ready for review", "\n"), ("QA", "\n")):  # whatever the live board holds, only the inserted card is in flight
+                real = re.sub(r"(?s)(^## %s\n).*?(?=^## )" % sec, lambda m: m.group(1) + body, real, count=1, flags=re.M)
             assert dd_head % ("small", "build", dd_accept) in real, "the real backlog has a Doing section to fill"
             d = git_repo({"backlog.md": real, "docs/superpowers/scratchpads/dd.md": "# Scratchpad: Dd\n"})
             code, out = cap(["gate"], d)
