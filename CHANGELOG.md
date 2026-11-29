@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.28.0] - 2026-11-29
+
+### Added
+- A Configuration button in the web board header opens the settings page that `/kanban setup` uses, served by the running board server with the same token (`/setup`, `GET`/`POST /api/config`). Saving writes `.claude/kanban.json` at once (not committed), and the lead re-runs `board.py config` at the start of every step, so models, gates, tests, release and notify apply to the next step. Changing the orchestrator model also writes `.claude/settings.json` (applies from the next session, or `/model` now). The framework is read-only on this page: change it with `/kanban setup`, which installs the framework's tools.
+
 ## [0.27.0] - 2026-11-29
 
 ### Changed

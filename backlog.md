@@ -9,8 +9,6 @@ Board: running
 
 ## QA
 
-- ~~**we need to have configuration button where it**~~ (asked 2026-11-28) — user: "we need to have configuration button where it will open the page what setup opens . and configuration chnage should affect imidiatle". Size: small. Phase: review. Branch: `feat/config-button`. Scratchpad: `docs/superpowers/scratchpads/config-button.md`.
-  Prompt: Add a Configuration button to the web board header that opens the same settings page /kanban setup uses, prefilled from the current .claude/kanban.json and served by the running board server with the same token. Saving writes kanban.json at once, so the next board.py call and the next step use it (board.py reads it fresh; SKILL.md tells the lead to re-read board.py config at every step instead of relying on an earlier read). The page says the orchestrator model applies from the next session (or /model now). A framework change while a card is in Doing is warned or blocked. Done when changing a model and a gate in the page, saving, and running board.py config shows them, and the next step uses them.
 
 ## Backlog
 
@@ -42,6 +40,7 @@ Board: running
 
 ## Shipped
 
+- **we need to have configuration button where it** — v0.28.0 (2026-11-29): a Configuration button on the web board opens the setup page from the running board; saving writes .claude/kanban.json at once and the next step uses it (the orchestrator model from the next session). The framework is changed with /kanban setup, which installs its tools. Story: `docs/superpowers/cards/config-button.md`.
 - **Faster flow, same checks** — v0.27.0 (2026-11-29): the final review and the tests now run at the same time, the branch is rebased before the fix wave so the tests run once on the commit that ships, project cards review small related tasks in batches of 2-3, and the card and scratchpad are committed only at checkpoints; the selftest lost ~5 s of fixed waits (too small to see in this machine's timing noise). Every check stays: tests role only, step log, final review, one fix wave, verification on the shipped commit. Story: `docs/superpowers/cards/faster-flow.md`.
 - **development process slowed. Somthing go chnaged and no** — report (2026-11-29), no release: the doc "Why the board got slower" (https://claude.ai/artifact/Hru7RAQAU2fcCrHjWK2QqE) shows v0.23.0's enforced framework steps doubled project cards (28 to 57-64 min) and slowed small ones (14 to 17 min), with the causes and their numbers; no code changed. Story: `docs/superpowers/cards/slowdown-report.md`.
 - **i do not see QA and ready for** — v0.26.0 (2026-11-29): the board has Ready for review and QA columns (backlog.md, `board.py status`, the web board, the band above the prompt); the card in flight moves Doing, Ready for review (final review), QA (the tests role), Shipped, and back to Doing on a finding, one card in flight across the three; old boards open unchanged. Story: `docs/superpowers/cards/qa-review-columns.md`.
