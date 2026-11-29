@@ -9,6 +9,7 @@ const BOARD_OVERRIDE = ''
 type Pane = {
   state: string
   doing: { title: string; step: string } | null
+  column?: string
   blocked: unknown[]
   backlog: unknown[]
   shipped: unknown[]
@@ -130,7 +131,7 @@ async function tick($: Api) {
 
 function line(d: Pane) {
   return (
-  `${WORD[d.state] ?? d.state}. ${d.doing ? `Doing: ${d.doing.title}${d.doing.step ? ` (${d.doing.step})` : ''}` : 'Nothing in Doing'}. ` +
+  `${WORD[d.state] ?? d.state}. ${d.doing ? `${d.column || 'Doing'}: ${d.doing.title}${d.doing.step ? ` (${d.doing.step})` : ''}` : 'Nothing in Doing'}. ` +
   `Backlog ${d.backlog.length}, Doing ${d.doing ? 1 : 0}, Blocked ${d.blocked.length}, Shipped ${d.shipped.length}.`
   )
 }
@@ -229,7 +230,7 @@ export const register: Register = on => {
     return (
       <Box>
         <Text bold>{WORD[d.state] ?? d.state} </Text>
-        <Text>{d.doing ? `Doing: ${short}${d.doing.step ? ` · ${d.doing.step.slice(0, 30)}` : ''}` : 'Doing: none'} </Text>
+        <Text>{d.doing ? `${d.column || 'Doing'}: ${short}${d.doing.step ? ` · ${d.doing.step.slice(0, 30)}` : ''}` : 'Doing: none'} </Text>
         <Text dimColor>
           B{d.backlog.length} D{d.doing ? 1 : 0} Bl{d.blocked.length} S{d.shipped.length}{' '}
         </Text>

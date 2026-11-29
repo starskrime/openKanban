@@ -348,3 +348,13 @@ test('two sessions: only the one whose claim survives submits', async ($, on) =>
   await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle()
   expect(submits).toEqual([])
 })
+
+test('the band labels the in-flight card with its column and still counts D1', async ($, on) => {
+  stub(on, JSON.stringify({ state: 'running', doing: { title: 'T', step: '' }, column: 'QA', col: 'qa', blocked: [], backlog: [], shipped: [] }))
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  for (let i = 0; i < 200; i++) await Promise.resolve()
+  const ui = await $.ui.mount(BAND as any)
+  expect((await ui.find({ type: 'Text', text: /QA: T/ }))?.text).toMatch(/QA: T/)
+  expect((await ui.find({ type: 'Text', text: /D1/ }))?.text).toMatch(/B0 D1 Bl0 S0/)
+  await ui.unmount()
+})
