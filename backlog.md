@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Web board uses the full screen** (asked 2026-11-28) — user: "Also, that UI browser, that UI, the command board, it doesn't use all screen. It's just stuck in the middle. Like we have a lot of screen which you can use, but it just uses, you know, small area on the middle. So have these tickets and work on it.". Size: small. Phase: build. Branch: feat/full-screen. Scratchpad: `docs/superpowers/scratchpads/full-screen.md`.
-  Prompt: Full screen layout: make the web board use the whole browser width instead of sitting in a small centred area, so wide screens are actually used. Scope: page layout and CSS only, covering the header and the four columns Backlog, Doing, Blocked and Shipped. Keep it usable on narrow screens. Done when, on a wide screen, the columns stretch across the window with no large empty side margins, and nothing breaks or overflows at smaller widths.
 
 ## Backlog
 
@@ -44,6 +42,7 @@ Board: running
 
 ## Shipped
 
+- **Web board uses the full screen** — v0.11.0 (2026-11-28): the web board uses the whole window width instead of a centred strip. Story: `docs/superpowers/cards/full-screen.md`.
 - **Act on held cards from the web board** — v0.10.0 (2026-11-28): a Respond button on held cards lets you leave a note (the card stays held) or release it to be built; notes are kept on the card for Claude. Story: `docs/superpowers/cards/held-card-actions.md`.
 - **Rename the project to openKanban** — v0.9.0 (2026-11-28): the project is now openKanban, on GitHub at starskrime/openKanban; the old claude-kanban URL redirects and existing installs keep updating. Story: `docs/superpowers/cards/rename-openkanban.md`.
 - **Edit and remove cards on the web board** — v0.8.0 (2026-11-28): edit a Backlog or Blocked card's title and prompt and remove cards from the web board, always exactly the card you opened; your original words stay as written. Story: `docs/superpowers/cards/edit-remove-cards.md`.
