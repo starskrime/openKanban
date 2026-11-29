@@ -77,7 +77,7 @@ _ARG = r"""(?:"[^"]*"|'[^']*'|\S+)"""
 RELEASE = (r"""\bgh\b(?:\s+-\S+(?:\s+\S+)?)*\s+pr\s+merge\b|\b(?:git|hub)(?:\s+-[Cc]\s*""" + _ARG
            + r"""|\s+--(?:git-dir|work-tree|namespace)(?:=\S+|\s+""" + _ARG + r""")|\s+-\S+)*\s+(?:push|merge)(?![\w-])""")
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
-DEFAULTS = {"version": 1, "framework": "none", "steps": True, "graphify": False, "prompt_optimizer": False,
+DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False, "prompt_optimizer": False,
             "models": {"orchestrator": {"model": "opus"},
                        "implement": {"model": "sonnet", "mode": "subagent"},
                        "tests": {"model": "haiku", "mode": "subagent"},
@@ -2171,8 +2171,9 @@ def card_story(root, slug):
         quote, prompt = card.quote, card.prompt
     try:
         fields["framework"] = steps_framework(load_config(root))
-        fields["steps_expected"] = steps_expected(fields["framework"], card.field("Size") if card else "")
-        fields["steps_groups"] = steps_groups(fields["framework"], card.field("Size") if card else "")
+        if load_config(root).get("steps") is not False:
+            fields["steps_expected"] = steps_expected(fields["framework"], card.field("Size") if card else "")
+            fields["steps_groups"] = steps_groups(fields["framework"], card.field("Size") if card else "")
     except BoardError:
         pass
     plan_tasks = []
@@ -5948,7 +5949,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             card = ('- **Fx card** (asked %s) — user: "x". %sPhase: build. Branch: `feat/fx`. Spec: `docs/superpowers/specs/fx.md`. '
                     'Plan: `docs/superpowers/plans/fx.md`. %sScratchpad: `docs/superpowers/scratchpads/fx.md`.\n  Prompt: P.\n') % (day, sz, card_extra)
             d = git_repo({"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n" + card + "\n## Backlog\n\n## Blocked\n\n## Shipped\n\n",
-                          ".claude/kanban.json": json.dumps({"framework": fw, "tests": tests}),
+                          ".claude/kanban.json": json.dumps({"framework": fw, "tests": tests, "steps": True}),
                           "docs/superpowers/scratchpads/fx.md": pad, "a.txt": "0\n"})
             wt = d + "-wt"
             git(d, "worktree", "add", "-q", "-b", "feat/fx", wt)
@@ -6268,6 +6269,24 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
         write(json.dumps({"framework": "superpowers", "tests": "make test", "steps": False}), os.path.join(d, ".claude/kanban.json"))
         assert steps_missing(d, "fx") == "~nosteps"
+        # lean default: no steps key means steps off; a card ships with no step log, and the hook neither denies nor reminds
+        assert DEFAULTS["steps"] is False
+        d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
+        write(json.dumps({"framework": "superpowers", "tests": "make test"}), os.path.join(d, ".claude/kanban.json"))
+        assert load_config(d)["steps"] is False and "Steps" not in scratchpad_sections(read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")))
+        for argv in (["gate"], ["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"]):
+            code, out = cap(argv, d)
+            assert code == 0 and "WARNING: fx" not in out and "Missing" not in out and "step" not in out.lower(), (argv, code, out)
+        to_qa(d, "fx")
+        code, out = cap(["archive", "fx"], d)
+        assert code == 0 and "step" not in out.lower() and "WARNING" not in out, (code, out)
+        d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
+        write(json.dumps({"framework": "superpowers", "tests": "make test"}), os.path.join(d, ".claude/kanban.json"))
+        for call_ in ({"tool_input": {"description": "implement: build", "prompt": "just do it"}},
+                      {"tool_input": {"description": "tests: run", "prompt": "run them"}},
+                      {"tool_input": {"command": "make test", "description": "run tests"}}):
+            assert hook(d, call_) is None, call_
+        assert steps_reminder(d, {"tool_input": {"description": "implement: build", "prompt": "no header"}}) is None
         # small cards have no planning steps to skip
         d, wt, first, tip = st_repo("superpowers", size="small", card_extra="Kind: bug. ")
         sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
@@ -7291,41 +7310,22 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
             assert "board.py move" in tx_ and "one card in Doing, ever" not in tx_ and "still in Doing" not in tx_ and "still in QA" in tx_, nm_
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
-            assert "in one message" in tx_, (nm_, "review and tests are dispatched in one message")
-        assert "in parallel with `requesting-code-review` (card in Review)" in read(os.path.join(kdir, "flows", "superpowers.md")), "superpowers tests row names the parallel pair"
-        for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
-            assert "reruns the tests on the rebased branch" not in tx_ and "rebase the branch onto main" in tx_.lower(), (nm_, "rebase before the fix wave, one post-fix run")
+            low_ = tx_.lower()
+            assert "in one message" not in tx_ and "batches of 2-3" not in tx_ and "never runs the test command" not in tx_ and "tests` role only" not in tx_, (nm_, "lean flow: no parallel dispatch, batches or tests-role rule")
+            assert "rebase" in low_ and "board.py move <slug> qa" in tx_ and "strictly from `board.py config`" in tx_, (nm_, "rebase, QA move, models from config")
+            assert "Optional: with `steps: true` in kanban.json, log each framework step with `board.py step` (see `board.py brief`)." in tx_ and "Invoke first:" not in tx_, (nm_, "steps are one optional line")
         step7 = skill_md[skill_md.index("7. **Review**"):skill_md.index("8. **Ship**")]
         assert step7.count("board.py move <slug> qa") == 1, "step 7 names move qa once"
-        # Item 6: batch review on project cards; fix wave named once; no-findings run on the shipping sha
-        for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
-            assert "each task gets one review" not in tx_.replace("**", "") and "one review per task" not in tx_, (nm_, "no per-task review")
-            assert tx_.count("the one fix wave on that sha (no second wave)") == 1 and "dispatch the fix wave" not in tx_ and "in one fix wave" not in tx_, (nm_, "one fix wave cap, named once")
-            assert "no findings there is no fix wave" in tx_ and "receiving-code-review" in tx_, (nm_, "no-findings path; the lead judges findings first")
-            assert "whether or not there was a fix wave" in tx_ and "the sha that ships" in tx_ and "after the fix wave" not in tx_ and "post-review tests run in QA" not in tx_, (nm_, "tests run once in QA on the shipping sha")
-            assert tx_.index("receiving-code-review") < tx_.index("Then rebase the branch onto main") < tx_.index("the one fix wave on that sha") if "Then rebase the branch onto main" in tx_ else True, nm_
-        for nm_ in ("SKILL.md", "superpowers.md", "plain.md", "speckit.md"):
-            tx_ = skill_md if nm_ == "SKILL.md" else read(os.path.join(kdir, "flows", nm_))
-            assert "batches of 2-3 with one `review` call (spec and quality together)" in tx_, nm_
-            assert "At most one fix round per batch, no re-review" in tx_ and "The final whole-branch review stays on every card" in tx_, nm_
-        assert "each under about 100 changed lines" in skill_md and "the scratchpad's Decisions" in skill_md
+        assert "one implementer subagent per card" in skill_md and "itself" in step7, "one implementer per card; the lead runs the tests"
         step8 = skill_md[skill_md.index("8. **Ship**"):skill_md.index("## 9. Loop")]
         assert "board.py retro" in step8 and step8.index("board.py retro") < step8.index("board.py archive"), "step 8 runs retro before archive"
         never = skill_md[skill_md.index("## Never"):]
         assert "lessons accept" in never and "kanban-lessons.md" in never, "the Never rule names the lessons files and subcommands"
         assert "[0.20.0] - 2026-11-28" in read(os.path.join(os.path.dirname(os.path.dirname(kdir)), "CHANGELOG.md"))
 
-        # framework steps: docs name every step, the brief template, and the version matches the changelog
+        # lean flow: docs keep the step log optional; the version matches the changelog
         root_dir = os.path.dirname(os.path.dirname(kdir))
-        flow_of = {"superpowers": "superpowers", "speckit": "speckit", "bmad": "bmad", "none": "plain"}
-        for fw, fname in flow_of.items():
-            ft = read(os.path.join(kdir, "flows", fname + ".md"))
-            for sz in ("small", "project"):
-                for nm in steps_expected(fw, sz):
-                    assert nm in ft and nm in skill_md, (fw, sz, nm)
-            assert "board.py step" in ft and "--skip" in ft and "--adopt" in ft, fname
-        assert "Invoke first:" in skill_md and "board.py step" in skill_md and "board.py brief" in skill_md
-        assert "never runs the test command" in skill_md and "## Steps" in skill_md
+        assert "board.py brief" in skill_md and "## Steps" in skill_md and "Invoke first:" not in skill_md
         top_m = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", read(os.path.join(root_dir, "CHANGELOG.md")), re.M)
         plugin_v = json.loads(read(os.path.join(root_dir, ".claude-plugin", "plugin.json")))["version"]
         assert top_m and tuple(map(int, top_m.group(1).split("."))) >= tuple(map(int, plugin_v.split("."))), (top_m and top_m.group(1), plugin_v)
