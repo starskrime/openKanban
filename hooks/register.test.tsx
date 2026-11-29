@@ -261,7 +261,7 @@ test('a new web start event, idle board: submits once and beats the heartbeat', 
   await clock.advance(300)
   await clock.settle()
   expect(submits.length).toBe(1)
-  expect(submits[0].text).toBe('The user pressed Start on the web board. If Doing is empty, run the kanban skill with start; otherwise ignore this.')
+  expect(submits[0].text).toBe('The user pressed Start on the web board. If no card is in flight (Doing, Ready for review, QA), run the kanban skill with start; otherwise ignore this.')
   expect(JSON.parse(writes[BEAT]!).ts).toBeGreaterThan(0)
 })
 

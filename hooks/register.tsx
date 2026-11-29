@@ -109,7 +109,7 @@ async function listen($: Api) {
     const now = JSON.parse(await $.fs.read(file)) as { id?: string; claimed?: string }
     if (now.id !== ev.id || now.claimed !== me) return
     await $.store.set('startSeen', ev.id)
-    void $.prompt.submit({ text: 'The user pressed Start on the web board. If Doing is empty, run the kanban skill with start; otherwise ignore this.' }).catch(() => {})
+    void $.prompt.submit({ text: 'The user pressed Start on the web board. If no card is in flight (Doing, Ready for review, QA), run the kanban skill with start; otherwise ignore this.' }).catch(() => {})
   } catch {}
 }
 

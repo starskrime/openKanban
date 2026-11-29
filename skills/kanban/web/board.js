@@ -72,7 +72,7 @@
     var d = "in the last " + days + " days";
     return [
       ["Shipped", String(w.shipped.n), w.shipped.per_week + " per week", w.shipped, "Cards shipped " + d + ", and the weekly rate."],
-      ["Median cycle", span(w.cycle.median), "Doing to Shipped", w.cycle, "Middle time from a card entering Doing to being Shipped, " + d + ". Half of the cards were faster."],
+      ["Median cycle", span(w.cycle.median), "In flight to Shipped", w.cycle, "Middle time from a card entering flight (Doing) to being Shipped, " + d + ". Half of the cards were faster."],
       ["Blocked share", pct(w.blocked.share), span(w.blocked.seconds) + " blocked", w.blocked, "Share of cycle time that cards sat in Blocked, " + d + "."],
       ["Fix-round rate", pct(w.fix_rounds.rate), "approximate", w.fix_rounds, "Share of shipped cards whose story lists a fix wave, " + d + ". An approximation read from the story text."]
     ];

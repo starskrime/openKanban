@@ -1031,6 +1031,9 @@ def move_inflight(board, slug, target):
     if not found:
         raise BoardError("no card with the slug %s" % slug)
     card, src, k = found
+    flight = board.inflight_all()
+    if len(flight) > 1 and card_slug(flight[0][0], set()) != slug:
+        raise BoardError("more than one card in flight: fix the board by hand, then move the first one")
     if src not in INFLIGHT:
         raise BoardError('"%s" is in %s, not in flight: only a card in Doing, Ready for review or QA moves' % (card.title, src))
     if (src, target) not in TRANSITIONS:
@@ -1142,7 +1145,7 @@ def _archive(root, slug, frm=None):
             if c.scratchpad == rel:
                 line = c.text.rstrip()
                 if not frm and name in ("Doing", "Ready for review"):
-                    raise BoardError('"%s" is in %s: move it first: board.py move qa' % (c.title, name))
+                    raise BoardError('"%s" is in %s: move it first: board.py move %s qa' % (c.title, name, slug))
     parts = scratchpad_sections(pad)
     missing = _steps_missing_in(root, slug, pad)
     if missing == STEPS_NONE:
@@ -2382,6 +2385,8 @@ def run(args, root):
         reason = board.stop_reason() or board.pad_reason()
         changed = unread_events(root)
         extra = ""
+        if len(board.inflight_all()) > 1:
+            print("WARNING: more than one card in flight")
         if not reason and board.doing:
             extra = steps_gate_message(root, card_slug(board.doing, set()), board)
             if extra.startswith("Missing step"):
@@ -3175,7 +3180,7 @@ def approval(root, slug, gate, why=""):
 
 
 def remove_card_any(board, slug):
-    """(backlog.md text without the card, the Card): the in-flight card <slug>, taken out of whichever of Doing, Ready for review or QA holds it. BoardError when none does."""
+    """(backlog.md text without the card, the Card, the card's raw block lines): the in-flight card <slug>, taken out of whichever of Doing, Ready for review or QA holds it. BoardError when none does."""
     taken = set()
     for card, sec in board.inflight_all():
         if card_slug(card, taken) != slug:
@@ -3184,10 +3189,11 @@ def remove_card_any(board, slug):
         h = next(i for i, l in enumerate(lines) if l.rstrip() == "## " + sec)
         stop = next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
         start = next(i for i in range(h + 1, stop) if lines[i].startswith(("- **%s**" % card.title, "- ~~**%s**" % card.title)))
-        del lines[start:card_block(lines, start)]
+        block = lines[start:card_block(lines, start)]
+        del lines[start:start + len(block)]
         if lines[start - 1] == "" and start < len(lines) and lines[start] == "":
             del lines[start]  # the section lost its only card: one blank line, not two
-        return "\n".join(lines), card
+        return "\n".join(lines), card, block
     raise BoardError("%s is not the card in flight (Doing, Ready for review or QA)" % slug)
 
 
@@ -3195,7 +3201,7 @@ def _approval(root, slug, gate, why):
     if gate not in (load_config(root).get("gates") or []):
         return 0, ""
     board = Board(root)
-    text, doing = remove_card_any(board, slug)
+    text, doing, block = remove_card_any(board, slug)
     if re.search(r"^  Approved \(you, [^)]*\): %s\s*$" % gate, doing.text, re.M):
         return 0, ""
     if gate in ("dependency", "migration"):
@@ -3212,7 +3218,6 @@ def _approval(root, slug, gate, why):
     why = " ".join((why or "").replace('"', "").split())[:200].strip()
     waits = "approve %s%s" % (gate, " \u2014 " + why if why else "")
     lines = text.split("\n")
-    block = doing.text.split("\n")
     block[0] = re.sub(r"\s+Waits on (?:user|you): [^\n]*\.\s*$", "", block[0]) + " Waits on you: %s." % waits
     h = next(i for i, l in enumerate(lines) if l.rstrip() == "## Blocked")
     stop = next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -3835,7 +3840,7 @@ def selftest_move():
             if ok:
                 assert code == 0 and os.path.exists(os.path.join(d, "docs/superpowers/cards/alpha.md")), (sec, out)
             else:
-                assert code == 1 and "move it first: board.py move qa" in out, (sec, out)
+                assert code == 1 and "move it first: board.py move alpha qa" in out, (sec, out)
                 assert not os.path.exists(os.path.join(d, "docs/superpowers/cards/alpha.md")), sec
     finally:
         for d in dirs:
@@ -3908,6 +3913,10 @@ def selftest_paths():
         assert json.loads(cap(["json"], repo(board("Ready for review")))[1])["column"] == "Ready for review"
         two = repo(board("QA").replace("## Doing\n", "## Doing\n\n" + card("A"), 1))
         assert "more than one card in flight" in status_text(two, 120)
+        code, out = cap(["gate"], two)
+        assert "more than one card in flight" in out, out
+        code, out = cap(["move", "t-2", "doing"], two)
+        assert code != 0 and "more than one card in flight" in out and [c.title for c in Board(two).cards("QA")] == ["T"], out
 
         # gate and the messages that say where the card is
         code, out = cap(["gate"], qa)
@@ -3954,7 +3963,8 @@ def selftest_paths():
         # remove_card_any, then approval to Blocked from each column and approve back to Backlog
         for sec in INFLIGHT:
             d = repo(board(sec, backlog=card("Next")))
-            lines, gone = remove_card_any(Board(d), "t")
+            lines, gone, raw_block = remove_card_any(Board(d), "t")
+            assert raw_block[0].startswith("- **T**"), raw_block
             assert gone.title == "T" and "**T**" not in lines and "**Next**" in lines, (sec, lines)
             try:
                 remove_card_any(Board(d), "nope")
@@ -3971,6 +3981,11 @@ def selftest_paths():
             top = b.cards("Backlog")[0]
             assert [c.title for c in b.cards("Backlog")] == ["T", "Next"] and top.field("Phase") == "build", sec
             assert "Approved (you" in top.text and not b.cards("Blocked"), sec
+            # a blank line inside the card survives Blocked and approve
+            d = repo(board(sec).replace("t.md`.\n", "t.md`.\n  Prompt: P.\n\n  More: Q.\n", 1))
+            put(os.path.join(d, ".claude", "kanban.json"), json.dumps({"gates": ["ship"]}))
+            assert cap(["approval", "t", "ship"], d)[0] == 1 and "P.\n\n  More: Q." in open(os.path.join(d, "backlog.md"), encoding="utf-8").read(), sec
+            assert cap(["approve", "t", "ship"], d)[0] == 0 and "P.\n\n  More: Q." in open(os.path.join(d, "backlog.md"), encoding="utf-8").read(), sec
         code, out = cap(["approval", "other", "ship"], d)
         assert code == 2 and "not the card in flight" in out, (code, out)
 
