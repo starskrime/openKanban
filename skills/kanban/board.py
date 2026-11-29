@@ -1988,6 +1988,34 @@ def add_event(root, text):
         f.write(json.dumps({"at": date.today().isoformat(), "text": text, "read": False}) + "\n")
 
 
+def common_file(root, name):
+    """A file in the git common dir (shared by every worktree, never committed)."""
+    out = git(root, "rev-parse", "--git-common-dir")
+    if out.returncode:
+        raise BoardError("not in a git repository")
+    return os.path.join(os.path.realpath(os.path.join(root, out.stdout.strip())), name)
+
+
+LISTENER_FRESH = 15  # seconds: the band mod beats every 5
+
+
+def listener_alive(root):
+    """True when a Claude Code session with the band mod beat in the last LISTENER_FRESH seconds (kanban-session.json)."""
+    try:
+        with open(common_file(root, "kanban-session.json"), encoding="utf-8") as f:
+            return abs(time.time() - float(json.load(f)["ts"]) / 1000) < LISTENER_FRESH
+    except Exception:
+        return False
+
+
+def add_start(root):
+    """Mark a web Start for the band mod: a fresh id in kanban-start.json. Returns the id."""
+    sid = secrets.token_hex(16)
+    with open(common_file(root, "kanban-start.json"), "w", encoding="utf-8") as f:
+        json.dump({"id": sid, "ts": int(time.time() * 1000)}, f)
+    return sid
+
+
 def unread_events(root):
     """"Changed on the web board: a; b" once. The file is claimed by a rename first, so an event added meanwhile is kept for next time; read rows are deleted. Empty when none; never raises."""
     path, mine = events_path(root), events_path(root) + ".reading"
@@ -2570,7 +2598,7 @@ def make_server(root, setup):
                     return 200, {"ok": True}
             elif not post and path == "/api/board":
                 return 200, dict(pane_data(Board(root)), project=os.path.basename(root), graph=bool(graph_page(root)),
-                                  pickable=any(not c.hold for c in Board(root).cards("Backlog")))
+                                  pickable=any(not c.hold for c in Board(root).cards("Backlog")), listener=listener_alive(root))
             elif not post and path == "/api/digest":
                 return 200, digest(root, (parse_qs(urlparse(self.path).query).get("since") or ["0"])[0])
             elif not post and path == "/api/metrics":
@@ -2658,8 +2686,10 @@ def make_server(root, setup):
                     return 200, {"ok": False, "state": after,
                                  "message": "Can't resume from here: the board needs a repair. Ask Claude to run /kanban resume."}
                 add_event(root, "start (the user asked to start the board: run /kanban start)")
-                return 200, {"ok": True, "state": after, "message": "Start requested. Claude picks the next card at its next step. "
-                             "No Claude Code session open? Run /kanban start there."}
+                sid, live = add_start(root), listener_alive(root)
+                return 200, {"ok": True, "state": after, "start": sid, "listener": live,
+                             "message": "Starting: an open Claude Code session in this project is picking up the next card." if live else
+                             "No Claude Code session with the board mod is open in this project. Open one (run claude in this folder) and it starts, or run /kanban start there."}
             return 404, {"error": "not found"}
 
         def finish_with(self, code):
@@ -3747,7 +3777,19 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 write(idle, os.path.join(web, "backlog.md"))
                 started = call(srv, tok, "/api/start", {})
                 assert started[0] == 200 and started[1]["ok"] is True and started[1]["state"] == "running", started
-                assert "Start requested" in started[1]["message"] and "/kanban start" in started[1]["message"], started
+                assert started[1]["listener"] is False and "No Claude Code session" in started[1]["message"] and "/kanban start" in started[1]["message"], started
+                sid = json.load(open(common_file(web, "kanban-start.json")))["id"]
+                assert started[1]["start"] == sid and len(sid) == 32, "the start event id is written for the mod"
+                assert call(srv, tok, "/api/board")[1]["listener"] is False, "no heartbeat, no listener"
+                with open(common_file(web, "kanban-session.json"), "w") as f:
+                    json.dump({"ts": int(time.time() * 1000)}, f)
+                assert call(srv, tok, "/api/board")[1]["listener"] is True, "a fresh heartbeat is a listener"
+                assert call(srv, tok, "/api/start", {})[1]["listener"] is True
+                with open(common_file(web, "kanban-session.json"), "w") as f:
+                    json.dump({"ts": int((time.time() - 60) * 1000)}, f)
+                assert call(srv, tok, "/api/board")[1]["listener"] is False, "a stale heartbeat is not a listener"
+                unread_events(web)
+                add_event(web, "start (the user asked to start the board: run /kanban start)")
                 assert unread_events(web) == "Changed on the web board: start (the user asked to start the board: run /kanban start)", "start on an idle board says what to do"
                 write(idle.replace("Board: running", "Board: paused"), os.path.join(web, "backlog.md"))
                 resumed_start = call(srv, tok, "/api/start", {})[1]

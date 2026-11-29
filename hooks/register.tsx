@@ -80,6 +80,31 @@ async function doRefresh($: Api) {
   void $.ui.invalidate('ui.render')
 }
 
+// The board's git dir (a plain checkout only): board.py reads kanban-session.json (heartbeat) and writes kanban-start.json (web Start).
+async function gitDir($: Api) {
+  const dir = `${cwd}/.git`
+  try { return (await $.fs.stat(dir)).kind === 'dir' ? dir : '' } catch { return '' }
+}
+
+// Beat so the web board knows a session listens; submit a fresh web Start once, when this session is idle on an idle board.
+async function listen($: Api) {
+  try {
+    if (!data) return
+    const dir = await gitDir($)
+    if (!dir) return
+    await $.fs.write(`${dir}/kanban-session.json`, JSON.stringify({ ts: Date.now() }))
+    const file = `${dir}/kanban-start.json`
+    if (!(await $.fs.exists(file))) return
+    const ev = JSON.parse(await $.fs.read(file)) as { id?: string; ts?: number; claimed?: string }
+    if (!ev.id || ev.claimed || ev.id === (await $.store.get('startSeen'))) return
+    await $.store.set('startSeen', ev.id)
+    if (Date.now() - (ev.ts ?? 0) > 600000) return
+    if (data.doing || data.state !== 'running' || (await $.fs.exists(`${cwd}/.claude/kanban-lead`))) return
+    await $.fs.write(file, JSON.stringify({ ...ev, claimed: 'session' }))
+    void $.prompt.submit({ text: 'Start the kanban board: the user pressed Start on the web board. Pick the next card and work it (the kanban skill, start).' }).catch(() => {})
+  } catch {}
+}
+
 function line(d: Pane) {
   return (
   `${WORD[d.state] ?? d.state}. ${d.doing ? `Doing: ${d.doing.title}${d.doing.step ? ` (${d.doing.step})` : ''}` : 'Nothing in Doing'}. ` +
@@ -138,8 +163,8 @@ export const register: Register = on => {
       name: 'kanban-board',
       description: 'Toggle the kanban board band above the prompt; shows a compact status',
     })
-    void refresh($)
-    $.clock.every(5000, () => { if (isShown) void refresh($) })
+    void refresh($).then(() => listen($))
+    $.clock.every(5000, () => { void (isShown ? refresh($) : Promise.resolve()).then(() => listen($)) })
 
     return next(e)
   })

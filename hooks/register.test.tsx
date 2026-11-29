@@ -211,3 +211,93 @@ test('Open board asks board.py web-url --open first', async ($, on) => {
   expect(calls[0]).toEqual(['python3', '/p/skills/kanban/board.py', 'web-url', '--open'])
   await ui.unmount()
 })
+
+// Start on the web board: board.py writes <git dir>/kanban-start.json {id, ts}; the mod beats kanban-session.json and submits once.
+const EMPTY = JSON.stringify({ state: 'running', doing: null, blocked: [], backlog: [{}], shipped: [] })
+
+function stubStart(on: any, files: Record<string, string>, opts: { board?: string; backlog?: string; lead?: boolean } = {}) {
+  const writes: Record<string, string> = {}
+  const submits: any[] = []
+  on('command.register', () => ({ value: { command: 'kanban-board' } }))
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/p' } }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: opts.board ?? EMPTY, stderr: '' } }))
+  on('fs.exists', (_: any, e: any) => ({ value: String(e.path).endsWith('kanban-lead') ? !!opts.lead : String(e.path) in files || String(e.path).endsWith('backlog.md') }))
+  on('fs.stat', (_: any, e: any) => ({ value: { kind: String(e.path).endsWith('.git') ? 'dir' : 'file', size: 1, mtimeMs: 1, isLink: false } }))
+  on('fs.read', (_: any, e: any) => {
+    const p = String(e.path)
+    if (p.endsWith('backlog.md')) return { value: opts.backlog ?? ON_BOARD }
+    if (p in writes) return { value: writes[p] }
+    if (p in files) return { value: files[p] }
+    throw new Error(`ENOENT: ${p}`)
+  })
+  on('fs.write', (_: any, e: any) => { writes[String(e.path)] = e.text; return { value: undefined } })
+  on('ui.invalidate', () => ({ value: undefined }))
+  const kv: Record<string, unknown> = {}
+  on('store.get', (_: any, e: any) => ({ value: kv[e.key] }))
+  on('store.set', (_: any, e: any) => { kv[e.key] = e.value; return { value: undefined } })
+  on('prompt.submit', (_: any, e: any) => { submits.push(e); return { text: e.text } })
+  return { writes, submits }
+}
+
+const START = '/proj/.git/kanban-start.json'
+const BEAT = '/proj/.git/kanban-session.json'
+const fresh = (id: string) => JSON.stringify({ id, ts: Date.now() })
+
+test('a new web start event, idle board: submits once and beats the heartbeat', async ($, on) => {
+  const clock = mock.clock(on)
+  const { writes, submits } = stubStart(on, { [START]: fresh('a1') })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  await clock.advance(5000)
+  await clock.settle()
+  expect(submits.length).toBe(1)
+  expect(submits[0].text).toMatch(/Start the kanban board/)
+  expect(JSON.parse(writes[BEAT]!).ts).toBeGreaterThan(0)
+})
+
+test('the same start event is never submitted twice', async ($, on) => {
+  const clock = mock.clock(on)
+  const { submits } = stubStart(on, { [START]: fresh('a2') })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  for (let i = 0; i < 3; i++) { await clock.advance(5000); await clock.settle() }
+  expect(submits.length).toBe(1)
+})
+
+test('a start event already claimed by another session is not submitted', async ($, on) => {
+  const clock = mock.clock(on)
+  const { submits } = stubStart(on, { [START]: JSON.stringify({ id: 'a3', ts: Date.now(), claimed: 'other' }) })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.advance(5000); await clock.settle()
+  expect(submits).toEqual([])
+})
+
+async function ignored($: any, on: any, files: Record<string, string>, opts: any = {}) {
+  const clock = mock.clock(on)
+  const { submits } = stubStart(on, files, opts)
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.advance(5000)
+  await clock.settle()
+  return submits
+}
+
+test('not submitted when another session holds the lead lock', async ($, on) => {
+  expect(await ignored($, on, { [START]: fresh('d1') }, { lead: true })).toEqual([])
+})
+
+test('not submitted when a card is already in Doing', async ($, on) => {
+  expect(await ignored($, on, { [START]: fresh('d2') }, { board: BOARD })).toEqual([])
+})
+
+test('not submitted for an old event (a restart never replays it)', async ($, on) => {
+  expect(await ignored($, on, { [START]: JSON.stringify({ id: 'old', ts: Date.now() - 3600_000 }) })).toEqual([])
+})
+
+test('a folder with no board neither beats nor submits', async ($, on) => {
+  const clock = mock.clock(on)
+  const { writes, submits } = stubStart(on, { [START]: fresh('c1') }, { backlog: '# Notes\n' })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.advance(5000); await clock.settle()
+  expect(submits).toEqual([])
+  expect(writes[BEAT]).toBeUndefined()
+})

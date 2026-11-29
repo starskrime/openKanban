@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.22.0] - 2026-11-28
+
+### Fixed
+- Start on the web board starts an open Claude Code session, or says what to do. The band mod now beats a heartbeat and, on a new web Start (`kanban-start.json`, an id consumed once, ignored if a card is in Doing, the lead lock exists, another session claimed it, or it is over 10 minutes old), submits a start prompt in the idle session. `/api/board` reports `listener`; the page says "Starting" when a session listens and, when none does, tells you to open Claude Code in the project or run `/kanban start`.
+
 ## [0.21.0] - 2026-11-28
 
 ### Added
