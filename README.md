@@ -1,11 +1,13 @@
-# claude-kanban
+# openKanban
+
+openKanban was called claude-kanban; the old GitHub URL redirects.
 
 A Claude Code plugin that turns a `backlog.md` file into a Kanban board (Doing, Backlog, Blocked, Shipped) and works it one card at a time, through to ship. It follows the framework you pick per project: Superpowers, GitHub Spec Kit, BMAD Method, or none.
 
 ## Install
 
 ```
-/plugin marketplace add starskrime/claude-kanban
+/plugin marketplace add starskrime/openKanban
 /plugin install kanban@kanban-plugins
 ```
 

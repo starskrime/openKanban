@@ -90,8 +90,9 @@ UPDATES = {
     "graphify": {"run": ["uv tool install --upgrade graphifyy", "graphify update ."]},
     "ponytail": {"run": ["claude plugin update ponytail@ponytail -s project -y"], "after": "/reload-plugins"},
 }
-RELEASES_URL = "https://api.github.com/repos/starskrime/claude-kanban/releases/latest"
-MARKER = "# claude-kanban"
+RELEASES_URL = "https://api.github.com/repos/starskrime/openKanban/releases/latest"
+MARKER = "# openKanban"
+OLD_MARKER = "# claude-kanban"  # blocks written before the rename
 SKELETON = """# Backlog
 
 Board: RUNNING
@@ -740,11 +741,12 @@ def gitignore(root, framework, graphify):
     if add:
         if text and not text.endswith("\n"):
             text += "\n"
-        if MARKER not in have:
-            text += MARKER + "\n"
+        mark = MARKER if MARKER in have or OLD_MARKER not in have else OLD_MARKER
+        if mark not in have:
+            text += mark + "\n"
             text += "\n".join(add) + "\n"
-        else:  # the block exists: put new lines right under the marker
-            text = text.replace(MARKER + "\n", MARKER + "\n" + "\n".join(add) + "\n", 1)
+        else:  # the block exists (under either marker): put new lines right under it
+            text = text.replace(mark + "\n", mark + "\n" + "\n".join(add) + "\n", 1)
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
     print("gitignore: added %s" % ", ".join(add) if add else "gitignore: nothing to add.")
@@ -767,7 +769,7 @@ def update_check(url=RELEASES_URL, now=None):
     if os.environ.get("KANBAN_NO_UPDATE_CHECK") == "1":
         return ""
     try:
-        folder = os.environ.get("CLAUDE_PLUGIN_DATA") or os.path.join(os.path.expanduser("~"), ".cache", "claude-kanban")
+        folder = os.environ.get("CLAUDE_PLUGIN_DATA") or os.path.join(os.path.expanduser("~"), ".cache", "openKanban")
         stamp = os.path.join(folder, "update-check")
         now = time.time() if now is None else now
         try:
@@ -778,7 +780,7 @@ def update_check(url=RELEASES_URL, now=None):
         os.makedirs(folder, exist_ok=True)
         with open(stamp, "w") as f:  # stamped before the request: an offline machine is not retried every session
             f.write(str(now))
-        req = urllib.request.Request(url, headers={"User-Agent": "claude-kanban", "Accept": "application/vnd.github+json"})
+        req = urllib.request.Request(url, headers={"User-Agent": "openKanban", "Accept": "application/vnd.github+json"})
         with urllib.request.urlopen(req, timeout=3) as r:
             tag = json.load(r)["tag_name"]
         have = version()
@@ -2177,11 +2179,23 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             for _ in range(2):
                 run(["gitignore", "superpowers", "--graphify"], fresh)
         block = read(os.path.join(fresh, ".gitignore"))
-        assert block == "node_modules/\n# claude-kanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.superpowers/\ngraphify-out/\n", block
+        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.superpowers/\ngraphify-out/\n", block
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
         shutil.rmtree(fresh)
+        # a repo that already has the old # claude-kanban block gets no second block
+        legacy = tempfile.mkdtemp()
+        write("node_modules/\n# claude-kanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n",
+              os.path.join(legacy, ".gitignore"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            run(["gitignore", "superpowers", "--graphify"], legacy)
+        lines = read(os.path.join(legacy, ".gitignore")).split("\n")
+        assert sum(l in ("# claude-kanban", "# openKanban") for l in lines) == 1, lines
+        kept = [l for l in lines if l]
+        assert len(kept) == len(set(kept)), kept
+        assert ".superpowers/" in kept and "graphify-out/" in kept, kept
+        shutil.rmtree(legacy)
 
         # status changes nothing
         code, out = do("status")
@@ -3199,6 +3213,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
 
             def log_message(self, *a):
                 pass
+        assert RELEASES_URL == "https://api.github.com/repos/starskrime/openKanban/releases/latest", RELEASES_URL
         fake = ThreadingHTTPServer(("127.0.0.1", 0), Latest)
         threading.Thread(target=fake.serve_forever, daemon=True).start()
         try:

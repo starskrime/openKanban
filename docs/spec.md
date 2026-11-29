@@ -1,4 +1,4 @@
-# claude-kanban v0.1.0: spec
+# openKanban v0.1.0: spec
 
 The ask (2026-11-28): turn this Kanban solution into a public plugin with proper versioned GitHub releases, add a per-project `/kanban setup` that installs the latest Superpowers, Spec Kit or BMAD and makes the board follow the chosen framework's steps, optionally add graphify per project for token economy, and keep `.gitignore` in step with the setup.
 
@@ -22,7 +22,7 @@ hooks/hooks.json                  PreToolUse gate (board.py hook), UserPromptSub
 README.md  CHANGELOG.md  LICENSE (MIT)  .gitignore  backlog.md (this repo's own board)
 ```
 
-Install: `/plugin marketplace add starskrime/claude-kanban`, then `/plugin install kanban@kanban-plugins`.
+Install: `/plugin marketplace add starskrime/openKanban`, then `/plugin install kanban@kanban-plugins`.
 
 ## Per-project config: `.claude/kanban.json` (committed)
 
@@ -51,7 +51,7 @@ Interactive (AskUserQuestion), per project, re-runnable:
    Each install says what it is doing and shows the version it got.
 4. Ask about graphify (token economy, per project): yes → `uv tool install --upgrade graphifyy` (or pipx), `graphify extract . --code-only` with `GRAPHIFY_BACKEND=none`, and a line in CLAUDE.md telling agents to use `graphify query/explain`. Never `graphify claude install`.
 5. Ask the test command and the ship steps (offer what it detects: package.json scripts, Makefile, etc.).
-6. Write `.claude/kanban.json` and `board.py gitignore` adds the needed lines (idempotent, under a `# claude-kanban` marker): always `.claude/worktrees/`; superpowers `.superpowers/`; graphify `graphify-out/`. Spec Kit's `.specify/`, `specs/` and BMAD's `_bmad*` are committed (not ignored).
+6. Write `.claude/kanban.json` and `board.py gitignore` adds the needed lines (idempotent, under a `# openKanban` marker): always `.claude/worktrees/`; superpowers `.superpowers/`; graphify `graphify-out/`. Spec Kit's `.specify/`, `specs/` and BMAD's `_bmad*` are committed (not ignored).
 7. Print a short summary and "`/kanban backlog add <task>` then `/kanban start`".
 
 ## The board follows the framework
