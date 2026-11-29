@@ -16,7 +16,7 @@ feat/parallel-cards
 c085a50 (full sha: see git -C .claude/worktrees/parallel-cards rev-parse HEAD); worktree clean, no WIP commit needed
 
 ## Step
-6 Build, task 9 of 11 (lean flow from v0.28.1)
+7 Review (one final_review, lean flow)
 
 ## Steps
 
@@ -33,16 +33,16 @@ c085a50 (full sha: see git -C .claude/worktrees/parallel-cards rev-parse HEAD); 
 - [x] Task 5 card identity in the hook, gate <slug>, briefs — cd876f6 + fix ec01dd7 (Bash cwd only identifies at N>=2; conflicting card names denied)
 - [x] Task 6 pick up to N, two-in-flight refusal only above N — a62e331 + fix 4972f43 (restore on failed commit; Blocked marker narrowed)
 - [x] Task 7 ship <slug>: rebase, retest, version, CHANGELOG, release, one at a time — 0522418 + fix 1a772ea (merges the tested sha, refuses a half-done release, checks archive first)
-- [ ] Task 8 pause / pause now / verify / resume for N cards — built c085a50, not reviewed yet (batch with task 9)
-- [ ] Task 9 status and pane_data list all cards
-- [ ] Task 10 web board tiles, start, band
-- [ ] Task 11 docs, events, real starting-state test
+- [x] Task 8 pause / pause now / verify / resume for N cards — c085a50 (rebased), reviewed in the final review
+- [x] Task 9 status and pane_data list all cards — b3ff70b (after rebase onto v0.28.1, tip before it 93e8f3d)
+- [x] Task 10 web board tiles, start and band for N cards — 170f5cb (mod tests 36/36)
+- [x] Task 11 docs, notify slugs, real starting-state test, flaky test fixed — a543e7b
 
 ## In flight
-none (no subagent running)
+final review (opus, final_review role) of the whole branch
 
 ## Next action
-Tasks 9, 10, 11: one implementer each (no per-task review, no per-task test run); then 1 final_review of the whole branch (covers task 8 too), 1 fix round if needed; lead runs tests; ship.
+On the final review: one fix round if needed (lead checks the fixes), lead runs the tests, ship with the new ship flow or release.sh.
 
 ## Decisions
 - v0.28.1 (user chose "Revert v0.23.0"): the rest of this card runs the lean flow: tasks 9-11 one implementer each, one whole-branch final_review (opus, per config), lead runs the tests.
@@ -62,6 +62,7 @@ Tasks 9, 10, 11: one implementer each (no per-task review, no per-task test run)
 - my call: status, pane_data (keeps `doing` = first, adds `cards` list), web board tiles per column, band list all in-flight cards.
 
 ## Open findings
+- Task 11 left out: `parallel` field on pick events, KANBAN_CARD / port-base wording in briefs (judge in the final review).
 - Selftest +25 s (90 -> 116 s, ee4722f vs 56ecc21): git_retry 20x0.25 s sleeps ~10 s over 39 index.lock collisions in the new race tests (board.py:180-193), _board_lock_take polling ~2 s (:284-307), selftest_board_lock 12.9 s alone. For the final fix wave: fewer race iterations, a short retry inside the selftest, keep the long retry for real use.
 
 ## Tests
