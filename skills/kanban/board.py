@@ -542,9 +542,18 @@ class Board:
         return found.group(1) if found else "?"
 
     @property
-    def last_card(self):
+    def paused_cards(self):
+        """Titles the Board line names: `after in-flight cards: "A", "B"` (or the old `after "X"`) while pausing, `cards: "B"` while paused. [] = none named."""
+        for form in (r'after in-flight cards: (".*")$', r'— cards: (".*")$'):
+            found = re.search(form, self.line)
+            if found:
+                return found.group(1)[1:-1].split('", "')
         found = re.search(r'after "(.*)"$', self.line)
-        return found.group(1) if found else ""
+        return [found.group(1)] if found else []
+
+    @property
+    def last_card(self):
+        return '", "'.join(self.paused_cards)
 
     def cards(self, section):
         if section not in self.sections:
@@ -585,13 +594,21 @@ class Board:
         """Every in-flight card, in flow order (doing is the first)."""
         return [c for c, _ in self.inflight_all()]
 
-    def stop_reason(self):
-        """Why board work must stop now; empty when it may go on."""
+    def stop_reason(self, slug=None):
+        """Why board work must stop now; empty when it may go on. With a slug, a paused board that names other cards (resume <slug>) lets that card go on."""
         if self.state == "paused":
+            held = self.paused_cards
+            mine = next((c.title for c, _, sl in card_slugs(self) if sl == slug), None) if slug else None
+            if held and mine is not None and mine not in held:
+                return ""
             return "The board is paused (%s)." % self.since
-        if self.state == "pausing" and (not self.doing or self.doing.title != self.last_card):
+        if self.state == "pausing" and self.pausing_over():
             return 'The board pauses after "%s", and that card is no longer in flight (Doing, Ready for review or QA).' % self.last_card
         return ""
+
+    def pausing_over(self):
+        """True when none of the cards the pausing line names is in flight any more (an empty list is over at once)."""
+        return not any(c.title in self.paused_cards for c in self.doing_all)
 
     def pad_reason(self, slug=None):
         """Why no subagent may start yet: an in-flight card's memory is not on disk. Checks the card with that slug; None checks every card."""
@@ -641,11 +658,20 @@ def worktree_of(root, branch):
     return ""
 
 
-def gaps(board):
-    """What a resume would lose or get wrong. A paused board with nothing in flight has nothing to lose."""
-    card = board.doing
-    if board.state != "paused" or not card:
+def gaps(board, slug=None):
+    """What a resume would lose or get wrong, for every paused card (only the card with that slug when given). Several cards: each line starts with its slug."""
+    if board.state != "paused":
         return []
+    held = board.paused_cards
+    chosen = [(c, sl) for c, _, sl in card_slugs(board) if (slug is None or sl == slug) and (not held or c.title in held)]
+    out = []
+    for c, sl in chosen:
+        out += [("%s: " % sl if len(chosen) > 1 else "") + g for g in _card_gaps(board, c)]
+    return out
+
+
+def _card_gaps(board, card):
+    """What resuming this one card would lose. A paused board with nothing in flight has nothing to lose."""
     if not card.scratchpad:
         return ['"%s" has no "Scratchpad:" link on its card' % card.title]
     path = os.path.join(board.root, card.scratchpad)
@@ -751,44 +777,67 @@ def pause(board, now):
 
 def _pause(board, now):
     today = date.today().isoformat()
-    if board.line and board.state == "paused":
+    flight = board.doing_all
+    held = board.paused_cards
+    everything = board.line and board.state == "paused" and (not held or all(c.title in held for c in flight))
+    if everything:
         print("Already paused since %s." % board.since)
     elif now or not board.doing:
         board.set("paused (%s)" % today, "board paused")
         drop_lead(board.root)
-        print("Paused." + (' "%s" is in %s: follow "Pause now" in SKILL.md.' % (board.doing.title, board.inflight()[1])
+        print("Paused." + ("".join(' "%s" is in %s: follow "Pause now" in SKILL.md.' % (c.title, col) for c, col in board.inflight_all())
                            if board.doing else ""))
     elif board.state == "pausing":
         print('Already pausing after "%s".' % board.last_card)
     else:
-        board.set('pausing (%s) — after "%s"' % (today, board.doing.title), "board pausing")
-        print('Pausing after "%s". No new card starts.' % board.doing.title)
+        names = [c.title for c in flight]
+        form = 'after "%s"' % names[0] if len(names) == 1 else 'after in-flight cards: "%s"' % '", "'.join(names)
+        board.set("pausing (%s) \u2014 %s" % (today, form), "board pausing")
+        print('Pausing after "%s". No new card starts.' % '", "'.join(names))
 
 
-def resume(board, repaired):
+def resume(board, repaired, slug=None):
     with board_lock(board.root):
         board.__init__(board.root)
-        return _resume(board, repaired)
+        return _resume(board, repaired, slug)
 
 
-def _resume(board, repaired):
-    drop_lead(board.root)
+def _resume(board, repaired, slug=None):
+    flight = card_slugs(board)
+    if slug is not None and slug not in [sl for _, _, sl in flight]:
+        print("no card in flight with the slug %s (in flight: %s)" % (slug, ", ".join(sl for _, _, sl in flight) or "none"))
+        return 1
+    drop_lead(board.root, slug)
     if board.state == "running":
         print("Already running.")
         return 0
-    found = gaps(board)
+    found = gaps(board, slug)
     if found and not repaired:
         print("Not resumed. Reconcile each gap with git, correct the scratchpad, then `resume --repaired`:")
         print("\n".join("- " + g for g in found))
         return 1
+    targets = [c for c, _, sl in flight if slug is None or sl == slug]
+    done = [c.title for c in targets]
+    if board.state == "paused" and not board.paused_cards:
+        left = [c.title for c, _, _ in flight if c.title not in done]
+    else:
+        left = [t for t in board.paused_cards if t not in done]
+    if slug is not None and left:
+        kind = "paused" if board.state == "paused" else "pausing"
+        text = ('paused (%s) \u2014 cards: "%s"' % (board.since, '", "'.join(left)) if kind == "paused"
+                else 'pausing (%s) \u2014 after %s' % (board.since, ('"%s"' % left[0]) if len(left) == 1
+                                                       else 'in-flight cards: "%s"' % '", "'.join(left)))
+        board.set(text, "board resumed for " + slug)
+        print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets)
+              + ' Still %s: "%s".' % (kind, '", "'.join(left)))
+        return 0
     board.set("running", "board running")
-    print("Running." + (' Resume "%s"%s.' % (board.doing.title, " from " + board.doing.scratchpad
-                                             if board.doing.scratchpad else "") if board.doing else ""))
+    print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets))
     return 0
 
 
 def _stale_pausing(board):
-    return board.state == "pausing" and (not board.doing or board.doing.title != board.last_card)
+    return board.state == "pausing" and board.pausing_over()
 
 
 def pad_blocked(board, card):
@@ -1349,7 +1398,7 @@ def hook(root, call):
     owned = lead_reason(root, board, call, who) if command is None else None
     if owned:
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": owned}}
-    reason = board.stop_reason()
+    reason = board.stop_reason(who)
     # While pausing, a shipped card's last push may come after it left Doing.
     if command is not None and board.state != "paused":
         return None
@@ -1412,7 +1461,7 @@ def move_inflight(board, slug, target):
         raise BoardError('"%s" is in %s, not in flight: only a card in Doing, Ready for review or QA moves' % (card.title, src))
     if (src, target) not in TRANSITIONS:
         raise BoardError('"%s" cannot go from %s to %s' % (card.title, src, target))
-    stop = board.stop_reason()
+    stop = board.stop_reason(slug)
     if stop and target != "Doing":
         raise BoardError("%s A card only moves back to Doing now." % stop)
     return _move_block(board, src, k, target)
@@ -2987,6 +3036,8 @@ def run(args, root):
         pause(board, now=args[1:] == ["now"])
     elif command == "resume" and args[1:] in ([], ["--repaired"]):
         return resume(board, repaired=bool(args[1:]))
+    elif command == "resume" and len(args) in (2, 3) and not args[1].startswith("-") and args[2:] in ([], ["--repaired"]):
+        return resume(board, repaired=bool(args[2:]), slug=args[1])
     elif args == ["pick"]:
         return pick(board)
     elif command == "gate" and len(args) <= 2:
@@ -3001,7 +3052,7 @@ def run(args, root):
             print("WARNING: more than one card in flight")
         results = []
         for card, column, slug in flight or [(None, "", None)]:
-            reason = board.stop_reason() or board.pad_reason(slug)
+            reason = board.stop_reason(slug) or board.pad_reason(slug)
             extra = ""
             if not reason and card:
                 extra = steps_gate_message(root, slug, board)
@@ -3036,7 +3087,21 @@ def run(args, root):
         print(json.dumps(pane_data(board)))
     elif args == ["verify"]:
         found = gaps(board)
-        print("\n".join("- " + g for g in found) or "Nothing would be lost.")
+        flight = card_slugs(board)
+        if flight and (board.limit > 1 or len(flight) > 1):
+            leads = read_leads(root)
+            for card, _, sl in flight:
+                branch = card.field("Branch")
+                tree = worktree_of(root, branch) if branch else ""
+                mine = [g.split(": ", 1)[1] if g.startswith(sl + ": ") else g for g in gaps(board, sl)]
+                print("%s: claim %s, worktree %s, branch %s, scratchpad %s%s" % (
+                    sl, "yes" if sl in leads else "no",
+                    (tree if tree and os.path.isdir(tree) else "missing") if branch else "none",
+                    branch or "none",
+                    (card.scratchpad if os.path.isfile(os.path.join(root, card.scratchpad)) else card.scratchpad + " missing") if card.scratchpad else "none",
+                    "; " + "; ".join(mine) if mine else ""))
+        else:
+            print("\n".join("- " + g for g in found) or "Nothing would be lost.")
         return 1 if found else 0
     else:
         print(__doc__)
@@ -4792,6 +4857,124 @@ def selftest_parallel_hook():
         assert "card:card-a:" in text and os.path.join(d, ".claude", "worktrees", "card-a") in text and "Branch:" in text, text
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def selftest_parallel_pause():
+    """pause, pause now, verify and resume with N cards: a list of cards in the Board line, per-card resume, per-card verify."""
+    import io, contextlib, shutil
+    dirs = []
+
+    def repo(n, doing):
+        d = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(d)
+        git(d, "init", "-q", "-b", "main")
+        git(d, "config", "user.email", "t@example.com")
+        git(d, "config", "user.name", "t")
+        git(d, "config", "commit.gpgsign", "false")
+        pad = "# Scratchpad\n\n" + "\n\n".join("## %s\n%s" % (h, "Task 3" if h == "Next action" else "none") for h in HEADINGS) + "\n"
+        cards = "".join('- **%s** (asked 2026-01-01) \u2014 user: "x". Size: small. Scratchpad: `docs/superpowers/scratchpads/%s.md`.\n' % (t, t.lower().replace(" ", "-"))
+                        for t in doing)
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# P\n\nBoard: running\n\n## Doing\n\n%s\n## Backlog\n\n## Blocked\n\n## Shipped\n" % cards)
+        os.makedirs(os.path.join(d, ".claude"))
+        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
+            json.dump({"parallel": n}, f)
+        os.makedirs(os.path.join(d, "docs/superpowers/scratchpads"))
+        for t in doing:
+            with open(os.path.join(d, "docs/superpowers/scratchpads/%s.md" % t.lower().replace(" ", "-")), "w", encoding="utf-8") as f:
+                f.write(pad)
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        return d
+
+    def cap(args, r):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(list(args), r)
+        return code, out.getvalue()
+
+    def denied(d, slug, sid="s1"):
+        out = hook(d, {"session_id": sid, "tool_input": {"description": "card:%s: x" % slug}})
+        return bool(out and out["hookSpecificOutput"].get("permissionDecision") == "deny")
+
+    try:
+        # N=1: texts as before
+        d = repo(1, ["Card A"])
+        assert cap(["pause"], d) == (0, 'Pausing after "Card A". No new card starts.\n')
+        assert 'Board: pausing' in open(os.path.join(d, "backlog.md"), encoding="utf-8").read() and 'after "Card A"' in Board(d).line
+        assert Board(d).paused_cards == ["Card A"] and Board(d).last_card == "Card A"
+        assert cap(["pause"], d) == (0, 'Already pausing after "Card A".\n')
+        assert cap(["resume"], d) == (0, 'Running. Resume "Card A" from docs/superpowers/scratchpads/card-a.md.\n') and Board(d).state == "running"
+        assert cap(["pause", "now"], d) == (0, 'Paused. "Card A" is in Doing: follow "Pause now" in SKILL.md.\n')
+        assert cap(["verify"], d) == (0, "Nothing would be lost.\n")
+        assert cap(["resume", "card-a"], d)[0] == 0 and Board(d).state == "running", "resume <slug> at N=1 resumes the card"
+        d = repo(1, [])
+        assert cap(["pause"], d) == (0, "Paused.\n") and cap(["pause"], d) == (0, "Already paused since %s.\n" % date.today().isoformat())
+        assert cap(["resume"], d) == (0, "Running.\n") and cap(["resume"], d) == (0, "Already running.\n")
+
+        # old-form line parses; empty Doing + pausing line ends at once
+        d = repo(2, [])
+        b = Board(d)
+        b.set('pausing (2026-01-01) \u2014 after "X"', "t")
+        assert Board(d).paused_cards == ["X"] and Board(d).pausing_over() and "no longer in flight" in Board(d).stop_reason()
+        assert cap(["pick"], d)[0] == 1 and Board(d).state == "paused", "stale pausing line: paused at once"
+
+        # N=2, two cards
+        d = repo(2, ["Card A", "Card B"])
+        code, out = cap(["pause"], d)
+        assert code == 0 and out == 'Pausing after "Card A", "Card B". No new card starts.\n', out
+        assert Board(d).paused_cards == ["Card A", "Card B"] and 'after in-flight cards: "Card A", "Card B"' in Board(d).line
+        assert Board(d).stop_reason() == "" and cap(["pause"], d)[1].startswith("Already pausing")
+        assert not git(d, "status", "--porcelain").stdout.strip(), "the line is committed"
+        # A leaves Doing: still pausing; B leaves: over
+        full = open(os.path.join(d, "backlog.md"), encoding="utf-8").read()
+        line_a = next(l for l in full.split("\n") if l.startswith("- **Card A**"))
+        line_b = next(l for l in full.split("\n") if l.startswith("- **Card B**"))
+        write_text = lambda t: open(os.path.join(d, "backlog.md"), "w", encoding="utf-8").write(t)
+        write_text(full.replace(line_a + "\n", ""))
+        assert Board(d).state == "pausing" and not Board(d).pausing_over() and Board(d).stop_reason() == "", "B is still in flight"
+        write_text(full.replace(line_a + "\n", "").replace(line_b + "\n", ""))
+        assert Board(d).pausing_over() and "no longer in flight" in Board(d).stop_reason()
+        # Blocked on A: B's claim and the pause state are untouched
+        write_text(full.replace(line_a + "\n", "").replace("## Blocked\n", "## Blocked\n\n" + line_a + "\n"))
+        write_lead(d, "Card B", "sb")
+        assert Board(d).state == "pausing" and Board(d).paused_cards == ["Card A", "Card B"] and sorted(read_leads(d)) == ["card-b"]
+        write_text(full)
+        drop_lead(d)
+        assert cap(["resume"], d)[1].startswith("Running. Resume \"Card A\"") and Board(d).state == "running", "resume clears pausing"
+
+        # pause now: every card denied, resume card-a lets only A go
+        assert cap(["pause", "now"], d)[1] == ('Paused. "Card A" is in Doing: follow "Pause now" in SKILL.md.'
+                                               ' "Card B" is in Doing: follow "Pause now" in SKILL.md.\n')
+        assert denied(d, "card-a") and denied(d, "card-b")
+        assert cap(["pause", "now"], d)[1].startswith("Already paused")
+        code, out = cap(["verify"], d)
+        assert code == 0 and out.count("\n") == 2 and out.startswith("card-a: claim no, worktree none, branch none, scratchpad docs/superpowers/scratchpads/card-a.md"), out
+        code, out = cap(["resume", "card-a"], d)
+        assert code == 0 and 'Resume "Card A"' in out and 'Still paused: "Card B"' in out, out
+        assert Board(d).state == "paused" and Board(d).paused_cards == ["Card B"] and 'cards: "Card B"' in Board(d).line
+        assert not denied(d, "card-a") and denied(d, "card-b") and "paused" in Board(d).stop_reason("card-b") and Board(d).stop_reason("card-a") == ""
+        assert cap(["pick"], d)[0] == 1, "no pick while any card is paused"
+        assert cap(["resume", "nobody"], d)[0] == 1 and Board(d).paused_cards == ["Card B"]
+        code, out = cap(["gate", "card-a"], d)
+        assert code == 0 and "Go on." in out, out
+        assert cap(["gate", "card-b"], d)[0] == 1
+        code, out = cap(["resume", "card-b"], d)
+        assert code == 0 and Board(d).state == "running" and not denied(d, "card-b") and "Still" not in out, out
+        # a second full pause after a partial one covers every card
+        cap(["pause", "now"], d)
+        cap(["resume", "card-a"], d)
+        assert cap(["pause", "now"], d)[1].startswith("Paused.") and Board(d).paused_cards == []
+        assert denied(d, "card-a") and denied(d, "card-b")
+        # verify: a missing worktree is named on that card's line only
+        write_text(open(os.path.join(d, "backlog.md"), encoding="utf-8").read().replace(
+            "Scratchpad: `docs/superpowers/scratchpads/card-b.md`.", "Scratchpad: `docs/superpowers/scratchpads/card-b.md`. Branch: gone."))
+        out = cap(["verify"], d)[1].split("\n")
+        assert "worktree none" in out[0] and "worktree missing, branch gone" in out[1], out
+        assert cap(["resume"], d)[0] in (0, 1)
+    finally:
+        for d in dirs:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def selftest_parallel_pick():
@@ -8711,6 +8894,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     selftest_parallel_hook()
     selftest_parallel_pick()
     selftest_parallel_ship()
+    selftest_parallel_pause()
     selftest_inflight()
     selftest_move()
     selftest_paths()
