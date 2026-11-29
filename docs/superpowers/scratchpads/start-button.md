@@ -13,13 +13,14 @@ fix/start-button
 .claude/worktrees/start-button
 
 ## Head
-none yet
+4e21318
 
 ## Step
-6 Build
+8 Ship
 
 ## Done
-none
+- fix — 5970b9b — why: Start only recorded an event an idle session never saw; the mod now submits a start prompt; page tells the truth.
+- fix wave — 11e201e — why: final review Must: a stale lead lock (left after every ship) blocked Start while the page said Starting; plus idle-only submit, single claimant, stronger tests. Scoped check: fixed; tests role: 22/0.
 
 ## In flight
 none
@@ -45,8 +46,24 @@ v0.21.0 released.
 ## Notes
 - Subagent rules: NEVER pkill/killall; never board.py serve/serve stop from the worktree or main checkout; browser checks only on a throwaway copy with its own git init, killed by pid. No `timeout` binary. Mod API: $.prompt.submit in /private/tmp/claude-501/bundled-skills/*/*/plugin-authoring/types/claude-code.d.ts (~line 3870).
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest; node --check board.js; claude plugin validate .; claude plugin test .` -> board.py: selftest passed; Validation passed; 22 tests 0 fail (on 4e21318)
+- Diff: 6 files changed, 263 insertions(+), 14 deletions(-)
+- Commits: 4e21318 fix: Start drops a stale lead lock, waits for idle, one claimant; 3f3db71 fix: Start on the web board starts the open session
+- Open findings: none
+- [x] Start gets the board working in an open session — mod submits once per Start when idle; stale lead lock dropped; selftest + 22 mod tests
+- [x] no silent button: the user is told what to do when no session listens — listener flag + page messages, browser check sb-1280.png, sb-fix-375.png
+
+## Retro
+
+- Slowed us: The first fix passed its own tests but a final review found Start still dead in the real case: a lead lock left after every ship. Tests had baked the bug in.
+- Fix waves: 1
+- Open findings at ship: none
+Lesson candidate: Test the real starting state (files left by earlier cards), not only a clean fixture.
+
 ## Release
-none yet
+v0.22.0 (2026-11-28): 5970b9b..4e21318. scripts/release.sh 0.22.0.
 
 ## Ledger
 none

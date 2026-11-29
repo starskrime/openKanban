@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Start button does not start the board** (asked 2026-11-28) — user: "And also I found that the start button on a Kanban board actually not starting board. It does nothing. So we need to fix that also. So have these tickets and work on it.". Size: small. Phase: build. Branch: fix/start-button. Scratchpad: `docs/superpowers/scratchpads/start-button.md`.
-  Prompt: Start button does nothing: find the root cause of why clicking Start on the web board has no effect, and fix it. Known background: Start only records an event that Claude sees at its next prompt in an open Claude Code session, and the page cannot wake Claude on its own, so the fix must work within or around that limit rather than just patching the button. Done means, from the user's experience, that clicking Start actually gets the board working: the ready card moves into Doing and gets worked, or the user is clearly told what to do if Claude cannot be started. A button that silently does nothing is not acceptable.
 
 ## Backlog
 
@@ -47,6 +45,7 @@ Board: running
 
 ## Shipped
 
+- **Start button does not start the board** — v0.22.0 (2026-11-28): Start on the web board now starts the board in your open Claude Code session (once, when it is idle); if no session with openKanban is open, the page tells you what to do. Story: `docs/superpowers/cards/start-button.md`.
 - **Idea: Notifications on Blocked and ship** — v0.21.0 (2026-11-28): opt in (setup) to a terminal bell, a desktop message or your own command when a card ships, is Blocked or stops at an approval gate; the web board shows Needs you and a since-you-last-looked panel. All off by default. Story: `docs/superpowers/cards/notifications.md`.
 - **Idea: Retro and lessons learned fed back to the agent** — v0.20.0 (2026-11-28): each shipped card gets a short Retro (what went wrong or slowed it, from facts) with lesson candidates; you accept or reject them in the web Lessons panel or `board.py lessons`, and only accepted lessons (max 28, in `.claude/kanban-lessons.md`) go into every agent brief. Story: `docs/superpowers/cards/retro-lessons.md`.
 - **Follow-up ask on a shipped card** — v0.19.0 (2026-11-28): open a shipped card, pick Bug or Feature and write what should change; a Follow-up card lands in Backlog with your words and the shipped card's story and version, and the agent reads that story first (fix/ or feat/ branch). Also `board.py add <words> --follow-up <slug> --kind bug|feature`. Story: `docs/superpowers/cards/follow-up.md`.
