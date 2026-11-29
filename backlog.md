@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Idea: Evidence report at ship** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: build. Branch: feat/evidence-report. Scratchpad: `docs/superpowers/scratchpads/evidence-report.md`. Idea 2 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-  Note (you, 2026-11-28): go
 
 ## Backlog
 
@@ -45,6 +43,7 @@ Board: running
 
 ## Shipped
 
+- **Idea: Evidence report at ship** — v0.15.0 (2026-11-28): every shipped card now carries an Evidence block (tests and result on the exact commit, diff size, commits, open findings, checks with their proof), written from command output and shown in the card's pop-up. Story: `docs/superpowers/cards/evidence-report.md`.
 - **Card details in a modal window** — v0.14.0 (2026-11-28): clicking a card opens its details in a centred pop-up (two columns, full screen on phones; Esc, close or click outside); the right-side panel is gone. Story: `docs/superpowers/cards/details-modal.md`.
 - **Edit and remove buttons on the card itself** — v0.13.0 (2026-11-28): Edit and Remove are buttons on each Backlog and Blocked card, with inline forms, no pop-up needed. Story: `docs/superpowers/cards/card-buttons.md`.
 - **Board pane mod (/kanban-board)** — v0.12.0 (2026-11-28): a band above the Claude Code prompt shows the board (state, Doing card and step, counts) with an Open board button, and /kanban-board toggles it. Story: `docs/superpowers/cards/board-band-mod.md`.
