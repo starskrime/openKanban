@@ -1026,6 +1026,13 @@ def archive(root, slug, frm=None):
     print("Archived: " + dest)
 
 
+def default_branch(root):
+    """The default branch: origin/HEAD, then main, then master; "" when none."""
+    head = git(root, "symbolic-ref", "-q", "refs/remotes/origin/HEAD").stdout.strip()
+    base = head[len("refs/remotes/origin/"):] if head.startswith("refs/remotes/origin/") else ""
+    return base or next((n for n in ("main", "master") if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + n).returncode == 0), "")
+
+
 def evidence(root, slug, tests, result, checks):
     """Write the scratchpad's `## Evidence` block (before ## Release, replacing an older one) from git output; prints it."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
@@ -1041,17 +1048,25 @@ def evidence(root, slug, tests, result, checks):
     if not branch or branch.startswith("-") or not re.fullmatch(r"[\w./-]+", branch):
         raise BoardError("the scratchpad has no readable ## Branch")
     sha = git(root, "rev-parse", "--short", "refs/heads/" + branch, timeout=5)
-    base = git(root, "merge-base", "main", "refs/heads/" + branch, timeout=5)
+    default = default_branch(root)
+    if not default:
+        raise BoardError("no default branch found (origin/HEAD, main, master)")
+    base = git(root, "merge-base", "refs/heads/" + default, "refs/heads/" + branch, timeout=5)
     if sha.returncode or base.returncode:
-        raise BoardError("cannot find branch %s or its merge-base with main" % branch)
+        raise BoardError("cannot find branch %s or its merge-base with %s" % (branch, default))
     base = base.stdout.strip()
+    if base == git(root, "rev-parse", "refs/heads/" + branch, timeout=5).stdout.strip():
+        raise BoardError("already merged into %s; evidence not rewritten" % default)
+    tip = git(root, "rev-parse", "refs/heads/" + default, timeout=5).stdout.strip()
     stat = git(root, "diff", "--shortstat", base, "refs/heads/" + branch, timeout=10).stdout.strip() or "no changes"
     log = [l for l in git(root, "log", "--oneline", "%s..refs/heads/%s" % (base, branch), timeout=10).stdout.split("\n") if l]
     shown = log[:8] + (["+%d more" % (len(log) - 8)] if len(log) > 8 else [])
     found = parts.get("Open findings", "").strip()
     block = "## Evidence\n\n- Tests: `%s` -> %s (on %s)\n- Diff: %s\n- Commits: %s\n- Open findings: %s\n" % (
-        tests.strip(), result.strip(), sha.stdout.strip(), stat, "; ".join(shown) or "none",
+        tests.strip().replace("`", ""), result.strip(), sha.stdout.strip(), stat, "; ".join(shown) or "none",
         "none" if not found or found.lower().rstrip(".") == "none" else " ".join(found.split()))
+    if base != tip:
+        block += "- Note: branch not rebased on %s\n" % default
     for c in checks:
         crit, _, proof = c.partition("::")
         block += "- [x] %s \u2014 %s\n" % (crit.strip(), proof.strip() or "checked")
@@ -1212,10 +1227,7 @@ def cleanup(root, branch, check=False):
         return left
 
     if not check:
-        head = git(root, "symbolic-ref", "-q", "refs/remotes/origin/HEAD").stdout.strip()
-        base = head[len("refs/remotes/origin/"):] if head.startswith("refs/remotes/origin/") else ""
-        if not base:
-            base = next((n for n in ("main", "master") if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + n).returncode == 0), "")
+        base = default_branch(root)
         if not base:
             return fail("no default branch found (origin/HEAD, main, master); nothing was touched")
         if branch == base:
@@ -3390,6 +3402,38 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert cap(["evidence", "ev", "--tests", "t"], ev)[0] == 1
         code, _ = cap(["archive", "ev"], ev)
         assert code == 0 and "## Evidence\n\n- Tests: `t` -> ok" in read(os.path.join(ev, "docs/superpowers/cards/ev.md"))
+
+        # evidence: no ## Release, Evidence last, backticks, not rebased, already merged, master-only
+        def ev_repo(pad, base="main", ahead=True, move=False):
+            d = git_repo({"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n", "docs/superpowers/scratchpads/e2.md": pad})
+            if base != "main":
+                git(d, "branch", "-m", base)
+            git(d, "checkout", "-q", "-b", "feat/e2")
+            if ahead:
+                write("x\n", os.path.join(d, "x.txt"))
+                git(d, "add", "-A")
+                git(d, "commit", "-qm", "add x")
+            git(d, "checkout", "-q", base)
+            if move:
+                write("y\n", os.path.join(d, "y.txt"))
+                git(d, "add", "-A")
+                git(d, "commit", "-qm", "move")
+            return d, os.path.join(d, "docs/superpowers/scratchpads/e2.md")
+        d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n\n## Ledger\n\nL\n", move=True)
+        code, out = cap(["evidence", "e2", "--tests", "a `b` c", "--result", "ok"], d)
+        t = read(pp)
+        assert code == 0 and t.index("## Evidence") < t.index("## Ledger") and "`a b c`" in out and "Note: branch not rebased on main" in out, (code, out, t)
+        d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n\n## Evidence\n\nold\n")
+        code, out = cap(["evidence", "e2", "--tests", "t", "--result", "ok"], d)
+        t = read(pp)
+        assert code == 0 and t.count("## Evidence") == 1 and "old" not in t and "not rebased" not in out, (code, out, t)
+        d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n\n## Release\n\nnone\n", ahead=False)
+        before = read(pp)
+        code, out = cap(["evidence", "e2", "--tests", "t", "--result", "ok"], d)
+        assert code == 1 and "already merged into main; evidence not rewritten" in out and read(pp) == before, (code, out)
+        d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n", base="master")
+        code, out = cap(["evidence", "e2", "--tests", "t", "--result", "ok"], d)
+        assert code == 0 and "## Evidence" in read(pp), (code, out)
 
         gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                                      "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})
