@@ -7172,6 +7172,16 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert "reruns the tests on the rebased branch" not in tx_ and "rebase the branch onto main" in tx_.lower(), (nm_, "rebase before the fix wave, one post-fix run")
         step7 = skill_md[skill_md.index("7. **Review**"):skill_md.index("8. **Ship**")]
         assert step7.count("board.py move <slug> qa") == 1, "step 7 names move qa once"
+        # Item 6: batch review on project cards; fix wave named once; no-findings run on the shipping sha
+        for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
+            assert "each task gets one review" not in tx_.replace("**", "") and "one review per task" not in tx_, (nm_, "no per-task review")
+            assert "dispatch the fix wave on that sha" in tx_ and "in one fix wave" not in tx_ and "one fix wave, one scoped check; one fix wave" not in tx_, (nm_, "fix wave named once")
+            assert "no findings" in tx_ and "still runs once after the rebase, on the sha that ships" in tx_, (nm_, "no-findings run on the shipping sha")
+        for nm_ in ("SKILL.md", "superpowers.md", "plain.md", "speckit.md"):
+            tx_ = skill_md if nm_ == "SKILL.md" else read(os.path.join(kdir, "flows", nm_))
+            assert "batches of 2-3 with one `review` call (spec and quality together)" in tx_, nm_
+            assert "At most one fix round per batch, no re-review" in tx_ and "The final whole-branch review stays on every card" in tx_, nm_
+        assert "each under about 100 changed lines" in skill_md and "the scratchpad's Decisions" in skill_md
         step8 = skill_md[skill_md.index("8. **Ship**"):skill_md.index("## 9. Loop")]
         assert "board.py retro" in step8 and step8.index("board.py retro") < step8.index("board.py archive"), "step 8 runs retro before archive"
         never = skill_md[skill_md.index("## Never"):]
