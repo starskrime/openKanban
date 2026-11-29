@@ -499,6 +499,13 @@ class Card:
 
 
     @property
+    def accept(self):
+        """The `  Accept: a; b; c` line as a list of 1-3 checkable statements (never a card field); items with a quote are dropped."""
+        found = re.search(r"^\s+Accept: ?(.*)", self.text, re.M)
+        items = [" ".join(x.split())[:200] for x in (found.group(1).split(";") if found else [])]
+        return [x for x in items if x and '"' not in x][:3]
+
+    @property
     def notes(self):
         return [m.strip()[:1000] for m in re.findall(r"^  Note \(you, [\d-]+\): ?(.*)", self.text, re.M)]
 
@@ -980,7 +987,7 @@ def card_slug(card, taken):
 
 def brief(card, taken):
     out = {"title": card.title, "slug": card_slug(card, taken), "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"),
-           "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt}
+           "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt, "accept": card.accept}
     gate = re.search(r"Waits on you: approve (\w+)", card.fields)
     if gate and gate.group(1) in GATES:
         out["gate"] = gate.group(1)
@@ -1036,7 +1043,7 @@ def pane_data(board):
                 expected = steps_expected(steps_framework(cfg), card.field("Size"))
                 nstep = steps_next(expected, steps_groups(steps_framework(cfg), card.field("Size")), read_steps(text))
         return {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
-                "done_checked": ticked, "done_total": listed, "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
+                "done_checked": ticked, "done_total": listed, "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "accept": card.accept, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
 
     cards = [dict(fields(c), column=sec) for c, sec in board.inflight_all()]
     doing = {k: v for k, v in cards[0].items() if k != "column"} if cards else None
@@ -1920,6 +1927,8 @@ def _evidence(root, slug, tests, result, checks):
     for c in checks:
         crit, _, proof = c.partition("::")
         block += "- [x] %s \u2014 %s\n" % (crit.strip(), proof.strip() or "checked")
+    card = _steps_card(root, slug)
+    accept = card.accept if card else []
     head, sep, ledger = text.partition("\n## Ledger\n")
     head = re.sub(r"^## Evidence[ \t]*\n.*?(?=^## |\Z)", "", head + "\n", flags=re.M | re.S).rstrip("\n") + "\n"
     m = re.search(r"^## Release[ \t]*$", head, re.M)
@@ -1928,6 +1937,8 @@ def _evidence(root, slug, tests, result, checks):
     print(block, end="")
     if warning:
         print(warning)
+    if len(checks) < len(accept):
+        print("WARNING: the card has %d Accept items but %d --check; add one per item: %s" % (len(accept), len(checks), "; ".join(accept[len(checks):])))
 
 
 # MARK: framework steps
@@ -2784,11 +2795,12 @@ def card_story(root, slug):
             secs[k] = found_secs.get(name, "")
     fields = {"size": "", "phase": "", "branch": "", "spec": "", "plan": "", "hold": "", "waits": "", "framework": "", "steps_expected": [], "steps_groups": []}
     quote = prompt = ""
+    accept = []
     if card:
         w = re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", card.fields or card.text.split('"')[-1])
         fields = {"size": card.field("Size"), "phase": card.field("Phase"), "branch": card.field("Branch"), "spec": card.field("Spec"),
                   "plan": card.field("Plan").strip("`"), "hold": hold_reason(card), "waits": w.group(1) if w else ""}
-        quote, prompt = card.quote, card.prompt
+        quote, prompt, accept = card.quote, card.prompt, card.accept
     try:
         cfg = load_config(root)
         fields["framework"] = steps_framework(cfg)
@@ -2801,7 +2813,7 @@ def card_story(root, slug):
     real = inside_docs(root, fields["plan"]) if fields["plan"] else ""
     if real:
         plan_tasks = [{"n": int(n), "title": t.strip()} for n, t in re.findall(r"^### Task (\d+): (.+)$", read_text(real), re.M)]
-    reply = {"title": card.title if card else (entry["title"] if entry else slug), "column": column, "quote": quote, "prompt": prompt,
+    reply = {"title": card.title if card else (entry["title"] if entry else slug), "column": column, "quote": quote, "prompt": prompt, "accept": accept,
              "fields": fields, "plan_tasks": plan_tasks, "sections": secs, "notes": card.notes if card else [],
              "timeline": card_timeline(root, card.title if card else entry["title"], path) if card or entry and not entry.get("legacy") else [],
              "followups": followups_of(board, slug) if entry and not entry.get("legacy") else [],
@@ -3549,9 +3561,16 @@ def find_editable(root, slug, frm=None, was=None):
 
 
 @board_locked
-def edit_card(root, slug, title=None, prompt=None, was=None):
-    """Rewrites a Backlog/Blocked card's title and/or Prompt line only; one commit."""
+def edit_card(root, slug, title=None, prompt=None, was=None, accept=None):
+    """Rewrites a Backlog/Blocked card's title, Prompt and/or Accept line only; one commit."""
     require_clean(root)
+    if accept is not None:
+        if not isinstance(accept, list) or not all(isinstance(x, str) for x in accept):
+            raise BoardError("Accept must be a list of texts.")
+        accept = [" ".join(x.split()) for x in accept]
+        accept = [x for x in accept if x]
+        if len(accept) > 3 or any(len(x) > 200 or '"' in x or ";" in x for x in accept):
+            raise BoardError("Accept takes at most 3 items of 200 characters, without double quotes or semicolons.")
     if title is not None:
         title = title.strip()
         if (not title or "\n" in title or "\r" in title or "**" in title or '"' in title or len(title) > 120
@@ -3577,6 +3596,13 @@ def edit_card(root, slug, title=None, prompt=None, was=None):
             lines[at:at + 1] = ["  Prompt: " + prompt] if prompt else []
         elif prompt:
             lines.insert(start + 1, "  Prompt: " + prompt)
+    if accept is not None:
+        at = next((i for i in range(start + 1, end) if lines[i].startswith("  Accept:")), None)
+        if at is not None:
+            lines[at:at + 1] = ["  Accept: " + "; ".join(accept)] if accept else []
+        elif accept:
+            pa = next((i for i in range(start + 1, end + 1) if lines[i].startswith("  Prompt:")), start)
+            lines.insert(pa + 1, "  Accept: " + "; ".join(accept))
     if "\n".join(lines) == board.text:
         return "Nothing changed."
     save_board(root, "\n".join(lines), "backlog.md: %s edited (web)" % (title or old))
@@ -4149,7 +4175,8 @@ def make_server(root, setup):
             elif post and path == "/api/edit":
                 said = edit_card(root, str(body.get("slug", "")), body["title"] if isinstance(body.get("title"), str) else None,
                                  body["prompt"] if isinstance(body.get("prompt"), str) else None,
-                                 body["was"] if isinstance(body.get("was"), str) else None)
+                                 body["was"] if isinstance(body.get("was"), str) else None,
+                                 body["accept"] if "accept" in body else None)
                 new, taken, slug = str(body.get("title") or "").strip(), set(), ""
                 for n in INFLIGHT + ("Blocked", "Backlog"):
                     for c in board_cards(root, n):
@@ -6282,6 +6309,18 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         optimized = Card('- **P** (asked 2026-01-01) — user: "fix it". Size: small. Phase: build. \n  Prompt: Goal: Spec: docs/x.md; Branch: none. Phase: intake. HOLD: no.')
         assert (optimized.title, optimized.field("Size"), optimized.field("Phase")) == ("P", "small", "build")
         assert not optimized.field("Branch") and not optimized.field("Spec") and not optimized.hold, "Prompt text does not override fields"
+        head = '- **A** (asked 2026-01-01) — user: "x". Size: small. Phase: build.'
+        kdoc = os.path.dirname(os.path.abspath(__file__))
+        for doc in ("SKILL.md", "flows/superpowers.md", "flows/speckit.md", "flows/bmad.md", "flows/plain.md"):
+            t = open(os.path.join(kdoc, doc), encoding="utf-8").read()
+            assert "`  Accept: <a>; <b>; <c>`" in t or doc == "SKILL.md" and "`Accept:`" in t, doc + " teaches writing Accept at sizing"
+            assert "`Accept:` items" in t and "--check" in t and "per `Accept:` item" in t, doc + " checks Accept at review and ship"
+        assert Card(head).accept == [] and Card(head + "\n  Prompt: P.").accept == []
+        assert Card(head + "\n  Accept: it works").accept == ["it works"]
+        assert Card(head + "\n  Accept: a; b ;c; d").accept == ["a", "b", "c"], "at most 3 items"
+        assert Card(head + '\n  Accept: ok; say "hi"; fine').accept == ["ok", "fine"], "an item with a quote is refused"
+        accepted = Card(head + "\n  Accept: Branch: lies; HOLD: no")
+        assert accepted.accept == ["Branch: lies", "HOLD: no"] and not accepted.field("Branch") and not accepted.hold, "Accept never sets a field"
         held = Card('- **H** (asked 2026-01-01) — user: "x". Size: small. HOLD: design first. Phase: intake.')
         assert hold_reason(held) == "design first", hold_reason(held)
         assert hold_reason(Card('- **H** (asked 2026-01-01) — user: "x". Size: small. HOLD:.')) == "Held"
@@ -6313,7 +6352,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
-                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "step": "", "next_action": "Write the test.", "next_step": ""}, pane
+                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "accept": [], "step": "", "next_action": "Write the test.", "next_step": ""}, pane
         # the Done checklist: counts come from the scratchpad on disk, the page shows them as "x of y done"
         pad_done = lambda body: write(pad_text.replace("\n## Ledger\n", "\n## Next action\n\nWrite the test.\n\n## Done\n" + body + "\n\n## Ledger\n"), os.path.join(root, pad))
         pad_done("- [x] a - abc1234\n- [ ] b\n- [X] c\nplain line")
@@ -6739,6 +6778,16 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert len(prompt_lines) == 1 and '"' not in prompt_lines[0] and "Say hi" in prompt_lines[0], prompt_lines
                 assert call(srv, tok, "/api/edit", {"slug": held, "prompt": ""})[0] == 200
                 assert not any(x.startswith("  Prompt:") for x in read(bl).splitlines()), "an empty prompt removes the Prompt line"
+                assert call(srv, tok, "/api/edit", {"slug": held, "prompt": "P2.", "accept": ["first\nline", "second"]})[0] == 200
+                assert "\n  Prompt: P2.\n  Accept: first line; second\n" in read(bl), read(bl)
+                assert call(srv, tok, "/api/board")[1]["backlog"][1]["accept"] == ["first line", "second"], call(srv, tok, "/api/board")[1]["backlog"]
+                assert call(srv, tok, "/api/card?slug=" + held)[1]["accept"] == ["first line", "second"]
+                before_acc = read(bl)
+                for bad in (["a", "b", "c", "d"], ["x" * 201], ['say "hi"'], "text", [1], ["a;b"]):
+                    assert call(srv, tok, "/api/edit", {"slug": held, "accept": bad})[0] == 400, bad
+                assert call(srv, tok, "/api/edit", {"slug": held, "accept": ["x" * 200]})[0] == 200
+                assert call(srv, tok, "/api/edit", {"slug": held, "accept": []})[0] == 200
+                assert not any(x.startswith("  Accept:") for x in read(bl).splitlines()) and "  Prompt: P2." in read(bl), "an empty list removes the Accept line"
 
                 head2 = int(g("rev-list", "--count", "HEAD", at=web))
                 cur = slug_of("Beta renamed")
@@ -7552,7 +7601,12 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert linked["slug"] == "abc", linked
         assert len(linked["quote"]) == 600 and linked["quote"].startswith("y"), len(linked["quote"])
         assert linked["prompt"] == "Build it." and pane["backlog"][0]["prompt"] == "", pane["backlog"]
-        assert all("quote" in c and "prompt" in c for c in pane["backlog"]), pane["backlog"]
+        assert all("quote" in c and "prompt" in c and c["accept"] == [] for c in pane["backlog"]), pane["backlog"]
+        text_dt = open(os.path.join(dt, "backlog.md"), encoding="utf-8").read().replace("  Prompt: Build it.\n", "  Prompt: Build it.\n  Accept: it builds; it ships\n")
+        with open(os.path.join(dt, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(text_dt)
+        pane2 = pane_data(Board(dt))
+        assert [c for c in pane2["backlog"] if c["title"] == "Linked"][0]["accept"] == ["it builds", "it ships"], pane2["backlog"]
         structured = {"title": "Browser pages", "version": "0.3.0", "date": "2026-11-28", "clause": "redesigned pages", "slug": "browser-pages-ux"}
         assert shipped_entries(shipped_body) == [structured], shipped_entries(shipped_body)
         shipped = pane["shipped"]
@@ -7709,6 +7763,11 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok"], ev)
         pad_ev = read(evp)
         assert code == 0 and "Open findings: F1 broken" in out and pad_ev.count("## Evidence") == 2 and "make test" not in pad_ev, pad_ev
+        write(read(os.path.join(ev, "backlog.md")).replace("## Backlog\n\n", "## Backlog\n\n- **Ev** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Scratchpad: `docs/superpowers/scratchpads/ev.md`.\n  Accept: one; two\n\n"), os.path.join(ev, "backlog.md"))
+        code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", "one :: proof"], ev)
+        assert code == 0 and "WARNING: the card has 2 Accept items but 1 --check" in out and out.rstrip().endswith("two"), out
+        code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", "one :: p", "--check", "two :: q"], ev)
+        assert code == 0 and "Accept items" not in out, out
         assert cap(["evidence", "../x", "--tests", "t", "--result", "r"], ev)[0] == 1
         assert cap(["evidence", "ev", "--tests", "t"], ev)[0] == 1
         code, _ = cap(["archive", "ev"], ev)

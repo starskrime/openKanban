@@ -1092,6 +1092,46 @@
     return null;
   }
 
+  // "Done when": the Accept items as a list; a Backlog card gets an Edit control (one item per line, up to 3). DOM and textContent only
+  function acceptSection(frag, d) {
+    var items = d.accept || [], editable = d.column === "backlog", sec = el("section", "pane__sec accept"), slug = openSlug;
+    if (!items.length && !editable) return;
+    sec.appendChild(el("h3", null, "Done when"));
+    var box = el("div");
+    function show() {
+      box.textContent = "";
+      if (items.length) { var ul = el("ul"); items.forEach(function (t) { ul.appendChild(el("li", null, t)); }); box.appendChild(ul); }
+      else box.appendChild(el("p", "status", "Nothing written yet."));
+      if (editable) box.appendChild(button("Edit", "btn--secondary btn--sm", d.title + "|accept", edit));
+    }
+    function edit() {
+      box.textContent = "";
+      var f = el("form", "inline-form"), err = el("p", "form-error"), uid = Math.random().toString(36).slice(2);
+      err.setAttribute("role", "alert"); f.noValidate = true;
+      var lab = el("label", null, "One checkable statement per line (up to 3)"); lab.htmlFor = "ac-" + uid;
+      var ta = el("textarea"); ta.id = "ac-" + uid; ta.rows = 4; ta.value = items.join("\n");
+      var save = el("button", "btn btn--primary", "Save"); save.type = "submit";
+      var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
+      f.appendChild(lab); f.appendChild(ta); f.appendChild(err); f.appendChild(save); f.appendChild(no);
+      no.addEventListener("click", show);
+      f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); show(); } });
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); err.textContent = "";
+        var list = ta.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+        if (list.length > 3) { err.textContent = "At most 3 statements."; ta.focus(); return; }
+        formBusy(f, true);
+        api("/api/edit", { slug: slug, was: d.title, accept: list }).then(function (r) {
+          if (r.status === 403) return showForbidden();
+          if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); ta.focus(); return; }
+          toast("Saved " + d.title); after();
+          if (slug === openSlug) fetchCard(slug, true);
+        }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
+      });
+      box.appendChild(f); ta.focus();
+    }
+    show(); sec.appendChild(box); frag.appendChild(sec);
+  }
+
   function followUp(d) {
     var sec = el("section", "pane__sec followup"), uid = Math.random().toString(36).slice(2), slug = openSlug;
     sec.appendChild(el("h3", null, "Follow up"));
@@ -1153,6 +1193,7 @@
       if (d.column === "backlog" || d.column === "blocked") story.appendChild(el("p", "status", "Your original words stay as written."));
     }
     mdSection(story, "Prompt", d.prompt);
+    acceptSection(story, d);
     if (d.notes && d.notes.length) { var nl = el("ul"); d.notes.forEach(function (n) { nl.appendChild(el("li", null, n)); }); section(story, "Your notes", nl); }
     mdSection(dec, "Notes", s.notes);
     mdSection(dec, "Decisions", s.decisions);
