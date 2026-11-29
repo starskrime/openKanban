@@ -4,6 +4,9 @@ Board: running
 
 ## Doing
 
+- **Idea: Acceptance criteria on every card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. Idea 1 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
+  Note (you, 2026-11-29): go
+
 ## Ready for review
 
 ## QA
@@ -11,8 +14,6 @@ Board: running
 
 ## Backlog
 
-- **Idea: Acceptance criteria on every card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. Idea 1 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-  Note (you, 2026-11-29): go
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Security checks: secrets, dependencies, SAST** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: project. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 5 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: CI integration and flaky-test handling** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: project. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 7 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
