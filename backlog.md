@@ -6,11 +6,11 @@ Board: running
 
 ## Ready for review
 
+## QA
+
 - **Idea: Definition of Ready and Definition of Done checklists** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: build. Branch: `feat/ready-done`. Scratchpad: `docs/superpowers/scratchpads/ready-done.md`. Idea 11 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
   Accept: a card that is not sized or has no Accept line is refused by the gate before build, naming what is missing; ship refuses until tests, one evidence check per Accept item and release notes are there; both checklists can be trimmed on the Configuration page
   Note (you, 2026-11-29): go
-
-## QA
 
 ## Backlog
 
