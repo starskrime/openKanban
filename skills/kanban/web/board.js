@@ -1092,44 +1092,68 @@
     return null;
   }
 
-  // "Done when": the Accept items as a list; a Backlog card gets an Edit control (one item per line, up to 3). DOM and textContent only
+  // "Done when": the Accept items as a list; a Backlog card gets an Edit control (one item per line, up to 3). DOM and textContent only.
+  // A typed draft survives the live refresh (acceptDraft); focus returns to the Edit button after Cancel or Save.
+  var acceptDraft = null, acceptRefocus = false;
+  function acceptProblem(list) {
+    if (list.length > 3) return "There are " + list.length + " statements; the most is 3. Remove " + (list.length - 3) + ".";
+    for (var i = 0; i < list.length; i++) {
+      var n = i + 1;
+      if (list[i].length > 200) return "Statement " + n + " is " + list[i].length + " characters; the most is 200.";
+      if (list[i].indexOf('"') >= 0) return "Statement " + n + " has a double quote; remove it.";
+      if (list[i].indexOf(";") >= 0) return "Statement " + n + " has a semicolon; remove it or split it into two lines.";
+    }
+    return "";
+  }
   function acceptSection(frag, d) {
     var items = d.accept || [], editable = d.column === "backlog", sec = el("section", "pane__sec accept"), slug = openSlug;
     if (!items.length && !editable) return;
+    if (acceptDraft && acceptDraft.slug !== slug) acceptDraft = null;
     sec.appendChild(el("h3", null, "Done when"));
     var box = el("div");
     function show() {
-      box.textContent = "";
+      acceptDraft = null; box.textContent = "";
       if (items.length) { var ul = el("ul"); items.forEach(function (t) { ul.appendChild(el("li", null, t)); }); box.appendChild(ul); }
       else box.appendChild(el("p", "status", "Nothing written yet."));
-      if (editable) box.appendChild(button("Edit", "btn--secondary btn--sm", d.title + "|accept", edit));
+      if (d.accept_invalid) box.appendChild(el("p", "form-error", "These statements break the rules (at most 3, no double quotes, 200 characters each). Edit them to fix."));
+      if (editable) {
+        var eb = button("Edit", "btn--secondary btn--sm", d.title + "|accept", function () { edit(items.join("\n")); });
+        box.appendChild(eb);
+        if (acceptRefocus) { acceptRefocus = false; Promise.resolve().then(function () { if (eb.isConnected) eb.focus(); }); }
+      }
     }
-    function edit() {
+    function edit(text) {
       box.textContent = "";
       var f = el("form", "inline-form"), err = el("p", "form-error"), uid = Math.random().toString(36).slice(2);
       err.setAttribute("role", "alert"); f.noValidate = true;
       var lab = el("label", null, "One checkable statement per line (up to 3)"); lab.htmlFor = "ac-" + uid;
-      var ta = el("textarea"); ta.id = "ac-" + uid; ta.rows = 4; ta.value = items.join("\n");
+      var ta = el("textarea"); ta.id = "ac-" + uid; ta.rows = 4; ta.value = text;
       var save = el("button", "btn btn--primary", "Save"); save.type = "submit";
       var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
+      if (d.accept_invalid) err.textContent = "These statements break the rules: fix them, then Save. Nothing is dropped for you.";
       f.appendChild(lab); f.appendChild(ta); f.appendChild(err); f.appendChild(save); f.appendChild(no);
-      no.addEventListener("click", show);
-      f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); show(); } });
+      function cancel() { acceptRefocus = true; show(); }
+      ta.addEventListener("input", function () { acceptDraft = { slug: slug, text: ta.value }; });
+      no.addEventListener("click", cancel);
+      f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); } });
       f.addEventListener("submit", function (e) {
         e.preventDefault(); err.textContent = "";
-        var list = ta.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
-        if (list.length > 3) { err.textContent = "At most 3 statements."; ta.focus(); return; }
+        var list = ta.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean), why = acceptProblem(list);
+        if (why) { err.textContent = why; ta.focus(); return; }
         formBusy(f, true);
         api("/api/edit", { slug: slug, was: d.title, accept: list }).then(function (r) {
           if (r.status === 403) return showForbidden();
           if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); ta.focus(); return; }
-          toast("Saved " + d.title); after();
+          acceptDraft = null; acceptRefocus = true; toast("Saved " + d.title); after();
           if (slug === openSlug) fetchCard(slug, true);
         }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
       });
-      box.appendChild(f); ta.focus();
+      box.appendChild(f);
+      if (!acceptDraft) ta.focus();
     }
-    show(); sec.appendChild(box); frag.appendChild(sec);
+    show();
+    if (editable && acceptDraft && acceptDraft.slug === slug) { var keep = acceptDraft.text; edit(keep); acceptDraft = { slug: slug, text: keep }; }
+    sec.appendChild(box); frag.appendChild(sec);
   }
 
   function followUp(d) {

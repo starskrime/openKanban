@@ -500,10 +500,15 @@ class Card:
 
     @property
     def accept(self):
-        """The `  Accept: a; b; c` line as a list of 1-3 checkable statements (never a card field); items with a quote are dropped."""
+        """The `  Accept: a; b; c` line as its raw items (never truncated or filtered, never a card field)."""
         found = re.search(r"^\s+Accept: ?(.*)", self.text, re.M)
-        items = [" ".join(x.split())[:200] for x in (found.group(1).split(";") if found else [])]
-        return [x for x in items if x and '"' not in x][:3]
+        return [x for x in (" ".join(i.split()) for i in (found.group(1).split(";") if found else [])) if x]
+
+    @property
+    def accept_invalid(self):
+        """True when the Accept items break the rules the edit endpoint enforces (more than 3, a quote, over 200 characters)."""
+        items = self.accept
+        return len(items) > 3 or any('"' in x or len(x) > 200 for x in items)
 
     @property
     def notes(self):
@@ -987,7 +992,7 @@ def card_slug(card, taken):
 
 def brief(card, taken):
     out = {"title": card.title, "slug": card_slug(card, taken), "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"),
-           "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt, "accept": card.accept}
+           "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt, "accept": card.accept, "accept_invalid": card.accept_invalid}
     gate = re.search(r"Waits on you: approve (\w+)", card.fields)
     if gate and gate.group(1) in GATES:
         out["gate"] = gate.group(1)
@@ -1043,7 +1048,7 @@ def pane_data(board):
                 expected = steps_expected(steps_framework(cfg), card.field("Size"))
                 nstep = steps_next(expected, steps_groups(steps_framework(cfg), card.field("Size")), read_steps(text))
         return {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
-                "done_checked": ticked, "done_total": listed, "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "accept": card.accept, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
+                "done_checked": ticked, "done_total": listed, "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "accept": card.accept, "accept_invalid": card.accept_invalid, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
 
     cards = [dict(fields(c), column=sec) for c, sec in board.inflight_all()]
     doing = {k: v for k, v in cards[0].items() if k != "column"} if cards else None
@@ -2795,12 +2800,12 @@ def card_story(root, slug):
             secs[k] = found_secs.get(name, "")
     fields = {"size": "", "phase": "", "branch": "", "spec": "", "plan": "", "hold": "", "waits": "", "framework": "", "steps_expected": [], "steps_groups": []}
     quote = prompt = ""
-    accept = []
+    accept, accept_invalid = [], False
     if card:
         w = re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", card.fields or card.text.split('"')[-1])
         fields = {"size": card.field("Size"), "phase": card.field("Phase"), "branch": card.field("Branch"), "spec": card.field("Spec"),
                   "plan": card.field("Plan").strip("`"), "hold": hold_reason(card), "waits": w.group(1) if w else ""}
-        quote, prompt, accept = card.quote, card.prompt, card.accept
+        quote, prompt, accept, accept_invalid = card.quote, card.prompt, card.accept, card.accept_invalid
     try:
         cfg = load_config(root)
         fields["framework"] = steps_framework(cfg)
@@ -2813,7 +2818,7 @@ def card_story(root, slug):
     real = inside_docs(root, fields["plan"]) if fields["plan"] else ""
     if real:
         plan_tasks = [{"n": int(n), "title": t.strip()} for n, t in re.findall(r"^### Task (\d+): (.+)$", read_text(real), re.M)]
-    reply = {"title": card.title if card else (entry["title"] if entry else slug), "column": column, "quote": quote, "prompt": prompt, "accept": accept,
+    reply = {"title": card.title if card else (entry["title"] if entry else slug), "column": column, "quote": quote, "prompt": prompt, "accept": accept, "accept_invalid": accept_invalid,
              "fields": fields, "plan_tasks": plan_tasks, "sections": secs, "notes": card.notes if card else [],
              "timeline": card_timeline(root, card.title if card else entry["title"], path) if card or entry and not entry.get("legacy") else [],
              "followups": followups_of(board, slug) if entry and not entry.get("legacy") else [],
@@ -3569,8 +3574,12 @@ def edit_card(root, slug, title=None, prompt=None, was=None, accept=None):
             raise BoardError("Accept must be a list of texts.")
         accept = [" ".join(x.split()) for x in accept]
         accept = [x for x in accept if x]
-        if len(accept) > 3 or any(len(x) > 200 or '"' in x or ";" in x for x in accept):
-            raise BoardError("Accept takes at most 3 items of 200 characters, without double quotes or semicolons.")
+        if len(accept) > 3:
+            raise BoardError("Accept has %d items; the most is 3. Remove %d." % (len(accept), len(accept) - 3), 400)
+        for n, x in enumerate(accept, 1):
+            for bad, why in ((len(x) > 200, "is %d characters; the most is 200" % len(x)), ('"' in x, "has a double quote"), (";" in x, "has a semicolon")):
+                if bad:
+                    raise BoardError("Accept item %d %s." % (n, why), 400)
     if title is not None:
         title = title.strip()
         if (not title or "\n" in title or "\r" in title or "**" in title or '"' in title or len(title) > 120
@@ -6317,8 +6326,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert "`Accept:` items" in t and "--check" in t and "per `Accept:` item" in t, doc + " checks Accept at review and ship"
         assert Card(head).accept == [] and Card(head + "\n  Prompt: P.").accept == []
         assert Card(head + "\n  Accept: it works").accept == ["it works"]
-        assert Card(head + "\n  Accept: a; b ;c; d").accept == ["a", "b", "c"], "at most 3 items"
-        assert Card(head + '\n  Accept: ok; say "hi"; fine').accept == ["ok", "fine"], "an item with a quote is refused"
+        raw5 = Card(head + '\n  Accept: a; b ;c; d; say "hi"')
+        assert raw5.accept == ["a", "b", "c", "d", 'say "hi"'] and raw5.accept_invalid, "raw items, never cut or dropped, and flagged"
+        assert not Card(head + "\n  Accept: a; b; c").accept_invalid and Card(head + "\n  Accept: a; b; c; d").accept_invalid
+        assert Card(head + '\n  Accept: ok; say "hi"').accept_invalid and Card(head + "\n  Accept: " + "x" * 201).accept_invalid
         accepted = Card(head + "\n  Accept: Branch: lies; HOLD: no")
         assert accepted.accept == ["Branch: lies", "HOLD: no"] and not accepted.field("Branch") and not accepted.hold, "Accept never sets a field"
         held = Card('- **H** (asked 2026-01-01) — user: "x". Size: small. HOLD: design first. Phase: intake.')
@@ -6352,7 +6363,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
-                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "accept": [], "step": "", "next_action": "Write the test.", "next_step": ""}, pane
+                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "accept": [], "accept_invalid": False, "step": "", "next_action": "Write the test.", "next_step": ""}, pane
         # the Done checklist: counts come from the scratchpad on disk, the page shows them as "x of y done"
         pad_done = lambda body: write(pad_text.replace("\n## Ledger\n", "\n## Next action\n\nWrite the test.\n\n## Done\n" + body + "\n\n## Ledger\n"), os.path.join(root, pad))
         pad_done("- [x] a - abc1234\n- [ ] b\n- [X] c\nplain line")
@@ -6783,6 +6794,20 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/board")[1]["backlog"][1]["accept"] == ["first line", "second"], call(srv, tok, "/api/board")[1]["backlog"]
                 assert call(srv, tok, "/api/card?slug=" + held)[1]["accept"] == ["first line", "second"]
                 before_acc = read(bl)
+                for bad, msg in ((["a", "b", "c", "d"], "has 4 items"), (["x" * 201], "item 1 is 201 characters"), (["ok", 'say "hi"'], "item 2 has a double quote"), (["a;b"], "item 1 has a semicolon")):
+                    st, ans = call(srv, tok, "/api/edit", {"slug": held, "accept": bad})
+                    assert st == 400 and msg in ans["error"], (bad, st, ans)
+                # a hand-written invalid line is shown whole, flagged, and an edit is refused rather than truncated
+                write(before_acc.replace("  Accept: first line; second", '  Accept: a; b; c; d; say "hi"'), bl)
+                git(web, "commit", "-qam", "hand-written accept")
+                held_card = [c for c in call(srv, tok, "/api/board")[1]["backlog"] if c["slug"] == held][0]
+                assert held_card["accept"] == ["a", "b", "c", "d", 'say "hi"'] and held_card["accept_invalid"] is True, held_card
+                story = call(srv, tok, "/api/card?slug=" + held)[1]
+                assert story["accept"] == ["a", "b", "c", "d", 'say "hi"'] and story["accept_invalid"] is True, story
+                assert call(srv, tok, "/api/edit", {"slug": held, "accept": story["accept"]})[0] == 400
+                assert '  Accept: a; b; c; d; say "hi"\n' in read(bl), "nothing was dropped"
+                write(before_acc, bl)
+                git(web, "commit", "-qam", "restore accept")
                 for bad in (["a", "b", "c", "d"], ["x" * 201], ['say "hi"'], "text", [1], ["a;b"]):
                     assert call(srv, tok, "/api/edit", {"slug": held, "accept": bad})[0] == 400, bad
                 assert call(srv, tok, "/api/edit", {"slug": held, "accept": ["x" * 200]})[0] == 200
