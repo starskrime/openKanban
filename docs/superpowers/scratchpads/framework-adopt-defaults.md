@@ -20,16 +20,16 @@ feat/framework-adopt-defaults
 none
 
 ## Step
-5 Isolate
+6 Build, task 1 of 1
 
 ## Done
 none
 
 ## In flight
-none
+implementer (sonnet): A speckit/bmad step proof tests, B Doing chip next step, C graphify fresh default + /api/setup graphify_available + setup.md
 
 ## Next action
-Create worktree feat/framework-adopt-defaults, then implementer (TDD).
+On the implementer's report: log test-driven-development, send the tests role.
 
 ## Decisions
 - my call: Size small — research found v0.23.0 already adapts steps per framework (board.py:1201-1229 STEPS, gate :1358, ship :1388, brief :1395, /api/card :1996, modal board.js:1020-1054); left: proof for speckit/bmad, graphify default, DEFAULTS.
