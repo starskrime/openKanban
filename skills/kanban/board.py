@@ -1227,35 +1227,36 @@ def lessons_guard(command):
     return False
 
 
-CARD_PREFIX = re.compile(r"\s*card:\s*([\w-]+)", re.I)
+CARD_PREFIX = re.compile(r"\s*card:\s*([\w.-]+?)(?=:|\s|$)", re.I)
 
 
-def _explicit_slug(root, call, flight):
-    """The in-flight slug a call names: a `card:<slug>` prefix (exact match, so a never matches a-2), or, for Bash, a cwd inside .claude/worktrees/<slug>. None when it names none."""
+def _named(root, call, flight):
+    """The in-flight slugs a call names, in order: a `card:<slug>` prefix of description, message or summary (exact match, so a never matches a-2), and, for Bash, a cwd inside .claude/worktrees/<slug>."""
     asked = call.get("tool_input") or {}
     names = {slug for _, _, slug in flight}
+    out = []
     for key in ("description", "message", "summary"):
         found = CARD_PREFIX.match(str(asked.get(key) or ""))
-        if found and found.group(1) in names:
-            return found.group(1)
+        if found and found.group(1) in names and found.group(1) not in out:
+            out.append(found.group(1))
     cwd = call.get("cwd")
     if asked.get("command") is not None and cwd:
         try:
             rel = os.path.relpath(os.path.realpath(str(cwd)), os.path.join(os.path.realpath(root), ".claude", "worktrees"))
         except ValueError:
-            return None
+            return out
         first = rel.split(os.sep)[0]
-        if first in names and not rel.startswith(".."):
-            return first
-    return None
+        if first in names and not rel.startswith("..") and first not in out:
+            out.append(first)
+    return out
 
 
 def card_identity(root, board, call):
     """Which in-flight card a call belongs to: its slug, None when no card is in flight, "?" when several are and the call names none."""
     flight = card_slugs(board)
-    named = _explicit_slug(root, call, flight)
-    if named or not flight:
-        return named
+    named = _named(root, call, flight)
+    if len(named) == 1 or not flight:
+        return named[0] if named else None
     return flight[0][2] if len(flight) == 1 else "?"
 
 
@@ -1270,10 +1271,12 @@ def hook(root, call):
     command = asked.get("command")
     if command is not None and lessons_guard(str(command)):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": LESSONS_DENY}}
-    if command is not None and call.get("cwd") and uses_board(root):
+    if command is not None and call.get("cwd") and uses_board(root) and "board.py" not in str(command) \
+            and not any(str(asked.get(k) or "").strip().lower().startswith("other:") for k in ("description", "message", "summary")):
         board = Board(root)
-        named = _explicit_slug(root, call, card_slugs(board))
-        owned = lead_reason(root, board, call, named) if named else None
+        flight = card_slugs(board)
+        named = _named(root, call, flight) if len(flight) > 1 else []  # at N=1 Bash is never claim-checked
+        owned = lead_reason(root, board, call, named[0]) if len(named) == 1 else None
         if owned:
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": owned}}
     if command is not None and not release_match(root, str(command)):
@@ -1285,11 +1288,16 @@ def hook(root, call):
         return None  # the prompt optimizer at intake (an Agent call; Bash and release commands never pass here)
     board = Board(root)
     who = card_identity(root, board, call) if command is None and uses_board(root) else None
+    two = _named(root, call, card_slugs(board)) if who == "?" else []
+    if len(two) > 1:
+        return {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": "This call names two cards: %s. Name one: card:<slug> at the start of the description or message." % ", ".join(two)}}
     if who == "?":
         slugs = [sl for _, _, sl in card_slugs(board)]
         return {"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
-            "permissionDecisionReason": 'More than one card is in flight (%s): name the card: card:<slug> at the start of the description, e.g. "card:%s: implement". '
+            "permissionDecisionReason": 'More than one card is in flight (%s): name the card: card:<slug> at the start of the description or message, e.g. "card:%s: implement". '
                                         'Only if this is not board work, start it with `other:`.' % (", ".join(slugs), slugs[0])}}
     owned = lead_reason(root, board, call, who) if command is None else None
     if owned:
@@ -2752,7 +2760,7 @@ def run(args, root):
         if len(args) == 2:
             flight = [f for f in flight if f[2] == args[1]]
             if not flight:
-                print("no card in flight with the slug %s" % args[1])
+                print("no card in flight with the slug %s (in flight: %s)" % (args[1], ", ".join(sl for _, _, sl in card_slugs(board)) or "none"))
                 return 1
         changed = unread_events(root)
         if len(board.inflight_all()) > 1:
@@ -4478,6 +4486,12 @@ def selftest_parallel_hook():
         assert reason(bash(os.path.join(tree_b, "src"), "s2")) is None
         assert reason(bash(tree_a, "s1")) is None
         assert reason(bash(d, "s1")) is None and reason({"session_id": "s1", "tool_input": {"command": "ls"}}) is None, "no cwd: as before"
+        s = {"session_id": "s1", "tool_input": {"description": "card:card-a: x", "message": "m"}}
+        assert reason(s) is None
+        two = {"session_id": "s1", "tool_name": "SendMessage", "tool_input": {"message": "card:card-a: x", "summary": "card:card-b: y"}}
+        assert "names two cards: card-a, card-b" in reason(two), reason(two)
+        assert reason(bash(tree_a, "s2", "python3 skills/kanban/board.py resume")) is None, "board.py is never claim-checked"
+        assert "owns the in-flight card" in reason(bash(tree_a, "s2", "git status")), "N>=2: s2 in A's worktree is checked against A's claim"
         # a cwd never names a dispatch's card
         assert "name the card" in reason({"session_id": "s1", "cwd": tree_a, "tool_input": {"description": "implement"}})
 
@@ -4499,6 +4513,17 @@ def selftest_parallel_hook():
         setup(card("A", "card-a") + card("B", "card-b"), blocked=card("C", "card-c"), pad_for=["card-a", "card-b", "card-c"])
         assert reason(agent("card:card-a: x")) is None and reason(agent("card:card-b: x", "s2")) is None
         assert "name the card" in reason(agent("card:card-c: x"))
+
+        # N=1: Bash is never claim-checked, even from inside the worktree
+        setup(card("A", "card-a"), pad_for=["card-a"])
+        assert reason(agent("card:card-a: x", "s1")) is None
+        tree_a = os.path.join(d, ".claude", "worktrees", "card-a")
+        assert reason(bash(tree_a, "s2", "git status")) is None
+        assert reason(bash(tree_a, "s2", "python3 skills/kanban/board.py resume")) is None
+        assert "owns the in-flight card" in reason(agent("card:card-a: x", "s2")), "N=2 and N=1: the dispatch is still refused"
+        # a slug with a dot
+        setup(card("V", "v1.2-fix") + card("B", "card-b"), pad_for=["v1.2-fix", "card-b"])
+        assert reason(agent("card:v1.2-fix: x")) is None and sorted(read_leads(d)) == ["v1.2-fix"]
 
         # one card in flight: no prefix needed, same text as before
         setup(card("A", "card-a"), pad_for=["card-a"])
@@ -4525,7 +4550,7 @@ def selftest_parallel_hook():
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = run(["gate", "nobody"], d)
-        assert code == 1 and "no card in flight with the slug nobody" in out.getvalue(), out.getvalue()
+        assert code == 1 and "no card in flight with the slug nobody (in flight: card-a, card-b)" in out.getvalue(), out.getvalue()
 
         # step_brief carries slug, worktree, branch and the prefix
         setup(card("A", "card-a"), pad_for=["card-a"])
