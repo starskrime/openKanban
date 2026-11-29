@@ -9,6 +9,7 @@ Board: running
 
 ## Backlog
 
+- **i see the bug. project configured to use** (asked 2026-11-28) — user: "i see the bug. project configured to use superpowers as spec driven developement framwrok but process does not use att all. we need to ake sure selected each framework will be used accordingly best practice of sdlc". Size: ?. Phase: intake.
 - **Start and Pause as one toggle** (asked 2026-11-28) — user: "also i see the start button and also see running lable. start button should be translated to pause and pause back to start.". Size: ?. Phase: intake.
   Prompt: One header control instead of a Start button plus a Running label: it reads Start when the board is paused or idle and Pause when it is running; Pause keeps the Pause on next ticket and Pause now options from the card One Pause button with options. The state label stays truthful (Running, Pausing, Paused) and no Start shows while running. Done when running shows Pause and no Start, paused or idle shows Start, and pressing each flips the control and the label.
 - **Kanban data in graphify** (asked 2026-11-28) — user: "we need to all kanban data will be in graphify". Size: ?. Phase: intake.
@@ -40,7 +41,6 @@ Board: running
   Prompt: Hide the ponytail band (ponytail v5.3.3 draws a row above the chat prompt with level, model, cost, turns, tests and a Board button, from its hooks/band/register.tsx) from the area above the chat prompt for this user, and nothing else. Do not edit the ponytail plugin's files. Prefer a ponytail setting (its userConfig options) if one turns the band off; else a small user-level mod with an AbovePromptList ui.render hook that leaves out only the ponytail row. Do not ship this inside openKanban (it would hide ponytail for every openKanban user). Keep openKanban's own band and the /kanban-board toggle. Check: in a fresh session only the kanban band shows above the prompt, and ponytail stays installed and working.
 - **when ticket has multiple tasks it should create** (asked 2026-11-28) — user: "when ticket has multiple tasks it should create them in ticket and mark them accordingly during the process". Size: ?. Phase: intake.
   Prompt: A card whose work splits into tasks shows them as a checklist on the card: plan tasks for projects, build steps for small cards; each task is pending, in progress or done, ticked by the lead as it finishes; the tile shows n of m and the modal lists the tasks. The repo stays the source of truth (scratchpad or card), updated only by board.py, never hand-edited; cards without tasks are unchanged. Done when finishing one task on a multi-task card changes the tile and the modal from the repo file alone.
-- **i see the bug. project configured to use** (asked 2026-11-28) — user: "i see the bug. project configured to use superpowers as spec driven developement framwrok but process does not use att all. we need to ake sure selected each framework will be used accordingly best practice of sdlc". Size: ?. Phase: intake.
 
 
 ## Blocked
