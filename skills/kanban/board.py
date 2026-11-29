@@ -1014,7 +1014,7 @@ def init(root):
 
 def gitignore(root, framework, graphify):
     """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
-    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead"] + ([".superpowers/"] if framework == "superpowers" else []) \
+    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead", ".claude/kanban-lead.d/"] + ([".superpowers/"] if framework == "superpowers" else []) \
         + (["graphify-out/"] if graphify else [])
     path = os.path.join(root, ".gitignore")
     text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
@@ -1088,30 +1088,61 @@ def uses_board(root):
     return bool(re.search(r"^Board: (running|pausing|paused)\b", top_part(text), re.M | re.I))
 
 
-def lead_reason(root, board, call):
-    """One session owns the in-flight card: .claude/kanban-lead names it. Returns a deny reason when another session holds it."""
-    sid, card = call.get("session_id"), board.doing
-    if not sid or not card or not uses_board(root):
-        return None
-    path = os.path.join(root, ".claude", "kanban-lead")
+def lead_slug(title):
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "card"
+
+
+def _lead_dir(root):
+    return os.path.join(root, ".claude", "kanban-lead.d")
+
+
+def _read_json(path):
     try:
         with open(path, encoding="utf-8") as f:
             lead = json.load(f)
     except (OSError, ValueError):
-        lead = {}
-    if not isinstance(lead, dict):
-        lead = {}
+        return None
+    return lead if isinstance(lead, dict) else None
+
+
+def read_leads(root):
+    """{slug: {card, session}} from .claude/kanban-lead.d/. A legacy .claude/kanban-lead counts as the claim of the first in-flight card."""
+    out = {}
+    try:
+        names = sorted(os.listdir(_lead_dir(root)))
+    except OSError:
+        names = []
+    for name in names:
+        lead = _read_json(os.path.join(_lead_dir(root), name))
+        if lead:
+            out[name] = lead
+    legacy = _read_json(os.path.join(root, ".claude", "kanban-lead"))
+    if legacy:
+        first = Board(root).inflight()[0]
+        out.setdefault(lead_slug(first.title if first else str(legacy.get("card") or "")), legacy)
+    return out
+
+
+def lead_reason(root, board, call, slug=None):
+    """One session owns each in-flight card: .claude/kanban-lead.d/<slug> names it. Returns a deny reason when another session holds the card (default: the first in-flight one)."""
+    sid = call.get("session_id")
+    card, column = board.inflight()
+    if slug is not None:
+        card, column = next(((c, col) for c, col in board.inflight_all() if lead_slug(c.title) == slug), (None, ""))
+    if not sid or not card or not uses_board(root):
+        return None
+    lead = read_leads(root).get(lead_slug(card.title)) or {}
     if lead.get("card") == card.title:
         if lead.get("session") == sid:
             return None
         return ('Another session owns the in-flight card "%s" (%s). To take it over, run /kanban resume in this session; '
-                'for work outside the board, start the description with `other:`.' % (card.title, board.inflight()[1]))
+                'for work outside the board, start the description with `other:`.' % (card.title, column))
     return None
 
 
 def write_lead(root, card, sid):
-    """Atomically record that session sid owns the in-flight card. Never raises."""
-    path = os.path.join(root, ".claude", "kanban-lead")
+    """Atomically record that session sid owns the in-flight card (and remove a legacy kanban-lead file). Never raises."""
+    path = os.path.join(_lead_dir(root), lead_slug(card))
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".tmp%d" % os.getpid()
@@ -1119,10 +1150,30 @@ def write_lead(root, card, sid):
             json.dump({"card": card, "session": sid}, f)
         os.replace(tmp, path)
     except OSError:
+        return
+    try:
+        os.remove(os.path.join(root, ".claude", "kanban-lead"))
+    except OSError:
         pass
 
 
-def drop_lead(root):
+def drop_lead(root, slug=None):
+    """Drops one card's claim, or (no slug) every claim including a legacy file."""
+    if slug is not None:
+        try:
+            os.remove(os.path.join(_lead_dir(root), slug))
+        except OSError:
+            pass
+        return
+    try:
+        names = os.listdir(_lead_dir(root))
+    except OSError:
+        names = []
+    for name in names:
+        try:
+            os.remove(os.path.join(_lead_dir(root), name))
+        except OSError:
+            pass
     try:
         os.remove(os.path.join(root, ".claude", "kanban-lead"))
     except OSError:
@@ -4197,6 +4248,45 @@ def selftest_board_lock():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def selftest_parallel_claims():
+    """Each in-flight card has its own lead claim in kanban-lead.d/<slug>; a legacy kanban-lead file still counts."""
+    d = os.path.realpath(tempfile.mkdtemp())
+    try:
+        cards = "".join('- **Card %s** (asked 2026-01-01) \u2014 user: "x". Size: small.\n\n' % t for t in "AB")
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# Project\n\nBoard: running\n\n## Doing\n\n" + cards + "## Backlog\n\n## Shipped\n\n")
+        board = Board(d)
+        write_lead(d, "Card A", "s1")
+        write_lead(d, "Card B", "s2")
+        assert set(read_leads(d)) == {"card-a", "card-b"}, read_leads(d)
+        assert read_leads(d)["card-a"] == {"card": "Card A", "session": "s1"}
+        assert lead_reason(d, board, {"session_id": "s1"}, "card-a") is None
+        denied = lead_reason(d, board, {"session_id": "s1"}, "card-b")
+        assert denied and "owns the in-flight card" in denied, denied
+        assert lead_reason(d, board, {"session_id": "s2"}, "card-b") is None
+        drop_lead(d, "card-a")
+        assert set(read_leads(d)) == {"card-b"}
+        drop_lead(d)
+        assert read_leads(d) == {}
+        # a legacy single-file claim is the claim of the first in-flight card; the next write_lead removes it
+        legacy = os.path.join(d, ".claude", "kanban-lead")
+        with open(legacy, "w", encoding="utf-8") as f:
+            f.write('{"card": "Card A", "session": "old"}')
+        assert read_leads(d)["card-a"]["session"] == "old", read_leads(d)
+        assert lead_reason(d, board, {"session_id": "other"}) is not None, "the legacy claim still denies"
+        assert lead_reason(d, board, {"session_id": "old"}) is None
+        write_lead(d, "Card B", "s9")
+        assert not os.path.exists(legacy), "write_lead deletes the legacy file"
+        assert set(read_leads(d)) == {"card-b"}, read_leads(d)
+        with open(legacy, "w", encoding="utf-8") as f:
+            f.write("not json")
+        assert read_leads(d) == {"card-b": {"card": "Card B", "session": "s9"}}, "a garbled legacy file is ignored"
+        drop_lead(d)
+        assert not os.path.exists(legacy) and read_leads(d) == {}, "drop_lead() with no slug drops everything"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def selftest_parallel_lock_order():
     """ship -> board -> step: two threads serialize on the ship lock; the reverse order is refused, not deadlocked."""
     d = os.path.realpath(tempfile.mkdtemp())
@@ -4527,7 +4617,7 @@ def selftest_paths():
         # the lead lock is held across a move
         d = repo(board("Doing"))
         write_lead(d, "T", "s1")
-        lock = os.path.join(d, ".claude", "kanban-lead")
+        lock = os.path.join(d, ".claude", "kanban-lead.d", "t")
         with open(lock, "rb") as f:
             before = f.read()
         assert cap(["move", "t", "qa"], d)[0] == 0
@@ -4804,7 +4894,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         owner = plain_repo("# Todo\n\nBoard: running\n\n## Doing\n\n- **X** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/x.md`.\n\n## Backlog\n\n- **Y** (asked 2026-01-01). Size: small.\n\n## Shipped\n\n")
         write("# Scratchpad: X\n", os.path.join(owner, "pads", "x.md"))
         write("# Scratchpad: Y\n", os.path.join(owner, "pads", "y.md"))
-        lead = os.path.join(owner, ".claude", "kanban-lead")
+        lead = os.path.join(owner, ".claude", "kanban-lead.d", "x")
         assert hook(owner, {"session_id": "A", "tool_input": {"description": "build X"}}) is None, "session A's board call is allowed"
         assert "X" in read(lead) and "A" in read(lead), "kanban-lead names card X and session A"
         denied = hook(owner, {"session_id": "B", "tool_input": {"description": "build X"}})
@@ -4812,13 +4902,14 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert hook(owner, {"session_id": "B", "tool_input": {"description": "other: docs"}}) is None, "other: is the way out"
         write("# Todo\n\nBoard: running\n\n## Doing\n\n- **Y** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/y.md`.\n\n## Backlog\n\n- **X** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/x.md`.\n\n## Shipped\n\n", os.path.join(owner, "backlog.md"))
         assert hook(owner, {"session_id": "B", "tool_input": {"description": "build Y"}}) is None, "B owns Y once X left Doing"
+        lead = os.path.join(owner, ".claude", "kanban-lead.d", "y")
         assert "Y" in read(lead) and "B" in read(lead), "kanban-lead names card Y and session B"
         assert hook(owner, {"tool_input": {"description": "build Y"}}) is None, "a payload without session_id takes no lock"
         shutil.rmtree(owner)
         # takeover: the UserPromptSubmit hook (title) claims the lock for a start/resume prompt; other prompts leave it alone
         taken = plain_repo("# Todo\n\nBoard: running\n\n## Doing\n\n- **X** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/x.md`.\n\n## Backlog\n\n## Shipped\n\n")
         write("# Scratchpad: X\n", os.path.join(taken, "pads", "x.md"))
-        taken_lead = os.path.join(taken, ".claude", "kanban-lead")
+        taken_lead = os.path.join(taken, ".claude", "kanban-lead.d", "x")
 
         def prompt_run(d, sid, prompt):
             return subprocess.run([sys.executable, here, "title"], input=json.dumps({"session_id": sid, "prompt": prompt}), universal_newlines=True,
@@ -4872,7 +4963,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             for _ in range(2):
                 run(["gitignore", "superpowers", "--graphify"], fresh)
         block = read(os.path.join(fresh, ".gitignore"))
-        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-web.url\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.superpowers/\ngraphify-out/\n", block
+        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-web.url\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.claude/kanban-lead.d/\n.superpowers/\ngraphify-out/\n", block
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
@@ -7760,6 +7851,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     selftest_parallel_setting()
     selftest_board_lock()
     selftest_parallel_lock_order()
+    selftest_parallel_claims()
     selftest_inflight()
     selftest_move()
     selftest_paths()
