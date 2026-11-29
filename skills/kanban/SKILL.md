@@ -89,6 +89,8 @@ Your context is small and gets compacted; the card's scratchpad is its memory. O
 ## 3. Size
 Read `board.py config`'s `framework` (`superpowers`, `speckit`, `bmad`; `none` means plain). Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/flows/<framework>.md` (`plain.md` for `none`) (the flows say `board.py` too: it is the path above) and follow it for steps 3 to 8: Size, Spec and plan, Isolate, Build, Review, Ship. Its limits and this file's both bind.
 
+Re-run `board.py config` at the start of each of steps 3 to 8: the user can save changes from the web board's Configuration button at any time, and the new settings apply from the next step.
+
 ## Roles
 Every role comes from `board.py config` `models`: `{ "model": opus|sonnet|haiku|inherit, "mode": "native"|"subagent" }`. Never use a hard-coded model name.
 - `subagent`: dispatch a fresh Agent with that `model`. `native`: you do the work yourself, in your own context (keep it short; a native final review is less independent).

@@ -1331,5 +1331,8 @@
   })();
 
   // ---- start
+  $("config-btn").addEventListener("click", function () {
+    window.open("/setup?token=" + encodeURIComponent(token), "_blank", "noopener");
+  });
   if (!token) showForbidden(); else { load(); if (hashSlug()) openCard(hashSlug(), true); }
 })();

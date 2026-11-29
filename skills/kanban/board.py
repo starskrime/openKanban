@@ -3381,6 +3381,9 @@ def make_server(root, setup):
                 name, kind = ("setup.html" if setup else "board.html", "text/html") if path == "/" else (path[1:], STATIC[path])
                 with open(os.path.join(WEB, name), "rb") as f:
                     return self.send(200, f.read(), kind)
+            if not post and path == "/setup" and not setup:  # the Configuration button: same page, board mode (the page reads the token itself)
+                with open(os.path.join(WEB, "setup.html"), "rb") as f:
+                    return self.send(200, f.read(), "text/html")
             if not post and path == "/graph" and not setup:
                 given = (parse_qs(urlparse(self.path).query).get("token") or [""])[0]
                 if not hmac.compare_digest(given.encode(), token.encode()):
@@ -3410,13 +3413,15 @@ def make_server(root, setup):
                 self.send(400, {"error": "bad request: %s" % e})
 
         def route(self, path, post, body):
+            def setup_payload(fresh):
+                return {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
+                        "models": MODELS, "modes": MODES, "defaults": DEFAULTS,
+                        "project": project, "fresh": fresh,
+                        "graphify_available": bool(shutil.which("graphify") or shutil.which("uv") or shutil.which("pipx"))}
+
             if setup:
                 if not post and path == "/api/setup":
-                    return 200, {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
-                                 "models": MODELS, "modes": MODES, "defaults": DEFAULTS,
-                                 "project": project,
-                                 "fresh": not os.path.exists(os.path.join(root, ".claude", "kanban.json")),
-                                 "graphify_available": bool(shutil.which("graphify") or shutil.which("uv") or shutil.which("pipx"))}
+                    return 200, setup_payload(not os.path.exists(os.path.join(root, ".claude", "kanban.json")))
                 if post and path == "/api/ping":
                     server.last_ping = time.monotonic()
                     return 200, {"ok": True}
@@ -3428,6 +3433,16 @@ def make_server(root, setup):
                 if post and path == "/api/cancel":
                     self.finish_with(3)
                     return 200, {"ok": True}
+            elif path == "/api/config":
+                if not post:
+                    return 200, dict(setup_payload(False), board=True)
+                chosen, _ = check_setup(body)
+                if chosen["framework"] != load_config(root).get("framework") and Board(root).inflight_all():
+                    raise BoardError("Finish or move the card in flight first", 409)
+                saved = write_config(root, chosen)
+                if "orchestrator" in chosen["models"] and chosen["models"]["orchestrator"]["model"] != "inherit":
+                    set_session_model(root, chosen["models"]["orchestrator"]["model"])
+                return 200, {"ok": True, "config": saved}
             elif not post and path == "/api/board":
                 return 200, dict(pane_data(Board(root)), project=project, graph=bool(graph_page(root)),
                                   pickable=any(not c.hold for c in Board(root).cards("Backlog")), listener=listener_alive(root))
@@ -5609,6 +5624,71 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 srv.shutdown()
                 srv.server_close()
             assert srv.exit_code == 3  # cancelled
+
+            # board mode: the Configuration button's page and /api/config on the board server
+            cfr = os.path.realpath(tempfile.mkdtemp())
+            try:
+                for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                          ["config", "commit.gpgsign", "false"]):
+                    git(cfr, *a)
+                card = '- **%s** (asked 2026-01-01) — user: "x". Size: small.\n  Prompt: X.\n\n'
+                empty = "# P\n\nBoard: running\n\n## Doing\n\n## Ready for review\n\n## QA\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+                write(empty, os.path.join(cfr, "backlog.md"))
+                os.makedirs(os.path.join(cfr, ".claude"))
+                write('{"framework": "superpowers", "gates": [], "models": {}}\n', os.path.join(cfr, ".claude", "kanban.json"))
+                write('{"permissions": {"allow": []}}\n', os.path.join(cfr, ".claude", "settings.json"))
+                git(cfr, "add", "-A")
+                git(cfr, "commit", "-qm", "start")
+                cfile = os.path.join(cfr, ".claude", "kanban.json")
+                csrv, ctok = make_server(cfr, False)
+                threading.Thread(target=csrv.serve_forever, daemon=True).start()
+                try:
+                    st, h, page = raw(csrv, "/setup")
+                    assert st == 200 and h["Content-Type"].startswith("text/html") and page == read(os.path.join(WEB, "setup.html")).encode(), "GET /setup serves setup.html"
+                    assert call(csrv, ctok, "/api/config", header=False)[0] == 403, "GET /api/config needs the token"
+                    assert call(csrv, ctok, "/api/config", {}, header=False)[0] == 403, "POST /api/config needs the token"
+                    st, cur = call(csrv, ctok, "/api/config")
+                    assert st == 200 and cur["fresh"] is False and cur["config"]["framework"] == "superpowers" and "tools" in cur and cur["defaults"], (st, cur)
+                    base = {"framework": "superpowers", "tools": [], "prompt_optimizer": False, "tests": "", "release": [], "gates": ["ship"],
+                            "models": {"orchestrator": {"model": "opus"}, "implement": {"model": "haiku", "mode": "native"}}}
+                    assert call(csrv, ctok, "/api/config", dict(base, models={"implement": {"model": "gpt", "mode": "native"}}))[0] == 400, "bad input is refused"
+                    st, ans = call(csrv, ctok, "/api/config", base)
+                    assert st == 200 and ans["config"]["gates"] == ["ship"], (st, ans)
+                    cfg = load_config(cfr)
+                    assert cfg["gates"] == ["ship"] and cfg["models"]["implement"] == {"model": "haiku", "mode": "native"}, cfg
+                    out = subprocess.run([sys.executable, os.path.abspath(__file__), "config"], cwd=cfr, capture_output=True, text=True).stdout
+                    assert '"haiku"' in out and '"ship"' in out, out
+                    assert json.load(open(os.path.join(cfr, ".claude", "settings.json"))) == {"permissions": {"allow": []}, "model": "opus"}, "the orchestrator model is written to settings.json, other keys stay"
+                    inherit = call(csrv, ctok, "/api/config", dict(base, models={"orchestrator": {"model": "inherit"}}))
+                    assert inherit[0] == 200 and json.load(open(os.path.join(cfr, ".claude", "settings.json")))["model"] == "opus", "inherit leaves settings.json as it was"
+                    for col in ("Doing", "Ready for review", "QA"):
+                        write(empty.replace("## %s\n\n" % col, "## %s\n\n" % col + card % "Busy"), os.path.join(cfr, "backlog.md"))
+                        before = read(cfile)
+                        st, ans = call(csrv, ctok, "/api/config", dict(base, framework="bmad"))
+                        assert st == 409 and ans == {"error": "Finish or move the card in flight first"} and read(cfile) == before, (col, st, ans)
+                        assert call(csrv, ctok, "/api/config", dict(base, tests="make test", gates=[]))[0] == 200 and load_config(cfr)["tests"] == "make test", "other keys save while a card is in " + col
+                    write(empty, os.path.join(cfr, "backlog.md"))
+                    assert call(csrv, ctok, "/api/config", dict(base, framework="bmad"))[0] == 200 and load_config(cfr)["framework"] == "bmad", "framework changes with nothing in flight"
+                    assert call(csrv, ctok, "/api/save", base)[0] == 404 and call(csrv, ctok, "/api/ping", {})[0] == 404, "setup routes stay off the board server"
+                finally:
+                    csrv.shutdown()
+                    csrv.server_close()
+                ssrv, stok = make_server(cfr, True)
+                threading.Thread(target=ssrv.serve_forever, daemon=True).start()
+                try:
+                    assert call(ssrv, stok, "/api/config")[0] == 404 and raw(ssrv, "/setup")[0] == 404, "setup mode has no /setup or /api/config"
+                    assert call(ssrv, stok, "/api/setup")[1]["fresh"] is False and call(ssrv, stok, "/api/ping", {}) == (200, {"ok": True}), "setup mode routes unchanged"
+                finally:
+                    ssrv.shutdown()
+                    ssrv.server_close()
+                for js in ("setup.js", "board.js"):
+                    if shutil.which("node"):
+                        assert subprocess.run(["node", "--check", os.path.join(WEB, js)]).returncode == 0, js
+                setup_js = read(os.path.join(WEB, "setup.js"))
+                assert "Install or update tools with /kanban setup" in setup_js and "/api/config" in setup_js, "setup.js board mode"
+                assert 'id="config-btn"' in read(os.path.join(WEB, "board.html")) and "/setup?token=" in read(os.path.join(WEB, "board.js")), "the Configuration button"
+            finally:
+                shutil.rmtree(cfr)
 
             # the setup server exits 3 when no ping arrives within SETUP_IDLE seconds; pings keep it up
             saved_idle = globals()["SETUP_IDLE"]

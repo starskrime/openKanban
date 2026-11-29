@@ -4,11 +4,12 @@
   var token = "";
   try {
     var q = new URLSearchParams(location.search).get("token");
-    if (q) { sessionStorage.setItem(KEY, q); history.replaceState(null, "", "/"); }
+    if (q) { sessionStorage.setItem(KEY, q); history.replaceState(null, "", location.pathname); }
     token = sessionStorage.getItem(KEY) || "";
   } catch (e) { token = q || ""; }
 
   var $ = function (id) { return document.getElementById(id); };
+  var BOARD = location.pathname === "/setup";  // served by the board server (Configuration button), not by serve --setup
   var S = null, project = "", baseline = "", saving = false, finished = false, pingTimer = null;
 
   var FRAMEWORKS = {
@@ -53,17 +54,26 @@
   function load() {
     $("loaderr").hidden = true; $("form").hidden = true;
     setStatus("Loading…");
-    api("/api/setup").then(function (r) {
+    api(BOARD ? "/api/config" : "/api/setup").then(function (r) {
       if (r.status === 403) return loadFail("Open the link Claude printed when it started setup.");
       if (r.status !== 200 || !r.body.config) return loadFail((r.body && r.body.error) || "Could not load the setup (status " + r.status + ").");
       S = r.body; project = S.project || "";
-      document.title = "Kanban setup · " + project;
-      $("heading").textContent = project ? "Kanban setup · " + project : "Kanban setup";
+      var what = BOARD ? "Kanban configuration" : "Kanban setup";
+      document.title = what + " · " + project;
+      $("heading").textContent = project ? what + " · " + project : what;
       build();
       $("form").hidden = false; setStatus("");
       baseline = JSON.stringify(collect());
-      startPing();
+      if (BOARD) boardMode(); else startPing();
     }).catch(function () { loadFail("Could not reach the setup server. It may have ended: run /kanban setup again."); });
+  }
+  function boardMode() {
+    $("tools").parentNode.hidden = true;  // installs need the terminal
+    $("after").parentNode.hidden = true;
+    $("cancel").hidden = true;
+    $("save").textContent = "Save";
+    var p = $("save").parentNode.appendChild(el("p", "help", "Install or update tools with /kanban setup"));
+    p.id = "board-note";
   }
   function loadFail(msg) {
     setStatus("");
@@ -247,13 +257,13 @@
   function formErr(msg) { $("save-err").textContent = msg; }
 
   // ---- save / cancel
-  function busy(on) { $("save").disabled = on; $("cancel").disabled = on; $("save").textContent = on ? "Saving…" : "Save setup"; }
+  function busy(on) { $("save").disabled = on; $("cancel").disabled = on; $("save").textContent = on ? "Saving…" : BOARD ? "Save" : "Save setup"; }
   function save() {
     if (saving || finished) return;
     saving = true; busy(true); clearErrors(); setStatus(""); formErr("");
     var cfg = collect();
-    api("/api/save", cfg).then(function (r) {
-      if (r.status === 200 && !r.body.error) return saved(cfg);
+    api(BOARD ? "/api/config" : "/api/save", cfg).then(function (r) {
+      if (r.status === 200 && !r.body.error) return BOARD ? savedOnBoard(cfg) : saved(cfg);
       saving = false; busy(false);
       if (r.status === 403) return showError("Open the link Claude printed when it started setup.");
       showError(r.body.error || "Could not save (status " + r.status + "). Try again.");
@@ -280,6 +290,10 @@
       modelsSummary(cfg).replace(/^Current: /, "Models: ")];
     list(sum, items);
   }
+  function savedOnBoard(cfg) {
+    saving = false; busy(false); baseline = JSON.stringify(collect());
+    setStatus("Saved. The next step uses it. The orchestrator model applies from the next session (or /model now); role models from the next subagent.");
+  }
   function ended() { result("Setup ended", "Setup session ended. Run /kanban setup again."); }
   function cancelNow() {
     if (saving || finished) return;
@@ -290,7 +304,7 @@
 
   // ---- lifetime
   function ping() {
-    if (finished || saving || !S) return;
+    if (BOARD || finished || saving || !S) return;
     api("/api/ping", {}).then(function (r) { if (r.status === 403) return; }).catch(function () { if (!finished && !saving) ended(); });
   }
   function startPing() {
