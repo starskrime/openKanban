@@ -11,6 +11,7 @@ The web board shows Ready for review and QA columns; a card moves into them as i
 - 1 brainstorming — 2026-11-29T09:58:35 — spec docs/superpowers/specs/2026-11-29-qa-review-columns-design.md committed 0ab863b (questions opted out, calls marked)
 - 2 builder-check — 2026-11-29T09:59:12 — 5 questions, all settled as my calls in the spec (archive enforces QA; Doing->QA edge; pausing vs paused; message wording; no step checks in move); none theirs
 - 3 writing-plans — 2026-11-29T10:00:27 — plan docs/superpowers/plans/2026-11-29-qa-review-columns.md committed fa4deb4, 6 tasks; drift check vs verbatim words: columns + agents pick there, nothing extra beyond spec calls
+- 4 using-git-worktrees — 2026-11-29T10:00:28 — worktree .claude/worktrees/qa-review-columns on feat/qa-review-columns from main b6f69c5
 
 ## Branch
 feat/qa-review-columns
@@ -28,7 +29,7 @@ none
 none
 
 ## In flight
-none
+SDD task 1 implementer (sonnet), base b6f69c5; ledger .claude/worktrees/qa-review-columns/.superpowers/sdd/2026-11-29-qa-review-columns/progress.md (pre-flight F1-F8 accepted)
 
 ## Next action
 SDD: task 1 implementer, then one review per task.
