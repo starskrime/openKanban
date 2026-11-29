@@ -580,6 +580,11 @@ class Board:
     def doing(self):
         return self.inflight()[0]
 
+    @property
+    def doing_all(self):
+        """Every in-flight card, in flow order (doing is the first)."""
+        return [c for c, _ in self.inflight_all()]
+
     def stop_reason(self):
         """Why board work must stop now; empty when it may go on."""
         if self.state == "paused":
@@ -720,8 +725,8 @@ def status(board, width=None):
         rows.append([lines[i] if i < len(lines) else "" for _, lines in columns])
     out = [" | ".join(c.ljust(col) for c in row).rstrip() for row in rows]
     out = ["Board: " + state, "", out[0], rule] + out[1:]
-    out += ["", "In flight: %d/1%s" % (len(flight), " (%s)" % ", ".join(sec for _, sec in flight) if flight else "")]
-    if len(flight) > 1:
+    out += ["", "In flight: %d/%d%s" % (len(flight), board.limit, " (%s)" % ", ".join(sec for _, sec in flight) if flight else "")]
+    if len(flight) > board.limit:
         out.append("WARNING: more than one card in flight")
     card = board.doing
     if card and card.scratchpad:
@@ -786,36 +791,57 @@ def _stale_pausing(board):
     return board.state == "pausing" and (not board.doing or board.doing.title != board.last_card)
 
 
+def pad_blocked(board, card):
+    """True when the card's scratchpad says it is Blocked: a non-empty `## Blocked` section or a `Step:`/`Phase:` line saying blocked."""
+    if not card.scratchpad:
+        return False
+    text = read_text(os.path.join(board.root, card.scratchpad))
+    return bool(re.search(r"^## Blocked[ \t]*\n+[ \t]*[^\s#]", text, re.M) or re.search(r"^\W*(?:Step|Phase):\s*blocked\b", text, re.M | re.I))
+
+
 def pick(board):
+    with board_lock(board.root):
+        board.__init__(board.root)  # decide on the file as it is now, not as it was read
+        return _pick(board)
+
+
+def _pick(board):
     if _stale_pausing(board):
-        with board_lock(board.root):
-            board.__init__(board.root)  # decide on the file as it is now, not as it was read
-            if _stale_pausing(board):
-                last = board.last_card
-                board.set("paused (%s)" % date.today().isoformat(), "board paused")
-                if board.doing:
-                    print('Paused: "%s" is now in %s (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, board.inflight()[1], last))
-                else:
-                    print('Paused: "%s" is done. Stop here.' % last)
-                return 1
+        last = board.last_card
+        board.set("paused (%s)" % date.today().isoformat(), "board paused")
+        if board.doing:
+            print('Paused: "%s" is now in %s (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, board.inflight()[1], last))
+        else:
+            print('Paused: "%s" is done. Stop here.' % last)
+        return 1
     reason = board.stop_reason()
     if reason:
         print(reason + " Stop here.")
         return 1
-    if board.doing:
-        print('%s: "%s"' % (board.inflight()[1], board.doing.title))
+    picked = 0
+    while board.state == "running" and len(board.inflight_all()) < board.limit:
+        backlog = board.cards("Backlog")
+        k = next((i for i, c in enumerate(backlog) if not c.hold and not pad_blocked(board, c)), -1)
+        if k < 0:
+            break
+        first = backlog[k]
+        phase = first.field("Phase")
+        save_board(board.root, _move_block(board, "Backlog", k, "Doing"), 'board: "%s" to Doing' % first.title)
+        board.__init__(board.root)
+        picked += 1
+        if first.field("Branch") or phase not in ("", "intake"):
+            print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
+        else:
+            print('Next: "%s"' % first.title)
+    if picked:
         return 0
-    ready = [c for c in board.cards("Backlog") if not c.hold]
-    if not ready:
-        print("Nothing to pick: Backlog is empty or on HOLD.")
-        return 1
-    first = ready[0]
-    phase = first.field("Phase")
-    if first.field("Branch") or phase not in ("", "intake"):
-        print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
-    else:
-        print('Next: "%s"' % first.title)
-    return 0
+    flight = board.inflight_all()
+    if flight:
+        for card, column in flight:
+            print('%s: "%s"' % (column, card.title))
+        return 0
+    print("Nothing to pick: Backlog is empty or on HOLD.")
+    return 1
 
 
 def recall(board):
@@ -1359,7 +1385,7 @@ def move_inflight(board, slug, target):
         raise BoardError("no card with the slug %s" % slug)
     card, src, k = found
     flight = board.inflight_all()
-    if len(flight) > 1 and card_slug(flight[0][0], set()) != slug:
+    if len(flight) > board.limit and card_slug(flight[0][0], set()) != slug:
         raise BoardError("more than one card in flight: fix the board by hand, then move the first one")
     if src not in INFLIGHT:
         raise BoardError('"%s" is in %s, not in flight: only a card in Doing, Ready for review or QA moves' % (card.title, src))
@@ -1368,6 +1394,11 @@ def move_inflight(board, slug, target):
     stop = board.stop_reason()
     if stop and target != "Doing":
         raise BoardError("%s A card only moves back to Doing now." % stop)
+    return _move_block(board, src, k, target)
+
+
+def _move_block(board, src, k, target):
+    """backlog.md text with the k-th card of column src moved to the top of column target."""
     lines = board.text.split("\n")
 
     def header(name):
@@ -2763,7 +2794,7 @@ def run(args, root):
                 print("no card in flight with the slug %s (in flight: %s)" % (args[1], ", ".join(sl for _, _, sl in card_slugs(board)) or "none"))
                 return 1
         changed = unread_events(root)
-        if len(board.inflight_all()) > 1:
+        if len(board.inflight_all()) > board.limit:
             print("WARNING: more than one card in flight")
         results = []
         for card, column, slug in flight or [(None, "", None)]:
@@ -4560,6 +4591,110 @@ def selftest_parallel_hook():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def selftest_parallel_pick():
+    """pick fills up to N in-flight cards under the board lock; the S2 refusal applies only above N."""
+    import io, contextlib, shutil, subprocess
+    dirs = []
+
+    def card(title, slug):
+        return ('- **%s** (asked 2026-01-01) — user: "x". Size: small. Scratchpad: `docs/superpowers/scratchpads/%s.md`.\n' % (title, slug))
+
+    def repo(n, doing=(), backlog=(), pads=None):
+        d = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(d)
+        git(d, "init", "-q", "-b", "main")
+        git(d, "config", "user.email", "t@example.com")
+        git(d, "config", "user.name", "t")
+        git(d, "config", "commit.gpgsign", "false")
+        text = "# P\n\nBoard: running\n\n## Doing\n\n%s\n## Backlog\n\n%s\n## Blocked\n\n## Shipped\n" % (
+            "".join(card(t, t.lower()) for t in doing), "".join(card(t, t.lower()) for t in backlog))
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+        os.makedirs(os.path.join(d, ".claude"))
+        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
+            json.dump({"parallel": n}, f)
+        for name, body in (pads or {}).items():
+            os.makedirs(os.path.join(d, "docs/superpowers/scratchpads"), exist_ok=True)
+            with open(os.path.join(d, "docs/superpowers/scratchpads/%s.md" % name), "w", encoding="utf-8") as f:
+                f.write(body)
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        return d
+
+    def cap(args, r):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(list(args), r)
+        return code, out.getvalue()
+
+    def titles(d, sec):
+        return [c.title for c in Board(d).cards(sec)]
+
+    try:
+        # N=1: the first pick takes the head and prints today's line; the second prints the card in flight
+        d = repo(1, backlog=("A", "B"))
+        assert cap(["pick"], d) == (0, 'Next: "A"\n')
+        assert titles(d, "Doing") == ["A"] and titles(d, "Backlog") == ["B"]
+        assert cap(["pick"], d) == (0, 'Doing: "A"\n') and titles(d, "Backlog") == ["B"]
+        assert not git(d, "status", "--porcelain").stdout.strip(), "the pick is committed"
+        # N=2, 3 in Backlog
+        d = repo(2, backlog=("A", "B", "C"))
+        assert cap(["pick"], d) == (0, 'Next: "A"\nNext: "B"\n')
+        assert titles(d, "Doing") == ["B", "A"] or titles(d, "Doing") == ["A", "B"]
+        assert titles(d, "Backlog") == ["C"]
+        assert cap(["pick"], d) == (0, 'Doing: "%s"\nDoing: "%s"\n' % tuple(titles(d, "Doing")))
+        assert titles(d, "Backlog") == ["C"]
+        # N=2 with one in flight: exactly one more
+        d = repo(2, doing=("A",), backlog=("B", "C"))
+        assert cap(["pick"], d) == (0, 'Next: "B"\n') and sorted(titles(d, "Doing")) == ["A", "B"] and titles(d, "Backlog") == ["C"]
+        # a head Blocked in its scratchpad is skipped; HOLD too
+        d = repo(1, backlog=("A", "B"), pads={"a": "# a\n\n## Blocked\n\nWaits on you: approve spec.\n\n## Ledger\n"})
+        assert cap(["pick"], d) == (0, 'Next: "B"\n') and titles(d, "Backlog") == ["A"]
+        d = repo(1, backlog=("A", "B"), pads={"a": "# a\n\n## Blocked\n\n## Ledger\n"})
+        assert cap(["pick"], d) == (0, 'Next: "A"\n'), "an empty Blocked section is not blocked"
+        d = repo(2, backlog=("A",), pads={"a": "# a\n\nStep: blocked on a credential\n"})
+        assert cap(["pick"], d) == (1, "Nothing to pick: Backlog is empty or on HOLD.\n")
+        # pausing: nothing new is picked
+        d = repo(2, doing=("A",), backlog=("B",))
+        with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+            text = f.read().replace("Board: running", 'Board: pausing (2026-01-01) — after "A"')
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+        assert cap(["pick"], d) == (0, 'Doing: "A"\n') and titles(d, "Backlog") == ["B"]
+        # two processes pick at once, N=2, 2 cards: each taken once
+        d = repo(2, backlog=("A", "B"))
+        script = os.path.abspath(__file__)
+        procs = [subprocess.Popen([sys.executable, script, "pick"], cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                 for _ in range(2)]
+        outs = [p.communicate(timeout=60)[0] for p in procs]
+        lines = [l for o in outs for l in o.splitlines() if l.startswith("Next:")]
+        assert sorted(lines) == ['Next: "A"', 'Next: "B"'], outs
+        assert sorted(titles(d, "Doing")) == ["A", "B"] and titles(d, "Backlog") == [], "no card taken twice"
+        # lower N from 3 to 1 with 3 in flight: no pick; only the first card moves; at N=3 any card moves by slug
+        d = repo(3, doing=("A", "B", "C"), backlog=("D",))
+        assert cap(["pick"], d)[1].count("Doing:") == 3 and titles(d, "Backlog") == ["D"]
+        code, out = cap(["move", "b", "qa"], d)
+        assert code == 0 and titles(d, "QA") == ["B"], (out, titles(d, "QA"))
+        d = repo(3, doing=("A", "B", "C"), backlog=("D",))
+        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
+            json.dump({"parallel": 1}, f)
+        code, out = cap(["pick"], d)
+        assert code == 0 and "Next:" not in out and titles(d, "Backlog") == ["D"], out
+        code, out = cap(["move", "b", "qa"], d)
+        assert code != 0 and "more than one card in flight" in out and titles(d, "Doing") == ["A", "B", "C"], out
+        code, out = cap(["gate"], d)
+        assert "WARNING: more than one card in flight" in out, out
+        assert cap(["move", "a", "qa"], d)[0] == 0 and titles(d, "QA") == ["A"], "the first card still moves"
+        assert Board(d).doing_all[0].title == Board(d).doing.title
+        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
+            json.dump({"parallel": 3}, f)
+        d3 = repo(3, doing=("A", "B", "C"))
+        assert "WARNING" not in cap(["gate"], d3)[1] and "In flight: 3/3" in cap(["status"], d3)[1]
+    finally:
+        for x in dirs:
+            shutil.rmtree(x, ignore_errors=True)
+
+
 def selftest_parallel_lock_order():
     """ship -> board -> step: two threads serialize on the ship lock; the reverse order is refused, not deadlocked."""
     d = os.path.realpath(tempfile.mkdtemp())
@@ -5346,6 +5481,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         sk = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "SKILL.md"), encoding="utf-8").read()
         assert "`Resume: " in sk and "git worktree add <path> <branch>" in sk and "Never write an `Approved (you," in sk and "exit 2" in sk, "SKILL.md teaches Resume, exit 2, no self-approval"
         write(sample)
+        g("commit", "-aqm", "back to the sample")  # pick moved Beta to Doing and committed
 
         # pause: Alpha goes on, nothing after it
         assert do("pause")[0] == 0
@@ -7291,9 +7427,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert code == 0 and bl.split("## Backlog")[1].split("## Blocked")[0].count("**Ag**") == 1, (code, out, bl)
         assert "Approved (you, %s): ship" % date.today().isoformat() in bl and "Waits on you" not in bl, bl
         assert cap(["approve", "ag", "ship"], d)[0] == 1, "no longer blocked"
+        assert cap(["approval", "ag", "ship"], d)[0] == 2, "not in Doing: an error, not Blocked"
         code, out = cap(["pick"], d)
         assert out == 'Resume: "Ag" (Phase: build)\n', out
-        assert cap(["approval", "ag", "ship"], d)[0] == 2, "no longer in Doing: an error, not Blocked"
 
         # flow metrics: derived from backlog.md history with set commit dates; no per-card git calls
         T0 = 1793491200  # 2026-11-01 00:00 UTC
@@ -8126,6 +8262,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     selftest_parallel_lock_order()
     selftest_parallel_claims()
     selftest_parallel_hook()
+    selftest_parallel_pick()
     selftest_inflight()
     selftest_move()
     selftest_paths()
