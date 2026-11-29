@@ -30,6 +30,8 @@ Acceptance:
 - 1 brainstorming — 2026-11-29T11:16:50 — spec docs/superpowers/specs/2026-11-29-faster-flow-design.md committed 2f2cd36 (questions opted out, calls marked)
 - 2 builder-check — 2026-11-29T11:17:27 — 2 questions settled as my calls in the spec: slow-hook test = 1.5 s hook + instant timeout>=60 assert; all STEPS consumers use one pair-aware helper; none theirs
 - 3 writing-plans — 2026-11-29T11:18:57 — plan docs/superpowers/plans/2026-11-29-faster-flow.md committed 0da79a0: Item 1a,1b,2,3,5,6; drift check vs user items 1,2,3,5,6: all present, 4 excluded, nothing extra
+- 4 using-git-worktrees — 2026-11-29T11:18:58 — worktree .claude/worktrees/faster-flow on feat/faster-flow from main 0c9e73b
+- 5 subagent-driven-development — 2026-11-29T12:12:26 — 6/6 items done 0c9e73b..254285f, one review each; Item 1b and Item 6 one fix round each; ledger .superpowers/sdd/2026-11-29-faster-flow/progress.md
 
 ## Branch
 feat/faster-flow
@@ -41,16 +43,16 @@ feat/faster-flow
 none
 
 ## Step
-6 Build, Item 1a (task 1 of 6)
+7 Review
 
 ## Done
-none
+- Item 1a unordered pair c5dafd1; Item 1b parallel wording 8c66061 + fix 5ef671d; Item 2 rebase before fix wave 6836f14; Item 3 polls 9f81474 (~5 s removed, gain within noise: 89.0 -> 89.7 s); Item 5 checkpoint commits 3134844; Item 6 batch review b8ba83e + fix 254285f — why: the user's items
 
 ## In flight
-none
+tests role full run + opus final review, dispatched together (item 1 dogfooded), on 254285f
 
 ## Next action
-SDD: pre-flight scan, then Item 1a implementer.
+When both report: log tests, requesting-code-review, receiving-code-review; one fix wave.
 
 ## Decisions
 - my call: Size project — STEPS order in board.py for 4 frameworks, enforcement + selftest fixtures, SKILL.md + 4 flows, selftest waits.
