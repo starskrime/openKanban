@@ -394,3 +394,13 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
   .followup__opt input { width: 22px; height: 22px; }
   .followup .card__actions .btn { flex: 1 1 auto; }
 }
+
+/* Lessons modal */
+.lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.lesson { display: grid; gap: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.lesson input[type="text"] { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: var(--s1) var(--s2); }
+.lesson .status, .lesson .card__actions { margin: 0; }
+.lessons--done { list-style: disc; padding-left: var(--s5); display: block; }
+.lessons--done li { margin-bottom: var(--s1); overflow-wrap: anywhere; }
+#lessons-btn .chip { margin-left: var(--s1); }
+@media (max-width: 599px) { .lesson input[type="text"] { min-height: 44px; } }

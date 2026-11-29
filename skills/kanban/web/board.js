@@ -10,6 +10,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var seq = 0, applied = 0, fails = 0, timer = null, inflight = false;
+  var lessonsDlg = null, lessonsAt = 0, refreshLessons = function () {};
   var forbidden = false, offline = false, data = null, shownStr = null, latestStr = null;
   var project = "", toastTimer = null, forceNext = false, pendingReload = false, savedKey = null, fallback = "";
 
@@ -37,7 +38,7 @@
   }
 
   function homeToast() {
-    var t = $("toast"), want = pane && pane.open ? pane : document.body;
+    var t = $("toast"), want = pane && pane.open ? pane : lessonsDlg && lessonsDlg.open ? lessonsDlg : document.body;
     if (t.parentNode !== want) want.appendChild(t);
   }
   function toast(msg, isError) {
@@ -132,6 +133,7 @@
       if (r.body.graph) g.href = "/graph?token=" + encodeURIComponent(token);
       draw(false);
       paneSync();
+      if (Date.now() - lessonsAt > 10000) refreshLessons();
       schedule();
     }).catch(function () {
       inflight = false;
@@ -1022,6 +1024,7 @@
     mdSection(story, "Open findings", s.open_findings);
     mdSection(story, "Tests", s.tests);
     if (s.evidence && s.evidence.trim() && (d.column === "shipped" || d.column === "doing")) mdSection(facts, "Evidence", s.evidence);
+    if (d.column === "shipped" || d.column === "doing") mdSection(facts, "Retro", s.retro);
     if (d.column === "shipped" || d.changelog || d.legacy) {
       var rel = el("div");
       if (s.release && s.release.trim()) rel.appendChild(markdown(s.release));
@@ -1147,6 +1150,84 @@
   pane.addEventListener("pointerdown", function (e) { downOnPane = e.target === pane; });
   pane.addEventListener("click", function (e) { if (e.target === pane && downOnPane) closeCard(); downOnPane = false; });
   pane.addEventListener("close", function () { if (openSlug) closeCard(); });
+
+  // ---- lessons: candidates the user accepts or rejects (text only; the agent never decides)
+  (function () {
+    var dlg = $("lessons"), body = $("lessons-body"), btn = $("lessons-btn"), count = $("lessons-count"), seqL = 0;
+    lessonsDlg = dlg;
+    function setCount(n) { count.hidden = !n; count.textContent = n ? String(n) : ""; }
+    refreshLessons = function () {
+      lessonsAt = Date.now();
+      api("/api/lessons").then(function (r) { if (r.status === 200) setCount((r.body.candidates || []).length); }).catch(function () {});
+    };
+    function candidate(c, err) {
+      var row = el("li", "lesson"), uid = "ls-" + c.id;
+      var lab = el("label", "sr-only", "Lesson text"); lab.htmlFor = uid;
+      var inp = el("input"); inp.type = "text"; inp.id = uid; inp.maxLength = 160; inp.value = c.text;
+      var cards = el("p", "status", c.count + (c.count === 1 ? " card: " : " cards: ") + c.cards.join(", "));
+      var acts = el("div", "card__actions");
+      function go(action) {
+        err.textContent = "";
+        var all = body.querySelectorAll("button"); Array.prototype.forEach.call(all, function (b) { b.disabled = true; });
+        var msg = { action: action, id: c.id }; if (action === "accept") msg.text = inp.value;
+        api("/api/lessons", msg).then(function (r) {
+          if (r.status === 403) return showForbidden();
+          if (r.status !== 200 || (r.body && r.body.error)) { Array.prototype.forEach.call(all, function (b) { b.disabled = false; }); err.textContent = errText(r); inp.focus(); return; }
+          toast(action === "accept" ? "Lesson accepted" : "Lesson rejected");
+          loadLessons(true);
+        }).catch(function () { Array.prototype.forEach.call(all, function (b) { b.disabled = false; }); err.textContent = "Could not reach the board server."; });
+      }
+      acts.appendChild(button("Accept", "btn--primary btn--sm", "", function () { go("accept"); }));
+      acts.appendChild(button("Reject", "btn--secondary btn--sm", "", function () { go("reject"); }));
+      row.appendChild(lab); row.appendChild(inp); row.appendChild(cards); row.appendChild(acts);
+      return row;
+    }
+    function render(d) {
+      var keep = body.scrollTop;
+      body.textContent = "";
+      var err = el("p", "form-error"); err.setAttribute("role", "alert");
+      var cs = d.candidates || [], ac = d.accepted || [];
+      var list = el("ul", "lessons");
+      cs.forEach(function (c) { list.appendChild(candidate(c, err)); });
+      if (!cs.length) list = el("p", "empty", "No candidates yet. They appear when a card ships with a retro.");
+      section(body, "Candidates", list);
+      body.firstChild.appendChild(err);
+      var al = el("ul", "lessons lessons--done");
+      ac.forEach(function (a) { var li = el("li", null, a.text); li.appendChild(el("span", "status", " " + a.id + (a.cards.length ? " (" + a.cards.join(", ") + ")" : ""))); al.appendChild(li); });
+      section(body, "Accepted (" + ac.length + "/" + (d.cap - 2) + ")", ac.length ? al : el("p", "empty", "Nothing accepted yet."));
+      $("lessons-meta").textContent = "";
+      if (d.rejected) $("lessons-meta").appendChild(el("span", "chip", d.rejected + " rejected"));
+      setCount(cs.length);
+      body.scrollTop = keep;
+    }
+    function loadLessons(keep) {
+      var mine = ++seqL;
+      lessonsAt = Date.now();
+      api("/api/lessons").then(function (r) {
+        if (mine !== seqL) return;
+        if (r.status === 403) return showForbidden();
+        if (r.status !== 200) throw new Error("status " + r.status);
+        render(r.body);
+      }).catch(function () {
+        if (mine !== seqL) return;
+        body.textContent = "";
+        body.appendChild(el("p", "empty", "Could not load the lessons."));
+        body.appendChild(button("Try again", "btn--secondary", "", function () { loadLessons(false); }));
+      });
+    }
+    btn.addEventListener("click", function () {
+      if (dlg.open) return;
+      body.textContent = ""; body.appendChild(el("p", "empty", "Loading…"));
+      dlg.showModal(); homeToast(); $("lessons-title").focus();
+      loadLessons(false);
+    });
+    $("lessons-close").addEventListener("click", function () { dlg.close(); });
+    var downOn = false;
+    dlg.addEventListener("pointerdown", function (e) { downOn = e.target === dlg; });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg && downOn) dlg.close(); downOn = false; });
+    dlg.addEventListener("close", function () { homeToast(); seqL++; btn.focus(); refreshLessons(); });
+    refreshLessons();
+  })();
 
   // ---- start
   if (!token) showForbidden(); else { load(); if (hashSlug()) openCard(hashSlug(), true); }

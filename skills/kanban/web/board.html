@@ -15,6 +15,7 @@
     <span id="pill" class="pill pill--offline"><span id="pill-text">Loading</span></span>
     <div id="actions" class="card__actions"></div>
     <a id="graph" class="btn btn--secondary" href="#" target="_blank" rel="noopener noreferrer" title="Open graphify's code map in a new tab" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM9.5 4a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4 9a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM3.4 3.8l5.2 1.6-.3.9-5.2-1.6zM4.3 9.2l4.4-2.4.4.8-4.4 2.4z"/></svg>Code map</a>
+    <button type="button" id="lessons-btn" class="btn btn--secondary" title="Lessons the agent proposes from shipped cards: you accept or reject each">Lessons <span id="lessons-count" class="chip" hidden></span></button>
     <div class="search">
       <label class="sr-only" for="search">Search cards</label>
       <input id="search" type="search" placeholder="Search cards (press /)" autocomplete="off">
@@ -51,6 +52,18 @@
       <button type="button" id="panel-close" class="dm__close" aria-label="Close details"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     </header>
     <div class="dm__body" id="panel-body" tabindex="0" role="region" aria-label="Card story"></div>
+  </div>
+</dialog>
+<dialog id="lessons" class="dm" aria-labelledby="lessons-title">
+  <div class="dm__box">
+    <header class="dm__head">
+      <div class="dm__titles">
+        <h2 id="lessons-title" tabindex="-1">Lessons</h2>
+        <div class="meta" id="lessons-meta"></div>
+      </div>
+      <button type="button" id="lessons-close" class="dm__close" aria-label="Close lessons"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </header>
+    <div class="dm__body dm__body--solo" id="lessons-body" tabindex="0" role="region" aria-label="Lessons"></div>
   </div>
 </dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

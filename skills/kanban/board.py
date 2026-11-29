@@ -3865,6 +3865,13 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 finally:
                     shutil.rmtree(lr)
 
+                # the Lessons modal: dialog and button in the page, text only through textContent and .value
+                page_html, page_js = read(os.path.join(WEB, "board.html")), read(os.path.join(WEB, "board.js"))
+                assert '<dialog id="lessons"' in page_html and 'id="lessons-btn"' in page_html and 'id="lessons-body"' in page_html and 'id="lessons-close"' in page_html
+                seg = page_js[page_js.index("// ---- lessons"):page_js.index("// ---- start")]
+                assert "/api/lessons" in seg and "innerHTML" not in seg and "insertAdjacentHTML" not in seg and "outerHTML" not in seg, "lessons code is text only"
+                assert 's.retro' in page_js, "the card story shows the Retro block"
+
                 # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
                 cr = os.path.realpath(tempfile.mkdtemp())
                 try:
