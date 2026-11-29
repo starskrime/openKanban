@@ -2,13 +2,13 @@
 """The Kanban board's state, kept in the main checkout's backlog.md (its `Board:` line is the only switch).
 
   board.py status              the board in columns (changes nothing)
-  board.py pause               pause when the card in Doing is done
+  board.py pause               pause when the card in flight is done
   board.py pause now           pause at once
   board.py resume [--repaired] run again, after `verify`
   board.py pick                the next card, or a refusal while paused
   board.py gate                exit 1 when board work must stop
   board.py hook                the gate as a PreToolUse hook (JSON on stdin)
-  board.py recall              the Doing card's scratchpad, without its ledger (JSON with the session title)
+  board.py recall              the in-flight card's scratchpad, without its ledger (JSON with the session title)
   board.py title               UserPromptSubmit hook: sets the session title (never fails)
   board.py verify              is the paused card's scratchpad complete and true?
   board.py tokens [session.jsonl]  what the last /kanban session spent, per model
@@ -417,15 +417,15 @@ class Board:
         if self.state == "paused":
             return "The board is paused (%s)." % self.since
         if self.state == "pausing" and (not self.doing or self.doing.title != self.last_card):
-            return 'The board pauses after "%s", and that card is no longer in Doing.' % self.last_card
+            return 'The board pauses after "%s", and that card is no longer in flight (Doing, Ready for review or QA).' % self.last_card
         return ""
 
     def pad_reason(self):
-        """Why no subagent may start yet: the Doing card's memory is not on disk."""
-        card = self.doing
+        """Why no subagent may start yet: the in-flight card's memory is not on disk."""
+        card, column = self.inflight()
         if not card or (card.scratchpad and os.path.isfile(os.path.join(self.root, card.scratchpad))):
             return ""
-        return '"%s" is in Doing without a scratchpad: make it first ("Scratchpad" in SKILL.md).' % card.title
+        return '"%s" is in %s without a scratchpad: make it first ("Scratchpad" in SKILL.md).' % (card.title, column)
 
     def set(self, line, message):
         """Writes the Board line in one step, then commits backlog.md alone."""
@@ -464,7 +464,7 @@ def worktree_of(root, branch):
 
 
 def gaps(board):
-    """What a resume would lose or get wrong. A paused board with nothing in Doing has nothing to lose."""
+    """What a resume would lose or get wrong. A paused board with nothing in flight has nothing to lose."""
     card = board.doing
     if board.state != "paused" or not card:
         return []
@@ -511,40 +511,51 @@ def gaps(board):
 
 # MARK: commands
 
-def status(board):
+def status(board, width=None):
+    width = width or shutil.get_terminal_size((120, 24)).columns
+    col = max(10, min(COLUMN, (width - 15) // 6))  # six columns and five " | " joints
+
     def cell(card, detail=True):
-        lines = textwrap.wrap(card.title + (" HOLD" if card.hold else ""), COLUMN, subsequent_indent="  ")
+        lines = textwrap.wrap(card.title + (" HOLD" if card.hold else ""), col, subsequent_indent="  ")
         facts = " · ".join(x for x in (card.field("Size"), card.field("Phase")) if x)
         if detail and facts:
-            lines += textwrap.wrap(facts, COLUMN, initial_indent="  ", subsequent_indent="  ")
+            lines += textwrap.wrap(facts, col, initial_indent="  ", subsequent_indent="  ")
         return lines + (["  +%d carried" % card.carried] if card.carried else [])
 
-    doing, backlog, blocked = (board.cards(s) for s in ("Doing", "Backlog", "Blocked"))
+    flight = board.inflight_all()
+    doing, review, qa, backlog, blocked = (board.cards(s) for s in ("Doing", "Ready for review", "QA", "Backlog", "Blocked"))
     first = board.sections.get("Shipped", "")
     columns = [
-        ("DOING %d/1" % len(doing), [l for c in doing for l in cell(c)]),
+        ("DOING %d" % len(doing), [l for c in doing for l in cell(c)]),
+        ("REVIEW %d" % len(review), [l for c in review for l in cell(c)]),
+        ("QA %d" % len(qa), [l for c in qa for l in cell(c)]),
         ("BACKLOG %d" % len(backlog), [l for c in backlog for l in cell(c)]),
         ("BLOCKED %d" % len(blocked), [l for c in blocked for l in cell(c, detail=False)]),
         ("SHIPPED", [l for v in shipped_versions(first)[:4]
-                     for l in textwrap.wrap(re.split(r"[:;,—]", v.replace(" (", " ", 1)[:-1])[0], COLUMN, subsequent_indent="  ")]),
+                     for l in textwrap.wrap(re.split(r"[:;,—]", v.replace(" (", " ", 1)[:-1])[0], col, subsequent_indent="  ")]),
     ]
     try:
         state = {"running": "RUNNING", "paused": "PAUSED since " + board.since,
                  "pausing": 'PAUSING after "%s"' % board.last_card}[board.state]
     except BoardError:
         state = "NO BOARD LINE"
-    rule = "-+-".join("-" * COLUMN for _ in columns)
+    rule = "-+-".join("-" * col for _ in columns)
     rows = [[name for name, _ in columns]]
     for i in range(max(len(lines) for _, lines in columns)):
         rows.append([lines[i] if i < len(lines) else "" for _, lines in columns])
-    out = [" | ".join(c.ljust(COLUMN) for c in row).rstrip() for row in rows]
+    out = [" | ".join(c.ljust(col) for c in row).rstrip() for row in rows]
     out = ["Board: " + state, "", out[0], rule] + out[1:]
-    if doing and doing[0].scratchpad:
-        out += ["", "Scratchpad: " + doing[0].scratchpad]
-        skipped = sum(e["state"] == "skipped" for e in read_steps(read_text(os.path.join(board.root, doing[0].scratchpad))))
+    out += ["", "In flight: %d/1%s" % (len(flight), " (%s)" % ", ".join(sec for _, sec in flight) if flight else "")]
+    if len(flight) > 1:
+        out.append("WARNING: more than one card in flight")
+    card = board.doing
+    if card and card.scratchpad:
+        out += ["", "Scratchpad: " + card.scratchpad]
+        steps = read_steps(read_text(os.path.join(board.root, card.scratchpad)))
+        skipped = sum(e["state"] == "skipped" for e in steps)
         if skipped:
             out.append("skipped steps: %d" % skipped)
-        adopted = sum(e["state"] == "adopted" for e in read_steps(read_text(os.path.join(board.root, doing[0].scratchpad))))
+        adopted = sum(e["state"] == "adopted" for e in steps)
         if adopted:
             out.append("adopted steps: %d" % adopted)
     if state.startswith("PAUS"):
@@ -559,7 +570,7 @@ def pause(board, now):
     elif now or not board.doing:
         board.set("paused (%s)" % today, "board paused")
         drop_lead(board.root)
-        print("Paused." + (' "%s" is in Doing: follow "Pause now" in SKILL.md.' % board.doing.title
+        print("Paused." + (' "%s" is in %s: follow "Pause now" in SKILL.md.' % (board.doing.title, board.inflight()[1])
                            if board.doing else ""))
     elif board.state == "pausing":
         print('Already pausing after "%s".' % board.last_card)
@@ -589,7 +600,7 @@ def pick(board):
         last = board.last_card
         board.set("paused (%s)" % date.today().isoformat(), "board paused")
         if board.doing:
-            print('Paused: "%s" is now in Doing (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, last))
+            print('Paused: "%s" is now in %s (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, board.inflight()[1], last))
         else:
             print('Paused: "%s" is done. Stop here.' % last)
         return 1
@@ -598,7 +609,7 @@ def pick(board):
         print(reason + " Stop here.")
         return 1
     if board.doing:
-        print('Doing: "%s"' % board.doing.title)
+        print('%s: "%s"' % (board.inflight()[1], board.doing.title))
         return 0
     ready = [c for c in board.cards("Backlog") if not c.hold]
     if not ready:
@@ -621,8 +632,8 @@ def recall(board):
         return
     with open(path, encoding="utf-8") as f:
         pad = f.read().partition("\n## Ledger\n")[0]
-    context = ("The Kanban board is %s. The card in Doing is \"%s\"; its scratchpad (%s) is your memory of it, "
-               "over your own recollection:\n\n%s" % (board.state, card.title, card.scratchpad, pad.strip()))
+    context = ("The Kanban board is %s. The card in %s is \"%s\"; its scratchpad (%s) is your memory of it, "
+               "over your own recollection:\n\n%s" % (board.state, board.inflight()[1], card.title, card.scratchpad, pad.strip()))
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context,
                                              "sessionTitle": session_title(board)}}))
 
@@ -729,7 +740,7 @@ def pane_data(board):
                 nstep = next((n for n, ok in zip(expected, _steps_satisfied(expected, read_steps(text))) if not ok), "")
         doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
                  "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
-    return {"state": board.state, "doing": doing,
+    return {"state": board.state, "doing": doing, "column": board.inflight()[1],
             "blocked": [brief(c, taken) for c in board.cards("Blocked")],
             "backlog": [brief(c, taken) for c in board.cards("Backlog")],
             "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.fields or c.text.split('"')[-1]) or [0, ""])[1] for c in board.cards("Blocked")],
@@ -886,7 +897,7 @@ def uses_board(root):
 
 
 def lead_reason(root, board, call):
-    """One session owns the Doing card: .claude/kanban-lead names it. Returns a deny reason when another session holds it."""
+    """One session owns the in-flight card: .claude/kanban-lead names it. Returns a deny reason when another session holds it."""
     sid, card = call.get("session_id"), board.doing
     if not sid or not card or not uses_board(root):
         return None
@@ -901,13 +912,13 @@ def lead_reason(root, board, call):
     if lead.get("card") == card.title:
         if lead.get("session") == sid:
             return None
-        return ('Another session owns the Doing card "%s". To take it over, run /kanban resume in this session; '
-                'for work outside the board, start the description with `other:`.' % card.title)
+        return ('Another session owns the in-flight card "%s" (%s). To take it over, run /kanban resume in this session; '
+                'for work outside the board, start the description with `other:`.' % (card.title, board.inflight()[1]))
     return None
 
 
 def write_lead(root, card, sid):
-    """Atomically record that session sid owns the Doing card. Never raises."""
+    """Atomically record that session sid owns the in-flight card. Never raises."""
     path = os.path.join(root, ".claude", "kanban-lead")
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1398,8 +1409,8 @@ def _steps_card(root, slug):
     """The card whose Scratchpad link is <slug>.md, or None."""
     try:
         board = Board(root)
-        for section in ("Doing", "Backlog", "Blocked"):
-            for card in (board.cards(section) if section in board.sections else []):
+        for section in INFLIGHT + ("Backlog", "Blocked"):
+            for card in board.cards(section):
                 if os.path.basename(card.scratchpad) == slug + ".md":
                     return card
     except BoardError:
@@ -2061,10 +2072,15 @@ def card_timeline(root, title, path):
     return sorted(out, key=when, reverse=True)[:50]
 
 
+def flight_columns(board):
+    """(("doing", cards), ("review", cards), ("qa", cards)): the in-flight columns under their short names."""
+    return tuple((arg, board.cards(sec)) for arg, sec in COLUMN_ARGS.items())
+
+
 def followups_of(board, slug):
-    """Cards whose Follow-up of points at this shipped story: [{title, column}], Doing, Blocked, Backlog order."""
+    """Cards whose Follow-up of points at this shipped story: [{title, column}], in-flight columns, Blocked, Backlog order."""
     out = []
-    for col, cards in (("doing", [board.doing] if board.doing else []), ("blocked", board.cards("Blocked")), ("backlog", board.cards("Backlog"))):
+    for col, cards in flight_columns(board) + (("blocked", board.cards("Blocked")), ("backlog", board.cards("Backlog"))):
         out += [{"title": c.title, "column": col} for c in cards if c.field("Follow-up of") == "docs/superpowers/cards/%s.md" % slug]
     return out
 
@@ -2073,7 +2089,7 @@ def card_story(root, slug):
     """A card's whole story for the details panel; BoardError 404 for a slug that is not on the board."""
     board = Board(root)
     taken, found, column = set(), None, ""
-    for col, cards in (("doing", [board.doing] if board.doing else []), ("blocked", board.cards("Blocked")), ("backlog", board.cards("Backlog"))):
+    for col, cards in flight_columns(board) + (("blocked", board.cards("Blocked")), ("backlog", board.cards("Backlog"))):
         for c in cards:
             if card_slug(c, taken) == slug and not found:
                 found, column = c, col
@@ -2369,7 +2385,7 @@ def run(args, root):
             extra = steps_gate_message(root, card_slug(board.doing, set()), board)
             if extra.startswith("Missing step"):
                 reason, extra = extra, ""
-        print((changed + "\n" if changed else "") + (extra + "\n" if extra else "") + (reason or "Go on."))
+        print((changed + "\n" if changed else "") + (extra + "\n" if extra else "") + (reason or "Go on." + (" The card is in %s." % board.inflight()[1] if board.doing else "")))
         return 1 if reason else 0
     elif command == "tokens" and len(args) <= 2:
         tokens(args[1] if len(args) == 2 else last_kanban_session(root))
@@ -2472,7 +2488,8 @@ def main(args):
 # MARK: metrics
 
 METRICS_FEW = 5
-METRICS_COLS = ("Backlog", "Doing", "Blocked", "Shipped")
+LIVE_COLS = {"Backlog", "Blocked"} | set(INFLIGHT)  # any column a card sits in before it ships
+METRICS_COLS = ("Backlog", "Doing", "Ready for review", "QA", "Blocked", "Shipped")
 
 
 def metrics_cache_path(root):
@@ -2553,13 +2570,13 @@ def metrics_events(root):
     try:
         with open(path, encoding="utf-8") as f:
             cached = json.load(f)
-        if head and cached.get("head") == head and cached.get("v") == 2 and isinstance(cached.get("events"), dict):
+        if head and cached.get("head") == head and cached.get("v") == 3 and isinstance(cached.get("events"), dict):
             return head, cached["events"]
     except (OSError, ValueError):
         pass
     events = backlog_events(root)
     try:
-        write_atomic(path, json.dumps({"v": 2, "head": head, "events": events}))
+        write_atomic(path, json.dumps({"v": 3, "head": head, "events": events}))
     except OSError:
         pass
     return head, events
@@ -2589,7 +2606,7 @@ def flow_metrics(root, days=30, now=None):
         stories[m.group(1)] = m.group(2)
     follow = set()
     fb = Board(root)
-    for c in ([fb.doing] if fb.doing else []) + fb.cards("Blocked") + fb.cards("Backlog"):
+    for c in [c for c, _ in fb.inflight_all()] + fb.cards("Blocked") + fb.cards("Backlog"):
         m = re.fullmatch(r"docs/superpowers/cards/([^/]+)\.md", c.field("Follow-up of").strip("` "))
         if m:
             follow.add(m.group(1))
@@ -2600,7 +2617,7 @@ def flow_metrics(root, days=30, now=None):
     for title, seq in events.items():
         ships, live = [], True  # a ship: Shipped and nowhere else, after the title was last live in another column
         for t, cols in seq:
-            if {"Backlog", "Doing", "Blocked"} & set(cols):
+            if LIVE_COLS & set(cols):
                 live = True
             elif "Shipped" in cols and live:
                 ships.append(t)
@@ -2608,14 +2625,14 @@ def flow_metrics(root, days=30, now=None):
         prev = -1
         mine = []
         for ship in ships:
-            start = next((t for t, cols in seq if prev < t <= ship and "Doing" in cols), None)
+            start = next((t for t, cols in seq if prev < t <= ship and set(INFLIGHT) & set(cols)), None)
             blocked = 0
             if start is not None:
                 for i, (t, cols) in enumerate(seq):
                     if "Blocked" in cols and start <= t < ship:
                         end = seq[i + 1][0] if i + 1 < len(seq) else ship
                         blocked += max(0, min(end, ship) - t)
-            again = any(t > ship and {"Backlog", "Doing", "Blocked"} & set(cols) for t, cols in seq)
+            again = any(t > ship and LIVE_COLS & set(cols) for t, cols in seq)
             mine.append({"title": title, "ship": ship, "cycle": ship - start if start is not None else None,
                          "blocked": blocked, "reopened": again})
             prev = ship
@@ -2683,7 +2700,7 @@ def flow_metrics(root, days=30, now=None):
     return {"head": head, "days": days, "now": now, "window": build(now - days * 86400), "all": build(0)}
 
 
-METRIC_NAMES = (("shipped", "Shipped"), ("cycle", "Cycle time (Doing to Shipped)"), ("blocked", "Blocked time"),
+METRIC_NAMES = (("shipped", "Shipped"), ("cycle", "Cycle time (in flight to Shipped)"), ("blocked", "Blocked time"),
                 ("fix_rounds", "Fix-round rate"), ("reopened", "Reopened"), ("rollbacks", "Rollbacks"))
 
 
@@ -2878,7 +2895,7 @@ def add_card(root, title, words, extra="", event=None):
     require_clean(root)
     board = Board(root)
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-    taken = [c.title for n in ("Doing", "Blocked", "Backlog") for c in board_cards(root, n)]
+    taken = [c.title for n in INFLIGHT + ("Blocked", "Backlog") for c in board.cards(n)]
     def same(t):  # slugs when there is one; a title with no a-z0-9 compares as lowercase text
         return (re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-") == slug) if slug else t.lower() == title.lower()
     if title in taken or any(same(t) for t in taken) \
@@ -3142,7 +3159,7 @@ DEPENDENCY_FILES = re.compile(r"(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.loc
 
 
 def approval(root, slug, gate, why=""):
-    """Exit 0 when the Doing card may pass the gate; else moves it to Blocked with "Waits on you: approve <gate>" and returns 1."""
+    """Exit 0 when the in-flight card may pass the gate; else moves it to Blocked with "Waits on you: approve <gate>" and returns 1."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug) or gate not in GATES:
         raise BoardError("usage: board.py approval <slug> <%s> [--why \"<reason>\"]" % "|".join(GATES))
     warning = ""
@@ -3154,13 +3171,28 @@ def approval(root, slug, gate, why=""):
     return code, "\n".join(x for x in (warning, said) if x)
 
 
+def remove_card_any(board, slug):
+    """(backlog.md text without the card, the Card): the in-flight card <slug>, taken out of whichever of Doing, Ready for review or QA holds it. BoardError when none does."""
+    taken = set()
+    for card, sec in board.inflight_all():
+        if card_slug(card, taken) != slug:
+            continue
+        lines = board.text.split("\n")
+        h = next(i for i, l in enumerate(lines) if l.rstrip() == "## " + sec)
+        stop = next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+        start = next(i for i in range(h + 1, stop) if lines[i].startswith(("- **%s**" % card.title, "- ~~**%s**" % card.title)))
+        del lines[start:card_block(lines, start)]
+        if lines[start - 1] == "" and start < len(lines) and lines[start] == "":
+            del lines[start]  # the section lost its only card: one blank line, not two
+        return "\n".join(lines), card
+    raise BoardError("%s is not the card in flight (Doing, Ready for review or QA)" % slug)
+
+
 def _approval(root, slug, gate, why):
     if gate not in (load_config(root).get("gates") or []):
         return 0, ""
     board = Board(root)
-    doing = board.doing
-    if not doing or card_slug(doing, set()) != slug:
-        raise BoardError("%s is not the card in Doing" % slug)
+    text, doing = remove_card_any(board, slug)
     if re.search(r"^  Approved \(you, [^)]*\): %s\s*$" % gate, doing.text, re.M):
         return 0, ""
     if gate in ("dependency", "migration"):
@@ -3176,14 +3208,9 @@ def _approval(root, slug, gate, why):
             return 0, ""
     why = " ".join((why or "").replace('"', "").split())[:200].strip()
     waits = "approve %s%s" % (gate, " \u2014 " + why if why else "")
-    lines = board.text.split("\n")
-    start = next(i for i, l in enumerate(lines) if l.startswith("- **%s**" % doing.title))
-    end = card_block(lines, start)
-    block = lines[start:end]
+    lines = text.split("\n")
+    block = doing.text.split("\n")
     block[0] = re.sub(r"\s+Waits on (?:user|you): [^\n]*\.\s*$", "", block[0]) + " Waits on you: %s." % waits
-    del lines[start:end]
-    if lines[start - 1] == "" and start < len(lines) and lines[start] == "":
-        del lines[start]
     h = next(i for i, l in enumerate(lines) if l.rstrip() == "## Blocked")
     stop = next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
     filled = [i for i in range(h + 1, stop) if lines[i].strip()]
@@ -3438,7 +3465,7 @@ def make_server(root, setup):
                         code = resume(board, False)
                     if not code:
                         add_event(root, "resume")
-                drop_lead(root)  # Doing is empty: a lock left by a shipped card owns nothing
+                drop_lead(root)  # nothing is in flight: a lock left by a shipped card owns nothing
                 after = Board(root).state
                 if code:
                     return 200, {"ok": False, "state": after,
@@ -3812,6 +3839,161 @@ def selftest_move():
             shutil.rmtree(d, ignore_errors=True)
 
 
+def selftest_paths():
+    """Status, pane, pause/stop, lead lock, steps, add-card, approval and metrics all see the three in-flight columns."""
+    import io, contextlib, shutil
+    dirs = []
+
+    def put(path, body):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(body)
+
+    def repo(body, pad=True):
+        d = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(d)
+        git(d, "init", "-q", "-b", "main")
+        git(d, "config", "user.email", "t@example.com")
+        git(d, "config", "user.name", "t")
+        git(d, "config", "commit.gpgsign", "false")
+        put(os.path.join(d, "backlog.md"), body)
+        if pad:
+            put(os.path.join(d, "docs", "superpowers", "scratchpads", "t.md"), "# Scratchpad: T\n")
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        return d
+
+    def cap(args, r):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(list(args), r)
+        return code, out.getvalue()
+
+    def card(title="T"):
+        return ('- **%s** (asked 2026-01-01) — user: "x". Size: small. Phase: build. '
+                'Scratchpad: `docs/superpowers/scratchpads/t.md`.\n' % title)
+
+    def board(sec, title="T", state="running", backlog="", shipped=""):
+        secs = {"Doing": "", "Ready for review": "", "QA": ""}
+        if sec:
+            secs[sec] = card(title)
+        return ("# P\n\nBoard: %s\n\n" % state + "".join("## %s\n\n%s\n" % kv for kv in secs.items())
+                + "## Backlog\n\n%s\n## Blocked\n\n## Shipped\n\n%s" % (backlog, shipped))
+
+    def status_text(d, width):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status(Board(d), width=width)
+        return out.getvalue()
+
+    try:
+        qa = repo(board("QA"))
+        for width in (80, 120):
+            out = status_text(qa, width)
+            assert "In flight: 1/1 (QA)" in out and "REVIEW 0" in out and "QA 1" in out and "DOING 0" in out, (width, out)
+            assert max(len(l) for l in out.split("\n")) <= width, (width, out)
+        words = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo".split()
+        long = " ".join(words)
+        out = status_text(repo(board("Ready for review", long)), 80)
+        assert max(len(l) for l in out.split("\n")) <= 80 and "REVIEW 1" in out and "…" not in out, out
+        assert all(w in out for w in words), "wrapped, not truncated"
+        assert "In flight: 0/1" in status_text(repo(board("")), 120)
+        assert "In flight: 1/1 (Doing)" in status_text(repo(board("Doing")), 120)
+        assert "Scratchpad: docs/superpowers/scratchpads/t.md" in status_text(qa, 120), "scratchpad line follows the in-flight card"
+        assert pane_data(Board(qa))["column"] == "QA" and pane_data(Board(repo(board(""))))["column"] == ""
+        assert pane_data(Board(qa))["doing"]["title"] == "T"
+        assert json.loads(cap(["json"], repo(board("Ready for review")))[1])["column"] == "Ready for review"
+        two = repo(board("QA").replace("## Doing\n", "## Doing\n\n" + card("A"), 1))
+        assert "more than one card in flight" in status_text(two, 120)
+
+        # gate and the messages that say where the card is
+        code, out = cap(["gate"], qa)
+        assert code == 0 and "Go on." in out and "QA" in out, out
+        nopad = repo(board("QA").replace(" Scratchpad: `docs/superpowers/scratchpads/t.md`.", ""), pad=False)
+        assert "is in QA without a scratchpad" in Board(nopad).pad_reason(), Board(nopad).pad_reason()
+        for sec in INFLIGHT:
+            d = repo(board(sec))
+            code, out = cap(["pause"], d)
+            assert 'Pausing after "T"' in out and Board(d).state == "pausing", (sec, out)
+            assert Board(d).stop_reason() == "", (sec, "the card is still in flight")
+            assert cap(["pick"], d)[0] == 0, sec
+            code, out = cap(["pause", "now"], d)
+            assert '"T" is in %s' % sec in out, (sec, out)
+        d = repo(board("QA", "Other", state='pausing (2026-01-01) — after "T"'))
+        assert "no longer in flight (Doing, Ready for review or QA)" in Board(d).stop_reason(), Board(d).stop_reason()
+        code, out = cap(["pick"], d)
+        assert code == 1 and '"Other" is now in QA' in out, out
+
+        # the lead lock is held across a move
+        d = repo(board("Doing"))
+        write_lead(d, "T", "s1")
+        lock = os.path.join(d, ".claude", "kanban-lead")
+        with open(lock, "rb") as f:
+            before = f.read()
+        assert cap(["move", "t", "qa"], d)[0] == 0
+        with open(lock, "rb") as f:
+            assert f.read() == before, "move leaves the lock alone"
+        denied = lead_reason(d, Board(d), {"session_id": "s2"})
+        assert denied and "owns the in-flight card" in denied and "(QA)" in denied, denied
+        assert lead_reason(d, Board(d), {"session_id": "s1"}) is None
+
+        # steps lookup and the add-card duplicate check see every in-flight column
+        for sec in INFLIGHT:
+            d = repo(board(sec))
+            found = _steps_card(d, "t")
+            assert found is not None and found.title == "T", sec
+            try:
+                add_card(d, "T", "words")
+                assert False, "duplicate of a card in %s" % sec
+            except BoardError as e:
+                assert e.args[0] == "Another card already has that title.", e
+
+        # remove_card_any, then approval to Blocked from each column and approve back to Backlog
+        for sec in INFLIGHT:
+            d = repo(board(sec, backlog=card("Next")))
+            lines, gone = remove_card_any(Board(d), "t")
+            assert gone.title == "T" and "**T**" not in lines and "**Next**" in lines, (sec, lines)
+            try:
+                remove_card_any(Board(d), "nope")
+                assert False, "no such card"
+            except BoardError:
+                pass
+            put(os.path.join(d, ".claude", "kanban.json"), json.dumps({"gates": ["ship"]}))
+            code, out = cap(["approval", "t", "ship"], d)
+            b = Board(d)
+            assert code == 1 and "Blocked: T" in out, (sec, out)
+            assert [c.title for c in b.cards("Blocked")] == ["T"] and b.inflight() == (None, ""), sec
+            assert cap(["approve", "t", "ship"], d)[0] == 0, sec
+            b = Board(d)
+            top = b.cards("Backlog")[0]
+            assert [c.title for c in b.cards("Backlog")] == ["T", "Next"] and top.field("Phase") == "build", sec
+            assert "Approved (you" in top.text and not b.cards("Blocked"), sec
+        code, out = cap(["approval", "other", "ship"], d)
+        assert code == 2 and "not the card in flight" in out, (code, out)
+
+        # metrics: Doing to Shipped is unchanged; a trip through Review and QA is still one span
+        T0 = 1793491200
+        ship = "- **T** — v0.1.0 (2026-11-02): done. Story: `docs/superpowers/cards/t.md`.\n"
+
+        def commit(d, hours, body):
+            put(os.path.join(d, "backlog.md"), body)
+            env = dict(os.environ, GIT_AUTHOR_DATE="%d +0000" % (T0 + hours * 3600), GIT_COMMITTER_DATE="%d +0000" % (T0 + hours * 3600))
+            subprocess.run(["git", "-C", d, "add", "-A"], check=True, env=env)
+            subprocess.run(["git", "-C", d, "commit", "-q", "--allow-empty", "-m", "board"], check=True, env=env)
+
+        for trail in (("Doing",), ("Doing", "QA", "Doing"), ("Doing", "Ready for review", "QA")):
+            m = repo(board("", backlog=card("T")), pad=False)
+            for hours, sec in enumerate(trail, 1):
+                commit(m, hours, board(sec))
+            commit(m, 12, board("", shipped=ship))
+            w = flow_metrics(m, 30, now=T0 + 40 * 3600)["window"]
+            assert w["shipped"]["n"] == 1 and w["cycle"]["n"] == 1 and w["cycle"]["median"] == 11 * 3600, (trail, w)
+        assert METRICS_COLS == ("Backlog", "Doing", "Ready for review", "QA", "Blocked", "Shipped")
+    finally:
+        for d in dirs:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 def selftest():
     import shutil
 
@@ -4012,7 +4194,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert hook(owner, {"session_id": "A", "tool_input": {"description": "build X"}}) is None, "session A's board call is allowed"
         assert "X" in read(lead) and "A" in read(lead), "kanban-lead names card X and session A"
         denied = hook(owner, {"session_id": "B", "tool_input": {"description": "build X"}})
-        assert denied and "another session owns the doing card" in denied["hookSpecificOutput"]["permissionDecisionReason"].lower(), denied
+        assert denied and "another session owns the in-flight card" in denied["hookSpecificOutput"]["permissionDecisionReason"].lower(), denied
         assert hook(owner, {"session_id": "B", "tool_input": {"description": "other: docs"}}) is None, "other: is the way out"
         write("# Todo\n\nBoard: running\n\n## Doing\n\n- **Y** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/y.md`.\n\n## Backlog\n\n- **X** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `pads/x.md`.\n\n## Shipped\n\n", os.path.join(owner, "backlog.md"))
         assert hook(owner, {"session_id": "B", "tool_input": {"description": "build Y"}}) is None, "B owns Y once X left Doing"
@@ -4097,7 +4279,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         # status changes nothing
         code, out = do("status")
         assert code == 0 and read() == sample and not g("status", "--porcelain")
-        assert "Board: RUNNING" in out and "DOING 1/1" in out and "BACKLOG 2" in out and "BLOCKED 1" in out
+        assert "Board: RUNNING" in out and "DOING 1" in out and "In flight: 1/1 (Doing)" in out and "BACKLOG 2" in out and "BLOCKED 1" in out
         assert "Held HOLD" in out and "+1 carried" in out and "project · build" in out
         assert "Alpha HOLD" not in out and "Beta HOLD" not in out
         assert out.index("1.10.0 new thing") < out.index("1.9.0 old thing")
@@ -6774,6 +6956,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             shutil.rmtree(d, ignore_errors=True)
     selftest_inflight()
     selftest_move()
+    selftest_paths()
     print("board.py: selftest passed")
     return 0
 
