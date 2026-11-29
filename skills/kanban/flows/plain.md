@@ -3,7 +3,7 @@
 Start each step with `board.py gate`. Update the card's `Phase` at each step. Roles come from `board.py config` `models` (see "Roles" in SKILL.md).
 
 ## 3. Size
-`small` (a few files, no new design: skip step 4) or `project`. Write `Size:` on the card.
+`small` (a few files, no new design: skip step 4) or `project`. Write `Size:` on the card. A card with `Follow-up of:` is sized after reading that story (Decisions, Done, Evidence, Release).
 
 ## 4. Plan (project only)
 Write a short plan in the card's scratchpad (goal, tasks of one commit each, files, how to check each). Re-read the user's words on the card and fix the plan where it drifts. Commit.
@@ -11,7 +11,7 @@ Write a short plan in the card's scratchpad (goal, tasks of one commit each, fil
 Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a project setting `gates`). On exit 1 the card is now Blocked with "Waits on you: approve spec": pick the next card; on exit 2 (an error) fix the cause and rerun; never write an `Approved (you, …)` line yourself; the user's Approve on the board puts it back at the top of Backlog.
 
 ## 5. Isolate
-Branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
+Branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
 
 ## 6. Build
 One `implement` role run (subagent or native, as its mode says) per task, in the worktree. Each brief gives the card text, the task, the files, the CLAUDE.md rules, and ends: **"Reply in <=10 lines: what changed (files), test result, open issues."** Anything about tests goes to the `tests` role (subagent or native, as its mode says), which runs config `tests` (empty: the command CLAUDE.md names). Each task gets **one** review (the `review` role, spec and quality together) and **at most one** fix round, with no re-review; leftovers go into the scratchpad's Open findings. Red tests: find the root cause, never patch around it.

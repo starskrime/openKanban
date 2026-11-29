@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.19.0] - 2026-11-28
+
+### Added
+- Follow-up asks on shipped cards: the window of a Shipped card has a Follow up section (Feature or Bug, and what should change). It adds a Backlog card `Follow-up: <title>` in the usual card format with two fields, `Follow-up of:` (the archived story and release) and `Kind:` (bug or feature); your words stay verbatim, the Shipped card is unchanged and lists its follow-ups (`POST /api/followup`, also `board.py add <words> --follow-up <slug> [--kind bug|feature]`). Claude reads the story first, picks a `fix/` or `feat/` branch from the kind, gives the prompt optimizer the story's summary, and gets the card as a web board change. Flow metrics count a card as reopened by its `Follow-up of:` field instead of matching title text.
+
 ## [0.18.0] - 2026-11-28
 
 ### Added

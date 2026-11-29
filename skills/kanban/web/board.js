@@ -957,6 +957,48 @@
     return null;
   }
 
+  function followUp(d) {
+    var sec = el("section", "pane__sec followup"), uid = Math.random().toString(36).slice(2), slug = openSlug;
+    sec.appendChild(el("h3", null, "Follow up"));
+    if (d.followups && d.followups.length) {
+      var fl = el("ul", "followup__list");
+      d.followups.forEach(function (x) { fl.appendChild(el("li", null, x.title + " (" + (COLNAME[x.column] || x.column) + ")")); });
+      var fh = el("h4", null, "Follow-ups"); fh.id = "fl-" + uid;
+      fl.setAttribute("aria-labelledby", fh.id); sec.appendChild(fh); sec.appendChild(fl);
+    }
+    var f = el("form", "followup__form"), err = el("p", "form-error");
+    err.setAttribute("role", "alert"); f.noValidate = true;
+    var fs = el("fieldset", "followup__kind"), lg = el("legend", null, "What is it?");
+    fs.appendChild(lg);
+    [["feature", "Feature"], ["bug", "Bug"]].forEach(function (k) {
+      var lab = el("label", "followup__opt"), r = el("input"); r.type = "radio"; r.name = "kind-" + uid; r.value = k[0]; r.checked = k[0] === "feature";
+      lab.appendChild(r); lab.appendChild(el("span", null, k[1])); fs.appendChild(lab);
+    });
+    var wf = el("div", "field"), wl = el("label", null, "What should change?"); wl.htmlFor = "fw-" + uid;
+    var wi = el("textarea"); wi.id = "fw-" + uid; wi.rows = 4; wi.maxLength = 4000; wi.required = true;
+    wf.appendChild(wl); wf.appendChild(wi);
+    var go = el("button", "btn btn--primary", "Add follow-up"); go.type = "submit";
+    var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
+    var row = el("div", "card__actions"); row.appendChild(go); row.appendChild(no);
+    f.appendChild(fs); f.appendChild(wf); f.appendChild(err); f.appendChild(row);
+    no.addEventListener("click", function () { wi.value = ""; err.textContent = ""; });
+    wi.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.requestSubmit(); } });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); err.textContent = "";
+      if (!wi.value.trim()) { err.textContent = "Write what should change first."; wi.focus(); return; }
+      var kind = f.querySelector("input[type=radio]:checked");
+      formBusy(f, true);
+      api("/api/followup", { slug: slug, kind: kind ? kind.value : "feature", words: wi.value }).then(function (r) {
+        if (r.status === 403) return showForbidden();
+        if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); wi.focus(); return; }
+        toast("Follow-up added to Backlog"); after();
+        if (slug === openSlug && pane.open) fetchCard(slug, true);
+      }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
+    });
+    sec.appendChild(f);
+    return sec;
+  }
+
   function renderCard(d, keep) {
     var top = paneBody.scrollTop, story = document.createElement("div"), facts = document.createElement("div"), x = d.fields || {}, s = d.sections || {};
     story.className = "dm__story"; facts.className = "dm__facts";
@@ -1014,6 +1056,7 @@
     paneBody.classList.toggle("dm__body--solo", !story.querySelector(".pane__sec") || !facts.querySelector(".pane__sec"));
     if (d.truncated) story.appendChild(el("p", "status", "Some parts were shortened."));
     if (!story.querySelector(".pane__sec") && !facts.querySelector(".pane__sec") && !d.legacy) story.appendChild(el("p", "empty", "Nothing recorded for this card yet."));
+    if (d.column === "shipped" && !d.legacy) story.appendChild(followUp(d));
     paneBody.appendChild(story);
     if (facts.childNodes.length) paneBody.appendChild(facts);
     paneBody.scrollTop = keep ? top : 0;

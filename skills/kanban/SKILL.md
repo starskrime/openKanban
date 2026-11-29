@@ -18,6 +18,8 @@ A run is **fully autonomous**: never ask the user a question during `start`, `re
 
 When "Changed on the web board: added "<title>"" arrives (the Add button on the Backlog column wrote the card in the format below, user words verbatim), run the Prompt optimizer on that card when `prompt_optimizer` is on, exactly as for `backlog add` (step 1), then go back to where you were; the card waits its turn at the bottom. Start nothing.
 
+When "Changed on the web board: added follow-up "<title>" of "<shipped title>"" arrives (the Follow up section of a Shipped card's window wrote a card with `Follow-up of:` and `Kind:` fields after `Phase: intake.`, user words verbatim), treat it as `added`: run the Prompt optimizer on that card when `prompt_optimizer` is on, with the shipped story's summary (the `Follow-up of:` file's Card line, Done and Release) added to its context, then go back to where you were. Start nothing.
+
 When "Changed on the web board: start (…)" arrives and Doing is empty, go to step 2 (as `/kanban start`); if Doing is not empty, ignore it.
 
 Lines `  Note (you, <date>): …` on a card and "Changed on the web board: … released / noted …" events are the user's instructions for that card: honour them when the card is picked. A released card is only pickable, not a start.
@@ -106,10 +108,10 @@ Config `tests` is the project's test command (empty: CLAUDE.md says); config `re
 Steps 3 to 8, in outline (the flow file has the details):
 **Drift check.** When a card has a `Prompt:`, every later step (sizing, spec, plan, briefs) works from the optimized prompt, and the `research` role checks it against the verbatim words at sizing and again before ship: nothing added, nothing dropped. Where they differ, the verbatim words win and the prompt is corrected.
 
-3. **Size**: `small` (a few files, no new design; skip step 4) or `project`. Write `Size:` on the card.
+3. **Size**: a card with `Follow-up of: \`<story path>\``: read that story first (its Decisions, Done, Evidence and Release) and size from it; the follow-up is new work on top of what shipped, never an edit of the Shipped card. `small` (a few files, no new design; skip step 4) or `project`. Write `Size:` on the card.
 4. **Spec and plan** (project only), linked on the card and committed.
    Approval gate: `board.py approval <slug> spec` (exit 1: the card is Blocked, "Waits on you: approve spec"; pick the next card. Exit 2: an error; fix the cause and rerun).
-5. **Isolate**: branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`; write `Branch:` on the card.
+5. **Isolate**: branch `feat/<slug>` or `fix/<slug>` (a card with `Kind: bug` takes `fix/`, `Kind: feature` takes `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`; write `Branch:` on the card.
 6. **Build**: one review per task, at most one fix round.
 7. **Review**: strike the card, one final review of the whole branch, evidence before "green".
 8. **Ship**: when done, never held for a batch. First `board.py approval <slug> dependency`, `... migration`, `... ship`: exit 1 means the card is Blocked waiting on the user (pick the next card); exit 2 is an error (fix the cause and rerun); exit 0 passes (gates are off unless `gates` in kanban.json lists them). Rebase the branch onto main, rerun the tests, state `Tests passed: <command> on <rebased sha>`, then run `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]` (writes `## Evidence` from git and test output), then `git merge --ff-only`, push; then fill the scratchpad's `## Release`, run `board.py archive <slug>` on main after the merge, while the card is still in Doing (moves it to `docs/superpowers/cards/<slug>.md`, trimmed; fails if that file exists), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` from the main checkout (it must print Clean), commit.

@@ -380,3 +380,17 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .flow__label, .flow__sub, .flow__n { font-size: var(--t-sm); color: var(--muted); }
 .flow__value { font-size: var(--t-lg); color: var(--ink); font-weight: 600; }
 .flow .status { margin: 0 0 var(--s1); }
+
+/* Follow-up on a shipped card */
+.followup h4 { margin: var(--s3) 0 var(--s1); }
+.followup__list { margin: 0 0 var(--s3); }
+.followup__kind { border: 0; padding: 0; margin: 0 0 var(--s3); min-width: 0; }
+.followup__kind legend { font-weight: 600; padding: 0; margin-bottom: var(--s1); }
+.followup__opt { display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; margin-right: var(--s4); cursor: pointer; }
+.followup__opt input { width: 18px; height: 18px; margin: 0; }
+.followup textarea { width: 100%; resize: vertical; }
+@media (max-width: 599px) {
+  .followup__opt { min-height: 44px; }
+  .followup__opt input { width: 22px; height: 22px; }
+  .followup .card__actions .btn { flex: 1 1 auto; }
+}

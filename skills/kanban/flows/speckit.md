@@ -5,7 +5,7 @@ Needs Spec Kit in the project (`/kanban setup` runs `specify init`). Its command
 Start each step with `board.py gate`. Update the card's `Phase`. Roles come from `board.py config` `models` (see "Roles" in SKILL.md).
 
 ## 3. Size
-`small` (a few files, no new design): skip step 4 and build with the plain flow's step 6 against the card. `project`: anything else. Write `Size:` on the card.
+`small` (a few files, no new design): skip step 4 and build with the plain flow's step 6 against the card. `project`: anything else. Write `Size:` on the card. A card with `Follow-up of:` is sized after reading that story (Decisions, Done, Evidence, Release).
 
 ## 4. Spec and plan (project only)
 First isolate (step 5): `/speckit-specify` may create and check out a git branch, so make the worktree before it and run every Spec Kit command inside the worktree, which leaves the main checkout on main. Then run, in order, each with the `research` role/the `implement` role as fits: `/speckit-specify` (from the card's words), `/speckit-clarify` (every question answered as "my call", written in the spec), `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze` (fix what it flags). They write `specs/NNN-<feature>/`. Link that folder on the card as `Spec:`. Drift check against the user's words on the card. Commit.
@@ -13,7 +13,7 @@ First isolate (step 5): `/speckit-specify` may create and check out a git branch
 Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a project setting `gates`). On exit 1 the card is now Blocked with "Waits on you: approve spec": pick the next card; on exit 2 (an error) fix the cause and rerun; never write an `Approved (you, …)` line yourself; the user's Approve on the board puts it back at the top of Backlog.
 
 ## 5. Isolate (before step 4's commands)
-Create the worktree in `.claude/worktrees/<slug>` on branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), before any Spec Kit command. If Spec Kit then switches that worktree to its own `NNN-<feature>` branch, keep it and write that name as `Branch:` on the card. Never let it touch the main checkout.
+Create the worktree in `.claude/worktrees/<slug>` on branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), before any Spec Kit command. If Spec Kit then switches that worktree to its own `NNN-<feature>` branch, keep it and write that name as `Branch:` on the card. Never let it touch the main checkout.
 
 ## 6. Build
 `/speckit-implement` in the worktree, driven by `specs/NNN-*/tasks.md`; if a `/speckit-converge` command exists, repeat implement and converge until it says "Converged". The implement step and all code are done by the `implement` role (subagents or native, as its mode says) (give them the command and the tasks file); anything about tests by the `tests` role only, running config `tests`. Each task gets **one** review (the `review` role) and **at most one** fix round; leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.

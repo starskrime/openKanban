@@ -7,7 +7,7 @@ Start each step with `board.py gate`. Update the card's `Phase` at each step.
 ## 3. Size
 - **small**: a few files, no new design. Skip step 4.
 - **project**: anything else.
-Write `Size:` on the card.
+Write `Size:` on the card. A card with `Follow-up of:` is sized after reading that story (Decisions, Done, Evidence, Release).
 
 ## 4. Spec and plan (project only)
 1. `superpowers:brainstorming` with the questions opted out: write `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` straight from the card and the code, each assumption marked "my call". Run its builder check. Settle its "theirs" pile yourself as marked calls.
@@ -18,7 +18,7 @@ Write `Size:` on the card.
 Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a project setting `gates`). On exit 1 the card is now Blocked with "Waits on you: approve spec": pick the next card; on exit 2 (an error) fix the cause and rerun; never write an `Approved (you, …)` line yourself; the user's Approve on the board puts it back at the top of Backlog.
 
 ## 5. Isolate
-`superpowers:using-git-worktrees`. Branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), worktree in `.claude/worktrees/<slug>`. Write `Branch:` on the card.
+`superpowers:using-git-worktrees`. Branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), worktree in `.claude/worktrees/<slug>`. Write `Branch:` on the card.
 
 ## 6. Build
 For a project, follow `superpowers:subagent-driven-development` with the review limits below. For a small card, one implementer subagent does it with `superpowers:test-driven-development`, within CLAUDE.md's testing rules.

@@ -5,7 +5,7 @@ Needs BMAD in the project (`/kanban setup` installs it). Names differ between v6
 Start each step with `board.py gate`. Update the card's `Phase`. Roles come from `board.py config` `models` (see "Roles" in SKILL.md).
 
 ## 3. Size
-`small` (a few files, no new design): skip step 4; use a build skill that takes a plain change (v7: `bmad-build`) or the plain flow's step 6. `project`: anything else. Write `Size:` on the card.
+`small` (a few files, no new design): skip step 4; use a build skill that takes a plain change (v7: `bmad-build`) or the plain flow's step 6. `project`: anything else. Write `Size:` on the card. A card with `Follow-up of:` is sized after reading that story (Decisions, Done, Evidence, Release).
 
 ## 4. Spec and plan (project only)
 Map the card onto BMAD's phases with the skills that exist: clarify (analyst; brainstorming or product brief), plan (PM: PRD), architecture (architect), then stories/tickets (PO or sprint planning). Outputs go where BMAD puts them (`_bmad-output/`); link them on the card. Drift check against the user's words. Commit.
@@ -13,7 +13,7 @@ Map the card onto BMAD's phases with the skills that exist: clarify (analyst; br
 Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a project setting `gates`). On exit 1 the card is now Blocked with "Waits on you: approve spec": pick the next card; on exit 2 (an error) fix the cause and rerun; never write an `Approved (you, …)` line yourself; the user's Approve on the board puts it back at the top of Backlog.
 
 ## 5. Isolate
-Branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
+Branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
 
 ## 6. Build
 For each story, the dev agent/skill (v6 `dev-story`; v7 `bmad-agent-dev` or `bmad-build`), in the worktree. Anything about tests by the `tests` role only, running config `tests`. Each story gets **one** review (BMAD's code review skill, `bmad-code-review` where present, run as the `review` role) and **at most one** fix round; leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
