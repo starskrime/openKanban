@@ -98,6 +98,8 @@ summary { cursor: pointer; }
 }
 .btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--muted); }
 .btn:active:not(:disabled) { background: var(--line); }
+.btn--sm { min-height: 28px; padding: 2px var(--s2); font-size: var(--t-sm); }
+@media (min-width: 600px) { .tile .card__actions { gap: var(--s1); } .tile .card__actions .btn { min-height: 28px; padding: 2px var(--s2); font-size: var(--t-sm); } }
 .btn--secondary { background: var(--surface-2); }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn--primary:hover:not(:disabled) { background: var(--accent); border-color: var(--ink); filter: brightness(.92); }
@@ -228,7 +230,7 @@ main > section { margin-bottom: var(--s5); }
 @media (max-width: 599px) {
   .search { margin-left: 0; width: 100%; flex-wrap: wrap; }
   .search input[type="search"] { width: 100%; min-height: 44px; }
-  .btn { min-height: 44px; }
+  .btn, .btn--sm { min-height: 44px; }
   .field input[type="text"], .field input:not([type]), .field input[type="search"], .field select, .field textarea { min-height: 44px; }
   .toast { left: var(--s4); right: var(--s4); bottom: max(var(--s4), env(safe-area-inset-bottom)); max-width: none; }
   .page, .page--board { padding: var(--s4) var(--s3) 96px; }

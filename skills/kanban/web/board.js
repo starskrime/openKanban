@@ -133,9 +133,10 @@
     }
     var key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
     key = key || savedKey; var fb = fallback;
-    shownStr = str; forceNext = false; savedKey = null; fallback = "";
+    shownStr = str; forceNext = false; fallback = "";
     renderAll(state);
     var again = key && document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
+    if (again) savedKey = null; else if (key !== savedKey) savedKey = null;
     if (!again && fb) again = fb === "hdr" ? document.querySelector("#actions button") : $(fb);
     if (again) again.focus();
   }
@@ -412,18 +413,18 @@
     ta.focus();
   }
   function addEditRemove(card, row, c, column) {
-    var e = button("Edit", "btn--secondary", c.title + "|edit", function () { openEdit(card, e, c); });
+    var e = button("Edit", "btn--secondary btn--sm", c.title + "|edit", function () { openEdit(card, e, c, column); });
     e.setAttribute("aria-label", "Edit " + c.title);
-    var r = button("Remove", "btn--danger", c.title + "|remove", function () { openRemove(card, r, c, column); });
+    var r = button("Remove", "btn--danger btn--sm", c.title + "|remove", function () { openRemove(card, r, c, column); });
     r.setAttribute("aria-label", "Remove " + c.title);
     row.appendChild(e); row.appendChild(r);
   }
   function formBusy(f, on) { Array.prototype.forEach.call(f.querySelectorAll("button"), function (b) { b.disabled = on; }); f.setAttribute("aria-busy", on ? "true" : "false"); }
-  function openEdit(card, trigger, c) {
+  function openEdit(card, trigger, c, column) {
     var open = card.querySelector(".inline-form");
     if (open) { var first = open.querySelector("input,textarea,button"); if (first) first.focus(); return; }
     var f = el("form", "inline-form edit-form"), err = el("p", "form-error"), uid = Math.random().toString(36).slice(2);
-    err.setAttribute("role", "alert"); f.noValidate = true;
+    err.setAttribute("role", "alert"); f.noValidate = true; f.setAttribute("role", "group"); f.setAttribute("aria-label", "Edit " + c.title);
     var tf = el("div", "field"), tl = el("label", null, "Title"); tl.htmlFor = "et-" + uid;
     var ti = el("input"); ti.id = "et-" + uid; ti.type = "text"; ti.maxLength = 120; ti.value = c.title; ti.autocomplete = "off";
     tf.appendChild(tl); tf.appendChild(ti);
@@ -442,10 +443,12 @@
       if (ti.value !== c.title) body.title = ti.value;
       if (pi.value !== (c.prompt || "")) body.prompt = pi.value;
       if (!ti.value.trim()) { err.textContent = "The title cannot be empty."; ti.focus(); return; }
+      if (body.title === undefined && body.prompt === undefined) { close(); return; }
       formBusy(f, true);
       api("/api/edit", body).then(function (r) {
         if (r.status === 403) return showForbidden();
         if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); ti.focus(); return; }
+        savedKey = (body.title !== undefined ? ti.value.trim() : c.title) + "|edit"; fallback = (column || "backlog") + "-h";
         f.remove();
         var was = openSlug === c.slug;
         if (was && r.body.slug && r.body.slug !== c.slug) {
@@ -477,7 +480,7 @@
         if (r.status === 403) return showForbidden();
         if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); keep.focus(); return; }
         f.remove(); if (openSlug === c.slug) closeCard();
-        mark("hdr"); toast("Removed " + c.title + "."); after();
+        mark(column + "-h"); toast("Removed " + c.title + "."); after();
       }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
     });
     card.appendChild(f);
@@ -666,6 +669,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) { c.classList.remove("col--over", "col--allowed", "col--fixed"); });
     if (dropLine) dropLine.style.display = "none";
     d.tile.classList.remove("tile--dragging");
+    if (snap) Array.prototype.forEach.call(d.tile.querySelectorAll("button:disabled"), function (b) { b.disabled = false; });
     var g = d.ghost;
     if (snap && !reduceMotion.matches) {
       var r = d.tile.getBoundingClientRect();
@@ -743,6 +747,7 @@
     var tile = e.target.closest && e.target.closest(".tile--movable");
     if (!tile) return;
     var handle = e.target.closest(".tile__drag");
+    if (tile.querySelector(".inline-form")) return;
     if (!handle) {
       if (e.pointerType !== "mouse") return;
       if (e.target.closest(".inline-form, .card__actions, input, textarea, select, a")) return;
@@ -946,7 +951,7 @@
 
   function openCard(slug, fromHash) {
     if (!slug || (slug === openSlug && !pane.hidden)) return;
-    openSlug = slug; openerKey = "open|" + slug; 
+    openSlug = slug; openerKey = "open|" + slug;
     if (!fromHash) {
       try {
         var h = "#card=" + encodeURIComponent(slug);
@@ -970,7 +975,7 @@
     }
     pushed = false;
     var had = !pane.hidden;
-    pane.hidden = true; layout.classList.remove("layout--open"); 
+    pane.hidden = true; layout.classList.remove("layout--open");
     openSlug = ""; openSig = null; retryKeep = false; paneSeq++;
     paneMode();
     if (/^#card=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
