@@ -16,9 +16,11 @@ fix/framework-steps
 none yet
 
 ## Step
-6 Build, task 1 of 5 (superpowers:subagent-driven-development)
+6 Build, task 2 of 5 review (superpowers:subagent-driven-development)
 
 ## Done
+- task 1 — e558b88 — why: STEPS table + board.py step (TDD); review approve + 3 fixes.
+- task 1 fixes — ad90540; task 2 enforcement — a7ae0d2 — why: plan; review running.
 - plan — docs/superpowers/plans/2026-11-28-framework-steps.md — why: superpowers:writing-plans; 5 tasks.
 - spec — docs/superpowers/specs/2026-11-28-framework-steps-design.md — why: superpowers:brainstorming (questions opted out) + builder check (8 questions settled as calls in §12b).
 
@@ -37,7 +39,7 @@ Implementer task 1 (STEPS table + board.py step) with superpowers:test-driven-de
 none
 
 ## Tests
-none yet
+baseline on 3fd7a52 (tests role): selftest passed; plugin test 22/0.
 
 ## External state
 v0.22.0 released.
