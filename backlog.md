@@ -4,9 +4,6 @@ Board: running
 
 ## Doing
 
-- **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: small. Phase: build. Branch: feat/board-band-mod. Scratchpad: `docs/superpowers/scratchpads/board-band-mod.md`.
-  Prompt: i need that plugin panel near in chat input and have all required view and button to open board as well
-  Note (you, 2026-11-28): go
 
 ## Backlog
 
@@ -42,6 +39,7 @@ Board: running
 
 ## Shipped
 
+- **Board pane mod (/kanban-board)** — v0.12.0 (2026-11-28): a band above the Claude Code prompt shows the board (state, Doing card and step, counts) with an Open board button, and /kanban-board toggles it. Story: `docs/superpowers/cards/board-band-mod.md`.
 - **Web board uses the full screen** — v0.11.0 (2026-11-28): the web board uses the whole window width instead of a centred strip. Story: `docs/superpowers/cards/full-screen.md`.
 - **Act on held cards from the web board** — v0.10.0 (2026-11-28): a Respond button on held cards lets you leave a note (the card stays held) or release it to be built; notes are kept on the card for Claude. Story: `docs/superpowers/cards/held-card-actions.md`.
 - **Rename the project to openKanban** — v0.9.0 (2026-11-28): the project is now openKanban, on GitHub at starskrime/openKanban; the old claude-kanban URL redirects and existing installs keep updating. Story: `docs/superpowers/cards/rename-openkanban.md`.
