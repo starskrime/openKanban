@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2026-11-28
+
+### Added
+- A board band above the chat prompt (state, the Doing card and its step, card counts, and an Open board button) and `/kanban-board` to toggle it and print a compact status. It is a Claude Code mod in `hooks/register.tsx`, loaded next to the command hooks.
+
 ## [0.11.0] - 2026-11-28
 
 ### Changed
