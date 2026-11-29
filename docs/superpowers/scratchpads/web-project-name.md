@@ -8,7 +8,8 @@ user: "kanban web still shows claude-kanban." (asked 2026-11-28). Size: small. N
 The web board header shows claude-kanban, not openKanban. The project name comes from os.path.basename(root) in board.py, so it shows the folder name; derive it from the git remote's repo name (origin URL, minus any .git suffix) and fall back to the folder name when there is no remote. No folder rename; works for any user's project. Done when, with this folder still named claude-kanban and origin pointing at starskrime/openKanban, the header reads openKanban, and a repo with no remote shows its folder name.
 
 ## Steps
-none
+
+- 1 using-git-worktrees — 2026-11-29T09:22:44 — worktree .claude/worktrees/web-project-name on fix/web-project-name from main 29bd9cb
 
 ## Branch
 fix/web-project-name
@@ -20,16 +21,16 @@ fix/web-project-name
 none
 
 ## Step
-5 Isolate
+6 Build, task 1 of 1
 
 ## Done
 none
 
 ## In flight
-none
+implementer (sonnet): project_name(root) helper from origin URL + selftest, in the worktree
 
 ## Next action
-Create the worktree, then dispatch the implementer (TDD).
+Wait for the implementer (sonnet, TDD), then log test-driven-development and send the tests role.
 
 ## Decisions
 - my call: Size small — one helper in board.py plus two call sites (board.py:3209, 3223) and a selftest; no new design.
