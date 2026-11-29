@@ -8,8 +8,6 @@ Board: running
 
 ## QA
 
-- **the modal window which opens on clikc does** (asked 2026-11-28) — user: "the modal window which opens on clikc does not have good UX and UI. i want it to have tabs on top and each tab show corresponding information". Size: small. Phase: build. Branch: `feat/card-tabs`. Scratchpad: `docs/superpowers/scratchpads/card-tabs.md`.
-  Prompt: A better card details modal with tabs on top, each showing its own information: group today's sections into tabs (Overview, Tasks, Decisions, Evidence and Release, Timeline), hide empty tabs, keep the last tab chosen while the modal is open. Accessible tablist (arrow keys, aria-selected, roving tabindex), works at 375 px, #card= links still open the modal, no new content. Done when a card opened at 375 px and on desktop switches tabs by mouse and keyboard, and a #card= link loads.
 
 ## Backlog
 
@@ -37,6 +35,7 @@ Board: running
 
 ## Shipped
 
+- **the modal window which opens on clikc does** — v0.31.0 (2026-11-29): the card window has tabs on top (Overview, Tasks, Decisions, Evidence and Release, Timeline), each with its own information; empty tabs are hidden, the chosen tab stays while the window refreshes, and it works with the keyboard and on a phone. Story: `docs/superpowers/cards/card-tabs.md`.
 - **agents not updating the ticket accordingly, i want** — v0.30.0 (2026-11-29): each card's Done is a live checklist of what is done and what is still pending, with "x of y done" on the card window and its board tile; an open card window refreshes by itself, without losing your selection or typing; the lead updates the checklist after every step. Story: `docs/superpowers/cards/live-progress.md`.
 - **also i want to have ability to setup** — v0.29.0 (2026-11-29): set how many cards run at once (`parallel`, 1-4, default 1) on the setup or Configuration page; each card gets its own worktree, branch and lead claim, board updates go through one lock so none are lost, cards ship one at a time with the version chosen at ship, pause and pause now act on every card, and one card's failure leaves the others running. At 1 the board works as before. Story: `docs/superpowers/cards/parallel-cards.md`.
 - **Follow-up: we need to make sure if user select** — v0.28.1 (2026-11-29): the board is back to the lean v0.22 flow: a small card is 1 implementer and 1 review (plus 1 fix only if needed), the lead runs the tests, agent models come strictly from the config, and the mandatory step log is off by default (opt in with steps: true). The Ready for review and QA columns, the Configuration page and the rest stay. Story: `docs/superpowers/cards/lean-flow.md`.

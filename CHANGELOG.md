@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.31.0] - 2026-11-29
+
+### Changed
+- The card window has tabs on top: Overview (your words, prompt, notes, Follow-up), Tasks (plan tasks, Done checklist, files), Decisions (notes, decisions, open findings), Evidence and Release (tests, evidence, retro, release) and Timeline. Empty tabs are hidden; the chosen tab, its scroll and a Follow-up draft survive the live refresh; the tabs work with the arrow, Home and End keys and scroll sideways on a phone.
+
 ## [0.30.0] - 2026-11-29
 
 ### Added
