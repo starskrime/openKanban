@@ -1126,7 +1126,7 @@
       api("/api/followup", { slug: slug, kind: kind ? kind.value : "feature", words: wi.value }).then(function (r) {
         if (r.status === 403) return showForbidden();
         if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); wi.focus(); return; }
-        toast("Follow-up added to Backlog"); after();
+        wi.value = ""; toast("Follow-up added to Backlog"); after();
         if (slug === openSlug && pane.open) fetchCard(slug, true);
       }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
     });
@@ -1136,7 +1136,9 @@
 
   function renderCard(d, keep) {
     var top = paneBody.scrollTop, story = el("div", "dm__story"), facts = el("div", "dm__facts"), dec = el("div"), evi = el("div"), tim = el("div"), x = d.fields || {}, s = d.sections || {};
-    var hadFocus = tabsEl.contains(document.activeElement);
+    var hadFocus = tabsEl.contains(document.activeElement), oldFu = keep ? paneBody.querySelector(".followup") : null, fuTa = oldFu && oldFu.querySelector("textarea");
+    if (!(fuTa && fuTa.value)) oldFu = null;
+    var fuFocus = oldFu && oldFu.contains(document.activeElement) ? document.activeElement : null;
     paneTitle.textContent = d.title;
     paneMeta.textContent = "";
     paneMeta.appendChild(el("span", "chip", COLNAME[d.column] || d.column));
@@ -1192,8 +1194,9 @@
     paneBody.textContent = "";
     if (d.truncated) story.appendChild(el("p", "status", "Some parts were shortened."));
     if (!story.querySelector(".pane__sec") && !facts.querySelector(".pane__sec") && !dec.childNodes.length && !evi.childNodes.length && !tim.childNodes.length && !d.legacy) story.appendChild(el("p", "empty", "Nothing recorded for this card yet."));
-    if (d.column === "shipped" && !d.legacy) story.appendChild(d.can_follow_up ? followUp(d) : el("p", "status", "No story was kept for this card, so it cannot take a follow-up."));
+    if (d.column === "shipped" && !d.legacy) story.appendChild(d.can_follow_up ? (oldFu || followUp(d)) : el("p", "status", "No story was kept for this card, so it cannot take a follow-up."));
     renderTabs([["overview", "Overview", story], ["tasks", "Tasks", facts], ["decisions", "Decisions", dec], ["evidence", "Evidence and Release", evi], ["timeline", "Timeline", tim]], hadFocus);
+    if (fuFocus) fuFocus.focus();
     paneBody.scrollTop = keep ? top : 0;
     Array.prototype.forEach.call(paneBody.querySelectorAll("pre"), function (p) { if (p.scrollWidth > p.clientWidth) p.tabIndex = 0; });
   }
@@ -1217,7 +1220,7 @@
       var b = el("button", "dm__tab", t[1]), p = t[2];
       b.type = "button"; b.id = "ctab-" + t[0]; b.dataset.tab = t[0];
       b.setAttribute("role", "tab"); b.setAttribute("aria-controls", "cpanel-" + t[0]);
-      p.id = "cpanel-" + t[0]; p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", b.id);
+      p.id = "cpanel-" + t[0]; p.setAttribute("role", "tabpanel"); p.tabIndex = 0; p.setAttribute("aria-labelledby", b.id);
       b.addEventListener("click", function () { pick(t[0], false); });
       b.addEventListener("keydown", function (e) {
         var n = e.key === "ArrowRight" ? (i + 1) % live.length : e.key === "ArrowLeft" ? (i + live.length - 1) % live.length : e.key === "Home" ? 0 : e.key === "End" ? live.length - 1 : -1;
@@ -1228,6 +1231,8 @@
     });
     tabsEl.hidden = live.length < 2;
     pick(sel, false);
+    var curB = tabs.filter(function (b) { return b.dataset.tab === sel; })[0];
+    if (curB && curB.scrollIntoView) curB.scrollIntoView({ inline: "nearest", block: "nearest" });
     if (refocus) { var cur = tabs.filter(function (b) { return b.dataset.tab === sel; })[0]; if (cur) cur.focus(); }
   }
 
@@ -1300,8 +1305,7 @@
   // the live refresh must not rebuild the window under the reader: a selection or focus inside it (a follow-up form, any input) holds it
   function paneBusy() {
     var a = document.activeElement, sel = window.getSelection && window.getSelection();
-    if (a && a !== paneBody && paneBody.contains(a)) return true;
-    var fu = paneBody.querySelector(".followup textarea"); if (fu && fu.value) return true;
+    if (a && a !== paneBody && paneBody.contains(a) && !a.closest(".followup")) return true;
     return !!(sel && !sel.isCollapsed && sel.anchorNode && paneBody.contains(sel.anchorNode));
   }
   function paneSync() {
