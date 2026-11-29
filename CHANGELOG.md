@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.28.1] - 2026-11-29
+
+### Fixed
+- Cards were slow and costly: since v0.23.0 every card ran a long chain of agents (a separate tests agent run twice, an opus review, a fix wave, a scoped check, per-task reviews), and briefs had to carry a step header. Back to the lean v0.22 flow: a small card is 1 implementer (TDD, runs its own tests) and 1 review on the configured `review` model, plus 1 fix round only if the review finds something (2 or 3 agents); a project card is 1 implementer per plan task and 1 whole-branch review on `final_review`. The lead runs the test command before ship. Agent models come strictly from `board.py config`. The step log is opt-in (`steps: true`); it is off by default. The `tests` role is kept in the config but marked unused. The Ready for review and QA columns, the Configuration page, checkpoint commits and ship are unchanged.
+
 ## [0.28.0] - 2026-11-29
 
 ### Added

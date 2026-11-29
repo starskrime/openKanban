@@ -9,8 +9,6 @@ Board: running
 
 ## QA
 
-- **Follow-up: we need to make sure if user select** (asked 2026-11-29) — user: "something wrong after this implies. simple task takes hours to complete. do research and revert that back". Size: small. Phase: build. Branch: `fix/lean-flow`. Scratchpad: `docs/superpowers/scratchpads/lean-flow.md`. Follow-up of: `docs/superpowers/cards/framework-adopt-defaults.md` (v0.25.0). Kind: bug.
-  Prompt: so many agents creates and process i svery slow simple task takes hours to complete and everthing started after this shipped. eats so many toklen and very slow also does not folow the agent-model configurations. something is wrong and bad.
 
 ## Backlog
 
@@ -44,6 +42,7 @@ Board: running
 
 ## Shipped
 
+- **Follow-up: we need to make sure if user select** — v0.28.1 (2026-11-29): the board is back to the lean v0.22 flow: a small card is 1 implementer and 1 review (plus 1 fix only if needed), the lead runs the tests, agent models come strictly from the config, and the mandatory step log is off by default (opt in with steps: true). The Ready for review and QA columns, the Configuration page and the rest stay. Story: `docs/superpowers/cards/lean-flow.md`.
 - **we need to have configuration button where it** — v0.28.0 (2026-11-29): a Configuration button on the web board opens the setup page from the running board; saving writes .claude/kanban.json at once and the next step uses it (the orchestrator model from the next session). The framework is changed with /kanban setup, which installs its tools. Story: `docs/superpowers/cards/config-button.md`.
 - **Faster flow, same checks** — v0.27.0 (2026-11-29): the final review and the tests now run at the same time, the branch is rebased before the fix wave so the tests run once on the commit that ships, project cards review small related tasks in batches of 2-3, and the card and scratchpad are committed only at checkpoints; the selftest lost ~5 s of fixed waits (too small to see in this machine's timing noise). Every check stays: tests role only, step log, final review, one fix wave, verification on the shipped commit. Story: `docs/superpowers/cards/faster-flow.md`.
 - **development process slowed. Somthing go chnaged and no** — report (2026-11-29), no release: the doc "Why the board got slower" (https://claude.ai/artifact/Hru7RAQAU2fcCrHjWK2QqE) shows v0.23.0's enforced framework steps doubled project cards (28 to 57-64 min) and slowed small ones (14 to 17 min), with the causes and their numbers; no code changed. Story: `docs/superpowers/cards/slowdown-report.md`.
