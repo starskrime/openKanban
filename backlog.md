@@ -4,10 +4,10 @@ Board: running
 
 ## Doing
 
+## Ready for review
+
 - **agents not updating the ticket accordingly, i want** (asked 2026-11-29) — user: "agents not updating the ticket accordingly, i want ticket to be updated realtime and to always see latest progress on what is done and what is still pending ticket". Size: small. Phase: build. Branch: `feat/live-progress`. Scratchpad: `docs/superpowers/scratchpads/live-progress.md`.
   Prompt: Make agents keep the card's ticket updated in realtime so the board's card window always shows the latest progress, what is done and what is still pending (Step, Done, Next action, Open findings, Steps), including on project cards where per-task progress now lives only in the git-ignored SDD ledger and the plan task list that the board never shows; keep the lead's checkpoint-only scratchpad commits from leaving the card stale between checkpoints; do not create or mark per-task sub-tickets, since a separate backlog card already covers that; check by running a card and watching the board's card window update as work is done and as items remain pending, without waiting for a checkpoint.
-
-## Ready for review
 
 ## QA
 
