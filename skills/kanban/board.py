@@ -588,12 +588,15 @@ class Board:
             return 'The board pauses after "%s", and that card is no longer in flight (Doing, Ready for review or QA).' % self.last_card
         return ""
 
-    def pad_reason(self):
-        """Why no subagent may start yet: the in-flight card's memory is not on disk."""
-        card, column = self.inflight()
-        if not card or (card.scratchpad and os.path.isfile(os.path.join(self.root, card.scratchpad))):
-            return ""
-        return '"%s" is in %s without a scratchpad: make it first ("Scratchpad" in SKILL.md).' % (card.title, column)
+    def pad_reason(self, slug=None):
+        """Why no subagent may start yet: an in-flight card's memory is not on disk. Checks the card with that slug; None checks every card."""
+        out = []
+        for card, column, name in card_slugs(self):
+            if slug is not None and name != slug:
+                continue
+            if not (card.scratchpad and os.path.isfile(os.path.join(self.root, card.scratchpad))):
+                out.append('"%s" is in %s without a scratchpad: make it first ("Scratchpad" in SKILL.md).' % (card.title, column))
+        return " ".join(out)
 
     def set(self, line, message):
         """Writes the Board line in one step, then commits backlog.md alone."""
@@ -1224,6 +1227,38 @@ def lessons_guard(command):
     return False
 
 
+CARD_PREFIX = re.compile(r"\s*card:\s*([\w-]+)", re.I)
+
+
+def _explicit_slug(root, call, flight):
+    """The in-flight slug a call names: a `card:<slug>` prefix (exact match, so a never matches a-2), or, for Bash, a cwd inside .claude/worktrees/<slug>. None when it names none."""
+    asked = call.get("tool_input") or {}
+    names = {slug for _, _, slug in flight}
+    for key in ("description", "message", "summary"):
+        found = CARD_PREFIX.match(str(asked.get(key) or ""))
+        if found and found.group(1) in names:
+            return found.group(1)
+    cwd = call.get("cwd")
+    if asked.get("command") is not None and cwd:
+        try:
+            rel = os.path.relpath(os.path.realpath(str(cwd)), os.path.join(os.path.realpath(root), ".claude", "worktrees"))
+        except ValueError:
+            return None
+        first = rel.split(os.sep)[0]
+        if first in names and not rel.startswith(".."):
+            return first
+    return None
+
+
+def card_identity(root, board, call):
+    """Which in-flight card a call belongs to: its slug, None when no card is in flight, "?" when several are and the call names none."""
+    flight = card_slugs(board)
+    named = _explicit_slug(root, call, flight)
+    if named or not flight:
+        return named
+    return flight[0][2] if len(flight) == 1 else "?"
+
+
 def _advise(root, call):
     note = steps_reminder(root, call)
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}} if note else None
@@ -1235,6 +1270,12 @@ def hook(root, call):
     command = asked.get("command")
     if command is not None and lessons_guard(str(command)):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": LESSONS_DENY}}
+    if command is not None and call.get("cwd") and uses_board(root):
+        board = Board(root)
+        named = _explicit_slug(root, call, card_slugs(board))
+        owned = lead_reason(root, board, call, named) if named else None
+        if owned:
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": owned}}
     if command is not None and not release_match(root, str(command)):
         return _advise(root, call)
     said = [str(asked.get(k) or "") for k in ("description", "message", "summary")]
@@ -1243,7 +1284,14 @@ def hook(root, call):
     if command is None and said[0].strip().lower().startswith("intake:"):
         return None  # the prompt optimizer at intake (an Agent call; Bash and release commands never pass here)
     board = Board(root)
-    owned = lead_reason(root, board, call) if command is None else None
+    who = card_identity(root, board, call) if command is None and uses_board(root) else None
+    if who == "?":
+        slugs = [sl for _, _, sl in card_slugs(board)]
+        return {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": 'More than one card is in flight (%s): name the card: card:<slug> at the start of the description, e.g. "card:%s: implement". '
+                                        'Only if this is not board work, start it with `other:`.' % (", ".join(slugs), slugs[0])}}
+    owned = lead_reason(root, board, call, who) if command is None else None
     if owned:
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": owned}}
     reason = board.stop_reason()
@@ -1253,10 +1301,11 @@ def hook(root, call):
     if reason:
         reason += " Follow \"Pause now\" in the kanban plugin's skills/kanban/SKILL.md."
     elif command is None:
-        reason = board.pad_reason()
+        reason = board.pad_reason(who)
     if not reason:
-        if command is None and call.get("session_id") and board.doing and uses_board(root):
-            write_lead(root, board.doing.title, call["session_id"])
+        mine = next((c for c, _, sl in card_slugs(board) if sl == who), None)
+        if command is None and call.get("session_id") and mine and uses_board(root):
+            write_lead(root, mine.title, call["session_id"])
         return _advise(root, call)
     return {"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -1869,7 +1918,10 @@ def step_brief(root, slug, step_name, role=None):
     if role not in BRIEF_ROLES:
         raise BoardError("role must be one of: %s" % ", ".join(BRIEF_ROLES))
     invoke = INVOKE[fw].get(step_name, "")
-    lines = ["Framework: %s   Step: %s   Role: %s" % ("plain" if fw == "none" else fw, step_name, role), "Invoke first: " + invoke]
+    lines = ["Framework: %s   Step: %s   Role: %s" % ("plain" if fw == "none" else fw, step_name, role),
+             "Card slug: %s   Worktree: %s   Branch: %s" % (slug, os.path.join(root, ".claude", "worktrees", slug), card.field("Branch") or "<set when the worktree is made>"),
+             "Description prefix: start every dispatch of this card with `card:%s:` (e.g. `card:%s: implement`)." % (slug, slug),
+             "Invoke first: " + invoke]
     if invoke.startswith("lead only"):
         lines.append("(%s: do not put this step in a subagent brief.)" % step_name)
     lines += ["Card: %s   Task: <plan task n of m, files with line ranges>" % (card.quote or card.title),
@@ -2695,18 +2747,29 @@ def run(args, root):
         return resume(board, repaired=bool(args[1:]))
     elif args == ["pick"]:
         return pick(board)
-    elif args == ["gate"]:
-        reason = board.stop_reason() or board.pad_reason()
+    elif command == "gate" and len(args) <= 2:
+        flight = card_slugs(board)
+        if len(args) == 2:
+            flight = [f for f in flight if f[2] == args[1]]
+            if not flight:
+                print("no card in flight with the slug %s" % args[1])
+                return 1
         changed = unread_events(root)
-        extra = ""
         if len(board.inflight_all()) > 1:
             print("WARNING: more than one card in flight")
-        if not reason and board.doing:
-            extra = steps_gate_message(root, card_slug(board.doing, set()), board)
-            if extra.startswith("Missing step"):
-                reason, extra = extra, ""
-        print((changed + "\n" if changed else "") + (extra + "\n" if extra else "") + (reason or "Go on." + (" The card is in %s." % board.inflight()[1] if board.doing else "")))
-        return 1 if reason else 0
+        results = []
+        for card, column, slug in flight or [(None, "", None)]:
+            reason = board.stop_reason() or board.pad_reason(slug)
+            extra = ""
+            if not reason and card:
+                extra = steps_gate_message(root, slug, board)
+                if extra.startswith("Missing step"):
+                    reason, extra = extra, ""
+            tag = "%s: " % slug if len(flight) > 1 else ""
+            results.append((reason, "".join(tag + l + "\n" for l in extra.split("\n") if l) if extra else "",
+                            tag + (reason or "Go on." + (" The card is in %s." % column if card else ""))))
+        print((changed + "\n" if changed else "") + "".join(e for _, e, _ in results) + "\n".join(m for _, _, m in results))
+        return 1 if any(r for r, _, _ in results) else 0
     elif command == "tokens" and len(args) <= 2:
         tokens(args[1] if len(args) == 2 else last_kanban_session(root))
     elif args == ["config"]:
@@ -4362,6 +4425,112 @@ def selftest_parallel_claims():
             archive(d, "stem-B")
         assert os.path.exists(os.path.join(d, "docs", "superpowers", "cards", "stem-B.md")), "the card was archived"
         assert not os.path.exists(os.path.join(d, ".claude", "kanban-lead.d", "stem-B")), "archive drops the claim"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def selftest_parallel_hook():
+    """Card identity of a call: the card:<slug> prefix, or a Bash cwd inside .claude/worktrees/<slug>; one card needs neither."""
+    d = os.path.realpath(tempfile.mkdtemp())
+    try:
+        pads = os.path.join(d, "docs", "superpowers", "scratchpads")
+        os.makedirs(pads)
+
+        def card(t, slug):
+            return '- **Card %s** (asked 2026-01-01) \u2014 user: "x". Size: small. Scratchpad: `docs/superpowers/scratchpads/%s.md`.\n\n' % (t, slug)
+
+        def setup(doing, blocked="", pad_for=None):
+            with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+                f.write("# Project\n\nBoard: running\n\n## Doing\n\n" + doing + "## Backlog\n\n## Blocked\n\n" + blocked + "## Shipped\n\n")
+            for name in os.listdir(pads):
+                os.remove(os.path.join(pads, name))
+            for slug in pad_for or []:
+                with open(os.path.join(pads, slug + ".md"), "w", encoding="utf-8") as f:
+                    f.write("# Scratchpad\n")
+            drop_lead(d)
+
+        def agent(desc, sid="s1"):
+            return {"session_id": sid, "tool_input": {"description": desc}}
+
+        def bash(cwd, sid="s1", cmd="ls"):
+            return {"session_id": sid, "cwd": cwd, "tool_input": {"command": cmd}}
+
+        def reason(call):
+            out = hook(d, call)
+            return out["hookSpecificOutput"].get("permissionDecisionReason") if out and "permissionDecision" in out["hookSpecificOutput"] else None
+
+        # two cards in flight
+        setup(card("A", "card-a") + card("B", "card-b"), pad_for=["card-a", "card-b"])
+        assert reason(agent("card:card-a: implement")) is None
+        r = reason(agent("implement"))
+        assert r and "name the card: card:" in r and "card-a" in r and "card-b" in r, r
+        assert reason(agent("other: tidy")) is None and reason(agent("intake: optimize")) is None
+        assert reason(agent("card:card-b: x", "s2")) is None
+        assert "owns the in-flight card" in reason(agent("card:card-b: x", "s1")), "A's session under B"
+        assert reason(agent("card:card-a: x", "s2")) and "Card A" in reason(agent("card:card-a: x", "s2"))
+        assert reason(agent("card:nobody: x")) and "name the card" in reason(agent("card:nobody: x"))
+        for tool in ("SendMessage", "Workflow"):
+            call = {"session_id": "s1", "tool_name": tool, "tool_input": {"message": "go", "description": "implement"}}
+            assert "name the card" in reason(call), tool
+        tree_b = os.path.join(d, ".claude", "worktrees", "card-b")
+        tree_a = os.path.join(d, ".claude", "worktrees", "card-a")
+        assert "Card B" in reason(bash(tree_b, "s1")), "Bash in card-b's worktree uses B's claim"
+        assert reason(bash(os.path.join(tree_b, "src"), "s2")) is None
+        assert reason(bash(tree_a, "s1")) is None
+        assert reason(bash(d, "s1")) is None and reason({"session_id": "s1", "tool_input": {"command": "ls"}}) is None, "no cwd: as before"
+        # a cwd never names a dispatch's card
+        assert "name the card" in reason({"session_id": "s1", "cwd": tree_a, "tool_input": {"description": "implement"}})
+
+        # a/a-2: exact slug match
+        setup(card("A", "card-a") + card("A2", "card-a-2"), pad_for=["card-a", "card-a-2"])
+        assert reason(agent("card:card-a-2: x", "s3")) is None
+        assert sorted(read_leads(d)) == ["card-a-2"], read_leads(d)
+        assert reason(agent("card:card-a: x", "s3")) is None and sorted(read_leads(d)) == ["card-a", "card-a-2"]
+        assert "owns" in reason(agent("card:card-a-2: x", "s4")) and "owns" not in (reason(agent("card:card-a: x", "s3")) or "")
+
+        # one card lacking its scratchpad stops only that card
+        setup(card("A", "card-a") + card("B", "card-b"), pad_for=["card-a"])
+        assert reason(agent("card:card-a: x")) is None
+        r = reason(agent("card:card-b: x"))
+        assert r and "without a scratchpad" in r and "Card B" in r, r
+        assert Board(d).pad_reason("card-a") == "" and "Card B" in Board(d).pad_reason("card-b") and "Card B" in Board(d).pad_reason()
+
+        # one card Blocked: its slug is not in flight, so only calls naming it fall back to the count rule
+        setup(card("A", "card-a") + card("B", "card-b"), blocked=card("C", "card-c"), pad_for=["card-a", "card-b", "card-c"])
+        assert reason(agent("card:card-a: x")) is None and reason(agent("card:card-b: x", "s2")) is None
+        assert "name the card" in reason(agent("card:card-c: x"))
+
+        # one card in flight: no prefix needed, same text as before
+        setup(card("A", "card-a"), pad_for=["card-a"])
+        assert reason(agent("implement")) is None and reason(agent("card:card-a: implement")) is None
+        assert "owns the in-flight card" in reason(agent("implement", "s9"))
+        setup(card("A", "card-a"))
+        r = reason(agent("implement"))
+        assert r and "is in Doing without a scratchpad" in r and "name the card" not in r, r
+
+        # gate: no slug lists every card, a slug only that card
+        setup(card("A", "card-a") + card("B", "card-b"), pad_for=["card-a"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(["gate"], d)
+        assert code == 1 and "card-a: Go on." in out.getvalue() and "card-b:" in out.getvalue() and "Card B" in out.getvalue(), out.getvalue()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(["gate", "card-a"], d)
+        assert code == 0 and "Go on." in out.getvalue() and "Card B" not in out.getvalue() and "card-b" not in out.getvalue(), out.getvalue()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(["gate", "card-b"], d)
+        assert code == 1 and "Card B" in out.getvalue() and "Go on." not in out.getvalue(), out.getvalue()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(["gate", "nobody"], d)
+        assert code == 1 and "no card in flight with the slug nobody" in out.getvalue(), out.getvalue()
+
+        # step_brief carries slug, worktree, branch and the prefix
+        setup(card("A", "card-a"), pad_for=["card-a"])
+        text = step_brief(d, "card-a", "plan")
+        assert "card:card-a:" in text and os.path.join(d, ".claude", "worktrees", "card-a") in text and "Branch:" in text, text
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -7931,6 +8100,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     selftest_board_lock()
     selftest_parallel_lock_order()
     selftest_parallel_claims()
+    selftest_parallel_hook()
     selftest_inflight()
     selftest_move()
     selftest_paths()
