@@ -2817,15 +2817,15 @@ def find_editable(root, slug, frm=None, was=None):
     board = Board(root)
     stale = BoardError("The board changed; try again.", 409)
     taken, hit, nth, titles = set(), None, 0, []
-    for col, name in (("doing", "Doing"), ("blocked", "Blocked"), ("backlog", "Backlog")):
+    for col, name in (("doing", "Doing"), ("review", "Ready for review"), ("qa", "QA"), ("blocked", "Blocked"), ("backlog", "Backlog")):
         seen = []
         for c in board_cards(root, name):
             if card_slug(c, taken) == slug and not hit:
                 hit, nth = (c, col, name), seen.count(c.title)
             seen.append(c.title)
             titles.append(c.title)
-    if hit and hit[1] == "doing":
-        raise BoardError("Claude is working on this card.")
+    if hit and hit[1] in ("doing", "review", "qa"):
+        raise BoardError("Claude is working on this card.", 409)
     if not hit:
         if any(e["slug"] == slug for e in shipped_all(board.sections.get("Shipped", ""), None)):
             raise BoardError("Shipped cards are history.")
@@ -2973,7 +2973,7 @@ def hold_card(root, slug, note="", release=False, was=None):
 
 def board_cards(root, name):
     board = Board(root)
-    return ([board.doing] if board.doing else []) if name == "Doing" else board.cards(name)
+    return board.cards(name)
 
 
 def remove_card(root, slug, frm, title=None):
@@ -3007,7 +3007,9 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
     else:
         src = next((n for n in ("Backlog", "Blocked") if any(c.title == title for c in board.cards(n))), None)
         if not src:
-            raise BoardError("only a card in Backlog or Blocked can move (Doing and Shipped are read-only)")
+            if any(c.title == title for sec in INFLIGHT for c in board.cards(sec)):
+                raise BoardError("Claude is working on this card.", 409)
+            raise BoardError("only a card in Backlog or Blocked can move (Doing, Ready for review, QA and Shipped are read-only)")
     dest = "Blocked" if to == "blocked" else "Backlog"
     if before and not any(c.title == before for c in board.cards("Backlog")):
         raise BoardError("The board changed; try again.", 409)
@@ -3416,7 +3418,7 @@ def make_server(root, setup):
                                  body["prompt"] if isinstance(body.get("prompt"), str) else None,
                                  body["was"] if isinstance(body.get("was"), str) else None)
                 new, taken, slug = str(body.get("title") or "").strip(), set(), ""
-                for n in ("Doing", "Blocked", "Backlog"):
+                for n in INFLIGHT + ("Blocked", "Backlog"):
                     for c in board_cards(root, n):
                         mine = card_slug(c, taken)
                         slug = slug or (mine if new and c.title == new else "")
@@ -3457,9 +3459,9 @@ def make_server(root, setup):
             elif post and path == "/api/start":
                 board = Board(root)
                 code = 0
-                if board.cards("Doing"):
+                if board.inflight()[1]:
                     return 200, {"ok": False, "state": board.state,
-                                 "message": "A card is in Doing: use Resume to continue it."}
+                                 "message": "A card is in %s: use Resume to continue it." % board.inflight()[1]}
                 if board.state == "paused":
                     with contextlib.redirect_stdout(io.StringIO()):
                         code = resume(board, False)
@@ -4713,6 +4715,29 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/remove", {"slug": "v1-9-0", "from": "shipped"})[0] in (400, 409), "Shipped is not removed"
                 assert "Alpha" in read(bl) and "1.9.0" in read(bl) and int(g("rev-list", "--count", "HEAD", at=web)) == head2
 
+                # Ready for review and QA are read-only for the web, like Doing
+                page = read(os.path.join(WEB, "board.html"))
+                assert 'id="col-review"' in page and 'id="col-qa"' in page and "Ready for review" in page, "the board page has both columns"
+                kept = read(bl)
+                for sec in ("Ready for review", "QA"):
+                    write(kept.replace("## Doing\n\n" + alpha, "## Doing\n\n## %s\n\n" % sec + alpha), bl)
+                    g("commit", "-qam", "test: Alpha in " + sec, at=web)
+                    head3 = int(g("rev-list", "--count", "HEAD", at=web))
+                    for path, body in (("/api/edit", {"slug": "alpha", "title": "Alpha 2"}), ("/api/hold", {"slug": "alpha", "note": "x"}),
+                                       ("/api/remove", {"slug": "alpha", "from": "doing"}),
+                                       ("/api/move", {"title": "Alpha", "to": "blocked", "reason": "later"}),
+                                       ("/api/move", {"title": "Alpha", "from": "backlog", "to": "backlog-top"})):
+                        st, r = call(srv, tok, path, body)
+                        assert st == 409, (sec, path, st, r)
+                    assert "Claude is working on this card" in call(srv, tok, "/api/edit", {"slug": "alpha", "title": "Alpha 2"})[1]["error"]
+                    started = call(srv, tok, "/api/start", {})[1]
+                    assert started["ok"] is False and sec in started["message"], (sec, started)
+                    assert [c.title for c in board_cards(web, sec)] == ["Alpha"] and board_cards(web, "QA" if sec != "QA" else "Ready for review") == []
+                    assert int(g("rev-list", "--count", "HEAD", at=web)) == head3, "refusals commit nothing"
+                write(kept, bl)
+                g("commit", "-qam", "test: restore", at=web)
+                assert board_cards(web, "QA") == [] and board_cards(web, "Ready for review") == [], "an old board has empty in-flight columns"
+
                 with open(bl, "a") as f:
                     f.write("\n")
                 assert call(srv, tok, "/api/edit", {"slug": beta, "title": "Beta again"})[0] == 409, "uncommitted backlog.md"
@@ -4805,7 +4830,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert "released" in unread_events(web), "the event says released"
                 assert call(srv, tok, "/api/board")[1]["pickable"] is True, "a released card can be picked"
                 assert call(srv, tok, "/api/hold", {"slug": p, "title": "P", "note": "", "release": True})[0] == 400, "no HOLD to release"
-                assert call(srv, tok, "/api/hold", {"slug": "alpha", "title": "Alpha", "note": "", "release": True})[0] == 400, "Doing is not released"
+                assert call(srv, tok, "/api/hold", {"slug": "alpha", "title": "Alpha", "note": "", "release": True})[0] == 409, "Doing is not released"
 
                 held = slug_of("Held")
                 assert call(srv, tok, "/api/hold", {"slug": held, "title": "Held", "note": "ok, build it", "release": True})[0] == 200

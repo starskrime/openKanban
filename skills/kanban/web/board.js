@@ -352,6 +352,8 @@
     if (m.childNodes.length) parent.appendChild(m);
   }
 
+  var INFLIGHT_COLS = ["doing", "review", "qa"];  // Claude's columns: read-only here
+  function inflightCol(c) { return INFLIGHT_COLS.indexOf(c) !== -1; }
   var query = "", searchTimer = null;
   function listOf(col) { return document.querySelector('.col[data-col="' + col + '"] .col__list'); }
   function tile(c, hay, from) {
@@ -382,8 +384,14 @@
   }
 
   function renderNow() {
-    var d = data.doing, list = listOf("doing"); list.textContent = "";
-    if (!d) { emptyItem(list, ["Idle. Run ", "/kanban start", " in Claude Code."]); return; }
+    INFLIGHT_COLS.forEach(function (col) {
+      var list = listOf(col); list.textContent = "";
+      if (data.doing && (data.column || "doing") === col) renderInflight(list, data.doing);
+      else if (col === "doing") emptyItem(list, ["Idle. Run ", "/kanban start", " in Claude Code."]);
+      else emptyItem(list, "Nothing here.");
+    });
+  }
+  function renderInflight(list, d) {
     var li = tile(d, cardHay(d)); li.classList.add("tile--doing");
     chips(li, d);
     if (d.plan_done > 0) {
@@ -721,7 +729,7 @@
   // ---- drag and drop (Pointer Events: mouse, touch, pen)
   var dragging = false, drag = null, suppressUntil = 0, dropLine = null;
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var DRAG_MSG = { busy: "Claude is writing to the board; try again in a moment.", doing: "Doing is Claude's slot: it picks the next card itself.", shipped: "Shipped is set when Claude ships a card." };
+  var DRAG_MSG = { busy: "Claude is writing to the board; try again in a moment.", doing: "Doing, Ready for review and QA are Claude's columns: it moves the cards itself.", shipped: "Shipped is set when Claude ships a card." };
 
   function gripIcon() {
     var s = document.createElementNS(SVG, "svg");
@@ -741,7 +749,7 @@
     var out = { col: col ? col.dataset.col : null, ok: false };
     if (!col) return out;
     var from = drag.from;
-    if (out.col === "doing" || out.col === "shipped") return out;
+    if (inflightCol(out.col) || out.col === "shipped") return out;
     if (out.col === "blocked") { out.ok = from === "backlog"; return out; }
     out.ok = true;
     var list = col.querySelector(".col__list"), tiles = visibleTiles(list, drag.tile), before = null;
@@ -766,7 +774,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) {
       c.classList.toggle("col--over", !!t.ok && c.dataset.col === t.col && !t.noop);
     });
-    document.body.classList.toggle("dnd-no", !!t.col && !t.ok && (t.col === "doing" || t.col === "shipped"));
+    document.body.classList.toggle("dnd-no", !!t.col && !t.ok && (inflightCol(t.col) || t.col === "shipped"));
     if (!dropLine) { dropLine = el("div", "dropline"); dropLine.setAttribute("aria-hidden", "true"); document.body.appendChild(dropLine); }
     if (t.line && t.ok && !t.noop) {
       dropLine.style.display = "block";
@@ -786,7 +794,7 @@
     document.body.classList.add("dnd");
     Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) {
       var k = c.dataset.col;
-      c.classList.toggle("col--fixed", k === "doing" || k === "shipped");
+      c.classList.toggle("col--fixed", inflightCol(k) || k === "shipped");
       c.classList.toggle("col--allowed", (k === "backlog") || (k === "blocked" && d.from === "backlog"));
     });
     try { d.tile.setPointerCapture(d.id); } catch (err) { /* ignore */ }
@@ -884,7 +892,7 @@
   }
   function dropOn(d, t) {
     var title = d.title;
-    if (t.col === "doing" || t.col === "shipped") { toast(t.col === "doing" ? DRAG_MSG.doing : DRAG_MSG.shipped); return; }
+    if (inflightCol(t.col) || t.col === "shipped") { toast(t.col === "shipped" ? DRAG_MSG.shipped : DRAG_MSG.doing); return; }
     if (!t.ok || t.noop || !t.col) return;
     if (t.col === "blocked") {
       var live = Array.prototype.filter.call(document.querySelectorAll(".tile"), function (n) { return n.dataset.title === title; })[0];
@@ -939,7 +947,7 @@
   // ---- details panel
   var pane = $("panel"), paneBody = $("panel-body"), paneTitle = $("panel-title"), paneMeta = $("panel-meta");
   var openSlug = "", openSig = null, retryKeep = false, pushed = false, paneSeq = 0, openerKey = "";
-  var COLNAME = { backlog: "Backlog", doing: "Doing", blocked: "Blocked", shipped: "Shipped" };
+  var COLNAME = { backlog: "Backlog", doing: "Doing", review: "Ready for review", qa: "QA", blocked: "Blocked", shipped: "Shipped" };
 
   // tiny markdown: paragraphs, - lists (nested by indent), fenced code, # headings, `code`, **bold**; textContent only
   function inline(parent, text) {
@@ -999,7 +1007,7 @@
     if (!data) return null;
     var hit = null;
     function scan(col, list) { (list || []).forEach(function (c) { if (c && c.slug === slug && !hit) hit = { col: col, card: c }; }); }
-    scan("doing", [data.doing]); scan("blocked", data.blocked); scan("backlog", data.backlog); scan("shipped", data.shipped);
+    scan(data.column || "doing", [data.doing]); scan("blocked", data.blocked); scan("backlog", data.backlog); scan("shipped", data.shipped);
     return hit;
   }
   function sigFor(slug) {
@@ -1046,7 +1054,7 @@
   }
 
   function cardActions(d) {
-    if (d.column === "doing") { var b1 = el("div", "pane__actions"); b1.appendChild(el("p", "status", "Claude is working on this card.")); return b1; }
+    if (inflightCol(d.column)) { var b1 = el("div", "pane__actions"); b1.appendChild(el("p", "status", "Claude is working on this card.")); return b1; }
     if (d.column === "shipped") { var b2 = el("div", "pane__actions"); b2.appendChild(el("p", "status", "Shipped cards are history.")); return b2; }
     return null;
   }
@@ -1115,8 +1123,8 @@
     mdSection(story, "Decisions", s.decisions);
     mdSection(story, "Open findings", s.open_findings);
     mdSection(story, "Tests", s.tests);
-    if (s.evidence && s.evidence.trim() && (d.column === "shipped" || d.column === "doing")) mdSection(facts, "Evidence", s.evidence);
-    if (d.column === "shipped" || d.column === "doing") mdSection(facts, "Retro", s.retro);
+    if (s.evidence && s.evidence.trim() && (d.column === "shipped" || inflightCol(d.column))) mdSection(facts, "Evidence", s.evidence);
+    if (d.column === "shipped" || inflightCol(d.column)) mdSection(facts, "Retro", s.retro);
     if (d.column === "shipped" || d.changelog || d.legacy) {
       var rel = el("div");
       if (s.release && s.release.trim()) rel.appendChild(markdown(s.release));
