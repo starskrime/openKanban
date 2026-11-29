@@ -19,6 +19,7 @@
   board.py serve stop          stop the web board
   board.py web-url [--open]    the running web board's URL, opened in the browser with --open (exit 1, no output, when none runs)
   board.py json                the board as JSON (what the web pane reads)
+  board.py move <slug> <doing|review|qa>  move an in-flight card between Doing, Ready for review and QA (one commit)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
@@ -1001,6 +1002,92 @@ def shipped_runs(text):
     return head, sep, lines, runs, sep2, tail
 
 
+COLUMN_ARGS = {"doing": "Doing", "review": "Ready for review", "qa": "QA"}
+TRANSITIONS = {("Doing", "Ready for review"), ("Ready for review", "QA"), ("Ready for review", "Doing"), ("QA", "Doing"), ("Doing", "QA")}
+
+
+def move_inflight(board, slug, target):
+    """backlog.md text with the in-flight card <slug> moved to the top of the target column. Raises BoardError."""
+    target = COLUMN_ARGS.get(target.lower(), target)
+    if target not in INFLIGHT:
+        raise BoardError('not a column to move to: %s (use doing, review or qa)' % target)
+    taken, found = set(), None
+    for sec in INFLIGHT + ("Backlog", "Blocked", "Shipped"):
+        for k, c in enumerate(board.cards(sec)):
+            if card_slug(c, taken) == slug and not found:
+                found = (c, sec, k)
+    if not found:
+        raise BoardError("no card with the slug %s" % slug)
+    card, src, k = found
+    if src not in INFLIGHT:
+        raise BoardError('"%s" is in %s, not in flight: only a card in Doing, Ready for review or QA moves' % (card.title, src))
+    if (src, target) not in TRANSITIONS:
+        raise BoardError('"%s" cannot go from %s to %s' % (card.title, src, target))
+    stop = board.stop_reason()
+    if stop and target != "Doing":
+        raise BoardError("%s A card only moves back to Doing now." % stop)
+    lines = board.text.split("\n")
+
+    def header(name):
+        return next((i for i, l in enumerate(lines) if l.rstrip() == "## " + name), -1)
+
+    def section_end(i):
+        return next((j for j in range(i + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
+
+    h = header(src)
+    i, n, start = h + 1, -1, -1
+    while i < section_end(h):
+        if re.match(r"- (~~)?\*\*.+?\*\*", lines[i]):
+            n += 1
+            if n == k:
+                start = i
+                break
+            i = card_block(lines[:section_end(h)], i)
+        else:
+            i += 1
+    end = card_block(lines[:section_end(h)], start)
+    block = lines[start:end]
+    del lines[start:end]
+    if start < len(lines) and lines[start] == "" and lines[start - 1] == "":
+        del lines[start]
+    t = header(target)
+    if t < 0:
+        prev = next((header(p) for p in reversed(INFLIGHT[:INFLIGHT.index(target)]) if header(p) >= 0), -1)
+        if prev < 0:
+            raise BoardError('backlog.md has no "## Doing" section')
+        at = section_end(prev)
+        lines[at:at] = ["## " + target, ""] + block + [""]
+    else:
+        at = t + 2 if lines[t + 1:t + 2] == [""] else t + 1
+        lines[at:at] = block + ([""] if at >= len(lines) or lines[at].startswith("## ") else [])
+    return "\n".join(lines)
+
+
+def move(root, slug, column):
+    """Move an in-flight card to another column and commit; the file goes back to its old bytes if that fails."""
+    board = Board(root)
+    new = move_inflight(board, slug, column)
+    title = None
+    taken = set()
+    for sec in INFLIGHT:
+        for c in board.cards(sec):
+            if card_slug(c, taken) == slug:
+                title = c.title
+    column = COLUMN_ARGS.get(column.lower(), column)
+    with open(board.path, "rb") as f:
+        original = f.read()
+    try:
+        save_board(root, new, 'board: "%s" to %s' % (title, column))
+    except BaseException:
+        fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
+        with os.fdopen(fd, "wb") as f:
+            f.write(original)
+        os.chmod(temp, os.stat(board.path).st_mode & 0o777)
+        os.replace(temp, board.path)
+        raise
+    print('Moved "%s" to %s.' % (title, column))
+
+
 def archive(root, slug, frm=None):
     """Move a shipped card's scratchpad to docs/superpowers/cards/<slug>.md, trimmed. Prints; never commits. All or nothing."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
@@ -1042,6 +1129,8 @@ def _archive(root, slug, frm=None):
         for c in old.cards(name):
             if c.scratchpad == rel:
                 line = c.text.rstrip()
+                if not frm and name in ("Doing", "Ready for review"):
+                    raise BoardError('"%s" is in %s: move it first: board.py move qa' % (c.title, name))
     parts = scratchpad_sections(pad)
     missing = _steps_missing_in(root, slug, pad)
     if missing == STEPS_NONE:
@@ -2148,6 +2237,13 @@ def run(args, root):
     if command == "archive" and len(args) in (2, 4) and args[2:3] in ([], ["--from"]):
         try:
             archive(root, args[1], args[3] if len(args) == 4 else None)
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "move" and len(args) == 3:
+        try:
+            move(root, args[1], args[2])
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1
@@ -3570,6 +3666,150 @@ def selftest_inflight():
     finally:
         import shutil
         shutil.rmtree(d, ignore_errors=True)
+
+
+def selftest_move():
+    """board.py move: the five transitions, refusals, old files, pause rules, the commit-failure restore, the archive guard."""
+    import io, contextlib, shutil
+    fields = ("  Phase: building. Branch: feat/a. Spec: `docs/s.md`. Plan: `docs/p.md`.\n"
+              "  Notes: ~~struck~~ stays. Waits on nothing.\n")
+
+    def card(title, slug):
+        return ('- **%s** (asked 2026-01-01) — user: "x". Size: small. Scratchpad: `docs/superpowers/scratchpads/%s.md`.\n' % (title, slug)) + fields
+
+    dirs = []
+
+    def repo(text):
+        d = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(d)
+        git(d, "init", "-q", "-b", "main")
+        git(d, "config", "user.email", "t@example.com")
+        git(d, "config", "user.name", "t")
+        git(d, "config", "commit.gpgsign", "false")
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        return d
+
+    def cap(args, r):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(list(args), r)
+        return code, out.getvalue()
+
+    def raw(d):
+        with open(os.path.join(d, "backlog.md"), "rb") as f:
+            return f.read()
+
+    def where(d, title):
+        b = Board(d)
+        return [sec for sec in b.sections if sec in ("Doing", "Ready for review", "QA", "Backlog", "Blocked")
+                and any(c.title == title for c in b.cards(sec))]
+
+    def commits(d):
+        return int(git(d, "rev-list", "--count", "HEAD").stdout.strip())
+
+    def board_text(state, doing="", review=None, qa=None, backlog=""):
+        parts = ["# P\n\nBoard: %s\n\n## Doing\n\n%s\n" % (state, doing)]
+        if review is not None:
+            parts.append("## Ready for review\n\n%s\n" % review)
+        if qa is not None:
+            parts.append("## QA\n\n%s\n" % qa)
+        parts.append("## Backlog\n\n%s\n## Blocked\n\n## Shipped\n" % backlog)
+        return "".join(parts)
+
+    A, B = card("Alpha", "alpha"), card("Beta", "beta")
+    try:
+        assert COLUMN_ARGS == {"doing": "Doing", "review": "Ready for review", "qa": "QA"}
+        assert TRANSITIONS == {("Doing", "Ready for review"), ("Ready for review", "QA"), ("Ready for review", "Doing"),
+                               ("QA", "Doing"), ("Doing", "QA")}
+        # the five legal transitions: one commit, backlog.md only, the card in the target alone, its lines intact
+        for src, dst, arg in (("Doing", "Ready for review", "review"), ("Ready for review", "QA", "qa"),
+                              ("Ready for review", "Doing", "doing"), ("QA", "Doing", "doing"), ("Doing", "QA", "qa")):
+            text = board_text("running", A if src == "Doing" else "", A if src == "Ready for review" else "",
+                              A if src == "QA" else "")
+            d = repo(text)
+            n = commits(d)
+            code, out = cap(["move", "alpha", arg], d)
+            assert code == 0, (src, dst, out)
+            assert commits(d) == n + 1, "one commit"
+            assert [l for l in git(d, "show", "--name-only", "--format=%s", "HEAD").stdout.split("\n") if l] == ['board: "Alpha" to ' + dst, "backlog.md"]
+            assert where(d, "Alpha") == [dst], (src, dst, where(d, "Alpha"))
+            assert fields in raw(d).decode(), "Phase/Branch/Spec/Plan and ~~strike~~ survive byte for byte"
+            assert git(d, "status", "--porcelain").stdout.strip() == "", "tree clean after the commit"
+        # the full column name is accepted too
+        d = repo(board_text("running", A, "", ""))
+        assert cap(["move", "alpha", "Ready for review"], d)[0] == 0 and where(d, "Alpha") == ["Ready for review"]
+        # a moved card lands at the top of the target
+        d = repo(board_text("running", A, B, ""))
+        assert cap(["move", "alpha", "review"], d)[0] == 0
+        assert [c.title for c in Board(d).cards("Ready for review")] == ["Alpha", "Beta"]
+        # refused: same column, QA -> Ready for review, a Backlog slug, a Shipped slug, an unknown slug
+        shipped = "- **Gamma** — v1.0.0 (2026-01-01): did it. Story: `docs/superpowers/cards/gamma.md`.\n"
+        base = board_text("running", A, "", B, backlog=card("Delta", "delta")).replace("## Shipped\n", "## Shipped\n\n" + shipped)
+        d = repo(base)
+        before, n = raw(d), commits(d)
+        for slug, arg in (("alpha", "doing"), ("beta", "review"), ("beta", "qa"), ("delta", "doing"), ("delta", "qa"),
+                          ("gamma", "doing"), ("nope", "doing"), ("alpha", "bogus")):
+            code, out = cap(["move", slug, arg], d)
+            assert code == 1 and "ERROR" in out, (slug, arg, code, out)
+            assert raw(d) == before, "file bytes unchanged: %s %s" % (slug, arg)
+            assert commits(d) == n, "no commit: %s %s" % (slug, arg)
+        # an old file: the first move adds ## Ready for review once, right after ## Doing; the second does not duplicate
+        old = "# P\n\nBoard: running\n\n## Doing\n\n%s\n## Backlog\n\n## Blocked\n\n## Shipped\n" % A
+        d = repo(old)
+        assert cap(["move", "alpha", "review"], d)[0] == 0
+        t = raw(d).decode()
+        assert t.count("## Ready for review") == 1 and list(Board(d).sections)[:2] == ["Doing", "Ready for review"], t
+        assert where(d, "Alpha") == ["Ready for review"]
+        assert cap(["move", "alpha", "doing"], d)[0] == 0 and cap(["move", "alpha", "review"], d)[0] == 0
+        assert raw(d).decode().count("## Ready for review") == 1, "no duplicate section"
+        # an old file straight to QA: ## QA comes after the previous in-flight section (Doing here)
+        d = repo(old)
+        assert cap(["move", "alpha", "qa"], d)[0] == 0
+        assert list(Board(d).sections)[:2] == ["Doing", "QA"] and where(d, "Alpha") == ["QA"], list(Board(d).sections)
+        # a file with Ready for review but no QA: ## QA goes after Ready for review
+        d = repo(board_text("running", "", A))
+        assert cap(["move", "alpha", "qa"], d)[0] == 0
+        assert list(Board(d).sections)[:3] == ["Doing", "Ready for review", "QA"], list(Board(d).sections)
+        # pause rules: pausing lets the card go forward; paused refuses forward and allows back to Doing
+        d = repo(board_text('pausing (2026-01-01) — after "Alpha"', A, "", ""))
+        assert cap(["move", "alpha", "review"], d)[0] == 0 and where(d, "Alpha") == ["Ready for review"], "pausing: forward ok"
+        d = repo(board_text("paused (2026-01-01)", A, "", ""))
+        before, n = raw(d), commits(d)
+        code, out = cap(["move", "alpha", "review"], d)
+        assert code == 1 and "paused" in out, out
+        assert raw(d) == before, "paused: file unchanged"
+        assert commits(d) == n, "paused: no commit"
+        d = repo(board_text("paused (2026-01-01)", "", A, ""))
+        assert cap(["move", "alpha", "doing"], d)[0] == 0 and where(d, "Alpha") == ["Doing"], "paused: back to Doing ok"
+        # a failing commit restores the original bytes
+        d = repo(board_text("running", A, "", ""))
+        hook = os.path.join(d, ".git", "hooks", "pre-commit")
+        with open(hook, "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        before = raw(d)
+        code, out = cap(["move", "alpha", "review"], d)
+        assert code == 1 and "ERROR" in out, (code, out)
+        assert raw(d) == before, "a failed commit leaves the original bytes"
+        # archive: only from QA when no --from names a commit
+        pad = "# Scratchpad: Alpha\n\n## Card\n\nx\n\n## Notes\n\nn\n"
+        for sec, ok in (("Doing", False), ("Ready for review", False), ("QA", True)):
+            d = repo(board_text("running", A if sec == "Doing" else "", A if sec == "Ready for review" else "", A if sec == "QA" else ""))
+            os.makedirs(os.path.join(d, "docs/superpowers/scratchpads"))
+            with open(os.path.join(d, "docs/superpowers/scratchpads/alpha.md"), "w", encoding="utf-8") as f:
+                f.write(pad)
+            code, out = cap(["archive", "alpha"], d)
+            if ok:
+                assert code == 0 and os.path.exists(os.path.join(d, "docs/superpowers/cards/alpha.md")), (sec, out)
+            else:
+                assert code == 1 and "move it first: board.py move qa" in out, (sec, out)
+                assert not os.path.exists(os.path.join(d, "docs/superpowers/cards/alpha.md")), sec
+    finally:
+        for d in dirs:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def selftest():
@@ -5026,6 +5266,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             code = run(list(args), r)
         return code, out.getvalue()
 
+    def to_qa(r, slug):
+        """Put the Doing card in QA (the file only, no commit): archive takes a card only from there."""
+        write(move_inflight(Board(r), slug, "qa"), os.path.join(r, "backlog.md"))
+
     repos = []
 
     def git_repo(files):
@@ -5047,6 +5291,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         ar = git_repo({"backlog.md": "# Project\n\nBoard: running\n\n## Doing\n\n%s\n  Prompt: Ship it.\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n" % card,
                        "docs/superpowers/scratchpads/abc.md": pad})
         arc = os.path.join(ar, "docs/superpowers/cards/abc.md")
+        to_qa(ar, "abc")
         code, out = cap(["archive", "abc"], ar)
         assert code == 0 and "Archived: docs/superpowers/cards/abc.md" in out, (code, out)
         secs = sections(read(arc))
@@ -5388,6 +5633,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         d, wt, first, tip = st_repo("superpowers")
         st_pad(d, full, tip, drop=(fin,))
         assert cap(["evidence", "fx", "--tests", "make test", "--result", "12 passed"], d)[0] == 0
+        to_qa(d, "fx")
         code, out = cap(["archive", "fx"], d)
         assert code == 1 and fin in out and not os.path.exists(os.path.join(d, "docs/superpowers/cards/fx.md")), (code, out)
         st_pad(d, full, tip)
@@ -5418,6 +5664,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for argv in (["gate"], ["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"]):
             code, out = cap(argv, d)
             assert code == 0 and out.count(warn) == 1, (argv, code, out)
+        to_qa(d, "fx")
         code, out = cap(["archive", "fx"], d)
         assert code == 0 and out.count(warn) == 1, (code, out)
         d, wt, first, tip = st_repo("superpowers")
@@ -6526,6 +6773,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for d in cl_dirs:
             shutil.rmtree(d, ignore_errors=True)
     selftest_inflight()
+    selftest_move()
     print("board.py: selftest passed")
     return 0
 
