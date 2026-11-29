@@ -3,6 +3,8 @@
 Board: running
 
 ## Doing
+- **we need to have configuration button where it** (asked 2026-11-28) — user: "we need to have configuration button where it will open the page what setup opens . and configuration chnage should affect imidiatle". Size: ?. Phase: size. Scratchpad: `docs/superpowers/scratchpads/config-button.md`.
+  Prompt: Add a Configuration button to the web board header that opens the same settings page /kanban setup uses, prefilled from the current .claude/kanban.json and served by the running board server with the same token. Saving writes kanban.json at once, so the next board.py call and the next step use it (board.py reads it fresh; SKILL.md tells the lead to re-read board.py config at every step instead of relying on an earlier read). The page says the orchestrator model applies from the next session (or /model now). A framework change while a card is in Doing is warned or blocked. Done when changing a model and a gate in the page, saving, and running board.py config shows them, and the next step uses them.
 
 
 ## QA
@@ -10,8 +12,6 @@ Board: running
 
 ## Backlog
 
-- **we need to have configuration button where it** (asked 2026-11-28) — user: "we need to have configuration button where it will open the page what setup opens . and configuration chnage should affect imidiatle". Size: ?. Phase: intake.
-  Prompt: Add a Configuration button to the web board header that opens the same settings page /kanban setup uses, prefilled from the current .claude/kanban.json and served by the running board server with the same token. Saving writes kanban.json at once, so the next board.py call and the next step use it (board.py reads it fresh; SKILL.md tells the lead to re-read board.py config at every step instead of relying on an earlier read). The page says the orchestrator model applies from the next session (or /model now). A framework change while a card is in Doing is warned or blocked. Done when changing a model and a gate in the page, saving, and running board.py config shows them, and the next step uses them.
 - **also i want to have ability to setup** (asked 2026-11-28) — user: "also i want to have ability to setup count of parallel running tickets and we need to have all that ecosystem to make sure it is really isolated and doe snot afecting each other". Size: ?. Phase: intake.
   Prompt: Add a setting for how many cards run in parallel (default 1). Doing holds up to N cards, each worked by its own subagents in its own worktree and branch, and the lead dispatches them; the setting lives in kanban.json and on the setup/configuration page. Isolation: no shared files outside a card's worktree; per-card ports, servers, caches and env; per-card scratchpads; board.py writes serialized under its lock; merges and releases one at a time, each branch rebased on the latest main and retested before merge; version numbers claimed at ship, not at pick; one card's failure or pause leaves the others intact; pause and pause now stop all. Done when, with N=2, two cards build at once in separate worktrees and both ship cleanly in order with no cross-card file or version clash, and N=1 behaves as today. Likely project size (spec and plan).
 - **the modal window which opens on clikc does** (asked 2026-11-28) — user: "the modal window which opens on clikc does not have good UX and UI. i want it to have tabs on top and each tab show corresponding information". Size: ?. Phase: intake.
