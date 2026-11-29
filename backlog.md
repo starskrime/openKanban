@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Edit and remove buttons on the card itself** (asked 2026-11-28) — user: "And also that edit and remove buttons should be on ticket itself, not on thing which will open like a big screen, like a pop-up or window, like a modal window. So have these tickets and work on it.". Size: small. Phase: build. Branch: feat/card-buttons. Scratchpad: `docs/superpowers/scratchpads/card-buttons.md`.
-  Prompt: Edit and remove on the card: put Edit and Remove buttons directly on each card tile in the board, not inside the details pop-up or modal. Scope: Backlog and Blocked cards, next to the existing To top, Block and Unblock buttons, with Edit for the title and prompt and Remove deleting the card, and remove them from the details view. Keep the existing keyboard buttons and drag and drop working. Done when the user can edit or remove a Backlog or Blocked card straight from its tile without opening any panel or modal.
 
 ## Backlog
 
@@ -41,6 +39,7 @@ Board: running
 
 ## Shipped
 
+- **Edit and remove buttons on the card itself** — v0.13.0 (2026-11-28): Edit and Remove are buttons on each Backlog and Blocked card, with inline forms, no pop-up needed. Story: `docs/superpowers/cards/card-buttons.md`.
 - **Board pane mod (/kanban-board)** — v0.12.0 (2026-11-28): a band above the Claude Code prompt shows the board (state, Doing card and step, counts) with an Open board button, and /kanban-board toggles it. Story: `docs/superpowers/cards/board-band-mod.md`.
 - **Web board uses the full screen** — v0.11.0 (2026-11-28): the web board uses the whole window width instead of a centred strip. Story: `docs/superpowers/cards/full-screen.md`.
 - **Act on held cards from the web board** — v0.10.0 (2026-11-28): a Respond button on held cards lets you leave a note (the card stays held) or release it to be built; notes are kept on the card for Claude. Story: `docs/superpowers/cards/held-card-actions.md`.
