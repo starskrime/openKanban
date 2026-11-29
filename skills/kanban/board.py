@@ -152,6 +152,15 @@ def git(root, *args, timeout=None):
         return subprocess.CompletedProcess(["git"] + list(args), 1, "", "git failed or timed out")
 
 
+def project_name(root):
+    """Repo name from the origin remote (last path segment, no .git); the folder name when there is none."""
+    url = git(root, "remote", "get-url", "origin", timeout=10).stdout.strip().rstrip("/")
+    name = url.replace(":", "/").split("/")[-1]
+    if name.endswith(".git"):
+        name = name[:-4]
+    return name or os.path.basename(root)
+
+
 def git_retry(root, *args, env=None, stdin=None):
     """git, tried again (5 times, 0.2 s apart) while another git process holds index.lock. Bytes stdin stays bytes."""
     raw = isinstance(stdin, bytes)
@@ -3206,7 +3215,7 @@ def make_server(root, setup):
                 if not post and path == "/api/setup":
                     return 200, {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
                                  "models": MODELS, "modes": MODES, "defaults": DEFAULTS,
-                                 "project": os.path.basename(root),
+                                 "project": project_name(root),
                                  "fresh": not os.path.exists(os.path.join(root, ".claude", "kanban.json"))}
                 if post and path == "/api/ping":
                     server.last_ping = time.monotonic()
@@ -3220,7 +3229,7 @@ def make_server(root, setup):
                     self.finish_with(3)
                     return 200, {"ok": True}
             elif not post and path == "/api/board":
-                return 200, dict(pane_data(Board(root)), project=os.path.basename(root), graph=bool(graph_page(root)),
+                return 200, dict(pane_data(Board(root)), project=project_name(root), graph=bool(graph_page(root)),
                                   pickable=any(not c.hold for c in Board(root).cards("Backlog")), listener=listener_alive(root))
             elif not post and path == "/api/digest":
                 return 200, digest(root, (parse_qs(urlparse(self.path).query).get("since") or ["0"])[0])
@@ -4103,6 +4112,14 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/board?token=" + tok, header=False)[0] == 403, "token in the query is not accepted"
                 assert call(srv, tok, "/api/board", header=False)[0] == 403, "no token, no answer"
                 assert call(srv, tok, "/api/board")[1]["project"] == os.path.basename(web)
+                with tempfile.TemporaryDirectory() as pn:
+                    subprocess.run(["git", "-C", pn, "init", "-q"], check=True)
+                    assert project_name(pn) == os.path.basename(pn), "no remote falls back to the folder name"
+                    for url in ("https://github.com/o/openKanban.git", "git@github.com:o/openKanban.git",
+                                "https://github.com/o/openKanban/", "ssh://git@h/o/openKanban"):
+                        subprocess.run(["git", "-C", pn, "remote", "remove", "origin"], stderr=subprocess.DEVNULL)
+                        subprocess.run(["git", "-C", pn, "remote", "add", "origin", url], check=True)
+                        assert project_name(pn) == "openKanban", (url, project_name(pn))
                 assert call(srv, "wrong", "/api/board")[0] == 403
                 st, mm = call(srv, tok, "/api/metrics")
                 assert st == 200 and "window" in mm and "all" in mm, (st, mm)
