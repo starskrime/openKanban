@@ -5995,6 +5995,24 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
 
         selftest_pairs(st_repo, st_pad, cap, read, write)
 
+        # a rebase after the log: a stand-in commit that changes code (an empty commit would still pass branch_tip_ok)
+        d, wt, first, tip = st_repo("superpowers")
+        st_pad(d, steps_expected("superpowers", "project"), tip)
+        assert cap(["evidence", "fx", "--tests", "make test", "--result", "ok"], d)[0] == 0, "logged on the tip"
+        write("rebased\n", os.path.join(wt, "code.txt"))
+        git(wt, "add", "-A")
+        git(wt, "commit", "-qm", "rebased")
+        sha_new = git(wt, "rev-parse", "--short", "HEAD").stdout.strip()
+        assert sha_new != tip
+        code, out = cap(["evidence", "fx", "--tests", "make test", "--result", "ok"], d)
+        assert code == 1 and "does not name the branch tip" in out, (code, out)  # approval ship has no sha check of its own
+        for n in ("tests", "verification-before-completion"):
+            code, out = cap(["step", "fx", n, "--note", "make test -> ok on " + sha_new], d)
+            assert code == 0, (n, code, out)
+        code, out = cap(["evidence", "fx", "--tests", "make test", "--result", "ok"], d)
+        assert code == 0, out
+        assert steps_expected("superpowers", "project").count("tests") == 2  # parallel run + one post-fix run
+
         # finishing-a-development-branch: evidence passes without it, archive does not
         full = steps_expected("superpowers", "project")
         fin = "finishing-a-development-branch"
@@ -7111,6 +7129,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
             assert "in one message" in tx_, (nm_, "review and tests are dispatched in one message")
         assert "in parallel with `requesting-code-review` (card in Review)" in read(os.path.join(kdir, "flows", "superpowers.md")), "superpowers tests row names the parallel pair"
+        for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
+            assert "reruns the tests on the rebased branch" not in tx_ and "rebase the branch onto main" in tx_.lower(), (nm_, "rebase before the fix wave, one post-fix run")
         step7 = skill_md[skill_md.index("7. **Review**"):skill_md.index("8. **Ship**")]
         assert step7.count("board.py move <slug> qa") == 1, "step 7 names move qa once"
         step8 = skill_md[skill_md.index("8. **Ship**"):skill_md.index("## 9. Loop")]
