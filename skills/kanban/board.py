@@ -1815,7 +1815,7 @@ def _ship(root, slug, tests_cmd, release_cmd):
         raise BoardError("no scratchpad docs/superpowers/scratchpads/%s.md on the branch" % slug)
     if os.path.exists(os.path.join(root, "docs/superpowers/cards/%s.md" % slug)):
         raise BoardError("docs/superpowers/cards/%s.md already exists" % slug)
-    unmet = done_missing(root, card, pad)
+    unmet = done_missing(root, card, read_text(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug)))  # evidence and Release live on main's pad
     if unmet:
         raise BoardError(done_message(unmet))
     missing = _steps_missing_in(root, slug, pad)
@@ -4065,7 +4065,9 @@ def check_setup(body):
         raise BoardError("gates must be a list of: " + ", ".join(GATES))
     lists = {}
     for key, known in (("ready", READY_ITEMS), ("done", DONE_ITEMS)):
-        given = body.get(key, DEFAULTS[key])
+        if key not in body:
+            continue  # absent: the saved value stays (never reset to the defaults)
+        given = body[key]
         if not isinstance(given, list) or any(g not in known for g in given):
             raise BoardError("%s must be a list of: %s" % (key, ", ".join(known)))
         lists[key] = [g for g in known if g in given]
@@ -4075,7 +4077,7 @@ def check_setup(body):
         raise BoardError("notify must be {desktop: true|false, bell: true|false, command: text}")
     config = {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
               "parallel": parallel, "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()],
-              "gates": [g for g in GATES if g in gates], "ready": lists["ready"], "done": lists["done"],
+              "gates": [g for g in GATES if g in gates], **lists,
               "notify": {"desktop": notify_in.get("desktop", False), "bell": notify_in.get("bell", False),
                          "command": notify_in.get("command", "").strip()[:500]}}
     if "release_commands" in body:
@@ -5599,6 +5601,28 @@ def selftest_parallel_ship():
         assert rc != 0 and "no tests command" in out, (rc, out)
         assert where(d, "Fy") == ["QA"] and not os.path.exists(common_file(d, "kanban-shipping"))
 
+        # the default done list on a real ship: evidence and Release are on main's pad only
+        d, tools, log, wts = repo([("Dn", "dn", "feat/dn", "")])
+        with open(os.path.join(d, ".claude", "kanban.json"), "w") as f:
+            json.dump({"parallel": 3, "steps": False, "tests": "true"}, f)
+        assert load_config(d)["done"] == ["tests", "checks", "release"]
+        git(d, "commit", "-qam", "default lists")
+        rc, out = run_cli(d, *ship_args(d, tools, "dn"))
+        assert rc != 0 and "cannot ship: not done: tests: " in out and "release: " in out and where(d, "Dn") == ["QA"], (rc, out)
+        mainpad = os.path.join(d, "docs/superpowers/scratchpads/dn.md")
+        os.makedirs(os.path.dirname(mainpad), exist_ok=True)
+        with open(mainpad, "w") as f:
+            f.write("# Scratchpad: Dn\n\n## Evidence\n\n- Tests: `make test` -> 3 passed (on abc1234)\n- Diff: 1 file\n\n## Release\n\nDn works.\n")
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "evidence on main")
+        git(wts["dn"], "reset", "-q", "--hard", "main")  # the branch is cut from main, which now holds the pad
+        with open(os.path.join(wts["dn"], "dn.txt"), "w") as f:
+            f.write("dn\n")
+        git(wts["dn"], "add", "-A")
+        git(wts["dn"], "commit", "-qm", "work dn")
+        rc, out = run_cli(d, *ship_args(d, tools, "dn"))
+        assert rc == 0 and "not done" not in out, (rc, out)
+
         # two ships started together: one after the other, distinct ascending versions, each retested on its rebased sha
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
         procs = [board_py(d, *ship_args(d, tools, s)) for s in ("ann", "bob")]
@@ -5610,6 +5634,7 @@ def selftest_parallel_ship():
         assert times == sorted(times), "two ships overlapped: %r" % ev
         versions = [e[2] for e in ev if e[0] == "rs"]
         assert versions == ["0.29.0", "0.30.0"], versions
+
         first, second = [e[2].rsplit("-wt-", 1)[1] for e in ev if e[0] == "ts"], [e[3] for e in ev if e[0] == "ts"]
         for slug, version in zip(first, versions):
             assert "Shipped %s as v%s" % (slug, version) in "".join(outs), outs
@@ -7606,12 +7631,13 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     st, ans = call(csrv, ctok, "/api/config", base)
                     assert st == 200 and ans["config"]["gates"] == ["ship"], (st, ans)
                     assert cur["defaults"]["ready"] == ["size", "accept"] and cur["defaults"]["done"] == ["tests", "checks", "release"], "the page gets the exact defaults"
-                    assert ans["config"]["ready"] == ["size", "accept"] and ans["config"]["done"] == ["tests", "checks", "release"], "a save without the lists keeps them on"
+                    assert load_config(cfr)["ready"] == ["size", "accept"] and load_config(cfr)["done"] == ["tests", "checks", "release"], "a first save without the lists leaves them at the defaults"
                     st, ans = call(csrv, ctok, "/api/config", dict(base, ready=["accept"], done=[]))
                     assert st == 200 and (load_config(cfr)["ready"], load_config(cfr)["done"]) == (["accept"], []), (st, ans)
                     assert json.load(open(cfile))["done"] == [] and call(csrv, ctok, "/api/config")[1]["config"]["done"] == [], "an empty list is saved and read back"
                     assert call(csrv, ctok, "/api/config", dict(base, ready=["bogus"]))[0] == 400 and load_config(cfr)["ready"] == ["accept"], "a bad list changes nothing"
-                    assert call(csrv, ctok, "/api/config", base)[0] == 200
+                    assert call(csrv, ctok, "/api/config", base)[0] == 200 and (load_config(cfr)["ready"], load_config(cfr)["done"]) == (["accept"], []), "a save with no ready or done key keeps the saved lists"
+                    assert call(csrv, ctok, "/api/config", dict(base, ready=["size", "accept"], done=["tests", "checks", "release"]))[0] == 200
                     cfg = load_config(cfr)
                     assert cfg["gates"] == ["ship"] and cfg["models"]["implement"] == {"model": "haiku", "mode": "native"}, cfg
                     out = subprocess.run([sys.executable, os.path.abspath(__file__), "config"], cwd=cfr, capture_output=True, text=True).stdout
@@ -8422,7 +8448,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert cap(["gate"], d)[0] == 1, "and refuses it without Accept"
         base_cfg = {"framework": "none", "models": {"orchestrator": {"model": "sonnet"}}}
         for key, known in (("ready", READY_ITEMS), ("done", DONE_ITEMS)):
-            assert check_setup(base_cfg)[0][key] == list(known), "an absent list saves the default"
+            assert key not in check_setup(base_cfg)[0], "an absent list is left out, so the saved value stays"
             assert check_setup({**base_cfg, key: []})[0][key] == [], "an empty list is kept: it turns the check off"
             assert check_setup({**base_cfg, key: [known[-1], known[0]]})[0][key] == [known[0], known[-1]], "kept in the built-in order"
             for bad in (["nope"], "size", [1], [known[0], "x"], {"a": 1}):
