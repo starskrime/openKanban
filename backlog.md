@@ -1,6 +1,6 @@
 # Backlog
 
-Board: pausing (2026-11-28) — after "Start and Pause as one toggle"
+Board: paused (2026-11-28)
 
 ## Doing
 
