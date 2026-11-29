@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.30.0] - 2026-11-29
+
+### Added
+- Live progress on the card: the scratchpad's `## Done` is a checklist (`- [x]` done, `- [ ]` pending) that the lead updates on disk after every subagent report, without waiting for a checkpoint commit. The card window shows it as checkboxes with "x of y done", the in-flight tile shows the same count, and an open card window refreshes by itself on the board's poll, skipping the refresh while you select text or type in it.
+
 ## [0.29.0] - 2026-11-29
 
 ### Added

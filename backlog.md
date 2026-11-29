@@ -8,8 +8,6 @@ Board: running
 
 ## QA
 
-- **agents not updating the ticket accordingly, i want** (asked 2026-11-29) — user: "agents not updating the ticket accordingly, i want ticket to be updated realtime and to always see latest progress on what is done and what is still pending ticket". Size: small. Phase: build. Branch: `feat/live-progress`. Scratchpad: `docs/superpowers/scratchpads/live-progress.md`.
-  Prompt: Make agents keep the card's ticket updated in realtime so the board's card window always shows the latest progress, what is done and what is still pending (Step, Done, Next action, Open findings, Steps), including on project cards where per-task progress now lives only in the git-ignored SDD ledger and the plan task list that the board never shows; keep the lead's checkpoint-only scratchpad commits from leaving the card stale between checkpoints; do not create or mark per-task sub-tickets, since a separate backlog card already covers that; check by running a card and watching the board's card window update as work is done and as items remain pending, without waiting for a checkpoint.
 
 ## Backlog
 
@@ -39,6 +37,7 @@ Board: running
 
 ## Shipped
 
+- **agents not updating the ticket accordingly, i want** — v0.30.0 (2026-11-29): each card's Done is a live checklist of what is done and what is still pending, with "x of y done" on the card window and its board tile; an open card window refreshes by itself, without losing your selection or typing; the lead updates the checklist after every step. Story: `docs/superpowers/cards/live-progress.md`.
 - **also i want to have ability to setup** — v0.29.0 (2026-11-29): set how many cards run at once (`parallel`, 1-4, default 1) on the setup or Configuration page; each card gets its own worktree, branch and lead claim, board updates go through one lock so none are lost, cards ship one at a time with the version chosen at ship, pause and pause now act on every card, and one card's failure leaves the others running. At 1 the board works as before. Story: `docs/superpowers/cards/parallel-cards.md`.
 - **Follow-up: we need to make sure if user select** — v0.28.1 (2026-11-29): the board is back to the lean v0.22 flow: a small card is 1 implementer and 1 review (plus 1 fix only if needed), the lead runs the tests, agent models come strictly from the config, and the mandatory step log is off by default (opt in with steps: true). The Ready for review and QA columns, the Configuration page and the rest stay. Story: `docs/superpowers/cards/lean-flow.md`.
 - **we need to have configuration button where it** — v0.28.0 (2026-11-29): a Configuration button on the web board opens the setup page from the running board; saving writes .claude/kanban.json at once and the next step uses it (the orchestrator model from the next session). The framework is changed with /kanban setup, which installs its tools. Story: `docs/superpowers/cards/config-button.md`.
