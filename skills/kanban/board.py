@@ -88,9 +88,12 @@ DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False
                        "research": {"model": "sonnet", "mode": "subagent"},
                        "optimizer": {"model": "sonnet", "mode": "subagent"}},
             "tests": "", "release": [], "release_commands": [], "gates": [],
+            "ready": ["size", "accept"], "done": ["tests", "checks", "release"],
             "notify": {"desktop": False, "bell": False, "command": ""}}
 # Approval gates a project may switch on in kanban.json "gates"; each makes the card wait for the user.
 GATES = ("spec", "ship", "dependency", "migration")
+READY_ITEMS = ("size", "accept")  # Definition of Ready: checked by `gate` before build
+DONE_ITEMS = ("tests", "checks", "release")  # Definition of Done: checked before ship
 # Tools setup can install (setup.md now, the setup page later). "install" commands run in the terminal, in order.
 TOOLS = {
     "graphify": {"label": "graphify (token economy: a code map the agents query)",
@@ -1812,6 +1815,9 @@ def _ship(root, slug, tests_cmd, release_cmd):
         raise BoardError("no scratchpad docs/superpowers/scratchpads/%s.md on the branch" % slug)
     if os.path.exists(os.path.join(root, "docs/superpowers/cards/%s.md" % slug)):
         raise BoardError("docs/superpowers/cards/%s.md already exists" % slug)
+    unmet = done_missing(root, card, pad)
+    if unmet:
+        raise BoardError(done_message(unmet))
     missing = _steps_missing_in(root, slug, pad)
     if missing and missing != STEPS_NONE:
         raise BoardError('cannot archive: missing step "%s" (%s)' % (missing, _steps_label(root, slug)))
@@ -2167,6 +2173,50 @@ def steps_gate_message(root, slug, board=None):
     if refuse:
         return 'Missing step "%s" (%s). Run it, then board.py step %s %s --note ...' % (missing, _steps_label(root, slug), slug, missing)
     return "next: " + missing
+
+
+def _checklist(root, key, known):
+    """The config's checklist, in the built-in order; a list with unknown names falls back to all of them, [] is off."""
+    chosen = load_config(root).get(key)
+    return [n for n in known if n in chosen] if isinstance(chosen, list) and all(n in known for n in chosen) else list(known)
+
+
+def ready_missing(board, card):
+    """[(item, reason)] of the Definition of Ready items the card does not meet (config `ready`; [] = off)."""
+    out = []
+    for item in _checklist(board.root, "ready", READY_ITEMS):
+        if item == "size" and card.field("Size") not in ("small", "project"):
+            out.append((item, "not sized (write Size: small or project at sizing)"))
+        elif item == "accept" and (not card.accept or card.accept_invalid):
+            out.append((item, "no Accept line (write it at sizing)" if not card.accept else "the Accept line is invalid (1-3 items, no quotes)"))
+    return out
+
+
+def done_missing(root, card, pad):
+    """[(item, reason)] of the Definition of Done items the scratchpad text `pad` does not show (config `done`; [] = off)."""
+    parts = scratchpad_sections(pad or "")
+    evidence = parts.get("Evidence", "")
+    out = []
+    for item in _checklist(root, "done", DONE_ITEMS):
+        if item == "tests":
+            ran = re.search(r"^- Tests: .*? -> (.*)$", evidence, re.M)
+            if not ran:
+                out.append((item, "no tests evidence (run board.py evidence <slug> --tests ... --result ...)"))
+            elif _is_red(ran.group(1)):
+                out.append((item, "the tests evidence is red: %s" % ran.group(1).strip()[:80]))
+        elif item == "checks":
+            want, got = len(card.accept) if card else 0, len(re.findall(r"^- \[x\] ", evidence, re.M | re.I))
+            if got < want:
+                out.append((item, "%d of %d Accept items have an evidence --check" % (got, want)))
+        elif item == "release":
+            note = parts.get("Release", "").strip().lower().rstrip(".")
+            if not note or note in ("none", "none yet"):
+                out.append((item, "the scratchpad Release section is empty (write the release notes)"))
+    return out
+
+
+def done_message(missing):
+    return "cannot ship: not done: " + "; ".join("%s: %s" % m for m in missing)
 
 
 def steps_ship_check(root, slug):
@@ -3090,6 +3140,10 @@ def run(args, root):
                 extra = steps_gate_message(root, slug, board)
                 if extra.startswith("Missing step"):
                     reason, extra = extra, ""
+            if not reason and card and card.field("Phase").startswith("build"):
+                unmet = ready_missing(board, card)
+                if unmet:
+                    reason = "Not ready: " + "; ".join(r for _, r in unmet)
             tag = "%s: " % slug if len(flight) > 1 else ""
             results.append((reason, "".join(tag + l + "\n" for l in extra.split("\n") if l) if extra else "",
                             tag + (reason or "Go on." + (" The card is in %s." % column if card else ""))))
@@ -3916,6 +3970,14 @@ def approval(root, slug, gate, why=""):
         error, warning = steps_ship_check(root, slug)
         if error:
             raise BoardError(error)
+        card = _steps_card(root, slug)
+        try:
+            pad = _steps_pad(root, slug)[1]
+        except BoardError:
+            pad = None  # no scratchpad: ship itself refuses that
+        unmet = done_missing(root, card, pad) if card and pad is not None else []
+        if unmet:
+            raise BoardError(done_message(unmet))
     code, said = _approval(root, slug, gate, why)
     return code, "\n".join(x for x in (warning, said) if x)
 
@@ -4001,13 +4063,19 @@ def check_setup(body):
     gates = body.get("gates", [])
     if not isinstance(gates, list) or any(g not in GATES for g in gates):
         raise BoardError("gates must be a list of: " + ", ".join(GATES))
+    lists = {}
+    for key, known in (("ready", READY_ITEMS), ("done", DONE_ITEMS)):
+        given = body.get(key, DEFAULTS[key])
+        if not isinstance(given, list) or any(g not in known for g in given):
+            raise BoardError("%s must be a list of: %s" % (key, ", ".join(known)))
+        lists[key] = [g for g in known if g in given]
     notify_in = body.get("notify", DEFAULTS["notify"])
     if (not isinstance(notify_in, dict) or set(notify_in) - set(DEFAULTS["notify"]) or not isinstance(notify_in.get("desktop", False), bool)
             or not isinstance(notify_in.get("bell", False), bool) or not isinstance(notify_in.get("command", ""), str)):
         raise BoardError("notify must be {desktop: true|false, bell: true|false, command: text}")
     config = {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
               "parallel": parallel, "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()],
-              "gates": [g for g in GATES if g in gates],
+              "gates": [g for g in GATES if g in gates], "ready": lists["ready"], "done": lists["done"],
               "notify": {"desktop": notify_in.get("desktop", False), "bell": notify_in.get("bell", False),
                          "command": notify_in.get("command", "").strip()[:500]}}
     if "release_commands" in body:
@@ -5313,7 +5381,7 @@ def selftest_parallel_web():
             f.write("# P\n\nBoard: %s\n\n%s## Backlog\n\n- **Next** (asked 2026-01-01) \u2014 user: \"y\". Size: small.\n\n## Blocked\n\n## Shipped\n" % (state, body))
         os.makedirs(os.path.join(d, ".claude"))
         with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
-            json.dump({"parallel": n, "steps": False}, f)
+            json.dump({"parallel": n, "steps": False, "ready": [], "done": []}, f)
         git(d, "add", "-A")
         git(d, "commit", "-qm", "start")
         return d
@@ -5475,7 +5543,7 @@ def selftest_parallel_ship():
                      % (t, b, k, s) for t, s, b, k in cards)
         for name, text in [("backlog.md", "# P\n\nBoard: running\n\n## Doing\n\n## QA\n\n%s\n## Backlog\n\n## Blocked\n\n## Shipped\n" % qa),
                            ("CHANGELOG.md", "# Changelog\n\n## [0.28.0] - 2026-01-01\n\n### Added\n- old\n"),
-                           ("base.txt", "base\n")] + ([(".claude-plugin/plugin.json", json.dumps({"version": plugin}))] if plugin else []) + [(".claude/kanban.json", json.dumps({"parallel": 3, "steps": False, "tests": tests}))]:
+                           ("base.txt", "base\n")] + ([(".claude-plugin/plugin.json", json.dumps({"version": plugin}))] if plugin else []) + [(".claude/kanban.json", json.dumps({"parallel": 3, "steps": False, "tests": tests, "ready": [], "done": []}))]:
             os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
             with open(os.path.join(d, name), "w", encoding="utf-8") as f:
                 f.write(text)
@@ -5647,7 +5715,7 @@ def selftest_parallel_ship():
         # more cards in flight than parallel: the ship's own reason still reaches the output
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
         with open(os.path.join(d, ".claude/kanban.json"), "w") as f:
-            json.dump({"parallel": 1, "steps": False, "tests": "true"}, f)
+            json.dump({"parallel": 1, "steps": False, "tests": "true", "ready": [], "done": []}, f)
         git(d, "commit", "-qam", "limit")
         rc, out = run_cli(d, *ship_args(d, tools, "bob", tests="false"))
         assert rc != 0 and "tests failed" in out and "could not go back to Doing" in out, (rc, out)
@@ -5878,7 +5946,7 @@ def selftest_paths():
 
     def card(title="T"):
         return ('- **%s** (asked 2026-01-01) — user: "x". Size: small. Phase: build. '
-                'Scratchpad: `docs/superpowers/scratchpads/t.md`.\n' % title)
+                'Scratchpad: `docs/superpowers/scratchpads/t.md`.\n  Accept: it works.\n' % title)
 
     def board(sec, title="T", state="running", backlog="", shipped=""):
         secs = {"Doing": "", "Ready for review": "", "QA": ""}
@@ -5970,7 +6038,7 @@ def selftest_paths():
                 assert False, "no such card"
             except BoardError:
                 pass
-            put(os.path.join(d, ".claude", "kanban.json"), json.dumps({"gates": ["ship"]}))
+            put(os.path.join(d, ".claude", "kanban.json"), json.dumps({"gates": ["ship"], "done": []}))
             code, out = cap(["approval", "t", "ship"], d)
             b = Board(d)
             assert code == 1 and "Blocked: T" in out, (sec, out)
@@ -5982,7 +6050,7 @@ def selftest_paths():
             assert "Approved (you" in top.text and not b.cards("Blocked"), sec
             # a blank line inside the card survives Blocked and approve
             d = repo(board(sec).replace("t.md`.\n", "t.md`.\n  Prompt: P.\n\n  More: Q.\n", 1))
-            put(os.path.join(d, ".claude", "kanban.json"), json.dumps({"gates": ["ship"]}))
+            put(os.path.join(d, ".claude", "kanban.json"), json.dumps({"gates": ["ship"], "done": []}))
             assert cap(["approval", "t", "ship"], d)[0] == 1 and "P.\n\n  More: Q." in open(os.path.join(d, "backlog.md"), encoding="utf-8").read(), sec
             assert cap(["approve", "t", "ship"], d)[0] == 0 and "P.\n\n  More: Q." in open(os.path.join(d, "backlog.md"), encoding="utf-8").read(), sec
         code, out = cap(["approval", "other", "ship"], d)
@@ -6032,6 +6100,7 @@ Board: running
 
 - **Alpha** (asked 2026-01-01) — user: "say Branch: lies and HOLD it". Size: project. Phase: build, task 2. Branch: alpha.
   - **Carried** (asked 2026-01-01) — user: "x". Size: small.
+  Accept: it works.
 
 ## Backlog
 
@@ -6046,7 +6115,7 @@ Board: running
 
 Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
 """
-    alpha = re.search(r"- \*\*Alpha.*\n.*Carried.*\n", sample).group(0)
+    alpha = re.search(r"- \*\*Alpha.*\n.*Carried.*\n.*Accept.*\n", sample).group(0)
     root = os.path.realpath(tempfile.mkdtemp())
     board_file = os.path.join(root, "backlog.md")
     here = os.path.abspath(__file__)
@@ -6363,7 +6432,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
-                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "accept": [], "accept_invalid": False, "step": "", "next_action": "Write the test.", "next_step": ""}, pane
+                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "accept": ["it works."], "accept_invalid": False, "step": "", "next_action": "Write the test.", "next_step": ""}, pane
         # the Done checklist: counts come from the scratchpad on disk, the page shows them as "x of y done"
         pad_done = lambda body: write(pad_text.replace("\n## Ledger\n", "\n## Next action\n\nWrite the test.\n\n## Done\n" + body + "\n\n## Ledger\n"), os.path.join(root, pad))
         pad_done("- [x] a - abc1234\n- [ ] b\n- [X] c\nplain line")
@@ -6812,7 +6881,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     assert call(srv, tok, "/api/edit", {"slug": held, "accept": bad})[0] == 400, bad
                 assert call(srv, tok, "/api/edit", {"slug": held, "accept": ["x" * 200]})[0] == 200
                 assert call(srv, tok, "/api/edit", {"slug": held, "accept": []})[0] == 200
-                assert not any(x.startswith("  Accept:") for x in read(bl).splitlines()) and "  Prompt: P2." in read(bl), "an empty list removes the Accept line"
+                assert [x for x in read(bl).splitlines() if x.startswith("  Accept:")] == ["  Accept: it works."] and "  Prompt: P2." in read(bl), "an empty list removes the Accept line"
 
                 head2 = int(g("rev-list", "--count", "HEAD", at=web))
                 cur = slug_of("Beta renamed")
@@ -7536,6 +7605,13 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     assert call(csrv, ctok, "/api/config", dict(base, models={"implement": {"model": "gpt", "mode": "native"}}))[0] == 400, "bad input is refused"
                     st, ans = call(csrv, ctok, "/api/config", base)
                     assert st == 200 and ans["config"]["gates"] == ["ship"], (st, ans)
+                    assert cur["defaults"]["ready"] == ["size", "accept"] and cur["defaults"]["done"] == ["tests", "checks", "release"], "the page gets the exact defaults"
+                    assert ans["config"]["ready"] == ["size", "accept"] and ans["config"]["done"] == ["tests", "checks", "release"], "a save without the lists keeps them on"
+                    st, ans = call(csrv, ctok, "/api/config", dict(base, ready=["accept"], done=[]))
+                    assert st == 200 and (load_config(cfr)["ready"], load_config(cfr)["done"]) == (["accept"], []), (st, ans)
+                    assert json.load(open(cfile))["done"] == [] and call(csrv, ctok, "/api/config")[1]["config"]["done"] == [], "an empty list is saved and read back"
+                    assert call(csrv, ctok, "/api/config", dict(base, ready=["bogus"]))[0] == 400 and load_config(cfr)["ready"] == ["accept"], "a bad list changes nothing"
+                    assert call(csrv, ctok, "/api/config", base)[0] == 200
                     cfg = load_config(cfr)
                     assert cfg["gates"] == ["ship"] and cfg["models"]["implement"] == {"model": "haiku", "mode": "native"}, cfg
                     out = subprocess.run([sys.executable, os.path.abspath(__file__), "config"], cwd=cfr, capture_output=True, text=True).stdout
@@ -7838,7 +7914,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             card = ('- **Fx card** (asked %s) — user: "x". %sPhase: build. Branch: `feat/fx`. Spec: `docs/superpowers/specs/fx.md`. '
                     'Plan: `docs/superpowers/plans/fx.md`. %sScratchpad: `docs/superpowers/scratchpads/fx.md`.\n  Prompt: P.\n') % (day, sz, card_extra)
             d = git_repo({"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n" + card + "\n## Backlog\n\n## Blocked\n\n## Shipped\n\n",
-                          ".claude/kanban.json": json.dumps({"framework": fw, "tests": tests, "steps": True}),
+                          ".claude/kanban.json": json.dumps({"framework": fw, "tests": tests, "steps": True, "ready": [], "done": []}),
                           "docs/superpowers/scratchpads/fx.md": pad, "a.txt": "0\n"})
             wt = d + "-wt"
             git(d, "worktree", "add", "-q", "-b", "feat/fx", wt)
@@ -7928,7 +8004,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert code == 0 and read(sp).count("ADOPTED") == 2 and "- 3 writing-plans — " in read(sp), (code, out, read(sp))
         assert cap(["step", "fx", "using-git-worktrees", "--adopt", "brainstorming"], d)[0] == 1, "adopt only once"
         assert [s["state"] for s in read_steps(read(sp))] == ["adopted", "adopted", "done"]
-        write(json.dumps({"framework": "superpowers", "steps": False}), os.path.join(d, ".claude/kanban.json"))
+        write(json.dumps({"framework": "superpowers", "steps": False, "ready": [], "done": []}), os.path.join(d, ".claude/kanban.json"))
         assert steps_missing(d, "fx") == "~nosteps", "config steps:false turns the checks off"
 
         # hot fix: planning steps skipped in one go, only for a bug card that says Hot fix
@@ -8095,7 +8171,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         code, out = cap(["archive", "fx"], d)
         assert code == 0 and out.count(warn) == 1, (code, out)
         d, wt, first, tip = st_repo("superpowers")
-        write(json.dumps({"framework": "superpowers", "tests": "make test", "steps": False}), os.path.join(d, ".claude/kanban.json"))
+        write(json.dumps({"framework": "superpowers", "tests": "make test", "steps": False, "ready": [], "done": []}), os.path.join(d, ".claude/kanban.json"))
         st_pad(d, full[:1], tip)
         for argv in (["gate"], ["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"]):
             code, out = cap(argv, d)
@@ -8156,12 +8232,12 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         d, wt, first, tip = st_repo("superpowers", day="2026-11-28")
         assert steps_missing(d, "fx") == "~nosteps"
         d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
-        write(json.dumps({"framework": "superpowers", "tests": "make test", "steps": False}), os.path.join(d, ".claude/kanban.json"))
+        write(json.dumps({"framework": "superpowers", "tests": "make test", "steps": False, "ready": [], "done": []}), os.path.join(d, ".claude/kanban.json"))
         assert steps_missing(d, "fx") == "~nosteps"
         # lean default: no steps key means steps off; a card ships with no step log, and the hook neither denies nor reminds
         assert DEFAULTS["steps"] is False
         d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
-        write(json.dumps({"framework": "superpowers", "tests": "make test"}), os.path.join(d, ".claude/kanban.json"))
+        write(json.dumps({"framework": "superpowers", "tests": "make test", "ready": [], "done": []}), os.path.join(d, ".claude/kanban.json"))
         assert load_config(d)["steps"] is False and "Steps" not in scratchpad_sections(read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")))
         for argv in (["gate"], ["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"]):
             code, out = cap(argv, d)
@@ -8170,7 +8246,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         code, out = cap(["archive", "fx"], d)
         assert code == 0 and "step" not in out.lower() and "WARNING" not in out, (code, out)
         d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
-        write(json.dumps({"framework": "superpowers", "tests": "make test"}), os.path.join(d, ".claude/kanban.json"))
+        write(json.dumps({"framework": "superpowers", "tests": "make test", "ready": [], "done": []}), os.path.join(d, ".claude/kanban.json"))
         for call_ in ({"tool_input": {"description": "implement: build", "prompt": "just do it"}},
                       {"tool_input": {"description": "tests: run", "prompt": "run them"}},
                       {"tool_input": {"command": "make test", "description": "run tests"}}):
@@ -8290,6 +8366,76 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         d, wt, first, tip = st_repo("none", size="")
         assert card_story(d, "fx-card")["fields"]["framework"] == "none" and card_story(d, "fx-card")["fields"]["steps_expected"] == steps_expected("none", ""), card_story(d, "fx-card")["fields"]
 
+        # Definition of Ready (gate before build) and Definition of Done (ship, approval ship)
+        assert DEFAULTS["ready"] == ["size", "accept"] and DEFAULTS["done"] == ["tests", "checks", "release"]
+        dd_head = '- **Dd** (asked 2026-01-01) \u2014 user: "x". Size: %s. Phase: %s. Branch: `feat/dd`. Scratchpad: `docs/superpowers/scratchpads/dd.md`.\n%s'
+        dd_board = "# P\n\nBoard: running\n\n## Doing\n\n%s\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+        dd_accept = "  Accept: a works; b works.\n"
+
+        def dd_repo(size="small", phase="build", accept=dd_accept, config=None, pad=""):
+            files = {"backlog.md": dd_board % (dd_head % (size, phase, accept)), "docs/superpowers/scratchpads/dd.md": "# Scratchpad: Dd\n\n## Branch\n\nfeat/dd\n\n" + pad}
+            if config is not None:
+                files[".claude/kanban.json"] = json.dumps(config)
+            return git_repo(files)
+        good_pad = "## Evidence\n\n- Tests: `make test` -> 12 passed (on abc1234)\n- Diff: 1 file\n- [x] a works \u2014 ran\n- [x] b works \u2014 ran\n\n## Release\n\nDd now works.\n"
+        code, out = cap(["gate"], dd_repo())
+        assert code == 0 and "Go on." in out, "sized card with Accept passes the default ready checklist: " + out
+        code, out = cap(["gate"], dd_repo(accept=""))
+        assert code == 1 and out == "Not ready: no Accept line (write it at sizing)\n", out
+        code, out = cap(["gate"], dd_repo(size="?"))
+        assert code == 1 and out.startswith("Not ready: not sized") and "Accept" not in out, out
+        code, out = cap(["gate"], dd_repo(size="?", accept=""))
+        assert code == 1 and "not sized" in out and "no Accept line" in out, "every missing item is named: " + out
+        assert cap(["gate"], dd_repo(accept="", phase="intake"))[0] == 0, "ready is checked only at the build phase"
+        assert cap(["gate"], dd_repo(size="?", accept="", config={"ready": []}))[0] == 0, "an empty ready list turns the check off"
+        code, out = cap(["gate"], dd_repo(size="?", accept="", config={"ready": ["accept"]}))
+        assert code == 1 and "no Accept line" in out and "not sized" not in out, "a trimmed list checks only what is left: " + out
+        assert cap(["gate"], dd_repo(accept="  Accept: \"q\".\n"))[0] == 1, "an invalid Accept line is not ready"
+        # done: each item refused on its own, then all met
+        for pad, want, absent in (("", ("tests", "checks", "release"), ()),
+                                  (good_pad.replace("- Tests: `make test` -> 12 passed (on abc1234)\n", ""), ("tests",), ("checks", "release")),
+                                  (good_pad.replace("- Tests: `make test` -> 12 passed", "- Tests: `make test` -> 2 failed"), ("tests",), ("checks", "release")),
+                                  (good_pad.replace("- [x] b works \u2014 ran\n", ""), ("checks",), ("tests", "release")),
+                                  (good_pad.replace("Dd now works.", "none"), ("release",), ("tests", "checks"))):
+            d = dd_repo(pad=pad)
+            code, out = cap(["approval", "dd", "ship"], d)
+            assert code != 0 and "cannot ship: not done: " in out, (want, code, out)
+            for item in want:
+                assert "%s: " % item in out, (item, out)
+            for item in absent:
+                assert "%s: " % item not in out, (item, out)
+        assert "1 of 2 Accept items" in cap(["approval", "dd", "ship"], dd_repo(pad=good_pad.replace("- [x] b works \u2014 ran\n", "")))[1]
+        code, out = cap(["approval", "dd", "ship"], dd_repo(pad=good_pad))
+        assert code == 0 and "not done" not in out, "all done items met: " + out
+        assert cap(["approval", "dd", "ship"], dd_repo(config={"done": []}))[0] == 0, "an empty done list turns the check off"
+        code, out = cap(["approval", "dd", "ship"], dd_repo(config={"done": ["release"]}, pad=good_pad.replace("Dd now works.", "")))
+        assert code != 0 and "release: " in out and "tests: " not in out, out
+        # the real starting state: this repo's backlog.md, a Doing card that is sized and has Accept
+        real_backlog = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "backlog.md")
+        if os.path.isfile(real_backlog):
+            real = re.sub(r"(?s)(## Doing\n\n).*?(\n## Ready for review)", lambda m: m.group(1) + dd_head % ("small", "build", dd_accept) + m.group(2), read(real_backlog), count=1)
+            assert dd_head % ("small", "build", dd_accept) in real, "the real backlog has a Doing section to fill"
+            d = git_repo({"backlog.md": real, "docs/superpowers/scratchpads/dd.md": "# Scratchpad: Dd\n"})
+            code, out = cap(["gate"], d)
+            assert code == 0 and "Go on." in out, "the real board passes ready for a sized card with Accept: " + out
+            d = git_repo({"backlog.md": real.replace(dd_accept, ""), "docs/superpowers/scratchpads/dd.md": "# Scratchpad: Dd\n"})
+            assert cap(["gate"], d)[0] == 1, "and refuses it without Accept"
+        base_cfg = {"framework": "none", "models": {"orchestrator": {"model": "sonnet"}}}
+        for key, known in (("ready", READY_ITEMS), ("done", DONE_ITEMS)):
+            assert check_setup(base_cfg)[0][key] == list(known), "an absent list saves the default"
+            assert check_setup({**base_cfg, key: []})[0][key] == [], "an empty list is kept: it turns the check off"
+            assert check_setup({**base_cfg, key: [known[-1], known[0]]})[0][key] == [known[0], known[-1]], "kept in the built-in order"
+            for bad in (["nope"], "size", [1], [known[0], "x"], {"a": 1}):
+                try:
+                    check_setup({**base_cfg, key: bad})
+                except BoardError as e:
+                    assert str(e).startswith(key + " must be a list of: "), e
+                else:
+                    raise AssertionError("check_setup accepted %s=%r" % (key, bad))
+        setup_js, setup_html = read(os.path.join(WEB, "setup.js")), read(os.path.join(WEB, "setup.html"))
+        for key, box in (("ready", "ready-list"), ("done", "done-list")):
+            assert 'id="%s"' % box in setup_html and 'id="err-%s"' % key in setup_html and '"%s"' % box in setup_js and "%s: Array" % key in setup_js, key
+
         # approval gates: the card waits on the user unless the gate is off or approved
         ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '
                    'Scratchpad: `docs/superpowers/scratchpads/ag.md`.\n  Prompt: P.\n')
@@ -8304,7 +8450,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             git(d, "commit", "-qm", "work")
             git(d, "checkout", "-q", "main")
             if gates is not None:
-                write(json.dumps({"gates": gates}), os.path.join(d, ".claude", "kanban.json"))
+                write(json.dumps({"gates": gates, "ready": [], "done": []}), os.path.join(d, ".claude", "kanban.json"))
             return d
         d = ag_repo(None)
         assert load_config(d)["gates"] == [] and cap(["approval", "ag", "ship"], d)[0] == 0, "no gates: pass"

@@ -121,8 +121,19 @@
       var label = el("label", "choice"), b = el("input"); b.type = "checkbox"; b.value = g; b.checked = (c.gates || []).indexOf(g) >= 0;
       label.append(b, el("span", null, GATE_LABEL[g])); gates.appendChild(label);
     });
+    checklist("ready", "ready-list", c.ready); checklist("done", "done-list", c.done);
     buildRoles(c.models);
     refresh();
+  }
+
+  var CHECK_LABEL = { size: "Sized: the card is small or project", accept: "Accept: the card has an Accept line (1-3 items)",
+    tests: "Tests: the evidence shows the tests passed", checks: "Checks: one evidence check per Accept item", release: "Release: the scratchpad has release notes" };
+  function checklist(key, id, chosen) {
+    var box = $(id); box.textContent = "";
+    (S.defaults[key] || []).forEach(function (n) {
+      var label = el("label", "choice"), b = el("input"); b.type = "checkbox"; b.value = n; b.checked = (chosen || S.defaults[key]).indexOf(n) >= 0;
+      label.append(b, el("span", null, CHECK_LABEL[n] || n)); box.appendChild(label);
+    });
   }
 
   var GATE_LABEL = { spec: "Spec: approve before the build starts", ship: "Ship: approve before merge and release",
@@ -169,6 +180,8 @@
       prompt_optimizer: $("opt").checked, parallel: Number($("parallel").value), tests: $("tests").value.trim(),
       release: lines("ship"), release_commands: lines("block"),
       gates: Array.prototype.map.call(document.querySelectorAll("#gates input:checked"), function (b) { return b.value; }),
+      ready: Array.prototype.map.call(document.querySelectorAll("#ready-list input:checked"), function (b) { return b.value; }),
+      done: Array.prototype.map.call(document.querySelectorAll("#done-list input:checked"), function (b) { return b.value; }),
       notify: { bell: $("n-bell").checked, desktop: $("n-desktop").checked, command: $("n-command").value.trim() }
     };
   }
@@ -234,7 +247,7 @@
   }
 
   // ---- errors
-  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt", "gates", "notify", "parallel"];
+  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt", "gates", "ready", "done", "notify", "parallel"];
   function clearErrors() { ERR_FIELDS.forEach(function (k) { $("err-" + k).textContent = ""; }); }
   function fieldFor(msg) {
     if (/^framework/.test(msg)) return "fw";
@@ -242,6 +255,8 @@
     if (/^Not a valid pattern|^release_commands/.test(msg)) return "block";
     if (/^tests|^release/.test(msg)) return "tests";
     if (/^gates/.test(msg)) return "gates";
+    if (/^ready/.test(msg)) return "ready";
+    if (/^done/.test(msg)) return "done";
     if (/^notify/.test(msg)) return "notify";
     if (/^prompt_optimizer/.test(msg)) return "opt";
     if (/^parallel/.test(msg)) return "parallel";
@@ -289,6 +304,8 @@
       "Ship steps: " + (cfg.release.length ? cfg.release.join("; ") : "merge fast-forward to main and push"),
       "Blocked while paused: " + (cfg.release_commands.length ? cfg.release_commands.length + " pattern" + (cfg.release_commands.length > 1 ? "s" : "") : "git push, git merge and gh pr merge only"),
       "Approval gates: " + ((cfg.gates || []).length ? cfg.gates.join(", ") : "none"),
+      "Ready checks: " + ((cfg.ready || []).length ? cfg.ready.join(", ") : "off"),
+      "Done checks: " + ((cfg.done || []).length ? cfg.done.join(", ") : "off"),
       "Notifications: " + (function (n) { n = n || {}; var on = [n.bell && "bell", n.desktop && "desktop", n.command && "command"].filter(Boolean); return on.length ? on.join(", ") : "off"; })(cfg.notify),
       "Prompt optimizer: " + (cfg.prompt_optimizer ? "on" : "off"),
       "Parallel cards: " + (cfg.parallel || 1),
