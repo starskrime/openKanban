@@ -881,6 +881,7 @@
     mdSection(story, "Decisions", s.decisions);
     mdSection(story, "Open findings", s.open_findings);
     mdSection(story, "Tests", s.tests);
+    if (s.evidence && s.evidence.trim() && (d.column === "shipped" || d.column === "doing")) mdSection(facts, "Evidence", s.evidence);
     if (d.column === "shipped" || d.changelog || d.legacy) {
       var rel = el("div");
       if (s.release && s.release.trim()) rel.appendChild(markdown(s.release));

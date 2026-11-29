@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] - 2026-11-28
+
+### Added
+- Evidence block at ship: `board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]` writes a short `## Evidence` block into the card's scratchpad from git and test output (tests command, result and sha, diff stat, commits, open findings, ticked checks). The archive keeps it and the card modal shows it for Doing and Shipped cards.
+
 ## [0.14.0] - 2026-11-28
 
 ### Changed

@@ -20,6 +20,7 @@
   board.py web-url [--open]    the running web board's URL, opened in the browser with --open (exit 1, no output, when none runs)
   board.py json                the board as JSON (what the web pane reads)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
+  board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
@@ -885,7 +886,7 @@ def hook(root, call):
         "permissionDecisionReason": reason + " Only if this is not board work, start the description or message with `other:`."}}
 
 
-KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Release"]
+KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Evidence", "Release"]
 
 
 def shipped_runs(text):
@@ -1025,8 +1026,45 @@ def archive(root, slug, frm=None):
     print("Archived: " + dest)
 
 
+def evidence(root, slug, tests, result, checks):
+    """Write the scratchpad's `## Evidence` block (before ## Release, replacing an older one) from git output; prints it."""
+    if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
+        raise BoardError("not a card slug: %s" % slug)
+    path = os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug)
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        raise BoardError("no scratchpad docs/superpowers/scratchpads/%s.md" % slug)
+    parts = scratchpad_sections(text)
+    branch = parts.get("Branch", "").strip().split("\n")[0].strip()
+    if not branch or branch.startswith("-") or not re.fullmatch(r"[\w./-]+", branch):
+        raise BoardError("the scratchpad has no readable ## Branch")
+    sha = git(root, "rev-parse", "--short", "refs/heads/" + branch, timeout=5)
+    base = git(root, "merge-base", "main", "refs/heads/" + branch, timeout=5)
+    if sha.returncode or base.returncode:
+        raise BoardError("cannot find branch %s or its merge-base with main" % branch)
+    base = base.stdout.strip()
+    stat = git(root, "diff", "--shortstat", base, "refs/heads/" + branch, timeout=10).stdout.strip() or "no changes"
+    log = [l for l in git(root, "log", "--oneline", "%s..refs/heads/%s" % (base, branch), timeout=10).stdout.split("\n") if l]
+    shown = log[:8] + (["+%d more" % (len(log) - 8)] if len(log) > 8 else [])
+    found = parts.get("Open findings", "").strip()
+    block = "## Evidence\n\n- Tests: `%s` -> %s (on %s)\n- Diff: %s\n- Commits: %s\n- Open findings: %s\n" % (
+        tests.strip(), result.strip(), sha.stdout.strip(), stat, "; ".join(shown) or "none",
+        "none" if not found or found.lower().rstrip(".") == "none" else " ".join(found.split()))
+    for c in checks:
+        crit, _, proof = c.partition("::")
+        block += "- [x] %s \u2014 %s\n" % (crit.strip(), proof.strip() or "checked")
+    head, sep, ledger = text.partition("\n## Ledger\n")
+    head = re.sub(r"^## Evidence[ \t]*\n.*?(?=^## |\Z)", "", head + "\n", flags=re.M | re.S).rstrip("\n") + "\n"
+    m = re.search(r"^## Release[ \t]*$", head, re.M)
+    head = head[:m.start()] + block + "\n" + head[m.start():] if m else head + "\n" + block
+    write_atomic(path, head + (sep + ledger if sep else ""))
+    print(block, end="")
+
+
 CARD_CAP = 64 * 1024
-STORY_KEYS = {"done": "Done", "decisions": "Decisions", "open_findings": "Open findings", "tests": "Tests", "notes": "Notes", "release": "Release"}
+STORY_KEYS = {"done": "Done", "decisions": "Decisions", "open_findings": "Open findings", "tests": "Tests", "notes": "Notes", "evidence": "Evidence", "release": "Release"}
 
 
 def inside_docs(root, rel):
@@ -1239,6 +1277,20 @@ def run(args, root):
     if command == "archive" and len(args) in (2, 4) and args[2:3] in ([], ["--from"]):
         try:
             archive(root, args[1], args[3] if len(args) == 4 else None)
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "evidence" and len(args) >= 2:
+        opts, i = {"--tests": [], "--result": [], "--check": []}, 2
+        while i + 1 < len(args) and args[i] in opts:
+            opts[args[i]].append(args[i + 1])
+            i += 2
+        if i != len(args) or len(opts["--tests"]) != 1 or len(opts["--result"]) != 1:
+            print('ERROR: usage: board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...')
+            return 1
+        try:
+            evidence(root, args[1], opts["--tests"][0], opts["--result"][0], opts["--check"])
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1
@@ -3313,6 +3365,31 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         finally:
             os.chmod(os.path.join(fr3, "backlog.md"), 0o644)
         assert code == 1 and not os.path.exists(os.path.join(fr3, "docs/superpowers/cards/q.md")), code
+
+        # evidence: a block from git output, replaced on rerun, findings copied, archive keeps it
+        ev = git_repo({"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n",
+                       "docs/superpowers/scratchpads/ev.md": "# Scratchpad: Ev\n\n## Branch\n\nfeat/ev\n\n## Open findings\n\nnone\n\n## Release\n\nnone yet\n\n## Ledger\n\n## Evidence\n\nkeep me\n"})
+        evp = os.path.join(ev, "docs/superpowers/scratchpads/ev.md")
+        git(ev, "checkout", "-q", "-b", "feat/ev")
+        for n in ("a", "b"):
+            write(n + "\n", os.path.join(ev, n + ".txt"))
+            git(ev, "add", "-A")
+            git(ev, "commit", "-qm", "add " + n)
+        git(ev, "checkout", "-q", "main")
+        code, out = cap(["evidence", "ev", "--tests", "make test", "--result", "5 passed", "--check", "it works :: ran it"], ev)
+        pad_ev = read(evp)
+        assert code == 0 and out.startswith("## Evidence\n"), (code, out)
+        assert "`make test` -> 5 passed" in out and "2 files changed" in out and " add b; " in out, out
+        assert "Open findings: none" in out and "- [x] it works \u2014 ran it" in out, out
+        assert pad_ev.index("## Evidence") < pad_ev.index("## Release") < pad_ev.index("## Ledger") and "keep me" in pad_ev, pad_ev
+        write(pad_ev.replace("## Open findings\n\nnone", "## Open findings\n\nF1 broken"), evp)
+        code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok"], ev)
+        pad_ev = read(evp)
+        assert code == 0 and "Open findings: F1 broken" in out and pad_ev.count("## Evidence") == 2 and "make test" not in pad_ev, pad_ev
+        assert cap(["evidence", "../x", "--tests", "t", "--result", "r"], ev)[0] == 1
+        assert cap(["evidence", "ev", "--tests", "t"], ev)[0] == 1
+        code, _ = cap(["archive", "ev"], ev)
+        assert code == 0 and "## Evidence\n\n- Tests: `t` -> ok" in read(os.path.join(ev, "docs/superpowers/cards/ev.md"))
 
         gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                                      "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})
