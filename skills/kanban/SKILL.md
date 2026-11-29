@@ -74,7 +74,7 @@ Run `board.py pick`. It names the card, and it skips cards marked `HOLD: <why>` 
 
 Start each of steps 3 to 8, and each step inside Ship, with `board.py gate`. Do what a refusal (the gate's, or the hook's on a subagent or a release command) says: no scratchpad → make it; the board is paused → it was paused from somewhere else, follow **Pause now**; the card is no longer in flight → step 2; another session owns the card → `/kanban resume` in this session takes it over. The pause wins over any framework's rule about not stopping between tasks. Work outside the board passes the hook with a description or message that starts with `other:`; never use that for a card. Intake's optimizer uses `intake:` (Agent calls only).
 
-WIP limit 1: one card across Doing, Ready for review and QA, ever. The lead moves it with `board.py move <slug> <doing|review|qa>` (never by hand): `review` once the build is done (the `final_review` role works it there; the per-task `review` runs during Build in Doing), `qa` after the rebase and any fix wave (the lead runs the tests there), `doing` again on a finding or red run, with Phase back to the build step. Ship runs from QA, and `board.py archive` takes a card only from QA. Update the card's `Phase` at every step below so a fresh session (even after `/clear`) can resume it.
+WIP limit 1: one card across Doing, Ready for review and QA, ever. The lead moves it with `board.py move <slug> <doing|review|qa>` (never by hand): `review` once the build is done (the `final_review` role works it there; the one review runs there), `qa` after the rebase and any fix wave (the lead runs the tests there), `doing` again on a finding or red run, with Phase back to the build step. Ship runs from QA, and `board.py archive` takes a card only from QA. Update the card's `Phase` at every step below so a fresh session (even after `/clear`) can resume it.
 
 ## Scratchpad
 Your context is small and gets compacted; the card's scratchpad is its memory. One per card: `docs/superpowers/scratchpads/<slug>.md` in the main checkout, linked on the card as ``Scratchpad: `<path>`.`` after `Phase:`.
@@ -99,8 +99,9 @@ Every role comes from `board.py config` `models`; Agent models come strictly fro
 | Role | Work |
 |---|---|
 | `implement` | writes code |
-| `review` | per-task review (spec and quality in one) |
-| `final_review` | final whole-branch review (the code) |
+| `tests` | (not used by the lean flow; the lead runs the tests) |
+| `review` | the one review of a small card (spec and quality in one) |
+| `final_review` | the one whole-branch review of a project card |
 | `research` | research, sizing, drift checks |
 | `optimizer` | rewrites the user's words as a task prompt (intake, when `prompt_optimizer` is true) |
 
@@ -117,8 +118,8 @@ Steps 3 to 8, in outline (the flow file has the details):
 4. **Spec and plan** (project only), linked on the card and committed.
    Approval gate: `board.py approval <slug> spec` (exit 1: the card is Blocked, "Waits on you: approve spec"; pick the next card. Exit 2: an error; fix the cause and rerun).
 5. **Isolate**: branch `feat/<slug>` or `fix/<slug>` (a card with `Kind: bug` takes `fix/`, `Kind: feature` takes `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`; write `Branch:` on the card.
-6. **Build**: one implementer subagent per card (per plan task for a project), with TDD that runs its own tests. One review per task on the `review` model, at most one fix round.
-7. **Review**: strike the card, `board.py move <slug> review`, one review of the whole branch (`final_review` role), at most one fix wave. Rebase onto main, `board.py move <slug> qa`, Phase: qa. The lead runs the project's test command itself on the rebased tip; evidence before "green". A finding or red run: `board.py move <slug> doing`.
+6. **Build**: a small card is 1 implementer (TDD, runs its own tests), then 1 review on the `review` model, then 1 fix round only if the review finds something. A project card is 1 implementer per plan task with no per-task review, then 1 whole-branch review on the `final_review` model, then 1 fix round only if needed. No separate final review on a small card, no fix wave on top, no scoped-check subagent: the lead checks each fix itself, in its own context. A small card uses 2 or 3 agents.
+7. **Review**: strike the card, `board.py move <slug> review` (the review above runs here). Rebase onto main, `board.py move <slug> qa`, Phase: qa. The lead runs the project's test command itself on the rebased tip; evidence before "green". A finding or red run: `board.py move <slug> doing`.
 8. **Ship**: when done, never held for a batch. First `board.py approval <slug> dependency`, `... migration`, `... ship`: exit 1 means the card is Blocked waiting on the user (pick the next card); exit 2 is an error (fix the cause and rerun); exit 0 passes (gates are off unless `gates` in kanban.json lists them). The branch is rebased (step 7); rerun the tests yourself, state `Tests passed: <command> on <rebased sha>`, then run `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]` (writes `## Evidence` from git and test output), then `git merge --ff-only`, push; then fill the scratchpad's `## Release`, run `board.py retro <slug> --line "<what slowed us, a fact; \"Nothing slowed us.\" is allowed>" [--candidate "<lesson>"]` (0-2 candidates, only from this card's fix waves, blocked waits or surprises; reuse the wording of a candidate or lesson that `board.py lessons` prints), then run `board.py archive <slug>` on main after the merge, while the card is still in QA (moves it to `docs/superpowers/cards/<slug>.md`, trimmed; fails if that file exists), take the card out of QA, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` from the main checkout (it must print Clean), commit, then `board.py notify shipped "<title>" --detail "<version>"` (logs the event for the web board's since-you-last-looked list; bell, desktop message or the user's own command only when kanban.json `notify` turns them on).
 
 ## 9. Loop

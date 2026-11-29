@@ -2170,8 +2170,9 @@ def card_story(root, slug):
                   "plan": card.field("Plan").strip("`"), "hold": hold_reason(card), "waits": w.group(1) if w else ""}
         quote, prompt = card.quote, card.prompt
     try:
-        fields["framework"] = steps_framework(load_config(root))
-        if load_config(root).get("steps") is not False:
+        cfg = load_config(root)
+        fields["framework"] = steps_framework(cfg)
+        if cfg.get("steps") is not False:
             fields["steps_expected"] = steps_expected(fields["framework"], card.field("Size") if card else "")
             fields["steps_groups"] = steps_groups(fields["framework"], card.field("Size") if card else "")
     except BoardError:
@@ -4697,6 +4698,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(scratchpad(g("rev-parse", "--short=10", "alpha")), path)
         g("commit", "-qam", "scratchpad")
         assert do("verify") == (0, "Nothing would be lost.\n"), do("verify")
+        assert "## Steps" not in read(path) and "Steps" not in do("verify")[1], "verify reports no gap for a scratchpad without ## Steps"
         write(scratchpad(g("rev-parse", "alpha"), Branch="none"), path)
         assert "the scratchpad's is none" in do("verify")[1]
         g("checkout", "-q", "--", note)
@@ -7312,11 +7314,12 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
             low_ = tx_.lower()
             assert "in one message" not in tx_ and "batches of 2-3" not in tx_ and "never runs the test command" not in tx_ and "tests` role only" not in tx_, (nm_, "lean flow: no parallel dispatch, batches or tests-role rule")
+            assert "Each task gets **one** review" not in tx_ and "one scoped check" not in tx_ and "in one fix wave" not in tx_ and "review per task" not in tx_, (nm_, "old 5-agent wording")
             assert "rebase" in low_ and "board.py move <slug> qa" in tx_ and "strictly from `board.py config`" in tx_, (nm_, "rebase, QA move, models from config")
             assert "Optional: with `steps: true` in kanban.json, log each framework step with `board.py step` (see `board.py brief`)." in tx_ and "Invoke first:" not in tx_, (nm_, "steps are one optional line")
         step7 = skill_md[skill_md.index("7. **Review**"):skill_md.index("8. **Ship**")]
         assert step7.count("board.py move <slug> qa") == 1, "step 7 names move qa once"
-        assert "one implementer subagent per card" in skill_md and "itself" in step7, "one implementer per card; the lead runs the tests"
+        assert "A small card uses 2 or 3 agents" in skill_md and all("2 or 3 agents" in read(f_) for f_ in flow_files) and "not used by the lean flow" in skill_md and "itself" in step7, "one implementer per card; the lead runs the tests"
         step8 = skill_md[skill_md.index("8. **Ship**"):skill_md.index("## 9. Loop")]
         assert "board.py retro" in step8 and step8.index("board.py retro") < step8.index("board.py archive"), "step 8 runs retro before archive"
         never = skill_md[skill_md.index("## Never"):]

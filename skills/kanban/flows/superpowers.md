@@ -21,19 +21,19 @@ Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a proj
 `superpowers:using-git-worktrees`. Branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), worktree in `.claude/worktrees/<slug>`. Write `Branch:` on the card.
 
 ## 6. Build
-For a project, follow `superpowers:subagent-driven-development` with the review limits below. For a small card, one implementer subagent does it with `superpowers:test-driven-development`, within CLAUDE.md's testing rules.
+For a project, follow `superpowers:subagent-driven-development` with 1 implementer per plan task and no per-task review (that overrides its review loops). For a small card, 1 implementer subagent with `superpowers:test-driven-development`, within CLAUDE.md's testing rules. A small card uses 2 or 3 agents: implementer, 1 review, a fix round only if needed.
 
-Roles come from `board.py config` `models` (see "Roles" in SKILL.md): `implement` writes code, `review` per task, `final_review` the whole branch; each runs as its `mode` says (subagent or native).
+Roles come from `board.py config` `models` (see "Roles" in SKILL.md): `implement` writes code, `review` the one review of a small card, `final_review` the one whole-branch review of a project card; each runs as its `mode` says (subagent or native).
 
 Every brief gives the card text, the plan task, the files with line ranges, the CLAUDE.md rules that apply, and (when `graphify` is true) "Use `graphify explain` before reading code; read only the lines you need (`sed -n a,bp`), never whole files; keep shell output short." It ends: **"Reply in <=10 lines: what changed (files), test result, open issues."**
 
 Tests: each implementer runs its own tests (TDD), within CLAUDE.md's testing rules. Anything red goes to `superpowers:systematic-debugging`: fix the root cause, never patch around it.
 
-Review limits (they override superpowers' fix loop): each task gets **one** review (the `review` role, spec and quality together). Then **at most one** fix round, with no re-review. Findings left go into the scratchpad's Open findings, for the final review.
+Review limits (they override superpowers' loops): no per-task review; no separate final review on a small card; at most one fix round; no scoped-check subagent, the lead checks each fix itself. Findings left go into the scratchpad's Open findings.
 
 ## 7. Review
 1. Strike the card (`~~**title**~~`), then `board.py move <slug> review` (Phase: review).
-2. `superpowers:requesting-code-review` on the whole branch with the `final_review` role, once. Handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each is fixed (the `review` role, not a new review).
+2. `superpowers:requesting-code-review` once: small card with the `review` role, project card with the `final_review` role (whole branch). Handle findings with `superpowers:receiving-code-review` in one fix round only if needed; the lead checks each fix itself, in its own context.
 3. Rebase onto main, then `board.py move <slug> qa` (Phase: qa). Run the project's test command (config `tests`; empty: the command CLAUDE.md names) yourself on the rebased tip, then `superpowers:verification-before-completion`: evidence before you claim green. A finding or a red run: `board.py move <slug> doing`, Phase back to the build step. Anything red goes to `superpowers:systematic-debugging`.
 
 ## 8. Ship

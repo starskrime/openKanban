@@ -26,7 +26,7 @@
   var ROLES = {
     orchestrator: ["Orchestrator", "The session you talk to. A change applies from the next session."],
     implement: ["Implementation", "Writes the code."],
-    tests: ["Tests", "Writes, runs and fixes tests."],
+    tests: ["Tests (not used by the lean flow)", "Kept so old settings load; the lead runs the tests."],
     review: ["Task review", "Reviews each task for spec and quality."],
     final_review: ["Final review", "Reviews the whole branch before it ships."],
     research: ["Research", "Research, sizing and checking the prompt against your words."],
