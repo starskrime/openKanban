@@ -3,7 +3,7 @@
 Board: running
 
 ## Doing
-- **Web board still shows claude-kanban** (asked 2026-11-28) — user: "kanban web still shows claude-kanban.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/web-project-name.md`.
+- ~~**Web board still shows claude-kanban**~~ (asked 2026-11-28) — user: "kanban web still shows claude-kanban.". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/web-project-name.md`.
   Prompt: The web board header shows claude-kanban, not openKanban. The project name comes from os.path.basename(root) in board.py, so it shows the folder name; derive it from the git remote's repo name (origin URL, minus any .git suffix) and fall back to the folder name when there is no remote. No folder rename; works for any user's project. Done when, with this folder still named claude-kanban and origin pointing at starskrime/openKanban, the header reads openKanban, and a repo with no remote shows its folder name.
 
 

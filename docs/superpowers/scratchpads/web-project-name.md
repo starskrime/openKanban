@@ -10,6 +10,8 @@ The web board header shows claude-kanban, not openKanban. The project name comes
 ## Steps
 
 - 1 using-git-worktrees — 2026-11-29T09:22:44 — worktree .claude/worktrees/web-project-name on fix/web-project-name from main 29bd9cb
+- 2 test-driven-development — 2026-11-29T09:24:43 — 73aee24: red NameError project_name -> green selftest passed (implementer report)
+- 3 tests — 2026-11-29T09:26:05 — selftest; node --check; plugin validate; plugin test -> selftest passed; node --check clean; validate passed; plugin test 22 pass 0 fail on 73aee24
 
 ## Branch
 fix/web-project-name
@@ -21,16 +23,16 @@ fix/web-project-name
 none
 
 ## Step
-6 Build, task 1 of 1
+7 Review
 
 ## Done
-none
+- project_name(root) from origin URL, used at /api/setup and /api/board, selftest cases — 73aee24 — why: header showed the folder name
 
 ## In flight
-implementer (sonnet): project_name(root) helper from origin URL + selftest, in the worktree
+final review (opus) of 29bd9cb..73aee24
 
 ## Next action
-Wait for the implementer (sonnet, TDD), then log test-driven-development and send the tests role.
+On the final review's report: log requesting-code-review, then receiving-code-review with one fix wave.
 
 ## Decisions
 - my call: Size small — one helper in board.py plus two call sites (board.py:3209, 3223) and a selftest; no new design.
@@ -41,7 +43,7 @@ Wait for the implementer (sonnet, TDD), then log test-driven-development and sen
 none
 
 ## Tests
-none
+selftest; node --check; plugin validate; plugin test -> all green (22/0) on 73aee24 (tests role)
 
 ## External state
 none
