@@ -1,7 +1,7 @@
 # Scratchpad: Faster flow, same checks
 
 ## Card
-user: "add 1, 2, 3 and 5 as a card on top" / "at 6 also" (asked 2026-11-29). The numbers refer to the lead's six speed suggestions, given in chat right after the report "Why the board got slower" (docs/superpowers/cards/slowdown-report.md). Size: project. Spec: docs/superpowers/specs/2026-11-29-faster-flow-design.md (to write). Plan: none yet.
+user: "add 1, 2, 3 and 5 as a card on top" / "at 6 also" (asked 2026-11-29). The numbers refer to the lead's six speed suggestions, given in chat right after the report "Why the board got slower" (docs/superpowers/cards/slowdown-report.md). Size: project. Spec: docs/superpowers/specs/2026-11-29-faster-flow-design.md . Plan: docs/superpowers/plans/2026-11-29-faster-flow.md (Item 1a, 1b, 2, 3, 5, 6).
 
 ## Prompt
 In the openKanban plugin, make the flow faster without weakening any check. Five changes:
@@ -26,19 +26,22 @@ Acceptance:
 - one small card through the new flow logs a single post-fix test run on the shipped sha
 
 ## Steps
-none
+
+- 1 brainstorming — 2026-11-29T11:16:50 — spec docs/superpowers/specs/2026-11-29-faster-flow-design.md committed 2f2cd36 (questions opted out, calls marked)
+- 2 builder-check — 2026-11-29T11:17:27 — 2 questions settled as my calls in the spec: slow-hook test = 1.5 s hook + instant timeout>=60 assert; all STEPS consumers use one pair-aware helper; none theirs
+- 3 writing-plans — 2026-11-29T11:18:57 — plan docs/superpowers/plans/2026-11-29-faster-flow.md committed 0da79a0: Item 1a,1b,2,3,5,6; drift check vs user items 1,2,3,5,6: all present, 4 excluded, nothing extra
 
 ## Branch
-none
+feat/faster-flow
 
 ## Worktree
-none
+.claude/worktrees/faster-flow
 
 ## Head
 none
 
 ## Step
-4 Spec and plan (brainstorming)
+6 Build, Item 1a (task 1 of 6)
 
 ## Done
 none
@@ -47,7 +50,7 @@ none
 none
 
 ## Next action
-Invoke brainstorming; research role writes the spec from the card, the decisions and the notes.
+SDD: pre-flight scan, then Item 1a implementer.
 
 ## Decisions
 - my call: Size project — STEPS order in board.py for 4 frameworks, enforcement + selftest fixtures, SKILL.md + 4 flows, selftest waits.
@@ -59,7 +62,7 @@ Invoke brainstorming; research role writes the spec from the card, the decisions
 - drift: prompt's "rebase before the fix wave" comes from the lead's item 2 text the user picked; kept.
 
 ## Open findings
-none
+Plan notes: speckit-small group asserts have an 'or' fallback (tighten); Item 5 board_state_ok is a stand-in for the existing per-state fixtures.
 
 ## Tests
 none
