@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **the modal window which opens on clikc does** (asked 2026-11-28) — user: "the modal window which opens on clikc does not have good UX and UI. i want it to have tabs on top and each tab show corresponding information". Size: ?. Phase: intake.
+- **the modal window which opens on clikc does** (asked 2026-11-28) — user: "the modal window which opens on clikc does not have good UX and UI. i want it to have tabs on top and each tab show corresponding information". Size: small. Phase: build. Branch: `feat/card-tabs`. Scratchpad: `docs/superpowers/scratchpads/card-tabs.md`.
   Prompt: A better card details modal with tabs on top, each showing its own information: group today's sections into tabs (Overview, Tasks, Decisions, Evidence and Release, Timeline), hide empty tabs, keep the last tab chosen while the modal is open. Accessible tablist (arrow keys, aria-selected, roving tabindex), works at 375 px, #card= links still open the modal, no new content. Done when a card opened at 375 px and on desktop switches tabs by mouse and keyboard, and a #card= link loads.
 
 ## Ready for review
