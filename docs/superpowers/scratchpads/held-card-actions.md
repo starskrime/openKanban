@@ -19,19 +19,19 @@ none yet
 6 Build (small: tests role then one implementer)
 
 ## Done
-none
+- failing tests for POST /api/hold (uncommitted in the worktree).
 
 ## In flight
 none
 
 ## Next action
-Tests role writes failing selftests for POST /api/hold.
+In flight: implementer (server + Respond form + browser check + CHANGELOG [0.10.0]). Then reviews, ship v0.10.0.
 
 ## Decisions
 - my call: a "Respond" button on every Held tile (Backlog/Blocked) opens an inline form on the tile: textarea "Your reply or proposal" + [Save note] (keeps HOLD) + [Release to build] (removes HOLD; note optional) + [Cancel].
 - my call: POST /api/hold {slug, title, note, release}: note sanitised (one line, no `"`, max 1000) and stored as an indented line `  Note (you, YYYY-MM-DD): <text>` right after the card's first line / Prompt line (never inside the verbatim quote; the first line keeps the fields). release=true removes the `HOLD: …` clause from the first line (up to its sentence end). Same column/current-title/dirty checks as /api/edit (409 "The board changed"); refuses non-held cards for release (400) and Doing/Shipped (400).
 - my call: events "noted <title>" / "released <title>" reach Claude; card_story shows Notes in the panel/modal.
-- my call: release v0.9.x numbering: this ships as v0.10.0 if the rename (v0.9.0) is still blocked — versions must stay ascending; release.sh refuses a lower version. If v0.9.0 is still unreleased at ship time, ship this as 0.9.0? No: the rename branch's CHANGELOG already claims [0.9.0]. my call: ship as 0.10.0 and the rename card's CHANGELOG entry is renumbered to the next free version when it ships.
+- my call: ships as v0.10.0 (the rename shipped as v0.9.0 on 2026-11-28 after the user said "you do everything").
 
 ## Open findings
 none
@@ -40,7 +40,7 @@ none
 command: python3 skills/kanban/board.py selftest
 
 ## External state
-v0.8.0 released; rename card (v0.9.0 prepared) blocked on the user's GitHub rename.
+v0.8.0 released; v0.9.0 (openKanban rename) released; GitHub repo is starskrime/openKanban; origin updated. Local folder rename left to the user (session runs inside it).
 
 ## Notes
 - Subagent rules: NEVER pkill/killall; never board.py serve/serve stop from the worktree or main checkout; browser checks only on a throwaway copy with its own git init, killed by pid. No `timeout` binary.
