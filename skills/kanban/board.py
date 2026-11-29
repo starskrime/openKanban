@@ -65,7 +65,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from datetime import date, datetime, timezone
 
 HEADINGS = ["Card", "Branch", "Worktree", "Head", "Step", "Done", "In flight", "Next action",
@@ -153,12 +153,19 @@ def git(root, *args, timeout=None):
 
 
 def project_name(root):
-    """Repo name from the origin remote (last path segment, no .git); the folder name when there is none."""
-    url = git(root, "remote", "get-url", "origin", timeout=10).stdout.strip().rstrip("/")
-    name = url.replace(":", "/").split("/")[-1]
-    if name.endswith(".git"):
-        name = name[:-4]
-    return name or os.path.basename(root)
+    """Repo name from the origin remote's path (never its host or credentials); the folder name when none fits."""
+    url = git(root, "remote", "get-url", "origin", timeout=10).stdout.strip()
+    url = url.split("#")[0].split("?")[0]
+    if "://" in url:
+        url = url.partition("://")[2].partition("/")[2]  # drop scheme and authority (user:token@host:port)
+    elif ":" in url.split("/")[0]:
+        url = url.partition(":")[2]  # scp form git@host:o/r
+    for seg in reversed(url.split("/")):
+        seg = unquote(seg[:-4] if seg.endswith(".git") else seg)
+        if seg in ("", ".", "..") or seg.isdigit():
+            continue
+        return seg
+    return os.path.basename(root)
 
 
 def git_retry(root, *args, env=None, stdin=None):
@@ -3150,7 +3157,7 @@ def graph_page(root):
 def make_server(root, setup):
     """(server, token). After a setup page finishes, server.exit_code is 0 (saved) or 3 (cancelled)."""
     token = secrets.token_urlsafe(16)
-
+    project = project_name(root)  # once: /api/board is polled every 2 s
     lock = threading.Lock()  # ponytail: one global lock is enough for a single-user local page
 
     class Handler(BaseHTTPRequestHandler):
@@ -3215,7 +3222,7 @@ def make_server(root, setup):
                 if not post and path == "/api/setup":
                     return 200, {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
                                  "models": MODELS, "modes": MODES, "defaults": DEFAULTS,
-                                 "project": project_name(root),
+                                 "project": project,
                                  "fresh": not os.path.exists(os.path.join(root, ".claude", "kanban.json"))}
                 if post and path == "/api/ping":
                     server.last_ping = time.monotonic()
@@ -3229,7 +3236,7 @@ def make_server(root, setup):
                     self.finish_with(3)
                     return 200, {"ok": True}
             elif not post and path == "/api/board":
-                return 200, dict(pane_data(Board(root)), project=project_name(root), graph=bool(graph_page(root)),
+                return 200, dict(pane_data(Board(root)), project=project, graph=bool(graph_page(root)),
                                   pickable=any(not c.hold for c in Board(root).cards("Backlog")), listener=listener_alive(root))
             elif not post and path == "/api/digest":
                 return 200, digest(root, (parse_qs(urlparse(self.path).query).get("since") or ["0"])[0])
@@ -4120,6 +4127,17 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                         subprocess.run(["git", "-C", pn, "remote", "remove", "origin"], stderr=subprocess.DEVNULL)
                         subprocess.run(["git", "-C", pn, "remote", "add", "origin", url], check=True)
                         assert project_name(pn) == "openKanban", (url, project_name(pn))
+                    for url, want in (("https://u:t@h/o/openKanban.git", "openKanban"),
+                                      ("/srv/x/openKanban/.git", "openKanban"),
+                                      ("https://h/o/openKanban.git?x=1#y", "openKanban"),
+                                      ("https://h/o/%C3%A9t%C3%A9.git", "\u00e9t\u00e9"),
+                                      ("https://u:tok@host", None), ("https://u:tok@host:8443", None),
+                                      ("ssh://h:2222/", None)):
+                        subprocess.run(["git", "-C", pn, "remote", "remove", "origin"], stderr=subprocess.DEVNULL)
+                        subprocess.run(["git", "-C", pn, "remote", "add", "origin", url], check=True)
+                        got = project_name(pn)
+                        assert got == (want or os.path.basename(pn)), (url, got)
+                        assert "@" not in got and "tok" not in got, (url, got)
                 assert call(srv, "wrong", "/api/board")[0] == 403
                 st, mm = call(srv, tok, "/api/metrics")
                 assert st == 200 and "window" in mm and "all" in mm, (st, mm)
