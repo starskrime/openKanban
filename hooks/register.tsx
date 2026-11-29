@@ -116,7 +116,7 @@ async function open($: Api) {
             said = true
             $.ui.toast(`Board: ${text.trim().split('\n')[0]}`, { timeoutMs: 10000 })
           } else if (!said && !err && stream === 'stderr' && text.trim()) {
-            err = text.trim().split('\n')[0]
+            err = text.trim().split('\n')[0] ?? ''
           }
         }
       } catch {}
