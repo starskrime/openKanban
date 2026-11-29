@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **i see the bug. project configured to use** (asked 2026-11-28) — user: "i see the bug. project configured to use superpowers as spec driven developement framwrok but process does not use att all. we need to ake sure selected each framework will be used accordingly best practice of sdlc". Size: project. Phase: build. Kind: bug. Spec: `docs/superpowers/specs/2026-11-28-framework-steps-design.md`. Plan: `docs/superpowers/plans/2026-11-28-framework-steps.md`. Branch: fix/framework-steps. Scratchpad: `docs/superpowers/scratchpads/framework-steps.md`.
-  Prompt: The framework a project selects is really used on every card. For superpowers, the lead invokes the named skills at their steps (brainstorming with the builder check, writing-plans, using-git-worktrees, subagent-driven-development, test-driven-development, requesting-code-review, receiving-code-review, verification-before-completion, finishing-a-development-branch, systematic-debugging) and names the skill in every subagent brief; speckit and bmad do the same with their own commands. SKILL.md and the flows make each step's skill or command explicit and mandatory, with a brief template that names it; the lead runs tests only through the tests role. board.py records the steps that ran (board.py step <slug> <name>), and gate and ship refuse when a step the framework requires is missing; the card details modal lists the steps done. Autonomous rules still beat a skill that asks the user; small and project paths stay; existing cards and stories keep working; a step is logged only when it ran. Done when a new card on this project shows each Superpowers step done in order, ship refuses when one is missing, and the same holds for a speckit and a bmad fixture.
 
 ## Backlog
 
@@ -45,6 +43,7 @@ Board: running
 
 ## Shipped
 
+- **i see the bug. project configured to use** — v0.23.0 (2026-11-28): the selected framework's process (Superpowers skills, Spec Kit commands, BMAD agents) is now followed and recorded on every card: `board.py step` logs each step, `board.py brief` names the skill in every agent brief, ship refuses when a required step is missing, and the card's pop-up shows the steps. Story: `docs/superpowers/cards/framework-steps.md`.
 - **Start button does not start the board** — v0.22.0 (2026-11-28): Start on the web board now starts the board in your open Claude Code session (once, when it is idle); if no session with openKanban is open, the page tells you what to do. Story: `docs/superpowers/cards/start-button-fix.md`.
 - **Idea: Notifications on Blocked and ship** — v0.21.0 (2026-11-28): opt in (setup) to a terminal bell, a desktop message or your own command when a card ships, is Blocked or stops at an approval gate; the web board shows Needs you and a since-you-last-looked panel. All off by default. Story: `docs/superpowers/cards/notifications.md`.
 - **Idea: Retro and lessons learned fed back to the agent** — v0.20.0 (2026-11-28): each shipped card gets a short Retro (what went wrong or slowed it, from facts) with lesson candidates; you accept or reject them in the web Lessons panel or `board.py lessons`, and only accepted lessons (max 28, in `.claude/kanban-lessons.md`) go into every agent brief. Story: `docs/superpowers/cards/retro-lessons.md`.
