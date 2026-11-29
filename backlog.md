@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Act on held cards from the web board** (asked 2026-11-28) — user: "Another feature in UI, I see some cards like has like a yellow tag, like a held proposal, remove this whole to build. But in web, I don't have any ability to do anything with that ticket, you know. So we need to think about some button or something on the ticket, so we can, you know, I can answer to this hold or propose something or add something. So that's a trick here. So have these tickets and work on it.". Size: small. Phase: build. Branch: feat/held-card-actions. Scratchpad: `docs/superpowers/scratchpads/held-card-actions.md`.
-  Prompt: Held cards on the web board: add a control on each Held card in the web board so the user can answer the HOLD, propose something, or add to it, and then release it to be built. Scope: web board UI plus the server action behind it, so a HOLD can be changed from the page, since today the page cannot change a HOLD. Keep the rule that the board never picks a HOLD card until the HOLD is removed or answered. Done when the user can open a Held card, write a reply or proposal, and either keep it held with the note saved or release it, and the yellow Held badge and board behavior update to match.
 
 ## Backlog
 
@@ -40,6 +38,7 @@ Board: running
 
 ## Shipped
 
+- **Act on held cards from the web board** — v0.10.0 (2026-11-28): a Respond button on held cards lets you leave a note (the card stays held) or release it to be built; notes are kept on the card for Claude. Story: `docs/superpowers/cards/held-card-actions.md`.
 - **Rename the project to openKanban** — v0.9.0 (2026-11-28): the project is now openKanban, on GitHub at starskrime/openKanban; the old claude-kanban URL redirects and existing installs keep updating. Story: `docs/superpowers/cards/rename-openkanban.md`.
 - **Edit and remove cards on the web board** — v0.8.0 (2026-11-28): edit a Backlog or Blocked card's title and prompt and remove cards from the web board, always exactly the card you opened; your original words stay as written. Story: `docs/superpowers/cards/edit-remove-cards.md`.
 - **Start button on the web board** — v0.7.0 (2026-11-28): a Start button on the web board asks Claude to start the board (and resumes a paused one), shown when nothing is in Doing and a card is ready. Story: `docs/superpowers/cards/start-button.md`.
