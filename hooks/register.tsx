@@ -26,6 +26,8 @@ let raw = ''
 let data: Pane | null = null
 let isShown = true
 let isStarting = false
+let busy = false
+const me = Math.random().toString(36).slice(2) + Date.now().toString(36)
 
 let inflight: Promise<void> | null = null
 let sig = ''
@@ -87,6 +89,7 @@ async function gitDir($: Api) {
 }
 
 // Beat so the web board knows a session listens; submit a fresh web Start once, when this session is idle on an idle board.
+// Sessions race for the start file: each claims it with its own id, waits, and submits only if the claim is still its own.
 async function listen($: Api) {
   try {
     if (!data) return
@@ -97,12 +100,32 @@ async function listen($: Api) {
     if (!(await $.fs.exists(file))) return
     const ev = JSON.parse(await $.fs.read(file)) as { id?: string; ts?: number; claimed?: string }
     if (!ev.id || ev.claimed || ev.id === (await $.store.get('startSeen'))) return
+    if (Date.now() - (ev.ts ?? 0) > 600000) { await $.store.set('startSeen', ev.id); return }
+    // Not decided yet: a paused board, a card in Doing or a busy turn may change by the next poll.
+    if (data.doing || data.state !== 'running' || busy) return
+    await $.fs.write(file, JSON.stringify({ ...ev, claimed: me }))
+    await $.clock.sleep(300)
+    const now = JSON.parse(await $.fs.read(file)) as { id?: string; claimed?: string }
+    if (now.id !== ev.id || now.claimed !== me) return
     await $.store.set('startSeen', ev.id)
-    if (Date.now() - (ev.ts ?? 0) > 600000) return
-    if (data.doing || data.state !== 'running' || (await $.fs.exists(`${cwd}/.claude/kanban-lead`))) return
-    await $.fs.write(file, JSON.stringify({ ...ev, claimed: 'session' }))
-    void $.prompt.submit({ text: 'Start the kanban board: the user pressed Start on the web board. Pick the next card and work it (the kanban skill, start).' }).catch(() => {})
+    void $.prompt.submit({ text: 'The user pressed Start on the web board. If Doing is empty, run the kanban skill with start; otherwise ignore this.' }).catch(() => {})
   } catch {}
+}
+
+// Is there a web Start this session has not decided on? Then the board data stays fresh even with the band hidden.
+async function unseenStart($: Api) {
+  try {
+    const dir = await gitDir($)
+    const file = `${dir}/kanban-start.json`
+    if (!dir || !(await $.fs.exists(file))) return false
+    const ev = JSON.parse(await $.fs.read(file)) as { id?: string; claimed?: string }
+    return !!ev.id && !ev.claimed && ev.id !== (await $.store.get('startSeen'))
+  } catch { return false }
+}
+
+async function tick($: Api) {
+  if (isShown || (await unseenStart($))) await refresh($)
+  await listen($)
 }
 
 function line(d: Pane) {
@@ -164,8 +187,19 @@ export const register: Register = on => {
       description: 'Toggle the kanban board band above the prompt; shows a compact status',
     })
     void refresh($).then(() => listen($))
-    $.clock.every(5000, () => { void (isShown ? refresh($) : Promise.resolve()).then(() => listen($)) })
+    $.clock.every(5000, () => { void tick($) })
 
+    return next(e)
+  })
+
+  // Only the main loop counts: a subagent's turn leaves the session free for a submit.
+  on('turn.start', async ($, e, next) => {
+    if (!e.agentId) busy = true
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (!e.agentId) busy = false
     return next(e)
   })
 

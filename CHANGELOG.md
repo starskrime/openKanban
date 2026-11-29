@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.22.0] - 2026-11-28
 
 ### Fixed
-- Start on the web board starts an open Claude Code session, or says what to do. The band mod now beats a heartbeat and, on a new web Start (`kanban-start.json`, an id consumed once, ignored if a card is in Doing, the lead lock exists, another session claimed it, or it is over 10 minutes old), submits a start prompt in the idle session. `/api/board` reports `listener`; the page says "Starting" when a session listens and, when none does, tells you to open Claude Code in the project or run `/kanban start`.
+- Start on the web board starts an open Claude Code session, or says what to do. The band mod now beats a heartbeat and, on a new web Start (`kanban-start.json`, an id consumed once, ignored if a card is in Doing, another session claimed it, or it is over 10 minutes old), submits a start prompt once the session is idle; sessions claim the event with their own id and only the one whose claim survives submits. A Start on an idle board drops a stale lead lock (one left by a shipped card), and the mod no longer looks at the lock. `/api/board` reports `listener`; the page says "Starting" when a session listens and, when none does, tells you to open Claude Code in the project or run `/kanban start`.
 
 ## [0.21.0] - 2026-11-28
 

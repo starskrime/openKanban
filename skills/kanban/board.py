@@ -2681,6 +2681,7 @@ def make_server(root, setup):
                         code = resume(board, False)
                     if not code:
                         add_event(root, "resume")
+                drop_lead(root)  # Doing is empty: a lock left by a shipped card owns nothing
                 after = Board(root).state
                 if code:
                     return 200, {"ok": False, "state": after,
@@ -3775,8 +3776,13 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 # Start button: POST /api/start on an idle board, a paused one, a refused resume, and without the token
                 idle = re.sub(r"## Doing\n\n.*?(?=## Backlog)", "## Doing\n\n", sample, flags=re.S)
                 write(idle, os.path.join(web, "backlog.md"))
+                stale = os.path.join(web, ".claude", "kanban-lead")
+                os.makedirs(os.path.dirname(stale), exist_ok=True)
+                with open(stale, "w", encoding="utf-8") as f:
+                    f.write('{"card": "Shipped card", "session": "Z"}')
                 started = call(srv, tok, "/api/start", {})
                 assert started[0] == 200 and started[1]["ok"] is True and started[1]["state"] == "running", started
+                assert not os.path.exists(stale), "start on an idle board drops a stale lead lock"
                 assert started[1]["listener"] is False and "No Claude Code session" in started[1]["message"] and "/kanban start" in started[1]["message"], started
                 sid = json.load(open(common_file(web, "kanban-start.json")))["id"]
                 assert started[1]["start"] == sid and len(sid) == 32, "the start event id is written for the mod"

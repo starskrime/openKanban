@@ -215,13 +215,14 @@ test('Open board asks board.py web-url --open first', async ($, on) => {
 // Start on the web board: board.py writes <git dir>/kanban-start.json {id, ts}; the mod beats kanban-session.json and submits once.
 const EMPTY = JSON.stringify({ state: 'running', doing: null, blocked: [], backlog: [{}], shipped: [] })
 
-function stubStart(on: any, files: Record<string, string>, opts: { board?: string; backlog?: string; lead?: boolean } = {}) {
+function stubStart(on: any, files: Record<string, string>, opts: { board?: string; backlog?: string; lead?: boolean; rival?: boolean } = {}) {
+  const cur = { board: opts.board ?? EMPTY }
   const writes: Record<string, string> = {}
   const submits: any[] = []
   on('command.register', () => ({ value: { command: 'kanban-board' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/p' } }))
-  on('process.run', () => ({ value: { exitCode: 0, stdout: opts.board ?? EMPTY, stderr: '' } }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: cur.board, stderr: '' } }))
   on('fs.exists', (_: any, e: any) => ({ value: String(e.path).endsWith('kanban-lead') ? !!opts.lead : String(e.path) in files || String(e.path).endsWith('backlog.md') }))
   on('fs.stat', (_: any, e: any) => ({ value: { kind: String(e.path).endsWith('.git') ? 'dir' : 'file', size: 1, mtimeMs: 1, isLink: false } }))
   on('fs.read', (_: any, e: any) => {
@@ -231,13 +232,19 @@ function stubStart(on: any, files: Record<string, string>, opts: { board?: strin
     if (p in files) return { value: files[p] }
     throw new Error(`ENOENT: ${p}`)
   })
-  on('fs.write', (_: any, e: any) => { writes[String(e.path)] = e.text; return { value: undefined } })
+  on('fs.write', (_: any, e: any) => {
+    writes[String(e.path)] = e.text
+    if (opts.rival && String(e.path) === START) writes[START] = JSON.stringify({ ...JSON.parse(e.text), claimed: 'other-session' }) // a rival session writes right after
+    return { value: undefined }
+  })
+  on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
+  on('turn.complete', (_: any, e: any) => ({ text: e.text }))
   on('ui.invalidate', () => ({ value: undefined }))
   const kv: Record<string, unknown> = {}
   on('store.get', (_: any, e: any) => ({ value: kv[e.key] }))
   on('store.set', (_: any, e: any) => { kv[e.key] = e.value; return { value: undefined } })
   on('prompt.submit', (_: any, e: any) => { submits.push(e); return { text: e.text } })
-  return { writes, submits }
+  return { writes, submits, cur }
 }
 
 const START = '/proj/.git/kanban-start.json'
@@ -251,16 +258,21 @@ test('a new web start event, idle board: submits once and beats the heartbeat', 
   await clock.settle()
   await clock.advance(5000)
   await clock.settle()
+  await clock.advance(300)
+  await clock.settle()
   expect(submits.length).toBe(1)
-  expect(submits[0].text).toMatch(/Start the kanban board/)
+  expect(submits[0].text).toBe('The user pressed Start on the web board. If Doing is empty, run the kanban skill with start; otherwise ignore this.')
   expect(JSON.parse(writes[BEAT]!).ts).toBeGreaterThan(0)
 })
 
 test('the same start event is never submitted twice', async ($, on) => {
   const clock = mock.clock(on)
-  const { submits } = stubStart(on, { [START]: fresh('a2') })
+  const { writes, submits } = stubStart(on, { [START]: fresh('a2') })
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
-  for (let i = 0; i < 3; i++) { await clock.advance(5000); await clock.settle() }
+  await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle()
+  expect(submits.length).toBe(1)
+  delete writes[START] // the file reads as unclaimed again: only startSeen can stop a second submit
+  for (let i = 0; i < 3; i++) { await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle() }
   expect(submits.length).toBe(1)
 })
 
@@ -278,11 +290,13 @@ async function ignored($: any, on: any, files: Record<string, string>, opts: any
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
   await clock.advance(5000)
   await clock.settle()
+  await clock.advance(300)
+  await clock.settle()
   return submits
 }
 
-test('not submitted when another session holds the lead lock', async ($, on) => {
-  expect(await ignored($, on, { [START]: fresh('d1') }, { lead: true })).toEqual([])
+test('a stale lead lock (its card shipped) does not block the start', async ($, on) => {
+  expect((await ignored($, on, { [START]: fresh('d1') }, { lead: true })).length).toBe(1)
 })
 
 test('not submitted when a card is already in Doing', async ($, on) => {
@@ -300,4 +314,37 @@ test('a folder with no board neither beats nor submits', async ($, on) => {
   await clock.advance(5000); await clock.settle()
   expect(submits).toEqual([])
   expect(writes[BEAT]).toBeUndefined()
+})
+
+test('a Start on a paused board is seen as running on the next poll, even with the band hidden', async ($, on) => {
+  const clock = mock.clock(on)
+  const PAUSED = JSON.stringify({ state: 'paused', doing: null, blocked: [], backlog: [{}], shipped: [] })
+  const { submits, cur } = stubStart(on, { [START]: fresh('p1') }, { board: PAUSED })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'kanban-board', args: '' } as any) // hide the band
+  await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle()
+  expect(submits).toEqual([])
+  cur.board = EMPTY // the web Start resumed the board
+  await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle()
+  expect(submits.length).toBe(1)
+})
+
+test('a busy session waits: submitted once its turn ends, not during it', async ($, on) => {
+  const clock = mock.clock(on)
+  const { submits } = stubStart(on, { [START]: fresh('b1') })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await $.turn.start({ text: 'working', turnId: 't1' } as any)
+  await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle()
+  expect(submits).toEqual([])
+  await $.turn.complete({ turnId: 't1', text: 'done', reason: 'end_turn' } as any)
+  await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle()
+  expect(submits.length).toBe(1)
+})
+
+test('two sessions: only the one whose claim survives submits', async ($, on) => {
+  const clock = mock.clock(on)
+  const { submits } = stubStart(on, { [START]: fresh('s1') }, { rival: true })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle()
+  expect(submits).toEqual([])
 })
