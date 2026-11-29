@@ -33,7 +33,7 @@ Review limits (they override superpowers' fix loop): each task gets **one** revi
 
 ## 7. Review
 1. Strike the card (`~~**title**~~`). Once the build is done and the step tests are green, `board.py move <slug> review` (Phase: review; the `final_review` and `review` roles work it in this column).
-2. `superpowers:requesting-code-review` on the whole branch with the `final_review` role, once. Handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each finding is fixed (the `review` role, not a new review). The `tests` role (subagent or native, as its mode says) validates the branch's tests.
+2. Dispatch, in one message, `superpowers:requesting-code-review` on the whole branch (the `final_review` role, once) and the `tests` role (subagent or native, as its mode says) on the branch's tests; the card stays in Review while both run. Both report; handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each finding is fixed (the `review` role, not a new review).
 3. After the fix wave, `board.py move <slug> qa` (Phase: qa; the `tests` role and verification work it in this column). The `tests` role (subagent or native, as its mode says) runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green. Green continues to Ship from QA; a finding or a red run: `board.py move <slug> doing`, Phase back to the build step.
 
 ## 8. Ship
@@ -54,8 +54,8 @@ If config `graphify` is true, run `graphify update .` after the merge.
 | `using-git-worktrees` | small, project | lead (`superpowers:using-git-worktrees`), after `Branch:` is written |
 | `test-driven-development` | small | implementer (`superpowers:test-driven-development`), lead logs it after the report |
 | `subagent-driven-development` | project | lead (`superpowers:subagent-driven-development`), after all plan tasks are Done |
-| `tests` | small, project | the tests role logs it itself (lead only relays when native) |
-| `requesting-code-review` | small, project | lead (`final_review` role; card in Ready for review) |
+| `tests` | small, project | the tests role logs it itself (lead only relays when native); in parallel with `requesting-code-review` (card in Review) |
+| `requesting-code-review` | small, project | lead (`final_review` role; card in Ready for review), in parallel with the first `tests` |
 | `receiving-code-review` | small, project | lead, one fix wave |
 | `tests` (again) | small, project | the tests role, full run after the fix wave (card in QA) |
 | `verification-before-completion` | small, project | lead, evidence before green |
