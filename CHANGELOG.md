@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.24.1] - 2026-11-29
+
+### Fixed
+- The web board and setup page name the project after its git remote (the last part of origin's URL, without .git) instead of the folder, so a repo cloned into a folder with another name shows its real name; with no remote the folder name stays. The name never carries a password or token from the URL, skips ports and odd segments, decodes percent-encoding, and is worked out once per server instead of on every 2-second poll.
+
 ## [0.24.0] - 2026-11-28
 
 ### Changed
