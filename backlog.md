@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Idea: Flow metrics (DORA-style)** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: build. Branch: feat/flow-metrics. Scratchpad: `docs/superpowers/scratchpads/flow-metrics.md`. Idea 6 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-  Note (you, 2026-11-28): go
 
 ## Backlog
 
@@ -45,6 +43,7 @@ Board: running
 
 ## Shipped
 
+- **Idea: Flow metrics (DORA-style)** — v0.17.0 (2026-11-28): `board.py metrics` and a strip on the web board show cards shipped, cycle time, blocked time, fix rounds, reopened cards and rollbacks, each with its sample size, from the board's own git history. Story: `docs/superpowers/cards/flow-metrics.md`.
 - **Idea: Approval gates by risk** — v0.16.0 (2026-11-28): choose stop points in setup (spec, dependency, migration, ship; none by default); a card that reaches one waits in Blocked until you press Approve on the web board or run `board.py approve`, then resumes where it stopped. Story: `docs/superpowers/cards/approval-gates.md`.
 - **Idea: Evidence report at ship** — v0.15.0 (2026-11-28): every shipped card now carries an Evidence block (tests and result on the exact commit, diff size, commits, open findings, checks with their proof), written from command output and shown in the card's pop-up. Story: `docs/superpowers/cards/evidence-report.md`.
 - **Card details in a modal window** — v0.14.0 (2026-11-28): clicking a card opens its details in a centred pop-up (two columns, full screen on phones; Esc, close or click outside); the right-side panel is gone. Story: `docs/superpowers/cards/details-modal.md`.
