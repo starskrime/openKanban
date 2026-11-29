@@ -5050,6 +5050,20 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         except BoardError as e:
             assert e.code == 409 and not os.path.exists(os.path.join(dr, ".claude/kanban-lessons-rejected.txt")), e.code
 
+        # briefs, Never rule, changelog (the plugin's own files)
+        kdir = os.path.dirname(here)
+        skill_md = read(os.path.join(kdir, "SKILL.md"))
+        flow_files = sorted(glob.glob(os.path.join(kdir, "flows", "*.md")))
+        assert len(flow_files) == 4 and "kanban-lessons.md" in skill_md, flow_files
+        for ff in flow_files:
+            ft = read(ff)
+            assert "kanban-lessons.md" in ft and ft.index("board.py retro") < ft.index("board.py archive"), ff
+        step8 = skill_md[skill_md.index("8. **Ship**"):skill_md.index("## 9. Loop")]
+        assert "board.py retro" in step8 and step8.index("board.py retro") < step8.index("board.py archive"), "step 8 runs retro before archive"
+        never = skill_md[skill_md.index("## Never"):]
+        assert "lessons accept" in never and "kanban-lessons.md" in never, "the Never rule names the lessons files and subcommands"
+        assert "[0.20.0] - 2026-11-28" in read(os.path.join(os.path.dirname(os.path.dirname(kdir)), "CHANGELOG.md"))
+
         d = cl_repo(True)
         wt = cl_branch(d, "feat/x", "x", push=True)
         write("m\n", os.path.join(d, "m.txt"))

@@ -2,7 +2,7 @@
 
 Needs the `superpowers` plugin (`/kanban setup` installs it). The skills below are Superpowers' own; where one asks the user a question or says to keep going between tasks, the board's rules win: autonomous (record "my call"), and the pause wins over "do not stop between tasks".
 
-Start each step with `board.py gate`. Update the card's `Phase` at each step.
+Start each step with `board.py gate`. Read `.claude/kanban-lessons.md` if it exists and paste its lessons into every subagent brief next to the CLAUDE.md rules. Update the card's `Phase` at each step.
 
 ## 3. Size
 - **small**: a few files, no new design. Skip step 4.
@@ -42,5 +42,5 @@ Approval gates, before anything is merged or pushed: run `board.py approval <slu
 `superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:
 1. Rebase the branch onto main, rerun the tests, state `Tests passed: <command> on <rebased sha>`, then run `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]` (writes `## Evidence` from git and test output), then `git merge --ff-only`, push.
 2. Do each step in config `release`, in order, checking each result.
-If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: fill `## Release`, run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit.
+If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: fill `## Release`, run `board.py retro <slug> --line "<what slowed us, a fact; \"Nothing slowed us.\" is allowed>" [--candidate "<lesson>"]` (0-2 candidates, only from this card's fix waves, blocked waits or surprises; reuse the wording of a candidate or lesson that `board.py lessons` prints), then run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit.
 If config `graphify` is true, run `graphify update .` after the merge.

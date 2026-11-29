@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.20.0] - 2026-11-28
+
+### Added
+- Retro and lessons: at ship the lead runs `board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]` (0-2 candidates, one line, 10-160 characters); the `## Retro` block with a few facts (fix waves, open findings, blocked waits) stays in the card's story. `board.py lessons` lists the candidates across archived stories, most repeated first; `lessons accept <id> [--text "<edited>"]` and `lessons reject <id>` are yours alone: accepted lessons go to `.claude/kanban-lessons.md` (30 lines at most, committed), rejected ones to `.claude/kanban-lessons-rejected.txt`, and each is its own commit. Every brief includes the accepted lessons. The web board has a Lessons button (count of open candidates) and window to accept (with the text editable) or reject (`GET`/`POST /api/lessons`). The agent never writes the lessons files or accepts a lesson.
+
 ## [0.19.0] - 2026-11-28
 
 ### Added
