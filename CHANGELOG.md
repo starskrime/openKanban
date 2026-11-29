@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.24.0] - 2026-11-28
 
 ### Changed
-- The web board header has one control instead of Start, Pause, Pause now and Resume buttons: it reads Start when the board is paused or idle, and Pause while it runs. Pause opens a small menu with Pause on next ticket and Pause now (which asks to confirm, as before); while pausing it offers Pause now and Start. No Start shows while running, and the state label stays Running, Pausing or Paused. The menu works from the keyboard (Enter or Space, arrows, Esc), closes on an outside click, and has 44 px targets on phones.
+- The web board header has one control instead of Start, Pause, Pause now and Resume buttons: it reads Start when the board is paused or idle, and Pause while it runs. Pause opens a small menu with Pause on next ticket and Pause now (which asks to confirm, as before); while pausing it offers Pause now and Start. No Start shows while a card is being worked; when the board is running but Doing is empty and a card is ready, it shows Start and the label reads Idle (Ready — press Start). Otherwise the label stays Running, Pausing or Paused. The menu works from the keyboard (Enter or Space, arrows, Esc), closes on an outside click, and has 44 px targets on phones.
 
 ## [0.23.0] - 2026-11-28
 

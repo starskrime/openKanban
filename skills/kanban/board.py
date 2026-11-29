@@ -4689,16 +4689,20 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert "/api/lessons" in seg and "innerHTML" not in seg and "insertAdjacentHTML" not in seg and "outerHTML" not in seg, "lessons code is text only"
                 assert 's.retro' in page_js, "the card story shows the Retro block"
 
-                # Start and Pause are one header control: running -> a Pause menu (no Start), paused/idle/pausing -> Start
+                # Start and Pause are one header control: running with a card in Doing -> a Pause menu (no Start);
+                # running with Doing empty and a card ready -> Start (/api/start); paused/pausing -> Start
                 ra = page_js[page_js.index("function renderActions"):page_js.index("var START_MSG")]
-                run_br, rest_br = ra.split('data.state === "running"', 1)[1].split("else", 1)
+                run_br = ra.split('data.state === "running"', 1)[1].split("else", 1)[0]
                 assert 'aria-haspopup' in ra and "Pause on next ticket" in ra and "Pause now" in ra, "running shows a Pause menu with both options"
-                assert '"Start"' not in run_br, "no Start button while running"
+                assert "data.doing" in run_br and "pauseMenu" in run_br, "the Pause menu shows only while Doing holds a card"
+                assert "startBtn" in ra and "!data.doing" in ra and "/api/start" in ra, "running with Doing empty still offers Start"
                 assert '"Resume"' not in ra and "hdr|resume" not in ra, "no separate Resume button: Start is the one way back"
-                assert rest_br.count('"Start"') >= 1 and "/api/resume" in rest_br, "paused or pausing shows Start, which resumes when Doing holds a card"
+                assert "/api/resume" in ra, "Start resumes when Doing holds a card"
+                assert "Ready" in page_js and '"idle"' in page_js, "running with nothing in Doing says Ready / Idle, not Running"
                 assert 'Escape' in ra and 'ArrowDown' in ra and 'document.addEventListener("click"' in page_js[page_js.index("function renderActions"):], "menu keyboard and outside click"
+                assert 'tabIndex' in ra and 'focusout' in ra and "menuOpen" in page_js, "menu items roving, closes on focusout, redraw waits while open"
                 assert "innerHTML" not in ra, "the control is built with textContent only"
-                assert ".pausemenu" in read(os.path.join(WEB, "app.css")), "menu styled"
+                assert ".pausemenu" in read(os.path.join(WEB, "app.css")) and ".pill--idle" in read(os.path.join(WEB, "app.css")), "menu and idle pill styled"
 
                 # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
                 cr = os.path.realpath(tempfile.mkdtemp())

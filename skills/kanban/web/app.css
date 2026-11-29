@@ -85,6 +85,7 @@ summary { cursor: pointer; }
 .pill--running { background: var(--ok-bg); color: var(--ok); }
 .pill--pausing { background: var(--warn-bg); color: var(--warn); }
 .pill--paused { background: var(--accent-bg); color: var(--accent); }
+.pill--idle { background: var(--accent-bg); color: var(--accent); }
 .pill--offline { background: var(--off-bg); color: var(--muted); }
 
 /* Buttons */

@@ -27,6 +27,7 @@
   var SVG = "http://www.w3.org/2000/svg";
   var ICONS = {
     running: "M3 2l8 4-8 4z", pausing: "M3 2h2v8H3zM7 2h2v4H7z", paused: "M3 2h2.5v8H3zM6.5 2H9v8H6.5z",
+    idle: "M6 3a3 3 0 100 6 3 3 0 000-6z",
     offline: "M6 1a5 5 0 100 10A5 5 0 006 1zm0 2a3 3 0 110 6 3 3 0 010-6z"
   };
   function icon(kind) {
@@ -200,13 +201,19 @@
     p.appendChild(el("span", null, word));
   }
   function formOpen() { return !!document.querySelector("#main .inline-form, #confirm .confirm"); }
+  function menuOpen() {
+    var w = document.querySelector("#actions .pausemenu");
+    return !!(w && !w.querySelector(".pausemenu__list").hidden);
+  }
   function focusInActions() {
     var a = document.activeElement;
-    return !!(a && a.closest && a.closest(".card__actions") && a.closest("main"));
+    return menuOpen() || !!(a && a.closest && a.closest(".card__actions") && a.closest("main"));
   }
+  // Running with nothing in Doing and a card ready: the board waits for Start, so it shows Idle, not Running.
+  function readyToStart() { return !!data && data.state === "running" && !data.doing && !!data.pickable; }
   function draw(force) {
     if (!data || forbidden || dragging) return;
-    var state = offline ? "offline" : data.state;
+    var state = offline ? "offline" : readyToStart() ? "idle" : data.state;
     var str = latestStr + "|" + (offline ? "off" : "on");
     if (!force && str === shownStr) return;
     if (formOpen() || (focusInActions() && !forceNext)) {
@@ -226,7 +233,7 @@
   }
   document.addEventListener("focusout", function () { setTimeout(function () { if (!formOpen() && !focusInActions()) draw(false); }, 0); });
 
-  var WORD = { running: "Running", pausing: "Pausing", paused: "Paused", offline: "Offline" };
+  var WORD = { idle: "Idle", running: "Running", pausing: "Pausing", paused: "Paused", offline: "Offline" };
   function headerOnly(state) {
     setPill(state, WORD[state] || state);
     document.title = "● " + (WORD[state] || state) + " · " + project + " — Kanban";
@@ -248,7 +255,8 @@
   function renderSentence() {
     var d = data, s = $("sentence"), t = d.doing ? d.doing.title : "";
     var m;
-    if (d.state === "running") m = t ? "Running — working on " + t : "Running — waiting for the next card";
+    if (readyToStart()) m = "Ready — press Start to begin the next card";
+    else if (d.state === "running") m = t ? "Running — working on " + t : "Running — waiting for the next card";
     else if (d.state === "pausing") m = "Pausing — stops after " + (t || "the current card") + " ships or blocks";
     else m = "Paused — nothing new starts until Start";
     if (s.textContent !== m) s.textContent = m;
@@ -263,9 +271,9 @@
     var box = $("actions"); box.textContent = "";
     var dis = state === "offline";
     var list;
-    if (data.state === "running") list = [pauseMenu(box, dis)];
+    if (data.state === "running" && (data.doing || !data.pickable)) list = [pauseMenu(box, dis)];
     else {
-      var canStart = !data.doing && data.pickable && data.state === "paused";
+      var canStart = !data.doing && data.pickable;
       var startBtn = button("Start", "btn--primary", "hdr|start", function () { act(box, canStart ? "/api/start" : "/api/resume", {}); });
       list = data.state === "pausing" ? [button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow), startBtn] : [startBtn];
     }
@@ -281,17 +289,18 @@
     var items = [
       button("Pause on next ticket", "btn--secondary", "hdr|pausenext", function () { toggle(false, false); act(box, "/api/pause", { now: false }); }),
       button("Pause now", "btn--danger", "hdr|pausenow", function () { toggle(false, false); askPauseNow(); })];
-    items.forEach(function (i) { i.setAttribute("role", "menuitem"); menu.appendChild(i); });
+    items.forEach(function (i) { i.setAttribute("role", "menuitem"); i.tabIndex = -1; menu.appendChild(i); });
     function toggle(open, back) {
       menu.hidden = !open; trig.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) items[0].focus(); else if (back) trig.focus();
+      if (open) items[0].focus(); else { if (back) trig.focus(); setTimeout(function () { draw(false); }, 0); }
     }
     wrap.addEventListener("keydown", function (e) {
       var k = e.key, at = items.indexOf(document.activeElement);
       if (k === "Escape" && !menu.hidden) { e.preventDefault(); toggle(false, true); }
-      else if (!menu.hidden && (k === "ArrowDown" || k === "ArrowUp")) { e.preventDefault(); items[(at + (k === "ArrowDown" ? 1 : items.length - 1) + (at < 0 ? 1 : 0)) % items.length].focus(); }
+      else if (!menu.hidden && (k === "ArrowDown" || k === "ArrowUp")) { e.preventDefault(); items[at < 0 ? (k === "ArrowDown" ? 0 : items.length - 1) : (at + (k === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
       else if (menu.hidden && k === "ArrowDown" && document.activeElement === trig) { e.preventDefault(); toggle(true, false); }
     });
+    wrap.addEventListener("focusout", function (e) { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) wrap.closeMenu(); });
     wrap.closeMenu = function () { if (!menu.hidden) toggle(false, false); };
     wrap.appendChild(trig); wrap.appendChild(menu);
     return wrap;
@@ -323,7 +332,7 @@
   }
   function closeConfirm(skipFocus) {
     $("confirm").textContent = "";
-    if (skipFocus !== true) { var b = document.querySelector('[data-key="hdr|pausenow"]'); if (b) b.focus(); }
+    if (skipFocus !== true) { var b = ["hdr|pausenow", "hdr|pause", "hdr|start"].map(function (k) { return document.querySelector('[data-key="' + k + '"]'); }).filter(function (x) { return x && x.offsetParent; })[0]; if (b) b.focus(); }
     draw(false);
   }
 
