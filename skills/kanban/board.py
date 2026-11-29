@@ -792,11 +792,11 @@ def _stale_pausing(board):
 
 
 def pad_blocked(board, card):
-    """True when the card's scratchpad says it is Blocked: a non-empty `## Blocked` section or a `Step:`/`Phase:` line saying blocked."""
-    if not card.scratchpad:
+    """True when the card's scratchpad `## Step` line starts with "blocked". An approved card (an `Approved (you,` line) is never skipped."""
+    if not card.scratchpad or "Approved (you," in card.text:
         return False
     text = read_text(os.path.join(board.root, card.scratchpad))
-    return bool(re.search(r"^## Blocked[ \t]*\n+[ \t]*[^\s#]", text, re.M) or re.search(r"^\W*(?:Step|Phase):\s*blocked\b", text, re.M | re.I))
+    return bool(re.search(r"^## Step[ \t]*\n+[ \t]*blocked", text, re.M | re.I))
 
 
 def pick(board):
@@ -818,21 +818,42 @@ def _pick(board):
     if reason:
         print(reason + " Stop here.")
         return 1
-    picked = 0
+    picked, skipped = 0, []
     while board.state == "running" and len(board.inflight_all()) < board.limit:
         backlog = board.cards("Backlog")
-        k = next((i for i, c in enumerate(backlog) if not c.hold and not pad_blocked(board, c)), -1)
+        k = -1
+        for i, c in enumerate(backlog):
+            if c.hold:
+                continue
+            if pad_blocked(board, c):
+                if c.title not in skipped:
+                    skipped.append(c.title)
+                continue
+            k = i
+            break
         if k < 0:
             break
         first = backlog[k]
         phase = first.field("Phase")
-        save_board(board.root, _move_block(board, "Backlog", k, "Doing"), 'board: "%s" to Doing' % first.title)
+        with open(board.path, "rb") as f:
+            original = f.read()
+        try:
+            save_board(board.root, _move_block(board, "Backlog", k, "Doing"), 'board: "%s" to Doing' % first.title)
+        except BaseException:
+            fd, temp = tempfile.mkstemp(dir=board.root, prefix=".backlog-")
+            with os.fdopen(fd, "wb") as f:
+                f.write(original)
+            os.chmod(temp, os.stat(board.path).st_mode & 0o777)
+            os.replace(temp, board.path)
+            raise
         board.__init__(board.root)
         picked += 1
         if first.field("Branch") or phase not in ("", "intake"):
             print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
         else:
             print('Next: "%s"' % first.title)
+    for title in skipped:
+        print('skipped "%s": its scratchpad says blocked' % title)
     if picked:
         return 0
     flight = board.inflight_all()
@@ -4648,12 +4669,33 @@ def selftest_parallel_pick():
         d = repo(2, doing=("A",), backlog=("B", "C"))
         assert cap(["pick"], d) == (0, 'Next: "B"\n') and sorted(titles(d, "Doing")) == ["A", "B"] and titles(d, "Backlog") == ["C"]
         # a head Blocked in its scratchpad is skipped; HOLD too
-        d = repo(1, backlog=("A", "B"), pads={"a": "# a\n\n## Blocked\n\nWaits on you: approve spec.\n\n## Ledger\n"})
-        assert cap(["pick"], d) == (0, 'Next: "B"\n') and titles(d, "Backlog") == ["A"]
-        d = repo(1, backlog=("A", "B"), pads={"a": "# a\n\n## Blocked\n\n## Ledger\n"})
-        assert cap(["pick"], d) == (0, 'Next: "A"\n'), "an empty Blocked section is not blocked"
-        d = repo(2, backlog=("A",), pads={"a": "# a\n\nStep: blocked on a credential\n"})
-        assert cap(["pick"], d) == (1, "Nothing to pick: Backlog is empty or on HOLD.\n")
+        d = repo(1, backlog=("A", "B"), pads={"a": "# a\n\n## Step\n\nblocked: waits on you\n\n## Ledger\n"})
+        assert cap(["pick"], d) == (0, 'Next: "B"\nskipped "A": its scratchpad says blocked\n') and titles(d, "Backlog") == ["A"]
+        d = repo(1, backlog=("A", "B"), pads={"a": "# a\n\n## Blocked\n\nold note\n\n## Step\n\nbuild\n"})
+        assert cap(["pick"], d) == (0, 'Next: "A"\n'), "a stale Blocked section is not the marker"
+        d = repo(2, backlog=("A",), pads={"a": "# a\n\n## Step\n\nblocked on a credential\n"})
+        assert cap(["pick"], d) == (1, 'skipped "A": its scratchpad says blocked\nNothing to pick: Backlog is empty or on HOLD.\n')
+        d = repo(1, backlog=("A",), pads={"a": "# a\n\n## Step\n\nblocked\n"})
+        with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+            text = f.read().replace("a.md`.\n", "a.md`.\n  Approved (you, 2026-11-28): spec\n", 1)
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+        git(d, "commit", "-qam", "approved")
+        assert cap(["pick"], d) == (0, 'Next: "A"\n'), "an approved card is picked despite the note"
+        # a failed commit puts backlog.md back
+        d = repo(1, backlog=("A",))
+        before = open(os.path.join(d, "backlog.md"), "rb").read()
+        os.makedirs(os.path.join(d, ".git", "hooks"), exist_ok=True)
+        hook = os.path.join(d, ".git", "hooks", "pre-commit")
+        with open(hook, "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        try:
+            cap(["pick"], d)
+            failed = False
+        except BoardError:
+            failed = True
+        assert failed and open(os.path.join(d, "backlog.md"), "rb").read() == before, "pick restored backlog.md"
         # pausing: nothing new is picked
         d = repo(2, doing=("A",), backlog=("B",))
         with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
