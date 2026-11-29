@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.17.0] - 2026-11-28
 
 ### Added
-- Flow metrics: `board.py metrics [--json] [--days N]` and a collapsible strip on the web board (`GET /api/metrics`) show shipped per week, median and p85 cycle time (Doing to Shipped), blocked share, fix-round rate (an approximation from story text), reopened cards and rollbacks, each with its sample size and "too few cards" under 5. Everything is derived from one `git log -p` pass over `backlog.md` plus the archived stories, with no new fields on cards; the result is cached in `.claude/kanban-metrics.json` (added to the gitignore lines). It is not a score and Claude does not use it.
+- Flow metrics: `board.py metrics [--json] [--days N]` and a collapsible strip on the web board (`GET /api/metrics`) show shipped per week, median and p85 cycle time (Doing to Shipped), blocked share, fix-round rate (an approximation from story text), reopened cards and rollbacks, each with its sample size and "too few cards" under 5. Everything is derived from one `git log -p` pass over `backlog.md` plus the archived stories, with no new fields on cards; the result is cached in the git directory (`kanban-metrics.json`, shared by worktrees, never in a working tree). Rollbacks count only `### Reverted` changelog sections and `Revert` commits; a card back in Backlog or Doing after shipping counts as reopened and its next cycle is measured. It is not a score and Claude does not use it.
 
 ## [0.16.0] - 2026-11-28
 

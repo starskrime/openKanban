@@ -58,7 +58,7 @@
   }
 
   // ---- flow metrics strip (read-only numbers; no scores, no judging colours)
-  var FLOW_KEY = "kanban-flow-open";
+  var FLOW_KEY = "kanban-flow-open", flowHead = "";
   function span(sec) {
     if (sec == null) return "–";
     if (sec < 3600) return Math.round(sec / 60) + " min";
@@ -94,7 +94,9 @@
   }
   function loadFlow() {
     if (forbidden || document.hidden) return;
-    api("/api/metrics").then(function (r) { if (r.status === 200 && r.body.window) drawFlow(r.body); }).catch(function () {});
+    api("/api/metrics" + (flowHead ? "?head=" + encodeURIComponent(flowHead) : "")).then(function (r) {
+      if (r.status === 200 && r.body.window) { flowHead = r.body.head || ""; drawFlow(r.body); }
+    }).catch(function () {});
   }
   (function () {
     var box = $("flow");

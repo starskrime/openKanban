@@ -753,7 +753,7 @@ def init(root):
 
 def gitignore(root, framework, graphify):
     """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
-    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead", ".claude/kanban-metrics.json"] + ([".superpowers/"] if framework == "superpowers" else []) \
+    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead"] + ([".superpowers/"] if framework == "superpowers" else []) \
         + (["graphify-out/"] if graphify else [])
     path = os.path.join(root, ".gitignore")
     text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
@@ -1462,12 +1462,14 @@ METRICS_COLS = ("Backlog", "Doing", "Blocked", "Shipped")
 
 
 def metrics_cache_path(root):
-    return os.path.join(root, ".claude", "kanban-metrics.json")
+    """Inside the git dir (shared by worktrees), so no file lands in a working tree."""
+    common = git(root, "rev-parse", "--git-common-dir").stdout.strip() or ".git"
+    return os.path.join(os.path.abspath(os.path.join(root, common)), "kanban-metrics.json")
 
 
 def backlog_events(root):
     """Every card's column over time, from ONE `git log -p` pass over backlog.md (first-parent, oldest first):
-    {title: [[unix time, column or None], ...]}. The file is replayed hunk by hunk, so no git call per card."""
+    {title: [[unix time, [columns it is in, sorted; empty when gone]], ...]}; a title can sit in Shipped and Backlog at once. The file is replayed hunk by hunk, so no git call per card."""
     done = git(root, "log", "--first-parent", "--reverse", "-p", "-U0", "--no-color", "--format=@@@%H %ct", "--", "backlog.md")
     if done.returncode:
         return {}
@@ -1485,10 +1487,10 @@ def backlog_events(root):
                 col = line[3:].strip()
             m = re.match(r"- (?:~~)?\*\*(.+?)\*\*", line)
             if m and col in METRICS_COLS:
-                seen[m.group(1)] = col
+                seen.setdefault(m.group(1), set()).add(col)
         for title in set(seen) | set(last):
-            now = seen.get(title)
-            if last.get(title) != now:
+            now = sorted(seen.get(title, ()))
+            if last.get(title, []) != now:
                 events.setdefault(title, []).append([ts, now])
                 last[title] = now
 
@@ -1531,21 +1533,19 @@ def _percentile(values, p):
 
 
 def metrics_events(root):
-    """backlog_events, cached in .claude/kanban-metrics.json by the newest commit that touched backlog.md."""
+    """backlog_events, cached in <git common dir>/kanban-metrics.json by the newest commit that touched backlog.md."""
     head = git(root, "log", "-1", "--format=%H", "--", "backlog.md").stdout.strip()
     path = metrics_cache_path(root)
     try:
         with open(path, encoding="utf-8") as f:
             cached = json.load(f)
-        if head and cached.get("head") == head and isinstance(cached.get("events"), dict):
+        if head and cached.get("head") == head and cached.get("v") == 2 and isinstance(cached.get("events"), dict):
             return head, cached["events"]
     except (OSError, ValueError):
         pass
     events = backlog_events(root)
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"head": head, "events": events}, f)
+        write_atomic(path, json.dumps({"v": 2, "head": head, "events": events}))
     except OSError:
         pass
     return head, events
@@ -1571,25 +1571,39 @@ def flow_metrics(root, days=30, now=None):
     except OSError:
         pass
     stories = {}
-    for m in re.finditer(r"^- \*\*(.+?)\*\* — .*? Story: `docs/superpowers/cards/([^`/]+)\.md`", text, re.M):
+    for m in re.finditer(r"^- (?:~~)?\*\*(.+?)\*\*(?:~~)? — .*? Story: `docs/superpowers/cards/([^`/]+)\.md`", text, re.M):
         stories[m.group(1)] = m.group(2)
     follow = [c for c in re.findall(r"^- \*\*.+$", text.split("## Shipped")[0], re.M) if re.search(r"follow-up", c, re.I)]
+
+    def followed(title):
+        pat = r"(?<!\w)" + re.escape(title) + r"(?!\w)"
+        return any(re.search(pat, c.split("**", 2)[2]) for c in follow if c.startswith("- **") and c.count("**") >= 2)
     cards = []
     for title, seq in events.items():
-        ship = next((t for t, c in seq if c == "Shipped"), None)
-        if ship is None:
-            continue
-        start = next((t for t, c in seq if c == "Doing" and t <= ship), None)
-        blocked = 0
-        if start is not None:
-            for i, (t, c) in enumerate(seq):
-                if c == "Blocked" and start <= t < ship:
-                    end = seq[i + 1][0] if i + 1 < len(seq) else ship
-                    blocked += max(0, min(end, ship) - t)
-        again = any(t > ship and c in ("Backlog", "Doing", "Blocked") for t, c in seq) or \
-            any(title in c and not c.startswith("- **%s**" % title) for c in follow)
-        cards.append({"title": title, "ship": ship, "cycle": ship - start if start is not None else None,
-                      "blocked": blocked, "reopened": again})
+        ships, live = [], True  # a ship: Shipped and nowhere else, after the title was last live in another column
+        for t, cols in seq:
+            if {"Backlog", "Doing", "Blocked"} & set(cols):
+                live = True
+            elif "Shipped" in cols and live:
+                ships.append(t)
+                live = False
+        prev = -1
+        mine = []
+        for ship in ships:
+            start = next((t for t, cols in seq if prev < t <= ship and "Doing" in cols), None)
+            blocked = 0
+            if start is not None:
+                for i, (t, cols) in enumerate(seq):
+                    if "Blocked" in cols and start <= t < ship:
+                        end = seq[i + 1][0] if i + 1 < len(seq) else ship
+                        blocked += max(0, min(end, ship) - t)
+            again = any(t > ship and {"Backlog", "Doing", "Blocked"} & set(cols) for t, cols in seq)
+            mine.append({"title": title, "ship": ship, "cycle": ship - start if start is not None else None,
+                         "blocked": blocked, "reopened": again})
+            prev = ship
+        if mine and followed(title):
+            mine[-1]["reopened"] = True
+        cards.extend(mine)
     rev = git(root, "log", "--first-parent", "-i", "--grep=^revert", "--format=%ct").stdout.split()
     revert_times = [int(x) for x in rev if x.isdigit()]
     cl_text = ""
@@ -1603,7 +1617,7 @@ def flow_metrics(root, days=30, now=None):
         m = re.match(r"\[?[\w.\-]+\]? - (\d{4}-\d\d-\d\d)", part)
         if m:
             when = int(datetime.strptime(m.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
-            releases.append((when, bool(re.search(r"^### (Removed|Reverted)", part, re.M))))
+            releases.append((when, bool(re.search(r"^### Reverted", part, re.M))))
 
     def story_fixed(slug):
         try:
@@ -1614,11 +1628,13 @@ def flow_metrics(root, days=30, now=None):
         done = re.search(r"^## Done\n(.*?)(?=^## |\Z)", body, re.M | re.S)
         if not done:
             return None
-        return bool(re.search(r"^- .*\bfix", done.group(1), re.M | re.I))
+        return bool(re.search(r"^- .*(fix (wave|round)|review fix)", done.group(1), re.M | re.I))
 
-    def build(since, from_when=None):
+    first = min([c["ship"] for c in cards] or [now])
+
+    def build(since):
         mine = [c for c in cards if c["ship"] >= since]
-        span_days = max(7.0, (now - (from_when or since)) / 86400)  # per week is never stated over less than a week
+        span_days = max(7.0, (now - max(since, first)) / 86400)  # per week is never stated over less than a week
         timed = [c for c in mine if c["cycle"] is not None]
         cyc = [c["cycle"] for c in timed]
         fixes = [f for f in (story_fixed(stories[c["title"]]) for c in mine if c["title"] in stories) if f is not None]
@@ -1641,13 +1657,12 @@ def flow_metrics(root, days=30, now=None):
         f = out["fix_rounds"]
         f["text"] = "%d of %d stories mention a fix (approximation)" % (f["with_fix"], f["n"]) if fixes else "no data"
         out["reopened"]["text"] = "%d of %d shipped cards came back" % (out["reopened"]["count"], len(mine))
-        out["rollbacks"]["text"] = "%d rollbacks in %d releases" % (out["rollbacks"]["count"], len(rel))
+        out["rollbacks"]["text"] = "%d rollback%s in %d release%s" % (out["rollbacks"]["count"], "" if out["rollbacks"]["count"] == 1 else "s", len(rel), "" if len(rel) == 1 else "s")
         for v in out.values():
             v["few"] = v["n"] < METRICS_FEW
         return out
 
-    first = min([c["ship"] for c in cards] or [now])
-    return {"head": head, "days": days, "now": now, "window": build(now - days * 86400), "all": build(0, first)}
+    return {"head": head, "days": days, "now": now, "window": build(now - days * 86400), "all": build(0)}
 
 
 METRIC_NAMES = (("shipped", "Shipped"), ("cycle", "Cycle time (Doing to Shipped)"), ("blocked", "Blocked time"),
@@ -2128,6 +2143,8 @@ def make_server(root, setup):
                 return 200, dict(pane_data(Board(root)), project=os.path.basename(root), graph=bool(graph_page(root)),
                                   pickable=any(not c.hold for c in Board(root).cards("Backlog")))
             elif not post and path == "/api/metrics":
+                if (parse_qs(urlparse(self.path).query).get("head") or [""])[0] == git(root, "log", "-1", "--format=%H", "--", "backlog.md").stdout.strip() != "":
+                    return 200, {"same": True}
                 return 200, flow_metrics(root)
             elif not post and path == "/api/card":
                 return 200, card_story(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])
@@ -2637,7 +2654,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             for _ in range(2):
                 run(["gitignore", "superpowers", "--graphify"], fresh)
         block = read(os.path.join(fresh, ".gitignore"))
-        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-web.url\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.claude/kanban-metrics.json\n.superpowers/\ngraphify-out/\n", block
+        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-web.url\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.superpowers/\ngraphify-out/\n", block
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
@@ -3881,7 +3898,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         fm_commit(fm, 25, {"backlog.md": fm_board(doing=fm_card("B"), shipped=fm_ship("A", "a")), "docs/superpowers/cards/a.md": story(True)})
         fm_commit(fm, 27, {"backlog.md": fm_board(shipped=fm_ship("B", "b") + fm_ship("A", "a")), "docs/superpowers/cards/b.md": story(False)})
         fm_commit(fm, 30, {"backlog.md": fm_board(backlog=fm_card("B") + fm_card("C", " Follow-up of **A**."), shipped=fm_ship("A", "a"))})
-        fm_commit(fm, 31, {"CHANGELOG.md": "# C\n\n## [0.1.0] - 2026-11-02\n\n### Removed\n- x\n\n## [0.0.1] - 2026-11-01\n\n### Added\n- y\n"}, "Revert: x")
+        fm_commit(fm, 31, {"CHANGELOG.md": "# C\n\n## [0.1.0] - 2026-11-02\n\n### Reverted\n- x\n\n## [0.0.1] - 2026-11-01\n\n### Removed\n- y\n"}, "Revert: x")
         calls = []
         real_git = globals()["git"]
         globals()["git"] = lambda r, *a, **k: (calls.append(a), real_git(r, *a, **k))[1]
@@ -3897,6 +3914,11 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert w["fix_rounds"]["n"] == 1 and w["fix_rounds"]["with_fix"] == 1 and w["fix_rounds"]["rate"] == 1.0, w["fix_rounds"]
         assert w["reopened"]["count"] == 2, w["reopened"]  # B back in Backlog, A cited by a follow-up card (B has no story line now: not counted in fix rounds)
         assert w["rollbacks"]["count"] == 2 and w["rollbacks"]["n"] == 2, w["rollbacks"]
+        assert w["rollbacks"]["text"] == "2 rollbacks in 2 releases", w["rollbacks"]  # Removed is not a rollback
+        assert metrics_cache_path(fm).startswith(os.path.realpath(os.path.join(fm, ".git"))) or metrics_cache_path(fm).startswith(os.path.join(fm, ".git")), metrics_cache_path(fm)
+        assert not os.path.exists(os.path.join(fm, ".claude", "kanban-metrics.json")), "no cache file in the working tree"
+        assert git(fm, "status", "--porcelain").stdout.strip() == "", git(fm, "status", "--porcelain").stdout
+        assert w["shipped"]["per_week"] == round(2 / (7 / 7), 2), "span is first ship to now, at least a week: %s" % w["shipped"]
         assert all(v["few"] for v in w.values()) and m["all"]["shipped"]["n"] == 2, "under 5 cards: too few"
         assert "too few cards" in metrics_text(m) and "n=2" in metrics_text(m)
         assert flow_metrics(fm, 1, now=T0 + 100 * 3600)["window"]["shipped"]["n"] == 0, "outside the window"
@@ -3910,6 +3932,18 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         code, out = cap(["metrics"], fm)
         assert code == 0 and "Cycle time" in out and "Last 30 days" in out, out
         assert cap(["metrics", "--days", "x"], fm)[0] == 1
+
+        # a title in Shipped and Backlog/Doing at once: reopened, and the second cycle is measured; word-boundary follow-ups
+        fr = git_repo({"backlog.md": fm_board()})
+        fm_commit(fr, 0, {"backlog.md": fm_board(doing=fm_card("D"))})
+        fm_commit(fr, 10, {"backlog.md": fm_board(shipped=fm_ship("D", "d")), "docs/superpowers/cards/d.md": "# S\n\n## Done\n\n- review fix \u2014 a\n"})
+        fm_commit(fr, 20, {"backlog.md": fm_board(backlog=fm_card("D") + fm_card("Sub", " Follow-up of **Dx**."), shipped=fm_ship("D", "d"))})
+        fm_commit(fr, 30, {"backlog.md": fm_board(doing=fm_card("D"), shipped=fm_ship("D", "d"))})
+        fm_commit(fr, 36, {"backlog.md": fm_board(shipped=fm_ship("D", "d").replace("**D**", "~~**D**~~"))})
+        r = flow_metrics(fr, 30, now=T0 + 40 * 3600)["all"]
+        assert r["shipped"]["n"] == 2 and r["cycle"]["n"] == 2 and r["reopened"]["count"] == 1, r
+        assert r["cycle"]["median"] == 8 * 3600 and r["cycle"]["p85"] == 10 * 3600, r["cycle"]
+        assert r["fix_rounds"]["n"] == 2 and r["fix_rounds"]["with_fix"] == 2, "story_fixed matches 'review fix'; a struck Shipped line still has its story"
 
         gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                                      "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})
