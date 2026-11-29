@@ -3,7 +3,7 @@
 Board: running
 
 ## Doing
-- **we need to make sure if user select** (asked 2026-11-28) — user: "we need to make sure if user select other framework like speckit or bmad the board will adopt to that steps. also we need to make graphify by default and superpowers by default". Size: small. Phase: build. Branch: `feat/framework-adopt-defaults`. Scratchpad: `docs/superpowers/scratchpads/framework-adopt-defaults.md`.
+- ~~**we need to make sure if user select**~~ (asked 2026-11-28) — user: "we need to make sure if user select other framework like speckit or bmad the board will adopt to that steps. also we need to make graphify by default and superpowers by default". Size: small. Phase: review. Branch: `feat/framework-adopt-defaults`. Scratchpad: `docs/superpowers/scratchpads/framework-adopt-defaults.md`.
   Prompt: With speckit or bmad selected, make the board follow that framework's own steps (Phase values on cards, the web board's step names, the card details modal, gate and flow checks), and make superpowers and graphify the defaults in setup.md, the setup page and the board.py DEFAULTS. Leave a saved project choice alone. Turn graphify on by default only where it is installed or installable, code-only. Done when a speckit card and a bmad card show their own steps on the web board, and a fresh setup shows both defaults.
 
 

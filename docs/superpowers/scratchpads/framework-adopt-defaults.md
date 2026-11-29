@@ -9,6 +9,8 @@ With speckit or bmad selected, make the board follow that framework's own steps 
 ## Steps
 
 - 1 using-git-worktrees — 2026-11-29T09:42:02 — worktree .claude/worktrees/framework-adopt-defaults on feat/framework-adopt-defaults from main 301f85d
+- 2 test-driven-development — 2026-11-29T09:45:39 — b004cee: red (pane dict had no next_step) -> green selftest passed (implementer report)
+- 3 tests — 2026-11-29T09:46:57 — selftest; node --check; plugin validate; plugin test -> selftest passed, node --check ok, validate passed, plugin test 22 pass 0 fail on b004cee
 
 ## Branch
 feat/framework-adopt-defaults
@@ -20,16 +22,16 @@ feat/framework-adopt-defaults
 none
 
 ## Step
-6 Build, task 1 of 1
+7 Review
 
 ## Done
-none
+- speckit/bmad step proof selftests, Doing chip next_step (pane_data + board.js), /api/setup graphify_available + setup.js fresh default, setup.md graphify default — b004cee — why: card
 
 ## In flight
-implementer (sonnet): A speckit/bmad step proof tests, B Doing chip next step, C graphify fresh default + /api/setup graphify_available + setup.md
+final review (opus) of main..b004cee
 
 ## Next action
-On the implementer's report: log test-driven-development, send the tests role.
+On the final review: log requesting-code-review, receiving-code-review fix wave.
 
 ## Decisions
 - my call: Size small — research found v0.23.0 already adapts steps per framework (board.py:1201-1229 STEPS, gate :1358, ship :1388, brief :1395, /api/card :1996, modal board.js:1020-1054); left: proof for speckit/bmad, graphify default, DEFAULTS.
@@ -43,7 +45,7 @@ On the implementer's report: log test-driven-development, send the tests role.
 none
 
 ## Tests
-none
+selftest; node --check; plugin validate; plugin test -> green, 22/0 on b004cee (tests role)
 
 ## External state
 none
