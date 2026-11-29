@@ -10,6 +10,7 @@ Board: running
 ## Backlog
 
 - **Idea: Acceptance criteria on every card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 1 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
+- **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: ?. Phase: intake. HOLD: left out of 0.1.0.
 - **Idea: Evidence report at ship** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 2 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Approval gates by risk** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 4 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -35,8 +36,6 @@ Board: running
 
 ## Blocked
 
-
-- **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: ?. Phase: intake. HOLD: left out of 0.1.0. Waits on user: temp.
 
 ## Shipped
 
