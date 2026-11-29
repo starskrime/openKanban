@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Idea: Retro and lessons learned fed back to the agent** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: project. Phase: build. Spec: `docs/superpowers/specs/2026-11-28-retro-lessons-design.md`. Plan: `docs/superpowers/plans/2026-11-28-retro-lessons.md`. Branch: feat/retro-lessons. Scratchpad: `docs/superpowers/scratchpads/retro-lessons.md`. Idea 12 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
+- **Idea: Retro and lessons learned fed back to the agent** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: project. Phase: review. Spec: `docs/superpowers/specs/2026-11-28-retro-lessons-design.md`. Plan: `docs/superpowers/plans/2026-11-28-retro-lessons.md`. Branch: feat/retro-lessons. Scratchpad: `docs/superpowers/scratchpads/retro-lessons.md`. Idea 12 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
   Note (you, 2026-11-28): go
 
 ## Backlog
