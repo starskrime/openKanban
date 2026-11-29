@@ -6434,8 +6434,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert "board.py step" in ft and "--skip" in ft and "--adopt" in ft, fname
         assert "Invoke first:" in skill_md and "board.py step" in skill_md and "board.py brief" in skill_md
         assert "never runs the test command" in skill_md and "## Steps" in skill_md
-        top = re.search(r"^## \[(\d+\.\d+\.\d+)\]", read(os.path.join(root_dir, "CHANGELOG.md")), re.M).group(1)
-        assert top == "0.24.0" and "[0.24.0] - 2026-11-28" in read(os.path.join(root_dir, "CHANGELOG.md")), top
+        top_m = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", read(os.path.join(root_dir, "CHANGELOG.md")), re.M)
+        plugin_v = json.loads(read(os.path.join(root_dir, ".claude-plugin", "plugin.json")))["version"]
+        assert top_m and tuple(map(int, top_m.group(1).split("."))) >= tuple(map(int, plugin_v.split("."))), (top_m and top_m.group(1), plugin_v)
         # a Doing card without a Scratchpad link is not reminded on every brief
         assert _reminded(os.path.dirname(here), type("C", (), {"scratchpad": ""})()) is None
 
