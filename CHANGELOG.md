@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.33.1] - 2026-11-29
+
+### Fixed
+- v0.33.0 was published without its code: a failed merge was not caught and the release ran anyway. 0.33.1 contains the Definition of Ready and Done described under 0.33.0.
+
 ## [0.33.0] - 2026-11-29
 
 ### Added
