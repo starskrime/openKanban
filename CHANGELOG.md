@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Framework steps: each framework (Superpowers, Spec Kit, BMAD, plain) has a table of required steps; `board.py step <slug> <name> [--note] [--skip "<why>"]` logs each in the scratchpad's `## Steps`, `board.py brief` prints the subagent brief header naming the skill to invoke, the card modal shows the steps, `steps: false` in kanban.json turns the checks off, and hook reminders nudge briefs that name no framework skill.
 
 ### Fixed
+- `--adopt` cannot adopt `tests`, `verification` or `finishing-a-development-branch`, works only on a scratchpad with no `## Steps`, writes a Decisions line, and is counted in `status` and warned about in `retro`. `evidence` needs the latest `tests` and verification entries on the (rebased) branch tip. A card asked strictly after 2026-11-28 must keep a Steps record (`steps: false` still turns this off); older cards keep the warning. The card's `Branch:` wins over the scratchpad's; the Spec Kit specs proof is scoped to the card's `Spec:` folder.
 - The selected framework's process is now followed and recorded per card; `evidence`, `approval <slug> ship` and `archive` refuse when a required step is missing (with `--skip "<why>"` as the recorded escape).
 
 ## [0.22.0] - 2026-11-28
