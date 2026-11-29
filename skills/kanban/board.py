@@ -4689,6 +4689,17 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert "/api/lessons" in seg and "innerHTML" not in seg and "insertAdjacentHTML" not in seg and "outerHTML" not in seg, "lessons code is text only"
                 assert 's.retro' in page_js, "the card story shows the Retro block"
 
+                # Start and Pause are one header control: running -> a Pause menu (no Start), paused/idle/pausing -> Start
+                ra = page_js[page_js.index("function renderActions"):page_js.index("var START_MSG")]
+                run_br, rest_br = ra.split('data.state === "running"', 1)[1].split("else", 1)
+                assert 'aria-haspopup' in ra and "Pause on next ticket" in ra and "Pause now" in ra, "running shows a Pause menu with both options"
+                assert '"Start"' not in run_br, "no Start button while running"
+                assert '"Resume"' not in ra and "hdr|resume" not in ra, "no separate Resume button: Start is the one way back"
+                assert rest_br.count('"Start"') >= 1 and "/api/resume" in rest_br, "paused or pausing shows Start, which resumes when Doing holds a card"
+                assert 'Escape' in ra and 'ArrowDown' in ra and 'document.addEventListener("click"' in page_js[page_js.index("function renderActions"):], "menu keyboard and outside click"
+                assert "innerHTML" not in ra, "the control is built with textContent only"
+                assert ".pausemenu" in read(os.path.join(WEB, "app.css")), "menu styled"
+
                 # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
                 cr = os.path.realpath(tempfile.mkdtemp())
                 try:
@@ -6384,7 +6395,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert "Invoke first:" in skill_md and "board.py step" in skill_md and "board.py brief" in skill_md
         assert "never runs the test command" in skill_md and "## Steps" in skill_md
         top = re.search(r"^## \[(\d+\.\d+\.\d+)\]", read(os.path.join(root_dir, "CHANGELOG.md")), re.M).group(1)
-        assert top == "0.23.0" and "[0.23.0] - 2026-11-28" in read(os.path.join(root_dir, "CHANGELOG.md")), top
+        assert top == "0.24.0" and "[0.24.0] - 2026-11-28" in read(os.path.join(root_dir, "CHANGELOG.md")), top
         # a Doing card without a Scratchpad link is not reminded on every brief
         assert _reminded(os.path.dirname(here), type("C", (), {"scratchpad": ""})()) is None
 

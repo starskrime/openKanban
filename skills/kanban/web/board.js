@@ -250,7 +250,7 @@
     var m;
     if (d.state === "running") m = t ? "Running — working on " + t : "Running — waiting for the next card";
     else if (d.state === "pausing") m = "Pausing — stops after " + (t || "the current card") + " ships or blocks";
-    else m = "Paused — nothing new starts until Resume";
+    else m = "Paused — nothing new starts until Start";
     if (s.textContent !== m) s.textContent = m;
   }
   function button(label, cls, key, fn) {
@@ -262,19 +262,44 @@
   function renderActions(state) {
     var box = $("actions"); box.textContent = "";
     var dis = state === "offline";
-    var list = [];
-    var canStart = !dis && !data.doing && data.pickable && (data.state === "running" || data.state === "paused");
-    var startBtn = button("Start", "btn--primary", "hdr|start", function () { act(box, "/api/start", {}); });
-    if (data.state === "running") list = [
-      button("Pause", "btn--secondary", "hdr|pause", function () { act(box, "/api/pause", { now: false }); }),
-      button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow)];
-    else if (data.state === "pausing") list = [
-      button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow),
-      button("Resume", "btn--primary", "hdr|resume", function () { act(box, "/api/resume", {}); })];
-    else list = [button("Resume", canStart ? "btn--secondary" : "btn--primary", "hdr|resume", function () { act(box, "/api/resume", {}); })];
-    if (canStart) list.unshift(startBtn);
-    list.forEach(function (b) { b.disabled = dis; box.appendChild(b); });
+    var list;
+    if (data.state === "running") list = [pauseMenu(box, dis)];
+    else {
+      var canStart = !data.doing && data.pickable && data.state === "paused";
+      var startBtn = button("Start", "btn--primary", "hdr|start", function () { act(box, canStart ? "/api/start" : "/api/resume", {}); });
+      list = data.state === "pausing" ? [button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow), startBtn] : [startBtn];
+    }
+    list.forEach(function (b) { if (b.tagName === "BUTTON") b.disabled = dis; box.appendChild(b); });
   }
+  // One Pause button that opens two choices; keys: Enter or Space opens, arrows move, Escape closes and returns focus.
+  function pauseMenu(box, dis) {
+    var wrap = el("div", "pausemenu");
+    var trig = button("Pause", "btn--secondary", "hdr|pause", function () { toggle(!menu.hidden ? false : true, false); });
+    trig.setAttribute("aria-haspopup", "menu"); trig.setAttribute("aria-expanded", "false");
+    trig.disabled = dis;
+    var menu = el("div", "pausemenu__list"); menu.setAttribute("role", "menu"); menu.hidden = true;
+    var items = [
+      button("Pause on next ticket", "btn--secondary", "hdr|pausenext", function () { toggle(false, false); act(box, "/api/pause", { now: false }); }),
+      button("Pause now", "btn--danger", "hdr|pausenow", function () { toggle(false, false); askPauseNow(); })];
+    items.forEach(function (i) { i.setAttribute("role", "menuitem"); menu.appendChild(i); });
+    function toggle(open, back) {
+      menu.hidden = !open; trig.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) items[0].focus(); else if (back) trig.focus();
+    }
+    wrap.addEventListener("keydown", function (e) {
+      var k = e.key, at = items.indexOf(document.activeElement);
+      if (k === "Escape" && !menu.hidden) { e.preventDefault(); toggle(false, true); }
+      else if (!menu.hidden && (k === "ArrowDown" || k === "ArrowUp")) { e.preventDefault(); items[(at + (k === "ArrowDown" ? 1 : items.length - 1) + (at < 0 ? 1 : 0)) % items.length].focus(); }
+      else if (menu.hidden && k === "ArrowDown" && document.activeElement === trig) { e.preventDefault(); toggle(true, false); }
+    });
+    wrap.closeMenu = function () { if (!menu.hidden) toggle(false, false); };
+    wrap.appendChild(trig); wrap.appendChild(menu);
+    return wrap;
+  }
+  document.addEventListener("click", function (e) {
+    var w = document.querySelector("#actions .pausemenu");
+    if (w && !w.contains(e.target)) w.closeMenu();
+  });
   var START_MSG = "", startAt = 0, noteTimer = null;
   function renderNote() {
     clearTimeout(noteTimer);
@@ -286,7 +311,7 @@
   function askPauseNow() {
     var c = $("confirm"); c.textContent = "";
     var box = el("div", "panel confirm"); box.setAttribute("role", "group"); box.setAttribute("aria-label", "Confirm pause now");
-    box.appendChild(el("p", null, "Stop work now? Claude stops at its next step and saves the current card so Resume can pick it up."));
+    box.appendChild(el("p", null, "Stop work now? Claude stops at its next step and saves the current card so Start can pick it up."));
     var row = el("div", "card__actions");
     var keep = button("Keep running", "btn--secondary", "", closeConfirm);
     row.appendChild(button("Pause now", "btn--danger", "", function () { closeConfirm(true); act(row, "/api/pause", { now: true }); }));

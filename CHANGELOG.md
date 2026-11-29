@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.24.0] - 2026-11-28
+
+### Changed
+- The web board header has one control instead of Start, Pause, Pause now and Resume buttons: it reads Start when the board is paused or idle, and Pause while it runs. Pause opens a small menu with Pause on next ticket and Pause now (which asks to confirm, as before); while pausing it offers Pause now and Start. No Start shows while running, and the state label stays Running, Pausing or Paused. The menu works from the keyboard (Enter or Space, arrows, Esc), closes on an outside click, and has 44 px targets on phones.
+
 ## [0.23.0] - 2026-11-28
 
 ### Added
