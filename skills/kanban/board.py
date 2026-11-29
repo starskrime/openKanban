@@ -2319,13 +2319,12 @@ def notify(root, event, title, detail="", timeout=10):
     title, detail = clean(title, 200), clean(detail, 500)
     path = notify_log(root)
     try:
-        try:
-            with open(path, encoding="utf-8") as f:
-                kept = f.read().splitlines()
-        except FileNotFoundError:
-            kept = []
-        kept.append(json.dumps({"ts": round(time.time(), 3), "event": event, "title": title, "detail": detail}))
-        write_atomic(path, "\n".join(kept[-NOTIFY_CAP:]) + "\n")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": round(time.time(), 3), "event": event, "title": title, "detail": detail}) + "\n")
+        with open(path, encoding="utf-8") as f:
+            kept = f.read().splitlines()
+        if len(kept) > 2 * NOTIFY_CAP:
+            write_atomic(path, "\n".join(kept[-NOTIFY_CAP:]) + "\n")
     except OSError as e:
         warn("notify log not written: %s" % e)
     cfg = load_config(root).get("notify") or {}
@@ -4448,10 +4447,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert sent == {"bell": 0, "desktop": []}, "disabled by default does nothing else"
             assert cap(["notify", "bogus", "T"], d)[0] == 1
             assert len(read(nlog).splitlines()) == 1, "unknown event not logged"
-            for i in range(205):
+            for i in range(450):
                 notify(d, "blocked", "n%d" % i)
             lines = read(nlog).splitlines()
-            assert len(lines) == 200 and json.loads(lines[-1])["title"] == "n204" and json.loads(lines[0])["title"] == "n5", "capped to the last 200"
+            assert len(lines) <= 400 and [json.loads(l)["title"] for l in lines[-200:]] == ["n%d" % i for i in range(250, 450)], "trimmed lazily, last 200 intact"
             write(json.dumps({"notify": {"bell": True, "desktop": True, "command": "printf '%s|%s|%s' \"$KANBAN_EVENT\" \"$KANBAN_TITLE\" \"$KANBAN_DETAIL\" > out.txt; touch pwned"}}),
                   os.path.join(d, ".claude", "kanban.json"))
             evil = "x $(touch hacked); `touch hacked2` \"; touch hacked3 #"

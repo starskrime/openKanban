@@ -365,9 +365,9 @@
 
   function renderBlocked() {
     var list = listOf("blocked"); list.textContent = "";
-    var needs = $("needs"), n = data.blocked.length;
+    var needs = $("needs"), n = data.blocked_waits.filter(function (w) { return /^(you|user)\b/i.test(w || ""); }).length;
     needs.hidden = !n; needs.textContent = n ? "Needs you: " + n : "";
-    if (!n) { emptyItem(list, "Nothing is waiting on you."); return; }
+    if (!data.blocked.length) { emptyItem(list, "Nothing is waiting on you."); return; }
     data.blocked.forEach(function (c, i) {
       var card = tile(c, cardHay(c), "blocked");
       chips(card, c);
