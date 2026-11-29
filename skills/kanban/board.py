@@ -4698,6 +4698,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert "startBtn" in ra and "!data.doing" in ra and "/api/start" in ra, "running with Doing empty still offers Start"
                 assert '"Resume"' not in ra and "hdr|resume" not in ra, "no separate Resume button: Start is the one way back"
                 assert "/api/resume" in ra, "Start resumes when Doing holds a card"
+                assert 'data.state !== "pausing"' in ra and "canStart = !data.doing && data.pickable &&" in ra, "a pausing board's Start resumes (/api/resume), never /api/start"
                 assert "Ready" in page_js and '"idle"' in page_js, "running with nothing in Doing says Ready / Idle, not Running"
                 assert 'Escape' in ra and 'ArrowDown' in ra and 'document.addEventListener("click"' in page_js[page_js.index("function renderActions"):], "menu keyboard and outside click"
                 assert 'tabIndex' in ra and 'focusout' in ra and "menuOpen" in page_js, "menu items roving, closes on focusout, redraw waits while open"

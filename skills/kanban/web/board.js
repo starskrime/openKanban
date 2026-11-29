@@ -273,7 +273,7 @@
     var list;
     if (data.state === "running" && (data.doing || !data.pickable)) list = [pauseMenu(box, dis)];
     else {
-      var canStart = !data.doing && data.pickable;
+      var canStart = !data.doing && data.pickable && data.state !== "pausing";
       var startBtn = button("Start", "btn--primary", "hdr|start", function () { act(box, canStart ? "/api/start" : "/api/resume", {}); });
       list = data.state === "pausing" ? [button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow), startBtn] : [startBtn];
     }
