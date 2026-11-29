@@ -7,3 +7,4 @@ __pycache__/
 .claude/kanban-web.pid
 .claude/kanban-events.jsonl
 .claude/kanban-lead
+.claude/kanban-web.url

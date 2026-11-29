@@ -59,15 +59,13 @@ async function open($: Api) {
   if (isStarting) return
   isStarting = true
   try {
-    const pidFile = `${cwd}/.claude/kanban-web.pid`
-    const pid = String(await $.fs.read(pidFile).catch(() => '')).trim()
-    if (pid) {
-      const ps = await $.process.run(['ps', '-p', pid, '-o', 'command='])
-      if (ps.stdout.includes('board.py')) {
-        $.ui.toast(`The board server is already running (pid ${pid}); look for its browser tab.`)
-        isStarting = false
-        return
-      }
+    // A running board server keeps its URL in a file; ask board.py. $ has no way to open a URL: toast it.
+    const live = await $.process.run(['python3', board, 'web-url'], { cwd: cwd || undefined, timeoutMs: 10000 })
+    const known = live.exitCode === 0 ? live.stdout.trim() : ''
+    if (known) {
+      $.ui.toast(`Board: ${known}`, { timeoutMs: 10000 })
+      isStarting = false
+      return
     }
     // serve lives as long as this child: the loop is never left.
     void (async () => {

@@ -17,6 +17,7 @@
   board.py set-model <model>   write "model" into .claude/settings.json, keeping its other keys
   board.py serve [--setup]     the live board (or the setup page) in the browser: 127.0.0.1, token, stdlib only
   board.py serve stop          stop the web board
+  board.py web-url             the running web board's URL (exit 1, no output, when none runs)
   board.py json                the board as JSON (what the web pane reads)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
@@ -737,7 +738,7 @@ def init(root):
 
 def gitignore(root, framework, graphify):
     """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
-    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-events.jsonl", ".claude/kanban-lead"] + ([".superpowers/"] if framework == "superpowers" else []) \
+    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead"] + ([".superpowers/"] if framework == "superpowers" else []) \
         + (["graphify-out/"] if graphify else [])
     path = os.path.join(root, ".gitignore")
     text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
@@ -1231,6 +1232,8 @@ def run(args, root):
         return init(root)
     if args[:1] == ["serve"]:
         return serve(root, args[1:])
+    if args == ["web-url"]:
+        return web_url(root)
     if command == "cleanup" and len(args) in (2, 3) and args[2:] in ([], ["--check"]):
         return cleanup(root, args[1], check=bool(args[2:]))
     if command == "archive" and len(args) in (2, 4) and args[2:3] in ([], ["--from"]):
@@ -1832,6 +1835,24 @@ def live_pid(root):
     return pid
 
 
+def url_file(root):
+    return os.path.join(root, ".claude", "kanban-web.url")
+
+
+def web_url(root):
+    """Prints the running board server's URL and returns 0; returns 1 with no output when none runs."""
+    try:
+        live_pid(root)
+        with open(url_file(root)) as f:
+            url = f.read().strip()
+    except (OSError, ValueError):
+        return 1
+    if not url:
+        return 1
+    print(url)
+    return 0
+
+
 SETUP_IDLE = 300  # seconds without a ping from the open page
 
 
@@ -1853,8 +1874,9 @@ def serve(root, args):
             print("Stopped the web board.")
         except (OSError, ValueError):
             print("No web board is running.")
-        with contextlib.suppress(OSError):
-            os.remove(pid_file(root))
+        for f in (pid_file(root), url_file(root)):
+            with contextlib.suppress(OSError):
+                os.remove(f)
         return 0
     if args not in ([], ["--setup"]):
         print(__doc__)
@@ -1867,13 +1889,17 @@ def serve(root, args):
             return 1
     server, token = make_server(root, setup)
     url = "http://127.0.0.1:%d/?token=%s" % (server.server_address[1], token)
-    print(url, flush=True)
-    if os.environ.get("KANBAN_NO_BROWSER") != "1":
-        webbrowser.open(url)
     if not setup:
         os.makedirs(os.path.dirname(pid_file(root)), exist_ok=True)
         with open(pid_file(root), "w") as f:
             f.write(str(os.getpid()))
+        fd = os.open(url_file(root), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(url)
+        os.chmod(url_file(root), 0o600)
+    print(url, flush=True)
+    if os.environ.get("KANBAN_NO_BROWSER") != "1":
+        webbrowser.open(url)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         if setup:
@@ -1885,8 +1911,9 @@ def serve(root, args):
     finally:
         server.server_close()
         if not setup:
-            with contextlib.suppress(OSError):
-                os.remove(pid_file(root))
+            for f in (pid_file(root), url_file(root)):
+                with contextlib.suppress(OSError):
+                    os.remove(f)
     return 3 if setup else 0
 
 
@@ -2215,14 +2242,14 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             for _ in range(2):
                 run(["gitignore", "superpowers", "--graphify"], fresh)
         block = read(os.path.join(fresh, ".gitignore"))
-        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.superpowers/\ngraphify-out/\n", block
+        assert block == "node_modules/\n# openKanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-web.url\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n.superpowers/\ngraphify-out/\n", block
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
         shutil.rmtree(fresh)
         # a repo that already has the old # claude-kanban block gets no second block
         legacy = tempfile.mkdtemp()
-        write("node_modules/\n# claude-kanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n",
+        write("node_modules/\n# claude-kanban\n.claude/worktrees/\n.claude/kanban-web.pid\n.claude/kanban-web.url\n.claude/kanban-events.jsonl\n.claude/kanban-lead\n",
               os.path.join(legacy, ".gitignore"))
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "superpowers", "--graphify"], legacy)
@@ -2949,6 +2976,34 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     child.wait()
                     with contextlib.suppress(OSError):
                         os.remove(pid_file(web))
+                # the URL file: a board server writes its printed URL (0600), serve stop removes it, gitignore lists it, web-url prints it
+                url_file = os.path.join(web, ".claude", "kanban-web.url")
+                started = subprocess.Popen([sys.executable, here, "serve"], cwd=web, universal_newlines=True,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                           env=dict(os.environ, KANBAN_NO_BROWSER="1"))
+                try:
+                    printed = started.stdout.readline().strip()
+                    assert printed.startswith("http://127.0.0.1:"), printed
+                    assert read(url_file) == printed, (read(url_file), printed)
+                    assert os.stat(url_file).st_mode & 0o777 == 0o600, oct(os.stat(url_file).st_mode)
+                    live = tool_run(web, "web-url")
+                    assert live.returncode == 0 and live.stdout.strip() == printed, (live.returncode, live.stdout, live.stderr)
+                    gi_root = tempfile.mkdtemp()
+                    try:
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            run(["gitignore", "speckit"], gi_root)
+                        assert ".claude/kanban-web.url" in read(os.path.join(gi_root, ".gitignore")).split("\n")
+                    finally:
+                        shutil.rmtree(gi_root)
+                    tool_run(web, "serve", "stop")
+                    assert not os.path.exists(url_file), "serve stop removes the URL file"
+                    gone = tool_run(web, "web-url")
+                    assert gone.returncode == 1 and gone.stdout == "", (gone.returncode, gone.stdout)
+                finally:
+                    started.kill()
+                    started.wait()
+                    with contextlib.suppress(OSError):
+                        os.remove(url_file)
                 # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
                 cr = os.path.realpath(tempfile.mkdtemp())
                 try:
