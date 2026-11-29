@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - 2026-11-28
+
+### Changed
+- Edit and Remove are on the card itself: Backlog and Blocked tiles open an inline form (title and prompt) or an inline confirm, and the details panel no longer has them.
+
 ## [0.12.0] - 2026-11-28
 
 ### Added

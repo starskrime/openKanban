@@ -291,6 +291,7 @@
         move(row, c.title, "blocked", "backlog", null, "Moved " + c.title + " to Backlog");
       }));
       row.lastChild.setAttribute("aria-label", "Unblock " + c.title);
+      addEditRemove(card, row, c, "blocked");
       card.appendChild(row);
       list.appendChild(card);
     });
@@ -310,6 +311,7 @@
       var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title); });
       blk.setAttribute("aria-label", "Block " + c.title);
       row.appendChild(blk);
+      addEditRemove(card, row, c, "backlog");
       card.appendChild(row);
       list.appendChild(card);
     });
@@ -408,6 +410,78 @@
     f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); close(); } });
     card.appendChild(f);
     ta.focus();
+  }
+  function addEditRemove(card, row, c, column) {
+    var e = button("Edit", "btn--secondary", c.title + "|edit", function () { openEdit(card, e, c); });
+    e.setAttribute("aria-label", "Edit " + c.title);
+    var r = button("Remove", "btn--danger", c.title + "|remove", function () { openRemove(card, r, c, column); });
+    r.setAttribute("aria-label", "Remove " + c.title);
+    row.appendChild(e); row.appendChild(r);
+  }
+  function formBusy(f, on) { Array.prototype.forEach.call(f.querySelectorAll("button"), function (b) { b.disabled = on; }); f.setAttribute("aria-busy", on ? "true" : "false"); }
+  function openEdit(card, trigger, c) {
+    var open = card.querySelector(".inline-form");
+    if (open) { var first = open.querySelector("input,textarea,button"); if (first) first.focus(); return; }
+    var f = el("form", "inline-form edit-form"), err = el("p", "form-error"), uid = Math.random().toString(36).slice(2);
+    err.setAttribute("role", "alert"); f.noValidate = true;
+    var tf = el("div", "field"), tl = el("label", null, "Title"); tl.htmlFor = "et-" + uid;
+    var ti = el("input"); ti.id = "et-" + uid; ti.type = "text"; ti.maxLength = 120; ti.value = c.title; ti.autocomplete = "off";
+    tf.appendChild(tl); tf.appendChild(ti);
+    var pf = el("div", "field"), pl = el("label", null, "Prompt"); pl.htmlFor = "ep-" + uid;
+    var pi = el("textarea"); pi.id = "ep-" + uid; pi.rows = 5; pi.maxLength = 1000; pi.value = c.prompt || "";
+    pf.appendChild(pl); pf.appendChild(pi);
+    var save = el("button", "btn btn--primary", "Save"); save.type = "submit";
+    var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
+    f.appendChild(tf); f.appendChild(pf); f.appendChild(err); f.appendChild(save); f.appendChild(no);
+    function close() { f.remove(); trigger.focus(); draw(false); }
+    no.addEventListener("click", close);
+    f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); err.textContent = "";
+      var body = { slug: c.slug, was: c.title };
+      if (ti.value !== c.title) body.title = ti.value;
+      if (pi.value !== (c.prompt || "")) body.prompt = pi.value;
+      if (!ti.value.trim()) { err.textContent = "The title cannot be empty."; ti.focus(); return; }
+      formBusy(f, true);
+      api("/api/edit", body).then(function (r) {
+        if (r.status === 403) return showForbidden();
+        if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); ti.focus(); return; }
+        f.remove();
+        var was = openSlug === c.slug;
+        if (was && r.body.slug && r.body.slug !== c.slug) {
+          openSlug = r.body.slug; openerKey = "open|" + openSlug;
+          try { history.replaceState(null, "", location.pathname + location.search + "#card=" + encodeURIComponent(openSlug)); } catch (x) { /* ignore */ }
+        }
+        toast((r.body && r.body.message) || "Saved " + c.title); after();
+        if (was) fetchCard(openSlug, true);
+      }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
+    });
+    card.appendChild(f);
+    ti.focus();
+  }
+  function openRemove(card, trigger, c, column) {
+    var open = card.querySelector(".inline-form");
+    if (open) { var first = open.querySelector("input,textarea,button"); if (first) first.focus(); return; }
+    var f = el("form", "inline-form pane__confirm"), err = el("p", "form-error");
+    err.setAttribute("role", "alert"); f.setAttribute("role", "group"); f.setAttribute("aria-label", "Confirm remove");
+    var msg = el("p", null, "Remove " + c.title + "? Git history keeps it.");
+    var go = el("button", "btn btn--danger", "Remove"); go.type = "submit";
+    var keep = el("button", "btn btn--secondary", "Keep"); keep.type = "button";
+    f.appendChild(msg); f.appendChild(err); f.appendChild(go); f.appendChild(keep);
+    function close() { f.remove(); trigger.focus(); draw(false); }
+    keep.addEventListener("click", close);
+    f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); err.textContent = ""; formBusy(f, true);
+      api("/api/remove", { slug: c.slug, from: column, title: c.title }).then(function (r) {
+        if (r.status === 403) return showForbidden();
+        if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); keep.focus(); return; }
+        f.remove(); if (openSlug === c.slug) closeCard();
+        mark("hdr"); toast("Removed " + c.title + "."); after();
+      }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
+    });
+    card.appendChild(f);
+    keep.focus();
   }
   function openBlock(card, row, trigger, title) {
     if (card.querySelector(".inline-form")) return;
@@ -781,80 +855,13 @@
   }
   function mdSection(frag, title, text) { if (text && text.trim()) section(frag, title, markdown(text)); }
 
-  var editing = false, lastCard = null;
-  function editForm(d) {
-    editing = true;
-    var f = el("form", "edit-form"), err = el("p", "form-error"), tid = "edit-title", pid = "edit-prompt";
-    err.setAttribute("role", "alert"); f.noValidate = true;
-    var tf = el("div", "field"), tl = el("label", null, "Title"); tl.htmlFor = tid;
-    var ti = el("input"); ti.id = tid; ti.type = "text"; ti.maxLength = 120; ti.value = d.title; ti.required = true;
-    tf.appendChild(tl); tf.appendChild(ti);
-    var pf = el("div", "field"), pl = el("label", null, "Prompt"); pl.htmlFor = pid;
-    var pi = el("textarea"); pi.id = pid; pi.rows = 6; pi.maxLength = 1000; pi.value = d.prompt || "";
-    pf.appendChild(pl); pf.appendChild(pi);
-    var row = el("div", "card__actions"), save = el("button", "btn btn--primary", "Save"); save.type = "submit";
-    function cancel() { editing = false; renderCard(lastCard, true); var b = paneBody.querySelector(".js-edit"); if (b) b.focus(); }
-    row.appendChild(save); row.appendChild(button("Cancel", "btn--secondary", "", cancel));
-    f.appendChild(tf); f.appendChild(pf); f.appendChild(err); f.appendChild(row);
-    f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); } });
-    f.addEventListener("submit", function (e) {
-      e.preventDefault(); err.textContent = ""; save.disabled = true;
-      var body = { slug: openSlug, was: d.title };
-      if (ti.value !== d.title) body.title = ti.value;
-      if (pi.value !== (d.prompt || "")) body.prompt = pi.value;
-      api("/api/edit", body).then(function (r) {
-        save.disabled = false;
-        if (r.status !== 200) { err.textContent = (r.body && r.body.error) || "Could not save."; return; }
-        editing = false;
-        if (r.body.slug && r.body.slug !== openSlug) {
-          openSlug = r.body.slug; openerKey = "open|" + openSlug;
-          try { history.replaceState(null, "", location.pathname + location.search + "#card=" + encodeURIComponent(openSlug)); } catch (x) { /* ignore */ }
-        }
-        toast(r.body.message || "Saved."); pendingReload = false; load(); fetchCard(openSlug, true);
-      }).catch(function () { save.disabled = false; err.textContent = "Could not reach the board server."; });
-    });
-    var wrap = document.createDocumentFragment();
-    wrap.appendChild(f);
-    if (d.quote) {
-      section(wrap, "Your words", el("blockquote", "pane__quote", d.quote));
-      wrap.appendChild(el("p", "status", "Your original words stay as written."));
-    }
-    paneBody.textContent = ""; paneBody.appendChild(wrap); paneBody.scrollTop = 0;
-    ti.focus();
-  }
   function cardActions(d) {
-    var box = el("div", "pane__actions");
-    if (d.column === "doing") { box.appendChild(el("p", "status", "Claude is working on this card.")); return box; }
-    if (d.column === "shipped") { box.appendChild(el("p", "status", "Shipped cards are history.")); return box; }
-    if (d.column !== "backlog" && d.column !== "blocked") return null;
-    var row = el("div", "card__actions"), edit = button("Edit", "btn--secondary js-edit", "", function () { editForm(d); });
-    var rm = button("Remove", "btn--danger", "", function () { askRemove(d, box, rm); });
-    row.appendChild(edit); row.appendChild(rm); box.appendChild(row);
-    return box;
-  }
-  function askRemove(d, box, opener) {
-    var old = box.querySelector(".pane__confirm"); if (old) return;
-    var c = el("div", "pane__confirm"), msg = el("p", null, "Remove " + d.title + "? This deletes the card from the board; git history keeps it.");
-    c.setAttribute("role", "group"); c.setAttribute("aria-label", "Confirm remove");
-    var row = el("div", "card__actions"), err = el("p", "form-error"); err.setAttribute("role", "alert");
-    function close() { c.remove(); opener.focus(); }
-    var keep = button("Keep", "btn--secondary", "", close), go = button("Remove", "btn--danger", "", function () {
-      go.disabled = true;
-      api("/api/remove", { slug: openSlug, from: d.column, title: d.title }).then(function (r) {
-        go.disabled = false;
-        if (r.status !== 200) { err.textContent = (r.body && r.body.error) || "Could not remove."; return; }
-        closeCard(); toast("Removed " + d.title + "."); load();
-      }).catch(function () { go.disabled = false; err.textContent = "Could not reach the board server."; });
-    });
-    row.appendChild(go); row.appendChild(keep);
-    c.appendChild(msg); c.appendChild(err); c.appendChild(row);
-    c.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
-    box.appendChild(c); keep.focus();
+    if (d.column === "doing") { var b1 = el("div", "pane__actions"); b1.appendChild(el("p", "status", "Claude is working on this card.")); return b1; }
+    if (d.column === "shipped") { var b2 = el("div", "pane__actions"); b2.appendChild(el("p", "status", "Shipped cards are history.")); return b2; }
+    return null;
   }
 
   function renderCard(d, keep) {
-    if (editing) return;
-    lastCard = d;
     var top = paneBody.scrollTop, f = document.createDocumentFragment(), x = d.fields || {}, s = d.sections || {};
     paneTitle.textContent = d.title;
     var meta = el("div", "meta");
@@ -866,7 +873,10 @@
     if (x.waits) meta.appendChild(el("span", "badge", "Waits on " + x.waits));
     f.appendChild(meta);
     var acts = cardActions(d); if (acts) f.appendChild(acts);
-    if (d.quote) { var q = el("blockquote", "pane__quote", d.quote); section(f, "Your words", q); }
+    if (d.quote) {
+      var q = el("blockquote", "pane__quote", d.quote); section(f, "Your words", q);
+      if (d.column === "backlog" || d.column === "blocked") f.appendChild(el("p", "status", "Your original words stay as written."));
+    }
     mdSection(f, "Prompt", d.prompt);
     if (d.notes && d.notes.length) { var nl = el("ul"); d.notes.forEach(function (n) { nl.appendChild(el("li", null, n)); }); section(f, "Your notes", nl); }
     if (d.column === "shipped" || d.changelog || d.legacy) {
@@ -936,7 +946,7 @@
 
   function openCard(slug, fromHash) {
     if (!slug || (slug === openSlug && !pane.hidden)) return;
-    openSlug = slug; openerKey = "open|" + slug; editing = false;
+    openSlug = slug; openerKey = "open|" + slug; 
     if (!fromHash) {
       try {
         var h = "#card=" + encodeURIComponent(slug);
@@ -960,7 +970,7 @@
     }
     pushed = false;
     var had = !pane.hidden;
-    pane.hidden = true; layout.classList.remove("layout--open"); editing = false;
+    pane.hidden = true; layout.classList.remove("layout--open"); 
     openSlug = ""; openSig = null; retryKeep = false; paneSeq++;
     paneMode();
     if (/^#card=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
@@ -990,7 +1000,7 @@
   $("panel-close").addEventListener("click", function () { closeCard(); });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || e.defaultPrevented || pane.hidden) return;
-    if (e.target && e.target.closest && e.target.closest("#confirm, .inline-form, .edit-form, .pane__confirm")) return;
+    if (e.target && e.target.closest && e.target.closest("#confirm, .inline-form")) return;
     e.preventDefault(); closeCard();
   });
   pane.addEventListener("keydown", function (e) {

@@ -342,6 +342,7 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .pane__confirm { margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--danger); border-radius: var(--radius); background: var(--danger-bg); }
 .form-error { color: var(--danger); margin: 0 0 var(--s2); }
 .form-error:empty { display: none; }
-.edit-form textarea { width: 100%; resize: vertical; }
-.edit-form { margin-bottom: var(--s4); }
-.edit-form .field { margin-bottom: var(--s3); }
+.edit-form textarea, .edit-form input { width: 100%; resize: vertical; }
+.edit-form .field { flex: 1 1 100%; }
+.inline-form.pane__confirm { margin-top: var(--s3); }
+.inline-form.pane__confirm p { flex: 1 1 100%; margin: 0; }
