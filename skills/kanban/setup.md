@@ -25,6 +25,8 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 
 5c. **Approval gates.** Ask which gates make a card stop and wait for the user's Approve on the board (multi-select, default none): `spec` (before the build), `ship` (before merge and release), `dependency` (manifest or lockfile changes), `migration` (migrations or .sql files). Write the chosen ones as `gates`.
 
+5d. **Notifications.** Optional, default all off: terminal bell, desktop message, and a command. Ask which to turn on (multi-select, default none) and write them as `notify`: `{"bell": false, "desktop": false, "command": ""}`. If the user wants a command, take their exact words as `command` and tell them it runs as a shell command on their machine, like the release commands; card text reaches it only as KANBAN_EVENT, KANBAN_TITLE and KANBAN_DETAIL. Never invent a command yourself.
+
 6. **Write `.claude/kanban.json`** (keep other keys if the file exists):
 ```json
 { "version": 1, "framework": "superpowers|speckit|bmad|none", "graphify": false, "prompt_optimizer": false,
@@ -32,7 +34,7 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
               "tests": { "model": "haiku", "mode": "subagent" }, "review": { "model": "sonnet", "mode": "subagent" },
               "final_review": { "model": "opus", "mode": "subagent" }, "research": { "model": "sonnet", "mode": "subagent" },
               "optimizer": { "model": "sonnet", "mode": "subagent" } },
-  "tests": "", "release": [], "release_commands": [], "gates": [] }
+  "tests": "", "release": [], "release_commands": [], "gates": [], "notify": { "desktop": false, "bell": false, "command": "" } }
 ```
    Write the chosen answers (an old string-form file is rewritten in the new form). Then run `board.py set-model <orchestrator model>` (writes `"model"` into `.claude/settings.json`, other keys kept; skip for `inherit`) and tell the user it applies from the next session, or `/model <model>` now. Then `board.py gitignore <framework> [--graphify]` (pass `--graphify` only when graphify was installed). It adds `.claude/worktrees/`, plus `.superpowers/` for Superpowers and `graphify-out/` for graphify, under a `# openKanban` marker. Spec Kit's `.specify/` and `specs/` and BMAD's `_bmad*` are committed, not ignored.
 

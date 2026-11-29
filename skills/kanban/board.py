@@ -24,6 +24,7 @@
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
   board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count
   board.py lessons accept <id> [--text "<edited>"]  you accept a candidate into .claude/kanban-lessons.md (one commit); `lessons reject <id>` records it as rejected
+  board.py notify <shipped|blocked|gate> "<title>" [--detail "<text>"]  log the event; bell, desktop message or your command when kanban.json "notify" turns them on (all off by default)
   board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
   board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
@@ -81,7 +82,8 @@ DEFAULTS = {"version": 1, "framework": "none", "graphify": False, "prompt_optimi
                        "final_review": {"model": "opus", "mode": "subagent"},
                        "research": {"model": "sonnet", "mode": "subagent"},
                        "optimizer": {"model": "sonnet", "mode": "subagent"}},
-            "tests": "", "release": [], "release_commands": [], "gates": []}
+            "tests": "", "release": [], "release_commands": [], "gates": [],
+            "notify": {"desktop": False, "bell": False, "command": ""}}
 # Approval gates a project may switch on in kanban.json "gates"; each makes the card wait for the user.
 GATES = ("spec", "ship", "dependency", "migration")
 # Tools setup can install (setup.md now, the setup page later). "install" commands run in the terminal, in order.
@@ -699,7 +701,10 @@ def load_config(root):
         return config
     if isinstance(mine, dict):
         models = mine.pop("models", None)
+        notify = mine.pop("notify", None)
         config.update(mine)
+        if isinstance(notify, dict):
+            config["notify"].update({k: v for k, v in notify.items() if k in config["notify"]})
         for role, value in (models if isinstance(models, dict) else {}).items():
             role = "implement" if role == "code" else role  # 0.1.0 wrote "code"
             if isinstance(value, str):  # 0.1.0 wrote role -> model name
@@ -1558,6 +1563,13 @@ def run(args, root):
         return 0
     if command == "lessons":
         return lessons_command(root, args[1:])
+    if command == "notify" and len(args) in (3, 5) and args[3:4] in ([], ["--detail"]):
+        try:
+            notify(root, args[1], args[2], args[4] if len(args) == 5 else "")
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
     if command == "approval" and len(args) in (3, 5) and args[3:4] in ([], ["--why"]):
         try:
             code, said = approval(root, args[1], args[2], args[4] if len(args) == 5 else "")
@@ -2268,6 +2280,90 @@ def approve_card(root, slug, gate):
     move_card(root, card.title, "backlog-top", "blocked", approved=gate)
 
 
+NOTIFY_EVENTS = ("shipped", "blocked", "gate")
+NOTIFY_CAP = 200
+
+
+def notify_log(root):
+    """kanban-notify.jsonl in the git common dir: shared by every worktree, never committed."""
+    out = git(root, "rev-parse", "--git-common-dir")
+    if out.returncode:
+        raise BoardError("not in a git repository")
+    return os.path.join(os.path.realpath(os.path.join(root, out.stdout.strip())), "kanban-notify.jsonl")
+
+
+def _bell():
+    try:
+        with open("/dev/tty", "w") as tty:
+            tty.write("\a")
+    except OSError:
+        pass
+
+
+def _desktop(title, text):
+    if sys.platform == "darwin" and shutil.which("osascript"):
+        argv = ["osascript", "-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)",
+                "-e", "end run", title, text]
+    elif shutil.which("notify-send"):
+        argv = ["notify-send", title, text]
+    else:
+        return
+    subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+
+
+def notify(root, event, title, detail="", timeout=10):
+    """Log one event, then bell / desktop message / the user's command as kanban.json "notify" says. Delivery failures warn, never raise."""
+    if event not in NOTIFY_EVENTS:
+        raise BoardError("usage: board.py notify <%s> \"<title>\" [--detail \"<text>\"]" % "|".join(NOTIFY_EVENTS))
+    clean = lambda t, n: "".join(c if c.isprintable() else " " for c in str(t or ""))[:n].strip()
+    title, detail = clean(title, 200), clean(detail, 500)
+    path = notify_log(root)
+    try:
+        try:
+            with open(path, encoding="utf-8") as f:
+                kept = f.read().splitlines()
+        except FileNotFoundError:
+            kept = []
+        kept.append(json.dumps({"ts": round(time.time(), 3), "event": event, "title": title, "detail": detail}))
+        write_atomic(path, "\n".join(kept[-NOTIFY_CAP:]) + "\n")
+    except OSError as e:
+        warn("notify log not written: %s" % e)
+    cfg = load_config(root).get("notify") or {}
+    try:
+        if cfg.get("bell") is True:
+            _bell()
+        if cfg.get("desktop") is True:
+            _desktop("Kanban: " + event, (title + (": " + detail if detail else ""))[:240])
+        command = cfg.get("command")
+        if isinstance(command, str) and command.strip():
+            env = dict(os.environ, KANBAN_EVENT=event, KANBAN_TITLE=title, KANBAN_DETAIL=detail)
+            subprocess.run(command, shell=True, env=env, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as e:
+        warn("notify delivery failed: %s" % e)
+
+
+def digest(root, since):
+    """The logged events after `since` (epoch seconds), newest last, and the clock to store as the next `since`."""
+    try:
+        since = float(since)
+    except (TypeError, ValueError):
+        since = 0.0
+    events = []
+    try:
+        with open(notify_log(root), encoding="utf-8") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(e, dict) and isinstance(e.get("ts"), (int, float)) and e["ts"] > since:
+                    events.append({k: e.get(k, "") for k in ("ts", "event", "title", "detail")})
+    except OSError:
+        pass
+    return {"events": events[-50:], "now": round(time.time(), 3)}
+
+
 DEPENDENCY_FILES = re.compile(r"(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|"
                               r"Pipfile(\.lock)?|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?|composer\.(json|lock))")
 
@@ -2311,6 +2407,7 @@ def approval(root, slug, gate, why=""):
     at = filled[-1] + 1 if filled else h + 1
     lines[at:at] = block if filled else [""] + block
     save_board(root, "\n".join(lines), "backlog.md: %s blocked, waits on you: approve %s" % (doing.title, gate))
+    notify(root, "gate", doing.title, waits)
     return 1, "Blocked: %s. Waits on you: %s. Pick the next card." % (doing.title, waits)
 
 
@@ -2341,9 +2438,15 @@ def check_setup(body):
     gates = body.get("gates", [])
     if not isinstance(gates, list) or any(g not in GATES for g in gates):
         raise BoardError("gates must be a list of: " + ", ".join(GATES))
+    notify_in = body.get("notify", DEFAULTS["notify"])
+    if (not isinstance(notify_in, dict) or set(notify_in) - set(DEFAULTS["notify"]) or not isinstance(notify_in.get("desktop", False), bool)
+            or not isinstance(notify_in.get("bell", False), bool) or not isinstance(notify_in.get("command", ""), str)):
+        raise BoardError("notify must be {desktop: true|false, bell: true|false, command: text}")
     config = {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
               "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()],
-              "gates": [g for g in GATES if g in gates]}
+              "gates": [g for g in GATES if g in gates],
+              "notify": {"desktop": notify_in.get("desktop", False), "bell": notify_in.get("bell", False),
+                         "command": notify_in.get("command", "").strip()[:500]}}
     if "release_commands" in body:
         patterns = body["release_commands"]
         if not isinstance(patterns, list) or not all(isinstance(p, str) for p in patterns):
@@ -2469,6 +2572,8 @@ def make_server(root, setup):
             elif not post and path == "/api/board":
                 return 200, dict(pane_data(Board(root)), project=os.path.basename(root), graph=bool(graph_page(root)),
                                   pickable=any(not c.hold for c in Board(root).cards("Backlog")))
+            elif not post and path == "/api/digest":
+                return 200, digest(root, (parse_qs(urlparse(self.path).query).get("since") or ["0"])[0])
             elif not post and path == "/api/metrics":
                 if (parse_qs(urlparse(self.path).query).get("head") or [""])[0] == git(root, "log", "-1", "--format=%H", "--", "backlog.md").stdout.strip() != "":
                     return 200, {"same": True}
@@ -4326,6 +4431,71 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert cap(["approval", "zz", "ship"], d)[0] == 2, "not the Doing card is an error"
         d = ag_repo(["ship"], approved="  Approved (you, 2026-11-28): ship\n")
         assert cap(["approval", "ag", "ship"], d)[0] == 0 and "Blocked" not in cap(["approval", "ag", "ship"], d)[1], "approved passes"
+
+        # notifications: logged always, delivered only when kanban.json asks; card text never reaches a shell
+        sent = {"bell": 0, "desktop": []}
+        real_bell, real_desktop = _bell, _desktop
+        globals()["_bell"] = lambda: sent.__setitem__("bell", sent["bell"] + 1)
+        globals()["_desktop"] = lambda t, m: sent["desktop"].append((t, m))
+        try:
+            d = ag_repo(None)
+            nlog = notify_log(d)
+            assert nlog == os.path.join(os.path.realpath(d), ".git", "kanban-notify.jsonl"), nlog
+            assert load_config(d)["notify"] == {"desktop": False, "bell": False, "command": ""}, "off by default"
+            assert cap(["notify", "shipped", "T1", "--detail", "v1"], d)[0] == 0
+            row = json.loads(read(nlog).splitlines()[-1])
+            assert (row["event"], row["title"], row["detail"]) == ("shipped", "T1", "v1") and row["ts"] > 0
+            assert sent == {"bell": 0, "desktop": []}, "disabled by default does nothing else"
+            assert cap(["notify", "bogus", "T"], d)[0] == 1
+            assert len(read(nlog).splitlines()) == 1, "unknown event not logged"
+            for i in range(205):
+                notify(d, "blocked", "n%d" % i)
+            lines = read(nlog).splitlines()
+            assert len(lines) == 200 and json.loads(lines[-1])["title"] == "n204" and json.loads(lines[0])["title"] == "n5", "capped to the last 200"
+            write(json.dumps({"notify": {"bell": True, "desktop": True, "command": "printf '%s|%s|%s' \"$KANBAN_EVENT\" \"$KANBAN_TITLE\" \"$KANBAN_DETAIL\" > out.txt; touch pwned"}}),
+                  os.path.join(d, ".claude", "kanban.json"))
+            evil = "x $(touch hacked); `touch hacked2` \"; touch hacked3 #"
+            notify(d, "blocked", evil, "a'b")
+            assert sent["bell"] == 1 and sent["desktop"] == [("Kanban: blocked", evil + ": a'b")], sent
+            assert read(os.path.join(d, "out.txt")) == "blocked|%s|a'b" % evil, "card text arrives only through env vars"
+            assert not any(os.path.exists(os.path.join(d, f)) for f in ("hacked", "hacked2", "hacked3")), "no shell interpolation"
+            assert os.path.exists(os.path.join(d, "pwned")), "the user's own command ran"
+            write(json.dumps({"notify": {"command": "exec sleep 5"}}), os.path.join(d, ".claude", "kanban.json"))
+            t0 = time.time()
+            notify(d, "shipped", "slow", timeout=0.3)
+            assert time.time() - t0 < 3 and json.loads(read(nlog).splitlines()[-1])["title"] == "slow", "timeout handled, event kept"
+            write(json.dumps({"notify": {"command": "exit 3"}}), os.path.join(d, ".claude", "kanban.json"))
+            assert cap(["notify", "shipped", "failing"], d)[0] == 0, "a failing command never fails the board"
+            # the approval gate logs a gate event
+            d = ag_repo(["ship"])
+            assert cap(["approval", "ag", "ship"], d)[0] == 1
+            row = json.loads(read(notify_log(d)).splitlines()[-1])
+            assert (row["event"], row["title"]) == ("gate", "Ag") and "approve ship" in row["detail"], row
+            # /api/digest: token, since filter
+            import urllib.error
+            import urllib.request
+            dsrv, dtok = make_server(d, False)
+            threading.Thread(target=dsrv.serve_forever, daemon=True).start()
+            try:
+                def dcall(path, header=True):
+                    req = urllib.request.Request("http://127.0.0.1:%d%s" % (dsrv.server_address[1], path), headers={"X-Token": dtok} if header else {})
+                    try:
+                        with urllib.request.urlopen(req) as r:
+                            return r.status, json.loads(r.read())
+                    except urllib.error.HTTPError as e:
+                        return e.code, json.loads(e.read())
+                assert dcall("/api/digest", header=False)[0] == 403, "digest needs the token"
+                st, dg = dcall("/api/digest")
+                assert st == 200 and [e["event"] for e in dg["events"]] == ["gate"] and dg["now"] >= dg["events"][0]["ts"], dg
+                assert dcall("/api/digest?since=%s" % dg["now"])[1]["events"] == [], "nothing after now"
+                assert dcall("/api/digest?since=junk")[1]["events"] == dg["events"], "junk since means everything"
+                notify(d, "shipped", "Later")
+                assert [e["title"] for e in dcall("/api/digest?since=%s" % dg["now"])[1]["events"]] == ["Later"]
+            finally:
+                dsrv.shutdown()
+                dsrv.server_close()
+        finally:
+            globals()["_bell"], globals()["_desktop"] = real_bell, real_desktop
         assert cap(["approval", "ag", "spec"], ag_repo(["spec"], approved="  Approved (you, 2026-11-28): ship\n"))[0] == 1, "another gate's approval does not count"
         for files, hit in ((("package-lock.json",), 1), (("src/requirements-dev.txt",), 1), (("go.mod",), 1), (("a.txt",), 0)):
             code, out = cap(["approval", "ag", "dependency"], ag_repo(["dependency"], files))

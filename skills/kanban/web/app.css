@@ -405,3 +405,7 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .lessons--done li { margin-bottom: var(--s1); overflow-wrap: anywhere; }
 #lessons-btn .chip { margin-left: var(--s1); }
 @media (max-width: 599px) { .lesson input[type="text"] { min-height: 44px; } }
+.needs { text-decoration: none; }
+.digest__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2); }
+.digest__head h2 { margin: 0; font-size: var(--t-md); }
+.digest__list { margin: 0; padding-left: var(--s5); overflow-wrap: anywhere; }

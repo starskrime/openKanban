@@ -86,6 +86,19 @@
         <p class="form-error" id="err-gates" role="alert"></p>
       </fieldset>
 
+      <fieldset class="section" aria-describedby="help-notify">
+        <legend>Notifications</legend>
+        <p class="help" id="help-notify">Get told when a card ships, is Blocked or waits at a gate. Everything here is off by default; the board always keeps a since-you-last-looked list.</p>
+        <label class="choice" for="n-bell"><input type="checkbox" id="n-bell"><span><strong>Terminal bell</strong></span></label>
+        <label class="choice" for="n-desktop"><input type="checkbox" id="n-desktop"><span><strong>Desktop message</strong></span></label>
+        <div class="field">
+          <label for="n-command">Command to run on each event</label>
+          <input type="text" id="n-command" autocomplete="off" spellcheck="false" aria-describedby="help-ncommand err-notify">
+          <span class="help" id="help-ncommand">Warning: this runs as a shell command on your machine, like the release commands. The card text reaches it only as KANBAN_EVENT, KANBAN_TITLE and KANBAN_DETAIL. Leave empty for none.</span>
+        </div>
+        <p class="form-error" id="err-notify" role="alert"></p>
+      </fieldset>
+
       <section class="panel" aria-labelledby="after-h">
         <h2 id="after-h">What happens after Save</h2>
         <div id="after"></div>

@@ -101,6 +101,8 @@
     $("ship").value = (c.release || []).join("\n");
     $("block").value = (c.release_commands || []).join("\n");
     $("opt").checked = !!c.prompt_optimizer;
+    var nt = c.notify || {};
+    $("n-bell").checked = nt.bell === true; $("n-desktop").checked = nt.desktop === true; $("n-command").value = nt.command || "";
     var gates = $("gates"); gates.textContent = "";
     Object.keys(GATE_LABEL).forEach(function (g) {
       var label = el("label", "choice"), b = el("input"); b.type = "checkbox"; b.value = g; b.checked = (c.gates || []).indexOf(g) >= 0;
@@ -153,7 +155,8 @@
       tools: Array.prototype.map.call(document.querySelectorAll("#tools input:checked"), function (b) { return b.value; }),
       prompt_optimizer: $("opt").checked, tests: $("tests").value.trim(),
       release: lines("ship"), release_commands: lines("block"),
-      gates: Array.prototype.map.call(document.querySelectorAll("#gates input:checked"), function (b) { return b.value; })
+      gates: Array.prototype.map.call(document.querySelectorAll("#gates input:checked"), function (b) { return b.value; }),
+      notify: { bell: $("n-bell").checked, desktop: $("n-desktop").checked, command: $("n-command").value.trim() }
     };
   }
   function dirty() { return JSON.stringify(collect()) !== baseline; }
@@ -218,7 +221,7 @@
   }
 
   // ---- errors
-  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt", "gates"];
+  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt", "gates", "notify"];
   function clearErrors() { ERR_FIELDS.forEach(function (k) { $("err-" + k).textContent = ""; }); }
   function fieldFor(msg) {
     if (/^framework/.test(msg)) return "fw";
@@ -226,6 +229,7 @@
     if (/^Not a valid pattern|^release_commands/.test(msg)) return "block";
     if (/^tests|^release/.test(msg)) return "tests";
     if (/^gates/.test(msg)) return "gates";
+    if (/^notify/.test(msg)) return "notify";
     if (/^prompt_optimizer/.test(msg)) return "opt";
     if (/^models|^\w+: (model|mode)/.test(msg)) return "models";
     return null;
@@ -271,6 +275,7 @@
       "Ship steps: " + (cfg.release.length ? cfg.release.join("; ") : "merge fast-forward to main and push"),
       "Blocked while paused: " + (cfg.release_commands.length ? cfg.release_commands.length + " pattern" + (cfg.release_commands.length > 1 ? "s" : "") : "git push, git merge and gh pr merge only"),
       "Approval gates: " + ((cfg.gates || []).length ? cfg.gates.join(", ") : "none"),
+      "Notifications: " + (function (n) { n = n || {}; var on = [n.bell && "bell", n.desktop && "desktop", n.command && "command"].filter(Boolean); return on.length ? on.join(", ") : "off"; })(cfg.notify),
       "Prompt optimizer: " + (cfg.prompt_optimizer ? "on" : "off"),
       modelsSummary(cfg).replace(/^Current: /, "Models: ")];
     list(sum, items);

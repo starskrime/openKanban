@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] - 2026-11-28
+
+### Added
+- Notifications on Blocked and ship: `board.py notify <shipped|blocked|gate> "<title>" [--detail "<text>"]` logs the event (last 200, in the git common dir, never committed) and, only when `.claude/kanban.json` `notify` turns them on, rings the terminal bell, shows a desktop message, or runs your own command (card text reaches it only as KANBAN_EVENT, KANBAN_TITLE, KANBAN_DETAIL; 10 s limit; a failure never fails the board). All off by default; set them in `/kanban setup`. Claude notifies after a release and when it moves a card to Blocked by hand; an approval gate notifies by itself. The web board shows a Needs you badge (cards in Blocked) and a dismissible since-you-last-looked panel (`GET /api/digest?since=<ts>`).
+
 ## [0.20.0] - 2026-11-28
 
 ### Added

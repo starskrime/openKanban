@@ -107,6 +107,34 @@
     setInterval(loadFlow, 60000);
   })();
 
+  // ---- since you last looked: events the board logged (shipped, blocked, gate) after the time you dismissed them
+  (function () {
+    var SEEN = "kanban-digest-seen-" + location.port, box = $("digest"), list = $("digest-list"), now = 0;
+    var LABEL = { shipped: "Shipped", blocked: "Blocked", gate: "Needs your approval" };
+    function seen() { try { return parseFloat(localStorage.getItem(SEEN)) || 0; } catch (e) { return 0; } }
+    function remember(t) { try { localStorage.setItem(SEEN, String(t)); } catch (e) {} }
+    function poll() {
+      if (forbidden || document.hidden) return;
+      var since = seen();
+      api("/api/digest?since=" + since).then(function (r) {
+        if (r.status !== 200) return;
+        now = r.body.now;
+        if (!since) { remember(now); return; }
+        list.textContent = "";
+        (r.body.events || []).forEach(function (e) {
+          var li = el("li");
+          li.appendChild(el("strong", null, (LABEL[e.event] || e.event) + ": "));
+          li.appendChild(document.createTextNode(e.title + (e.detail ? " \u2014 " + e.detail : "")));
+          list.appendChild(li);
+        });
+        box.hidden = !list.children.length;
+      }).catch(function () {});
+    }
+    $("digest-dismiss").addEventListener("click", function () { remember(now || Date.now() / 1000); box.hidden = true; list.textContent = ""; });
+    poll();
+    setInterval(poll, 10000);
+  })();
+
   // ---- polling
   function schedule() {
     clearTimeout(timer);
@@ -337,7 +365,9 @@
 
   function renderBlocked() {
     var list = listOf("blocked"); list.textContent = "";
-    if (!data.blocked.length) { emptyItem(list, "Nothing is waiting on you."); return; }
+    var needs = $("needs"), n = data.blocked.length;
+    needs.hidden = !n; needs.textContent = n ? "Needs you: " + n : "";
+    if (!n) { emptyItem(list, "Nothing is waiting on you."); return; }
     data.blocked.forEach(function (c, i) {
       var card = tile(c, cardHay(c), "blocked");
       chips(card, c);
