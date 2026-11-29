@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Follow-up ask on a shipped card** (asked 2026-11-28) — user: "we need to have option to open shipped ticket and add follow up ask where agent will use that info do fix bug or add feature". Size: small. Phase: build. Branch: feat/follow-up. Scratchpad: `docs/superpowers/scratchpads/follow-up.md`.
-  Prompt: From an opened Shipped card, the user can add a follow-up ask, such as a bug to fix or a feature to add on top of it. The ask becomes work the agent picks up, carrying the shipped card's info (its story, release version and what was done), with the user's follow-up words kept verbatim. The Shipped card stays as history, the new work uses the same card format, and it reaches Claude like other web board changes. Done when opening a Shipped card, adding a follow-up ask, and seeing Claude receive it with that card's info and act on it.
 
 ## Backlog
 
@@ -47,6 +45,7 @@ Board: running
 
 ## Shipped
 
+- **Follow-up ask on a shipped card** — v0.19.0 (2026-11-28): open a shipped card, pick Bug or Feature and write what should change; a Follow-up card lands in Backlog with your words and the shipped card's story and version, and the agent reads that story first (fix/ or feat/ branch). Also `board.py add <words> --follow-up <slug> --kind bug|feature`. Story: `docs/superpowers/cards/follow-up.md`.
 - **Add button on the Backlog column** — v0.18.0 (2026-11-28): an Add button at the top of Backlog on the web board opens a small form; your words (and an optional title) become a card exactly like `/kanban backlog add`, and Claude writes its prompt. Also `board.py add <words> [--title T]`. Story: `docs/superpowers/cards/add-button.md`.
 - **Idea: Flow metrics (DORA-style)** — v0.17.0 (2026-11-28): `board.py metrics` and a strip on the web board show cards shipped, cycle time, blocked time, fix rounds, reopened cards and rollbacks, each with its sample size, from the board's own git history. Story: `docs/superpowers/cards/flow-metrics.md`.
 - **Idea: Approval gates by risk** — v0.16.0 (2026-11-28): choose stop points in setup (spec, dependency, migration, ship; none by default); a card that reaches one waits in Blocked until you press Approve on the web board or run `board.py approve`, then resumes where it stopped. Story: `docs/superpowers/cards/approval-gates.md`.
