@@ -36,8 +36,13 @@
     return s;
   }
 
+  function homeToast() {
+    var t = $("toast"), want = pane && pane.open ? pane : document.body;
+    if (t.parentNode !== want) want.appendChild(t);
+  }
   function toast(msg, isError) {
     var t = $("toast");
+    homeToast();
     t.textContent = msg;
     t.className = "toast" + (isError ? " toast--error" : "");
     clearTimeout(toastTimer);
@@ -846,7 +851,7 @@
   function section(frag, title, node) {
     var s = el("section", "pane__sec"); s.appendChild(el("h3", null, title)); s.appendChild(node); frag.appendChild(s);
   }
-  function mdSection(frag, title, text) { if (text && text.trim()) section(frag, title, markdown(text)); }
+  function mdSection(frag, title, text) { if (text && text.trim() && text.trim().toLowerCase() !== "none") section(frag, title, markdown(text)); }
 
   function cardActions(d) {
     if (d.column === "doing") { var b1 = el("div", "pane__actions"); b1.appendChild(el("p", "status", "Claude is working on this card.")); return b1; }
@@ -955,6 +960,7 @@
     paneTitle.textContent = loc ? loc.card.title : "Card";
     paneMeta.textContent = "";
     if (!pane.open) pane.showModal();
+    homeToast();
     showLoading();
     paneTitle.focus();
     fetchCard(slug, false);
@@ -967,6 +973,7 @@
     pushed = false;
     var had = pane.open;
     if (pane.open) pane.close();
+    homeToast();
     openSlug = ""; openSig = null; retryKeep = false; paneSeq++;
     if (/^#card=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
     if (had) {
@@ -994,7 +1001,9 @@
   window.addEventListener("hashchange", onHash);
   $("panel-close").addEventListener("click", function () { closeCard(); });
   pane.addEventListener("cancel", function (e) { e.preventDefault(); closeCard(); });
-  pane.addEventListener("click", function (e) { if (e.target === pane) closeCard(); });
+  var downOnPane = false;
+  pane.addEventListener("pointerdown", function (e) { downOnPane = e.target === pane; });
+  pane.addEventListener("click", function (e) { if (e.target === pane && downOnPane) closeCard(); downOnPane = false; });
   pane.addEventListener("close", function () { if (openSlug) closeCard(); });
 
   // ---- start

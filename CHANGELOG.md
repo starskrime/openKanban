@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.14.0] - 2026-11-28
 
 ### Changed
-- Card details open in a modal window instead of the right-side panel: a header with the title, column and chips, a story column (your words, prompt, notes, decisions, findings, tests) next to a facts column (release, timeline, plan tasks, files), Esc or a click outside to close, and full screen on phones. The board columns keep the full width.
+- Card details open in a modal window instead of the right-side panel: a header with the title, column and chips, a story column (your words, prompt, notes, decisions, findings, tests) next to a facts column (release, timeline, plan tasks, done, files), Esc or a click outside to close, and full screen on phones. The board columns keep the full width.
 
 ## [0.13.0] - 2026-11-28
 

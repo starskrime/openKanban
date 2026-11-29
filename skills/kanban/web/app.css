@@ -305,7 +305,6 @@ main > section { margin-bottom: var(--s5); }
 .dm__body > .empty, .dm__body--solo { grid-template-columns: minmax(0, 1fr); }
 .dm__facts { padding-left: var(--s5); border-left: 1px solid var(--line); }
 .dm__body > :only-child, .dm__body--solo > .dm__facts { border-left: 0; padding-left: 0; }
-.dm__body--solo > .dm__story:first-child:not(:only-child) { grid-column: 1; }
 .pane__sec { margin-bottom: var(--s5); }
 .pane__sec:last-child, .dm__story > :last-child, .dm__facts > :last-child { margin-bottom: 0; }
 .pane__sec h3 { font-size: var(--t-sm); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: var(--s2); }
@@ -332,6 +331,7 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .dm[open], .dm[open]::backdrop { animation: none; } }
 .toast { z-index: 30; }
+.dm__story > .pane__actions { margin-bottom: var(--s4); }
 
 /* Drag and drop */
 .tile__head { display: flex; align-items: flex-start; gap: var(--s2); }
