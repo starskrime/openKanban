@@ -4,8 +4,6 @@ Board: pausing (2026-11-28) — after "Start and Pause as one toggle"
 
 ## Doing
 
-- **Start and Pause as one toggle** (asked 2026-11-28) — user: "also i see the start button and also see running lable. start button should be translated to pause and pause back to start.". Size: small. Phase: build. Branch: feat/start-pause-toggle. Scratchpad: `docs/superpowers/scratchpads/start-pause-toggle.md`.
-  Prompt: One header control instead of a Start button plus a Running label: it reads Start when the board is paused or idle and Pause when it is running; Pause keeps the Pause on next ticket and Pause now options from the card One Pause button with options. The state label stays truthful (Running, Pausing, Paused) and no Start shows while running. Done when running shows Pause and no Start, paused or idle shows Start, and pressing each flips the control and the label.
 
 ## Backlog
 
@@ -43,6 +41,7 @@ Board: pausing (2026-11-28) — after "Start and Pause as one toggle"
 
 ## Shipped
 
+- **Start and Pause as one toggle** — v0.24.0 (2026-11-28): one header control on the web board: Start when paused or when nothing is in Doing (the label then says Idle / Ready, not Running), and Pause while a card runs, with Pause on next ticket and Pause now. Story: `docs/superpowers/cards/start-pause-toggle.md`.
 - **i see the bug. project configured to use** — v0.23.0 (2026-11-28): the selected framework's process (Superpowers skills, Spec Kit commands, BMAD agents) is now followed and recorded on every card: `board.py step` logs each step, `board.py brief` names the skill in every agent brief, ship refuses when a required step is missing, and the card's pop-up shows the steps. Story: `docs/superpowers/cards/framework-steps.md`.
 - **Start button does not start the board** — v0.22.0 (2026-11-28): Start on the web board now starts the board in your open Claude Code session (once, when it is idle); if no session with openKanban is open, the page tells you what to do. Story: `docs/superpowers/cards/start-button-fix.md`.
 - **Idea: Notifications on Blocked and ship** — v0.21.0 (2026-11-28): opt in (setup) to a terminal bell, a desktop message or your own command when a card ships, is Blocked or stops at an approval gate; the web board shows Needs you and a since-you-last-looked panel. All off by default. Story: `docs/superpowers/cards/notifications.md`.
