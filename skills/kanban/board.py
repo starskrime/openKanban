@@ -737,7 +737,7 @@ def pane_data(board):
             cfg = load_config(board.root)
             if "Steps" in secs and cfg.get("steps") is not False:
                 expected = steps_expected(steps_framework(cfg), card.field("Size"))
-                nstep = next((n for n, ok in zip(expected, _steps_satisfied(expected, read_steps(text))) if not ok), "")
+                nstep = steps_next(expected, steps_groups(steps_framework(cfg), card.field("Size")), read_steps(text))
         doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
                  "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
     return {"state": board.state, "doing": doing, "column": board.inflight()[1],
@@ -1318,8 +1318,9 @@ def _evidence(root, slug, tests, result, checks):
 _BOTH, _SMALL, _PROJECT = ("small", "project"), ("small",), ("project",)
 
 
-def _s(name, sizes=_BOTH, proof="none", planning=False, alt_small=False):
-    return {"name": name, "sizes": sizes, "alt_small": alt_small, "proof": proof, "planning": planning}
+def _s(name, sizes=_BOTH, proof="none", planning=False, alt_small=False, group=None):
+    """One step. group: steps that share a group id may be logged in either order (the review/tests pair)."""
+    return {"name": name, "sizes": sizes, "alt_small": alt_small, "proof": proof, "planning": planning, "group": group}
 
 
 # Each framework's required steps in order. proof: none | note (non-empty) | spec | plan | branch | tests | specs-file | bmad | plan-text
@@ -1328,20 +1329,20 @@ STEPS = {
         _s("brainstorming", _PROJECT, "spec", True), _s("builder-check", _PROJECT, "none", True),
         _s("writing-plans", _PROJECT, "plan", True), _s("using-git-worktrees", _BOTH, "branch"),
         _s("test-driven-development", _SMALL, "none", alt_small=True), _s("subagent-driven-development", _PROJECT),
-        _s("tests", _BOTH, "tests"), _s("requesting-code-review"), _s("receiving-code-review"), _s("tests", _BOTH, "tests"),
+        _s("tests", _BOTH, "tests", group="review"), _s("requesting-code-review", group="review"), _s("receiving-code-review"), _s("tests", _BOTH, "tests"),
         _s("verification-before-completion", _BOTH, "tests"), _s("finishing-a-development-branch")],
     "speckit": [
         _s("using-git-worktrees", _BOTH, "branch"), _s("specify", _PROJECT, "specs-file", True), _s("clarify", _PROJECT, "note", True),
         _s("plan", _PROJECT, "specs-file", True), _s("tasks", _PROJECT, "specs-file", True), _s("analyze", _PROJECT, "note", True),
-        _s("implement", _BOTH, "note"), _s("tests", _BOTH, "tests"), _s("analyze-final", _PROJECT, "note"),
+        _s("implement", _BOTH, "note"), _s("tests", _BOTH, "tests", group="review"), _s("analyze-final", _PROJECT, "note", group="review"),
         _s("final-review", _BOTH, "note"), _s("verification", _BOTH, "tests")],
     "bmad": [
         _s("analyst", _PROJECT, "bmad", True), _s("pm", _PROJECT, "bmad", True), _s("architect", _PROJECT, "bmad", True),
         _s("po", _PROJECT, "bmad", True), _s("using-git-worktrees", _BOTH, "branch"), _s("dev", _BOTH, "note"),
-        _s("tests", _BOTH, "tests"), _s("code-review", _BOTH, "note"), _s("verification", _BOTH, "tests")],
+        _s("tests", _BOTH, "tests", group="review"), _s("code-review", _BOTH, "note", group="review"), _s("verification", _BOTH, "tests")],
     "none": [
         _s("plan", _PROJECT, "plan-text", True), _s("using-git-worktrees", _BOTH, "branch"), _s("implement", _BOTH, "note"),
-        _s("tests", _BOTH, "tests"), _s("final-review", _BOTH, "note"), _s("verification", _BOTH, "tests")],
+        _s("tests", _BOTH, "tests", group="review"), _s("final-review", _BOTH, "note", group="review"), _s("verification", _BOTH, "tests")],
 }
 # Board stage (SKILL.md) -> the first step that stage needs; the first candidate the card's size lists counts.
 STAGE_FIRST = {
@@ -1372,6 +1373,12 @@ def steps_expected(framework, size):
     return [e["name"] for e in STEPS.get(framework, STEPS["none"]) if size in e["sizes"]]
 
 
+def steps_groups(framework, size):
+    """The group id (or None) of each step steps_expected lists, in the same order."""
+    size = steps_size(size)
+    return [e["group"] for e in STEPS.get(framework, STEPS["none"]) if size in e["sizes"]]
+
+
 def read_steps(text):
     """The `## Steps` lines as {n, name, when, note, state} (state done|skipped|adopted), in log order."""
     out = []
@@ -1384,18 +1391,47 @@ def read_steps(text):
     return out
 
 
-def _steps_satisfied(expected, entries):
-    """Per expected step: logged (latest line counts); a repeated name needs a line after the previous step's latest line."""
+def _steps_satisfied(expected, entries, groups=None):
+    """Per expected step: logged (latest line counts); a repeated name needs a line after the previous step's latest line.
+    groups (parallel to expected): steps sharing a group id (a contiguous run) may be logged in either order; the step after
+    the run needs a line after the latest member and every member logged."""
     last = {}
     for i, e in enumerate(entries):
         last[e["name"]] = i
-    out, prev, prev_ok = [], -1, True
-    for i, name in enumerate(expected):
-        pos = last.get(name, -1)
-        ok = pos >= 0 and (name not in expected[:i] or (pos > prev and prev_ok))
-        out.append(ok)
-        prev, prev_ok = pos, ok
+    groups = groups or [None] * len(expected)
+    out, prev, prev_ok, i = [], -1, True, 0
+    while i < len(expected):
+        end = i + 1
+        while groups[i] is not None and end < len(expected) and groups[end] == groups[i]:
+            end += 1
+        run = []
+        for k in range(i, end):
+            pos = last.get(expected[k], -1)
+            if groups[i] is not None and expected[k] in expected[end:] and pos >= 0:
+                # a later slot of this name exists: this slot's line is the latest one before the step after the run
+                after = last.get(expected[end], len(entries)) if end < len(expected) else len(entries)
+                pos = max([p for p, e in enumerate(entries) if e["name"] == expected[k] and p < after] or [-1])
+            ok = pos >= 0 and (expected[k] not in expected[:k] or (pos > prev and prev_ok))
+            run.append((pos, ok))
+        out += [ok for _, ok in run]
+        prev, prev_ok = max(p for p, _ in run), all(ok for _, ok in run)
+        if end < len(expected) and groups[i] is not None:
+            # the step after a group needs a line after the latest member
+            pos = last.get(expected[end], -1)
+            ok = pos > prev and prev_ok
+            out.append(ok)
+            prev, prev_ok = pos, ok
+            end += 1
+        i = end
     return out
+
+
+def steps_next(expected, groups, entries, name=None):
+    """The earliest unmet step ("" when all are met); with name, the earliest unmet step before it outside its own group."""
+    sat = _steps_satisfied(expected, entries, groups)
+    limit = expected.index(name) if name in expected else len(expected)
+    mine = groups[limit] if name in expected else None
+    return next((n for k, (n, ok) in enumerate(zip(expected, sat)) if k < limit and not ok and (mine is None or groups[k] != mine)), "")
 
 
 def _steps_pad(root, slug):
@@ -1434,8 +1470,9 @@ def _steps_missing_in(root, slug, text, upto=None):
         return STEPS_NONE
     if "Steps" not in scratchpad_sections(text) and not (card and asked(card) > STEPS_ENFORCED_AFTER):
         return STEPS_NONE
-    expected = steps_expected(steps_framework(config), card.field("Size") if card else "")
-    for name, ok in zip(expected, _steps_satisfied(expected, read_steps(text))):
+    fw, size = steps_framework(config), card.field("Size") if card else ""
+    expected = steps_expected(fw, size)
+    for name, ok in zip(expected, _steps_satisfied(expected, read_steps(text), steps_groups(fw, size))):
         if name == upto:
             return None
         if not ok:
@@ -1487,9 +1524,10 @@ def steps_gate_message(root, slug, board=None):
     fw = steps_framework(config)
     card = _steps_card(root, slug)
     expected = steps_expected(fw, card.field("Size") if card else "")
+    groups = steps_groups(fw, card.field("Size") if card else "")
     logged = {e["name"] for e in read_steps(text)}
     i = expected.index(missing)
-    refuse = [n for n in expected[i + 1:] if n in logged and n not in expected[:i + 1]]
+    refuse = [n for k, n in enumerate(expected) if k > i and n in logged and n not in expected[:i + 1] and (groups[i] is None or groups[k] != groups[i])]
     stage = re.match(r"\s*(\d+)", scratchpad_sections(text).get("Step", ""))
     if stage:
         first = next((n for n in STAGE_FIRST[fw].get(int(stage.group(1)), ()) if n in expected), None)
@@ -1807,11 +1845,12 @@ def step(root, slug, name="", note="", skip="", adopt="", skip_planning="", red=
                 if adopted:
                     decisions.append("my call: adopted %s — why: card started before step logging" % ", ".join(adopted))
             if name in expected:
-                sat = _steps_satisfied(expected, entries)
+                groups = [e["group"] for e in table]
+                sat = _steps_satisfied(expected, entries, groups)
                 idxs = [i for i, n in enumerate(expected) if n == name]
                 target = next((i for i in idxs if not sat[i]), None)  # None: a redo (every slot of this name is logged)
                 upto = idxs[-1] if target is None else target
-                missing = next((expected[i] for i in range(upto) if not sat[i]), None)
+                missing = next((expected[i] for i in range(upto) if not sat[i] and (groups[upto] is None or groups[i] != groups[upto])), None)
                 if missing and target is not None and any(sat[i] for i in idxs if i < target):
                     missing = None  # a redo of an earlier slot of the same name (a fix wave)
                 if missing:
@@ -2123,7 +2162,7 @@ def card_story(root, slug):
         found_secs = scratchpad_sections(text)
         for k, name in STORY_KEYS.items():
             secs[k] = found_secs.get(name, "")
-    fields = {"size": "", "phase": "", "branch": "", "spec": "", "plan": "", "hold": "", "waits": "", "framework": "", "steps_expected": []}
+    fields = {"size": "", "phase": "", "branch": "", "spec": "", "plan": "", "hold": "", "waits": "", "framework": "", "steps_expected": [], "steps_groups": []}
     quote = prompt = ""
     if card:
         w = re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", card.fields or card.text.split('"')[-1])
@@ -2133,6 +2172,7 @@ def card_story(root, slug):
     try:
         fields["framework"] = steps_framework(load_config(root))
         fields["steps_expected"] = steps_expected(fields["framework"], card.field("Size") if card else "")
+        fields["steps_groups"] = steps_groups(fields["framework"], card.field("Size") if card else "")
     except BoardError:
         pass
     plan_tasks = []
@@ -3668,6 +3708,107 @@ def last_kanban_session(root):
 
 
 # MARK: selftest
+
+def selftest_pairs(st_repo, st_pad, cap, read, write):
+    """The review/tests pair: the step engine and every reader of it accept the two members in either order."""
+    ex, gr = ["x", "tests", "rev", "y"], [None, "g", "g", None]
+    sat = lambda names: _steps_satisfied(ex, [{"name": n} for n in names], gr)
+    assert sat(["x", "tests", "rev", "y"]) == [True] * 4
+    assert sat(["x", "rev", "tests", "y"]) == [True] * 4  # both orders
+    assert sat(["x", "tests"]) == [True, True, False, False]  # one member: pair and next step unmet
+    assert sat(["x", "rev", "y"]) == [True, False, True, False]
+    assert sat(["x", "tests", "rev"])[3] is False  # next step still needs its own line
+    assert _steps_satisfied(ex, [{"name": n} for n in ["x", "tests", "rev", "y"]]) == [True] * 4  # groups=None as today
+    assert steps_next(ex, gr, [{"name": "x"}, {"name": "rev"}]) == "tests"
+    assert steps_next(ex, gr, [{"name": "x"}, {"name": "rev"}, {"name": "tests"}]) == "y"
+    assert steps_next(ex, gr, [{"name": n} for n in ex]) == ""
+    # superpowers, project: the old two-tests log with review in the middle, and the new order, stay valid
+    sp = steps_expected("superpowers", "project")
+    assert sp[5:9] == ["tests", "requesting-code-review", "receiving-code-review", "tests"], sp
+    gsp = steps_groups("superpowers", "project")
+    assert gsp[5] == gsp[6] == "review" and gsp[7] is None and gsp[8] is None, gsp
+    old = ["brainstorming", "builder-check", "writing-plans", "using-git-worktrees", "subagent-driven-development",
+           "tests", "requesting-code-review", "receiving-code-review", "tests", "verification-before-completion"]
+    assert all(_steps_satisfied(sp, [{"name": n} for n in old], gsp)[:10])
+    swapped = old[:5] + ["requesting-code-review", "tests"] + old[7:]
+    assert all(_steps_satisfied(sp, [{"name": n} for n in swapped], gsp)[:10])
+    assert _steps_satisfied(sp, [{"name": n} for n in old[:8]], gsp)[8] is False  # second tests needs a line after receiving
+    gsk = steps_groups("speckit", "project")
+    skx = steps_expected("speckit", "project")
+    assert gsk[skx.index("analyze-final")] == "review" and gsk[skx.index("tests")] == "review" and gsk[skx.index("final-review")] is None, gsk
+    assert steps_groups("speckit", "small") == [None, None, "review", None, None], steps_groups("speckit", "small")
+    assert steps_groups("bmad", "small").count("review") == 2 and steps_groups("none", "small").count("review") == 2
+    assert len(steps_groups("bmad", "project")) == len(steps_expected("bmad", "project"))
+
+    def note(n, tip):
+        return "make test -> 12 passed on " + tip if n in ("tests", "verification", "verification-before-completion") else "ok"
+
+    for fw in ("superpowers", "speckit", "bmad", "none"):
+        full, grp = steps_expected(fw, "project"), steps_groups(fw, "project")
+        a = grp.index("review")
+        b = len(grp) - 1 - grp[::-1].index("review")
+        nx = full[b + 1]
+        assert b == a + 1, (fw, grp)
+        for order in ((full[a], full[b]), (full[b], full[a])):
+            d, wt, first, tip = st_repo(fw)
+            st_pad(d, full[:a] + list(order), tip)
+            code, out = cap(["gate"], d)
+            assert code == 0 and "next: %s" % nx in out, (fw, order, code, out)
+            assert pane_data(Board(d))["doing"]["next_step"] == nx, (fw, order)
+            story = card_story(d, "fx")
+            assert story["fields"]["steps_expected"] == full and story["fields"]["steps_groups"] == grp, (fw, story["fields"])
+            assert steps_missing(d, "fx") == nx, (fw, order, steps_missing(d, "fx"))
+            # the whole log in this order ships
+            d, wt, first, tip = st_repo(fw)
+            st_pad(d, full[:a] + list(order) + full[b + 1:], tip)
+            assert cap(["gate"], d)[0] == 0, (fw, order)
+            assert cap(["evidence", "fx", "--tests", "make test", "--result", "12 passed"], d)[0] == 0, (fw, order)
+            assert cap(["approval", "fx", "ship"], d)[0] == 0, (fw, order)
+        # one member logged: the other is the missing step (stage 8 is past the pair), for gate, evidence and approval ship
+        for have, lack in ((full[a], full[b]), (full[b], full[a])):
+            d, wt, first, tip = st_repo(fw)
+            st_pad(d, full[:a] + [have] + full[b + 1:], tip)
+            for argv, want in ((["evidence", "fx", "--tests", "make test", "--result", "12 passed"], 1), (["approval", "fx", "ship"], 2)):
+                code, out = cap(argv, d)
+                assert code == want and 'cannot ship: missing step "%s"' % lack in out, (fw, have, argv, code, out)
+            sp_ = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
+            write(read(sp_).replace("## Done", "## Step\n\n8 Verify\n\n## Done", 1), sp_)
+            code, out = cap(["gate"], d)
+            assert code == 1 and 'Missing step "%s"' % lack in out, (fw, have, code, out)
+            assert pane_data(Board(d))["doing"]["next_step"] == lack, (fw, have)
+        # the step command: either member first, and the step after the pair is refused until both are in
+        for first_m, second_m in ((full[a], full[b]), (full[b], full[a])):
+            d, wt, first, tip = st_repo(fw)
+            st_pad(d, full[:a], tip)
+            for m in (first_m, second_m):
+                code, out = cap(["step", "fx", m, "--note", note(m, tip)], d)
+                assert code == 0, (fw, m, code, out)
+                if m == first_m:
+                    code, out = cap(["step", "fx", nx, "--note", "ok"], d)
+                    assert code == 1 and 'needs "%s" first' % second_m in out, (fw, first_m, code, out)
+            code, out = cap(["step", "fx", nx, "--note", note(nx, tip)], d)
+            assert code == 0, (fw, nx, code, out)
+        d, wt, first, tip = st_repo(fw)
+        st_pad(d, full[:a], tip)
+        code, out = cap(["step", "fx", nx, "--note", "ok"], d)
+        assert code == 1 and 'needs "%s" first' % full[a] in out, (fw, code, out)
+
+    # the real starting state: scratchpads of cards shipped before this change, old wording and old order
+    cards = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "superpowers", "cards")
+    for slug, size in (("qa-review-columns", "project"), ("start-pause-toggle", "small"), ("framework-adopt-defaults", "small")):
+        path = os.path.join(cards, slug + ".md")
+        if not os.path.isfile(path):
+            continue
+        steps_block = re.search(r"^## Steps\n(.*?)(?=^## )", read(path), re.M | re.S).group(1)
+        d, wt, first, tip = st_repo("superpowers", size=size)
+        sp_ = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
+        fixed = re.sub(r"\bon [0-9a-f]{7,40}\b", "on " + tip, steps_block)
+        write(read(sp_).replace("## Done", "## Steps\n" + fixed + "\n## Done", 1), sp_)
+        assert steps_missing(d, "fx") is None, (slug, steps_missing(d, "fx"))
+        for argv in (["gate"], ["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"], ["verify"]):
+            code, out = cap(argv, d)
+            assert "issing step" not in out and code == 0, (slug, argv, code, out)
+
 
 def selftest_inflight():
     """The board model: Ready for review and QA sections, the in-flight accessor, old files without them."""
@@ -5851,6 +5992,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             write(read(sp).replace("## Done", "## Step\n\n7 Tests\n\n## Done", 1), sp)
             code, out = cap(["gate"], d)
             assert code == 1 and 'Missing step "%s"' % full[2] in out, "a stage past a missing step: %s %s %s" % (fw, code, out)
+
+        selftest_pairs(st_repo, st_pad, cap, read, write)
 
         # finishing-a-development-branch: evidence passes without it, archive does not
         full = steps_expected("superpowers", "project")
