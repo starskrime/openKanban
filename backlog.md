@@ -4,6 +4,9 @@ Board: running
 
 ## Doing
 
+- **the modal window which opens on clikc does** (asked 2026-11-28) — user: "the modal window which opens on clikc does not have good UX and UI. i want it to have tabs on top and each tab show corresponding information". Size: ?. Phase: intake.
+  Prompt: A better card details modal with tabs on top, each showing its own information: group today's sections into tabs (Overview, Tasks, Decisions, Evidence and Release, Timeline), hide empty tabs, keep the last tab chosen while the modal is open. Accessible tablist (arrow keys, aria-selected, roving tabindex), works at 375 px, #card= links still open the modal, no new content. Done when a card opened at 375 px and on desktop switches tabs by mouse and keyboard, and a #card= link loads.
+
 ## Ready for review
 
 ## QA
@@ -11,8 +14,6 @@ Board: running
 
 ## Backlog
 
-- **the modal window which opens on clikc does** (asked 2026-11-28) — user: "the modal window which opens on clikc does not have good UX and UI. i want it to have tabs on top and each tab show corresponding information". Size: ?. Phase: intake.
-  Prompt: A better card details modal with tabs on top, each showing its own information: group today's sections into tabs (Overview, Tasks, Decisions, Evidence and Release, Timeline), hide empty tabs, keep the last tab chosen while the modal is open. Accessible tablist (arrow keys, aria-selected, roving tabindex), works at 375 px, #card= links still open the modal, no new content. Done when a card opened at 375 px and on desktop switches tabs by mouse and keyboard, and a #card= link loads.
 - **Idea: Acceptance criteria on every card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. Idea 1 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
   Note (you, 2026-11-29): go
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
