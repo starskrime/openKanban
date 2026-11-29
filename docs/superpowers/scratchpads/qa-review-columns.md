@@ -1,7 +1,7 @@
 # Scratchpad: i do not see QA and ready for
 
 ## Card
-user: "i do not see QA and ready for review columns in kanban board where already existing agents will pick and work" (asked 2026-11-28). Size: ?. Spec: none yet. Plan: none yet.
+user: "i do not see QA and ready for review columns in kanban board where already existing agents will pick and work" (asked 2026-11-28). Size: project. Spec: docs/superpowers/specs/2026-11-29-qa-review-columns-design.md (to write). Plan: none yet.
 
 ## Prompt
 The web board shows Ready for review and QA columns; a card moves into them as its work reaches review and testing, and the existing agents (review and final_review roles for Ready for review, tests role for QA) pick cards from those columns and work them. Scope: the columns on the web board and in backlog.md and board.py status; a card moves Doing, Ready for review, QA, Shipped, and goes back to Doing on findings. Keep the WIP limit of 1 meaningful by counting one card in flight across Doing, Ready for review and QA; existing boards and stories still load and work; Blocked and pause still work. Done when a card visibly passes through both new columns, the matching agent picks it up there, a finding returns it to Doing, and an old backlog.md still opens.
@@ -19,19 +19,24 @@ none
 none
 
 ## Step
-3 Size
+4 Spec and plan (brainstorming)
 
 ## Done
 none
 
 ## In flight
-research (sonnet): map board.py sections/columns, status, pick, gate, archive, web board columns, hooks; drift check
+none
 
 ## Next action
-On the research report: size (expect project), then brainstorming spec.
+Invoke brainstorming; research role writes the spec from the card, these decisions and the research notes.
 
 ## Decisions
-none
+- my call: Size project — ~40 board.doing callers, SKELETON, status, metrics, approval, web board (html/js/css/drag guards), register.tsx band, SKILL.md + 4 flows.
+- my call: approach (a) real sections `## Ready for review` and `## QA` in backlog.md, not columns derived from Phase — why: the user's words are columns "where already existing agents will pick and work", which needs the card to really be there; the next-but-one card (parallel N) needs real sections too. (b) derived view dropped: the card would never leave Doing.
+- my call: one in-flight accessor (Board.doing returns the single card in Doing, Ready for review or QA, plus which column); WIP 1 counts all three.
+- my call: old backlog.md without the new sections opens unchanged (cards() returns [] for the two new names; status/web show them empty); never rewrite a user's file just to add them; they are added when a card first moves there.
+- my call: moves: Doing -> Ready for review when the build is done (final review: review/final_review roles); -> QA after the review fix wave (tests role full run, verification); QA -> Shipped at ship. A finding in review or a red QA run sends the card back to Doing (prompt's rule kept: it is how "existing agents pick and work" round-trips; it is small).
+- drift: prompt's extras (WIP across columns, old file opens, Blocked/pause work) are safety for the same change, kept; nothing the user asked was dropped.
 
 ## Open findings
 none
@@ -43,6 +48,7 @@ none
 none
 
 ## Notes
+- Research (2026-11-29): SKELETON board.py:118; sections parse :349-352; cards() raises on missing :374; Board.doing :394 (~40 callers: pause/stop :402,:451,:542-584; title/recall :601-616; pane_data :697-715; lead lock :873,:893,:959,:2331; follow-up :1962,:1971; approval :3033-3082; steps gate :2256; board_cards :2845; web guards :2687-2698,:2881; web start :3280,:3321); status :505-530 'DOING %d/1'; METRICS_COLS :2363, cycle time :2480-2506, label :2574; SKILL.md :23,45,70-77,131; flows x4 'still in Doing'; board.html :41-46; board.js renderNow :384, drag guards :724-789,:887, COLNAME :942, scan :1002, pane :1049, :1118; app.css :206-231; hooks/register.tsx :11,105,133-134,226-234.
 - Card "also i want to have ability to setup (parallel N)" is later in Backlog; this card keeps WIP 1 across the three columns.
 
 ## Release
