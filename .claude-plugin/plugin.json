@@ -1,6 +1,6 @@
 {
   "name": "kanban",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "A backlog.md Kanban board that Claude works one card at a time through to ship, following the framework you pick per project (Superpowers, Spec Kit, BMAD or none).",
   "author": {
     "name": "starskrime"
