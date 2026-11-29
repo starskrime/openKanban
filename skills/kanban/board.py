@@ -1037,7 +1037,7 @@ def pane_data(board):
 
     cards = [dict(fields(c), column=sec) for c, sec in board.inflight_all()]
     doing = {k: v for k, v in cards[0].items() if k != "column"} if cards else None
-    return {"state": board.state, "doing": doing, "cards": cards, "column": board.inflight()[1],
+    return {"state": board.state, "doing": doing, "cards": cards, "limit": board.limit, "column": board.inflight()[1],
             "col": next((k for k, v in COLUMN_ARGS.items() if v == board.inflight()[1]), ""),
             "blocked": [brief(c, taken) for c in board.cards("Blocked")],
             "backlog": [brief(c, taken) for c in board.cards("Backlog")],
@@ -4183,9 +4183,12 @@ def make_server(root, setup):
             elif post and path == "/api/start":
                 board = Board(root)
                 code = 0
-                if board.inflight()[1]:
+                held = board.inflight_all()
+                if held and (len(held) >= board.limit or board.state != "running"):
+                    # at the limit, or a paused/pausing board whose cards need Resume first
+                    where = ", ".join(dict.fromkeys(sec for _, sec in held))
                     return 200, {"ok": False, "state": board.state,
-                                 "message": "A card is in %s: use Resume to continue it." % board.inflight()[1]}
+                                 "message": "A card is in %s: use Resume to continue it." % where}
                 if board.state == "paused":
                     with contextlib.redirect_stdout(io.StringIO()):
                         code = resume(board, False)
@@ -5234,6 +5237,74 @@ def selftest_parallel_status():
             out = status_out(d)
             assert line.replace("Board: ", "Board: ").split(" since")[0].upper().split()[0] in out.upper() and "Card B" in out.split("In flight:")[1], out
             assert len(pane_data(Board(d))["cards"]) == 2
+    finally:
+        for x in dirs:
+            shutil.rmtree(x, ignore_errors=True)
+
+
+def selftest_parallel_web():
+    """The web board at N=1 and N=2: pane cards and limit on /api/board, /api/start follows the limit, the page maps columns."""
+    import shutil, urllib.error, urllib.request
+    dirs = []
+
+    def repo(n, state, cols):
+        d = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(d)
+        for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
+            git(d, *a)
+        body = "".join("## %s\n\n" % sec + "".join('- **%s** (asked 2026-01-01) \u2014 user: "x". Size: small.\n' % t for t in cols.get(sec, ())) + "\n"
+                       for sec in ("Doing", "Ready for review", "QA"))
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# P\n\nBoard: %s\n\n%s## Backlog\n\n- **Next** (asked 2026-01-01) \u2014 user: \"y\". Size: small.\n\n## Blocked\n\n## Shipped\n" % (state, body))
+        os.makedirs(os.path.join(d, ".claude"))
+        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
+            json.dump({"parallel": n, "steps": False}, f)
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        return d
+
+    def ask(d, path, body=None):
+        srv, tok = make_server(d, False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            req = urllib.request.Request("http://127.0.0.1:%d%s" % (srv.server_address[1], path),
+                                         data=None if body is None else json.dumps(body).encode(), headers={"X-Token": tok})
+            with urllib.request.urlopen(req) as r:
+                return json.loads(r.read())
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    try:
+        one, two = {"Doing": ["Card A"]}, {"Doing": ["Card A"], "QA": ["Card B"]}
+        for n in (1, 2):
+            for state in ("running", "pausing", "paused"):
+                for cols in ({}, one, two):
+                    if len(cols and sum(cols.values(), [])) > n:
+                        continue
+                    count = len(sum(cols.values(), []))
+                    d = repo(n, {"pausing": 'pausing after "Card A"', "paused": "paused since 2026-01-01"}.get(state, state), cols)
+                    ctx = (n, state, count)
+                    b = ask(d, "/api/board")
+                    assert b["limit"] == n and [c["title"] for c in b["cards"]] == sum(cols.values(), []), (ctx, b)
+                    r = ask(d, "/api/start", {})
+                    if count and (count >= n or state != "running"):
+                        assert r["ok"] is False and "A card is in " in r["message"] and "use Resume to continue it." in r["message"], (ctx, r)
+                        assert r["state"] == state
+                    else:
+                        assert r["ok"] is True and r["state"] == ("pausing" if state == "pausing" else "running"), (ctx, r)
+        d = repo(1, "running", one)
+        assert ask(d, "/api/start", {})["message"] == "A card is in Doing: use Resume to continue it.", "N=1 keeps today's text"
+        d = repo(2, "running", two)
+        assert ask(d, "/api/start", {})["message"] == "A card is in Doing, QA: use Resume to continue it."
+        # the page: one tile per card via textContent, and the column names it compares are the ones pane_data sends
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "board.js"), encoding="utf-8") as f:
+            js = f.read()
+        assert "innerHTML" not in js
+        m = re.search(r"var COL_ID = (\{[^}]*\});", js)
+        assert m and json.loads(m.group(1)) == {v: k for k, v in COLUMN_ARGS.items()}, "the page maps every pane_data column to its id"
+        assert "data.limit" in js or "data.limit" in js.replace("(data && data.limit)", "data.limit")
+        assert 'c.column_id' not in js and "colId(c) === col" in js
     finally:
         for x in dirs:
             shutil.rmtree(x, ignore_errors=True)
@@ -7086,11 +7157,11 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 ra = page_js[page_js.index("function renderActions"):page_js.index("var START_MSG")]
                 run_br = ra.split('data.state === "running"', 1)[1].split("else", 1)[0]
                 assert 'aria-haspopup' in ra and "Pause on next ticket" in ra and "Pause now" in ra, "running shows a Pause menu with both options"
-                assert "data.doing" in run_br and "pauseMenu" in run_br, "the Pause menu shows only while Doing holds a card"
-                assert "startBtn" in ra and "!data.doing" in ra and "/api/start" in ra, "running with Doing empty still offers Start"
+                assert "flying().length" in run_br and "pauseMenu" in run_br, "the Pause menu shows only while Doing holds a card"
+                assert "startBtn" in ra and "!flying().length" in ra and "/api/start" in ra, "running with Doing empty still offers Start"
                 assert '"Resume"' not in ra and "hdr|resume" not in ra, "no separate Resume button: Start is the one way back"
                 assert "/api/resume" in ra, "Start resumes when Doing holds a card"
-                assert 'data.state !== "pausing"' in ra and "canStart = !data.doing && data.pickable &&" in ra, "a pausing board's Start resumes (/api/resume), never /api/start"
+                assert 'data.state !== "pausing"' in ra and "canStart = !flying().length && data.pickable &&" in ra, "a pausing board's Start resumes (/api/resume), never /api/start"
                 assert "Ready" in page_js and '"idle"' in page_js, "running with nothing in Doing says Ready / Idle, not Running"
                 assert 'Escape' in ra and 'ArrowDown' in ra and 'document.addEventListener("click"' in page_js[page_js.index("function renderActions"):], "menu keyboard and outside click"
                 assert 'tabIndex' in ra and 'focusout' in ra and "menuOpen" in page_js, "menu items roving, closes on focusout, redraw waits while open"
@@ -8971,6 +9042,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     selftest_parallel_hook()
     selftest_parallel_pick()
     selftest_parallel_status()
+    selftest_parallel_web()
     selftest_parallel_ship()
     selftest_parallel_pause()
     selftest_inflight()

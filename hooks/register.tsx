@@ -9,6 +9,8 @@ const BOARD_OVERRIDE = ''
 type Pane = {
   state: string
   doing: { title: string; step: string } | null
+  cards?: { title: string; step: string; column?: string }[]
+  limit?: number
   column?: string
   blocked: unknown[]
   backlog: unknown[]
@@ -103,13 +105,13 @@ async function listen($: Api) {
     if (!ev.id || ev.claimed || ev.id === (await $.store.get('startSeen'))) return
     if (Date.now() - (ev.ts ?? 0) > 600000) { await $.store.set('startSeen', ev.id); return }
     // Not decided yet: a paused board, a card in Doing or a busy turn may change by the next poll.
-    if (data.doing || data.state !== 'running' || busy) return
+    if (inFlight(data).length >= (data.limit ?? 1) || data.state !== 'running' || busy) return
     await $.fs.write(file, JSON.stringify({ ...ev, claimed: me }))
     await $.clock.sleep(300)
     const now = JSON.parse(await $.fs.read(file)) as { id?: string; claimed?: string }
     if (now.id !== ev.id || now.claimed !== me) return
     await $.store.set('startSeen', ev.id)
-    void $.prompt.submit({ text: 'The user pressed Start on the web board. If no card is in flight (Doing, Ready for review, QA), run the kanban skill with start; otherwise ignore this.' }).catch(() => {})
+    void $.prompt.submit({ text: 'The user pressed Start on the web board. If no card is in flight (Doing, Ready for review, QA), run the kanban skill with start; otherwise ignore this.' + ((data.limit ?? 1) > 1 ? ` Up to ${data.limit} cards may run at once: start one if fewer are in flight.` : '') }).catch(() => {})
   } catch {}
 }
 
@@ -129,10 +131,17 @@ async function tick($: Api) {
   await listen($)
 }
 
+// Every in-flight card; an older board.py without `cards` still shows its one `doing`.
+function inFlight(d: Pane) {
+  return d.cards ?? (d.doing ? [{ ...d.doing, column: d.column }] : [])
+}
+
 function line(d: Pane) {
+  const cards = inFlight(d)
+  const shown = cards.map((c) => `${c.column || 'Doing'}: ${c.title}${c.step ? ` (${c.step})` : ''}`).join('; ')
   return (
-  `${WORD[d.state] ?? d.state}. ${d.doing ? `${d.column || 'Doing'}: ${d.doing.title}${d.doing.step ? ` (${d.doing.step})` : ''}` : 'Nothing in Doing'}. ` +
-  `Backlog ${d.backlog.length}, Doing ${d.doing ? 1 : 0}, Blocked ${d.blocked.length}, Shipped ${d.shipped.length}.`
+  `${WORD[d.state] ?? d.state}. ${cards.length ? shown : 'Nothing in Doing'}. ` +
+  `Backlog ${d.backlog.length}, Doing ${cards.length}, Blocked ${d.blocked.length}, Shipped ${d.shipped.length}.`
   )
 }
 
@@ -224,15 +233,33 @@ export const register: Register = on => {
     if (!isShown || !data || e.props.hasSurvey) return next(e)
     const d = data
     const { Box, Text, Button } = $.ui.resolve(e)
-    const title = d.doing?.title ?? ''
-    const short = title.length > 40 ? `${title.slice(0, 39)}…` : title
+    const cards = inFlight(d)
+    const text = (c: { title: string; step: string; column?: string }) => {
+      const short = c.title.length > 40 ? `${c.title.slice(0, 39)}…` : c.title
+      return `${c.column || 'Doing'}: ${short}${c.step ? ` · ${c.step.slice(0, 30)}` : ''}`
+    }
+
+    if (cards.length > 1) {
+      return (
+        <Box flexDirection="column">
+          <Box>
+            <Text bold>{WORD[d.state] ?? d.state} </Text>
+            <Text dimColor>
+              B{d.backlog.length} D{cards.length} Bl{d.blocked.length} S{d.shipped.length}{' '}
+            </Text>
+            <Button key="open" label="Open board" onPress={() => open($)} />
+          </Box>
+          {cards.map((c, i) => <Text key={`card${i}`}>{text(c)}</Text>)}
+        </Box>
+      )
+    }
 
     return (
       <Box>
         <Text bold>{WORD[d.state] ?? d.state} </Text>
-        <Text>{d.doing ? `${d.column || 'Doing'}: ${short}${d.doing.step ? ` · ${d.doing.step.slice(0, 30)}` : ''}` : 'Doing: none'} </Text>
+        <Text>{cards.length ? text(cards[0]) : 'Doing: none'} </Text>
         <Text dimColor>
-          B{d.backlog.length} D{d.doing ? 1 : 0} Bl{d.blocked.length} S{d.shipped.length}{' '}
+          B{d.backlog.length} D{cards.length} Bl{d.blocked.length} S{d.shipped.length}{' '}
         </Text>
         <Button key="open" label="Open board" onPress={() => open($)} />
       </Box>

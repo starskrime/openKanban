@@ -358,3 +358,52 @@ test('the band labels the in-flight card with its column and still counts D1', a
   expect((await ui.find({ type: 'Text', text: /D1/ }))?.text).toMatch(/B0 D1 Bl0 S0/)
   await ui.unmount()
 })
+
+// The band for 0, 1 and 2 in-flight cards in every board state.
+for (const state of ['running', 'pausing', 'paused', 'idle']) {
+  const word = state === 'idle' ? 'Running' : state[0].toUpperCase() + state.slice(1)
+  const pane = (cards: { title: string; step: string; column: string }[]) =>
+    JSON.stringify({ state: state === 'idle' ? 'running' : state, doing: cards[0] ? { title: cards[0].title, step: cards[0].step } : null, cards, limit: 2, column: cards[0]?.column ?? '', blocked: [], backlog: [{}], shipped: [] })
+  const A = { title: 'Card A', step: '3 Build', column: 'Doing' }
+  const B = { title: 'Card B', step: '', column: 'QA' }
+
+  test(`band with 0 cards (${state})`, async ($, on) => {
+    stub(on, pane([]))
+    await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+    for (let i = 0; i < 200; i++) await Promise.resolve()
+    const ui = await $.ui.mount(BAND as any)
+    expect((await ui.find({ type: 'Text', text: new RegExp(`^${word}`) }))?.text).toMatch(word)
+    expect((await ui.find({ type: 'Text', text: /Doing: none/ }))?.text).toMatch(/Doing: none/)
+    expect((await ui.find({ type: 'Text', text: /D0/ }))?.text).toMatch(/B1 D0 Bl0 S0/)
+    await ui.unmount()
+  })
+
+  test(`band with 1 card (${state}) reads as before`, async ($, on) => {
+    stub(on, pane([A]))
+    await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+    for (let i = 0; i < 200; i++) await Promise.resolve()
+    const ui = await $.ui.mount(BAND as any)
+    expect((await ui.find({ type: 'Text', text: /Doing: Card A/ }))?.text).toBe('Doing: Card A · 3 Build ')
+    expect((await ui.find({ type: 'Text', text: /D1/ }))?.text).toMatch(/B1 D1 Bl0 S0/)
+    await ui.unmount()
+  })
+
+  test(`band with 2 cards (${state}) lists each`, async ($, on) => {
+    stub(on, pane([A, B]))
+    await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+    for (let i = 0; i < 200; i++) await Promise.resolve()
+    const ui = await $.ui.mount(BAND as any)
+    expect((await ui.find({ type: 'Text', text: /Doing: Card A/ }))?.text).toBe('Doing: Card A · 3 Build')
+    expect((await ui.find({ type: 'Text', text: /QA: Card B/ }))?.text).toBe('QA: Card B')
+    expect((await ui.find({ type: 'Text', text: /D2/ }))?.text).toMatch(/B1 D2 Bl0 S0/)
+    expect(await ui.find({ type: 'Button', key: 'open' })).toBeTruthy()
+    await ui.unmount()
+  })
+}
+
+test('the report line names every card', async ($, on) => {
+  stub(on, JSON.stringify({ state: 'running', doing: { title: 'A', step: '' }, cards: [{ title: 'A', step: '', column: 'Doing' }, { title: 'B', step: '', column: 'QA' }], blocked: [], backlog: [], shipped: [] }))
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  const r: any = await $.command.run({ command: 'kanban-board', args: '' } as any)
+  expect(JSON.stringify(r)).toMatch(/Doing: A; QA: B\. Backlog 0, Doing 2/)
+})

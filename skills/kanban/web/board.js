@@ -210,7 +210,12 @@
     return menuOpen() || !!(a && a.closest && a.closest(".card__actions") && a.closest("main"));
   }
   // Running with nothing in Doing and a card ready: the board waits for Start, so it shows Idle, not Running.
-  function readyToStart() { return !!data && data.state === "running" && !data.doing && !!data.pickable; }
+  function readyToStart() { return !!data && data.state === "running" && !flying().length && !!data.pickable; }
+  // Every in-flight card (each carries its column id in .col); the limit is how many may run at once.
+  function flying() { return (data && data.cards) || []; }
+  var COL_ID = { "Doing": "doing", "Ready for review": "review", "QA": "qa" };  // pane_data's card.column -> the board's column id
+  function colId(c) { return COL_ID[c.column] || "doing"; }
+  function limitN() { return (data && data.limit) || 1; }
   function draw(force) {
     if (!data || forbidden || dragging) return;
     var state = offline ? "offline" : readyToStart() ? "idle" : data.state;
@@ -253,7 +258,7 @@
     headerOnly(state);
   }
   function renderSentence() {
-    var d = data, s = $("sentence"), t = d.doing ? d.doing.title : "";
+    var d = data, s = $("sentence"), t = flying().map(function (c) { return c.title; }).join(", ");
     var m;
     if (readyToStart()) m = "Ready — press Start to begin the next card";
     else if (d.state === "running") m = t ? "Running — working on " + t : "Running — waiting for the next card";
@@ -271,9 +276,13 @@
     var box = $("actions"); box.textContent = "";
     var dis = state === "offline";
     var list;
-    if (data.state === "running" && (data.doing || !data.pickable)) list = [pauseMenu(box, dis)];
+    var room = flying().length < limitN() && data.pickable;
+    if (data.state === "running" && flying().length && room) {
+      // a free slot at N>1: Pause stays, Start fills the slot
+      list = [pauseMenu(box, dis), button("Start", "btn--primary", "hdr|start", function () { act(box, "/api/start", {}); })];
+    } else if (data.state === "running" && (flying().length || !data.pickable)) list = [pauseMenu(box, dis)];
     else {
-      var canStart = !data.doing && data.pickable && data.state !== "pausing";
+      var canStart = !flying().length && data.pickable && data.state !== "pausing";
       var startBtn = button("Start", "btn--primary", "hdr|start", function () { act(box, canStart ? "/api/start" : "/api/resume", {}); });
       list = data.state === "pausing" ? [button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow), startBtn] : [startBtn];
     }
@@ -312,7 +321,7 @@
   var START_MSG = "", startAt = 0, noteTimer = null;
   function renderNote() {
     clearTimeout(noteTimer);
-    if (!startAt || (data && data.doing)) { startAt = 0; START_MSG = ""; $("start-note").textContent = ""; return; }
+    if (!startAt || (data && flying().length)) { startAt = 0; START_MSG = ""; $("start-note").textContent = ""; return; }
     var late = Date.now() - startAt >= 120000;
     $("start-note").textContent = late ? "Nothing started yet. Open Claude Code in this project and run /kanban start." : START_MSG;
     if (!late) noteTimer = setTimeout(renderNote, 120000 - (Date.now() - startAt) + 50);
@@ -386,7 +395,8 @@
   function renderNow() {
     INFLIGHT_COLS.forEach(function (col) {
       var list = listOf(col); list.textContent = "";
-      if (data.doing && data.col === col) renderInflight(list, data.doing);
+      var here = flying().filter(function (c) { return colId(c) === col; });
+      if (here.length) here.forEach(function (c) { renderInflight(list, c); });
       else if (col === "doing") emptyItem(list, ["Idle. Run ", "/kanban start", " in Claude Code."]);
       else emptyItem(list, "Nothing here.");
     });
@@ -1007,7 +1017,7 @@
     if (!data) return null;
     var hit = null;
     function scan(col, list) { (list || []).forEach(function (c) { if (c && c.slug === slug && !hit) hit = { col: col, card: c }; }); }
-    scan(data.col, [data.doing]); scan("blocked", data.blocked); scan("backlog", data.backlog); scan("shipped", data.shipped);
+    flying().forEach(function (c) { scan(colId(c), [c]); }); scan("blocked", data.blocked); scan("backlog", data.backlog); scan("shipped", data.shipped);
     return hit;
   }
   function sigFor(slug) {
