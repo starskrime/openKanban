@@ -10,7 +10,7 @@ Board: running
 
 ## Backlog
 
-- **Faster flow, same checks** (asked 2026-11-29) — user: "add 1, 2, 3 and 5 as a card on top". Size: ?. Phase: intake.
+- **Faster flow, same checks** (asked 2026-11-29) — user: "add 1, 2, 3 and 5 as a card on top" / "at 6 also". Size: ?. Phase: intake.
 - **we need to have configuration button where it** (asked 2026-11-28) — user: "we need to have configuration button where it will open the page what setup opens . and configuration chnage should affect imidiatle". Size: ?. Phase: intake.
   Prompt: Add a Configuration button to the web board header that opens the same settings page /kanban setup uses, prefilled from the current .claude/kanban.json and served by the running board server with the same token. Saving writes kanban.json at once, so the next board.py call and the next step use it (board.py reads it fresh; SKILL.md tells the lead to re-read board.py config at every step instead of relying on an earlier read). The page says the orchestrator model applies from the next session (or /model now). A framework change while a card is in Doing is warned or blocked. Done when changing a model and a gate in the page, saving, and running board.py config shows them, and the next step uses them.
 - **also i want to have ability to setup** (asked 2026-11-28) — user: "also i want to have ability to setup count of parallel running tickets and we need to have all that ecosystem to make sure it is really isolated and doe snot afecting each other". Size: ?. Phase: intake.
