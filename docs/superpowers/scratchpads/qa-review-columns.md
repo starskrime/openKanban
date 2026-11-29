@@ -1,25 +1,28 @@
 # Scratchpad: i do not see QA and ready for
 
 ## Card
-user: "i do not see QA and ready for review columns in kanban board where already existing agents will pick and work" (asked 2026-11-28). Size: project. Spec: docs/superpowers/specs/2026-11-29-qa-review-columns-design.md (to write). Plan: none yet.
+user: "i do not see QA and ready for review columns in kanban board where already existing agents will pick and work" (asked 2026-11-28). Size: project. Spec: docs/superpowers/specs/2026-11-29-qa-review-columns-design.md . Plan: docs/superpowers/plans/2026-11-29-qa-review-columns.md (6 tasks).
 
 ## Prompt
 The web board shows Ready for review and QA columns; a card moves into them as its work reaches review and testing, and the existing agents (review and final_review roles for Ready for review, tests role for QA) pick cards from those columns and work them. Scope: the columns on the web board and in backlog.md and board.py status; a card moves Doing, Ready for review, QA, Shipped, and goes back to Doing on findings. Keep the WIP limit of 1 meaningful by counting one card in flight across Doing, Ready for review and QA; existing boards and stories still load and work; Blocked and pause still work. Done when a card visibly passes through both new columns, the matching agent picks it up there, a finding returns it to Doing, and an old backlog.md still opens.
 
 ## Steps
-none
+
+- 1 brainstorming — 2026-11-29T09:58:35 — spec docs/superpowers/specs/2026-11-29-qa-review-columns-design.md committed 0ab863b (questions opted out, calls marked)
+- 2 builder-check — 2026-11-29T09:59:12 — 5 questions, all settled as my calls in the spec (archive enforces QA; Doing->QA edge; pausing vs paused; message wording; no step checks in move); none theirs
+- 3 writing-plans — 2026-11-29T10:00:27 — plan docs/superpowers/plans/2026-11-29-qa-review-columns.md committed fa4deb4, 6 tasks; drift check vs verbatim words: columns + agents pick there, nothing extra beyond spec calls
 
 ## Branch
-none
+feat/qa-review-columns
 
 ## Worktree
-none
+.claude/worktrees/qa-review-columns
 
 ## Head
 none
 
 ## Step
-4 Spec and plan (brainstorming)
+6 Build, task 1 of 6
 
 ## Done
 none
@@ -28,7 +31,7 @@ none
 none
 
 ## Next action
-Invoke brainstorming; research role writes the spec from the card, these decisions and the research notes.
+SDD: task 1 implementer, then one review per task.
 
 ## Decisions
 - my call: Size project — ~40 board.doing callers, SKELETON, status, metrics, approval, web board (html/js/css/drag guards), register.tsx band, SKILL.md + 4 flows.
