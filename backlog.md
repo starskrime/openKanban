@@ -7,11 +7,10 @@ Board: running
 
 ## Ready for review
 
-- **Follow-up: we need to make sure if user select** (asked 2026-11-29) — user: "something wrong after this implies. simple task takes hours to complete. do research and revert that back". Size: small. Phase: build. Branch: `fix/lean-flow`. Scratchpad: `docs/superpowers/scratchpads/lean-flow.md`. Follow-up of: `docs/superpowers/cards/framework-adopt-defaults.md` (v0.25.0). Kind: bug.
-  Prompt: so many agents creates and process i svery slow simple task takes hours to complete and everthing started after this shipped. eats so many toklen and very slow also does not folow the agent-model configurations. something is wrong and bad.
-
 ## QA
 
+- **Follow-up: we need to make sure if user select** (asked 2026-11-29) — user: "something wrong after this implies. simple task takes hours to complete. do research and revert that back". Size: small. Phase: build. Branch: `fix/lean-flow`. Scratchpad: `docs/superpowers/scratchpads/lean-flow.md`. Follow-up of: `docs/superpowers/cards/framework-adopt-defaults.md` (v0.25.0). Kind: bug.
+  Prompt: so many agents creates and process i svery slow simple task takes hours to complete and everthing started after this shipped. eats so many toklen and very slow also does not folow the agent-model configurations. something is wrong and bad.
 
 ## Backlog
 
