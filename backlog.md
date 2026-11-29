@@ -35,13 +35,12 @@ Board: running
 
 ## Blocked
 
-- **Rename the project to openKanban** (asked 2026-11-28) — user: "i want rename project to openKanban from project till github, everthin gwhat we have claude-kanbane to openKanban". Size: small. Phase: ship. Branch: feat/rename-openkanban. Scratchpad: `docs/superpowers/scratchpads/rename-openkanban.md`. Waits on user: run `gh repo rename openKanban -R starskrime/claude-kanban`, then move this card back to Backlog (Unblock) so the board ships v0.9.0 from branch feat/rename-openkanban (ready, reviewed, tests passed on f6248c2); after that, optionally rename the local folder (steps in the card scratchpad).
-  Prompt: Rename the project from claude-kanban to openKanban everywhere, from the repo itself through to GitHub: replace every claude-kanban in names, URLs (homepage and repository in .claude-plugin/plugin.json), README, CHANGELOG, docs, the update check that queries starskrime/claude-kanban releases, scripts/release.sh and tests; renaming the GitHub repository and the local folder are actions on the user's account and machine, so the board prepares them and puts them in Blocked with the exact commands. Keep the marketplace kanban-plugins, the plugin name kanban and the /kanban command (the user's words do not ask to change them), and existing installs must keep working through GitHub's redirect. Done when grep finds no claude-kanban left except old changelog history or deliberate redirect notes, the tests pass, and the update check points at starskrime/openKanban.
 
 - **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: ?. Phase: intake. HOLD: left out of 0.1.0. Waits on user: temp.
 
 ## Shipped
 
+- **Rename the project to openKanban** — v0.9.0 (2026-11-28): the project is now openKanban, on GitHub at starskrime/openKanban; the old claude-kanban URL redirects and existing installs keep updating. Story: `docs/superpowers/cards/rename-openkanban.md`.
 - **Edit and remove cards on the web board** — v0.8.0 (2026-11-28): edit a Backlog or Blocked card's title and prompt and remove cards from the web board, always exactly the card you opened; your original words stay as written. Story: `docs/superpowers/cards/edit-remove-cards.md`.
 - **Start button on the web board** — v0.7.0 (2026-11-28): a Start button on the web board asks Claude to start the board (and resumes a paused one), shown when nothing is in Doing and a card is ready. Story: `docs/superpowers/cards/start-button.md`.
 - **Feature branch and worktree per card, tested, merged, cleaned up** — v0.6.0 (2026-11-28): every card works on a feat/ or fix/ branch in its own worktree, ships only after "Tests passed", and `board.py cleanup` removes the worktree and merged branch with nothing left behind and no risk to unmerged work. Story: `docs/superpowers/cards/branch-per-card.md`.
