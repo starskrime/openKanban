@@ -3,8 +3,6 @@
 Board: running
 
 ## Doing
-- ~~**Web board still shows claude-kanban**~~ (asked 2026-11-28) — user: "kanban web still shows claude-kanban.". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/web-project-name.md`.
-  Prompt: The web board header shows claude-kanban, not openKanban. The project name comes from os.path.basename(root) in board.py, so it shows the folder name; derive it from the git remote's repo name (origin URL, minus any .git suffix) and fall back to the folder name when there is no remote. No folder rename; works for any user's project. Done when, with this folder still named claude-kanban and origin pointing at starskrime/openKanban, the header reads openKanban, and a repo with no remote shows its folder name.
 
 
 ## Backlog
@@ -39,6 +37,7 @@ Board: running
 
 ## Shipped
 
+- **Web board still shows claude-kanban** — v0.24.1 (2026-11-29): the web board and setup page now name the project after its git remote (openKanban here), not the folder; a repo with no remote shows its folder name, and a token in the remote URL never reaches the page. Story: `docs/superpowers/cards/web-project-name.md`.
 - **One Pause button with options** — v0.24.0 (2026-11-28): covered by Start and Pause as one toggle: the Pause button opens Pause on next ticket and Pause now, each as the old buttons did. Nothing new built. Story: `docs/superpowers/cards/start-pause-toggle.md`.
 - **Start and Pause as one toggle** — v0.24.0 (2026-11-28): one header control on the web board: Start when paused or when nothing is in Doing (the label then says Idle / Ready, not Running), and Pause while a card runs, with Pause on next ticket and Pause now. Story: `docs/superpowers/cards/start-pause-toggle.md`.
 - **i see the bug. project configured to use** — v0.23.0 (2026-11-28): the selected framework's process (Superpowers skills, Spec Kit commands, BMAD agents) is now followed and recorded on every card: `board.py step` logs each step, `board.py brief` names the skill in every agent brief, ship refuses when a required step is missing, and the card's pop-up shows the steps. Story: `docs/superpowers/cards/framework-steps.md`.
