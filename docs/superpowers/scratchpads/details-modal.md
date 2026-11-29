@@ -13,19 +13,19 @@ feat/details-modal
 .claude/worktrees/details-modal
 
 ## Head
-none yet
+0565e63
 
 ## Step
-6 Build (page only: implementer + browser check)
+7 Review (task review sonnet, final review opus, tests haiku running on 0565e63)
 
 ## Done
-none
+- modal — 0565e63 — why: the user wants details in a centred pop-up, not the right side; native <dialog>, two columns, panel removed; browser check passed (dm-*.png in session scratchpad).
 
 ## In flight
 none
 
 ## Next action
-Implementer: replace the side panel with a native <dialog> modal; browser check at 1280/1920/375.
+Read the three review/test reports; fix wave if Must/Should; then ship v0.14.0.
 
 ## Decisions
 - my call: native <dialog> + showModal(): centred, ::backdrop dim, built-in focus containment and Esc; close button; click on the backdrop closes (click target === dialog); `#card=<slug>` still opens it on load and Back closes it (existing history logic); focus returns to the opener tile; body scroll locked while open.
