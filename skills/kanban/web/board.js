@@ -768,21 +768,9 @@
   document.addEventListener("contextmenu", function (e) { if (drag && drag.active) e.preventDefault(); });
 
   // ---- details panel
-  var pane = $("panel"), paneBody = $("panel-body"), paneTitle = $("panel-title"), layout = $("layout");
+  var pane = $("panel"), paneBody = $("panel-body"), paneTitle = $("panel-title"), paneMeta = $("panel-meta");
   var openSlug = "", openSig = null, retryKeep = false, pushed = false, paneSeq = 0, openerKey = "";
-  var narrow = window.matchMedia("(max-width: 599px)");
   var COLNAME = { backlog: "Backlog", doing: "Doing", blocked: "Blocked", shipped: "Shipped" };
-
-  function paneMode() {
-    var modal = narrow.matches && !pane.hidden;
-    pane.setAttribute("role", narrow.matches ? "dialog" : "complementary");
-    if (narrow.matches) pane.setAttribute("aria-modal", "true"); else pane.removeAttribute("aria-modal");
-    document.body.classList.toggle("pane-modal", modal);
-    Array.prototype.forEach.call(document.querySelectorAll(".header, #main, footer, #confirm"), function (n) {
-      if (modal) n.setAttribute("inert", ""); else n.removeAttribute("inert");
-    });
-  }
-  narrow.addEventListener("change", paneMode);
 
   // tiny markdown: paragraphs, - lists (nested by indent), fenced code, # headings, `code`, **bold**; textContent only
   function inline(parent, text) {
@@ -867,29 +855,33 @@
   }
 
   function renderCard(d, keep) {
-    var top = paneBody.scrollTop, f = document.createDocumentFragment(), x = d.fields || {}, s = d.sections || {};
+    var top = paneBody.scrollTop, story = document.createElement("div"), facts = document.createElement("div"), x = d.fields || {}, s = d.sections || {};
+    story.className = "dm__story"; facts.className = "dm__facts";
     paneTitle.textContent = d.title;
-    var meta = el("div", "meta");
-    meta.appendChild(el("span", "chip", COLNAME[d.column] || d.column));
-    if (x.size) meta.appendChild(el("span", "chip", "Size: " + x.size));
-    if (x.phase) meta.appendChild(el("span", "chip", "Phase: " + x.phase));
-    if (x.branch) meta.appendChild(el("span", "chip", "Branch: " + x.branch));
-    if (x.hold) meta.appendChild(el("span", "badge", "Held: " + x.hold));
-    if (x.waits) meta.appendChild(el("span", "badge", "Waits on " + x.waits));
-    f.appendChild(meta);
-    var acts = cardActions(d); if (acts) f.appendChild(acts);
+    paneMeta.textContent = "";
+    paneMeta.appendChild(el("span", "chip", COLNAME[d.column] || d.column));
+    if (x.size) paneMeta.appendChild(el("span", "chip", "Size: " + x.size));
+    if (x.phase) paneMeta.appendChild(el("span", "chip", "Phase: " + x.phase));
+    if (x.branch) paneMeta.appendChild(el("span", "chip", "Branch: " + x.branch));
+    if (x.hold) paneMeta.appendChild(el("span", "badge", "Held: " + x.hold));
+    if (x.waits) paneMeta.appendChild(el("span", "badge", "Waits on " + x.waits));
+    var acts = cardActions(d); if (acts) story.appendChild(acts);
     if (d.quote) {
-      var q = el("blockquote", "pane__quote", d.quote); section(f, "Your words", q);
-      if (d.column === "backlog" || d.column === "blocked") f.appendChild(el("p", "status", "Your original words stay as written."));
+      var q = el("blockquote", "pane__quote", d.quote); section(story, "Your words", q);
+      if (d.column === "backlog" || d.column === "blocked") story.appendChild(el("p", "status", "Your original words stay as written."));
     }
-    mdSection(f, "Prompt", d.prompt);
-    if (d.notes && d.notes.length) { var nl = el("ul"); d.notes.forEach(function (n) { nl.appendChild(el("li", null, n)); }); section(f, "Your notes", nl); }
+    mdSection(story, "Prompt", d.prompt);
+    if (d.notes && d.notes.length) { var nl = el("ul"); d.notes.forEach(function (n) { nl.appendChild(el("li", null, n)); }); section(story, "Your notes", nl); }
+    mdSection(story, "Notes", s.notes);
+    mdSection(story, "Decisions", s.decisions);
+    mdSection(story, "Open findings", s.open_findings);
+    mdSection(story, "Tests", s.tests);
     if (d.column === "shipped" || d.changelog || d.legacy) {
       var rel = el("div");
       if (s.release && s.release.trim()) rel.appendChild(markdown(s.release));
       if (d.changelog && d.changelog.trim()) { rel.appendChild(el("h4", null, "Changelog")); rel.appendChild(markdown(d.changelog)); }
       if (d.legacy) rel.appendChild(el("p", "status", "No per-card story before 0.3.0."));
-      if (rel.childNodes.length) section(f, "Release", rel);
+      if (rel.childNodes.length) section(facts, "Release", rel);
     }
     if (d.timeline && d.timeline.length) {
       var ul = el("ul", "pane__timeline");
@@ -900,28 +892,26 @@
         li.appendChild(el("code", null, t.sha));
         ul.appendChild(li);
       });
-      section(f, "Timeline", ul);
+      section(facts, "Timeline", ul);
     }
     if (d.plan_tasks && d.plan_tasks.length) {
       var ol = el("ul", "pane__tasks");
       d.plan_tasks.forEach(function (t) { ol.appendChild(el("li", null, "Task " + t.n + ": " + t.title)); });
-      section(f, "Plan tasks", ol);
+      section(facts, "Plan tasks", ol);
     }
-    mdSection(f, "Done", s.done);
-    mdSection(f, "Decisions", s.decisions);
-    mdSection(f, "Open findings", s.open_findings);
-    mdSection(f, "Tests", s.tests);
-    mdSection(f, "Notes", s.notes);
+    mdSection(facts, "Done", s.done);
     if (x.spec || x.plan) {
       var paths = el("div");
       if (x.spec) { var a = el("p"); a.appendChild(document.createTextNode("Spec: ")); a.appendChild(el("code", null, x.spec)); paths.appendChild(a); }
       if (x.plan) { var b = el("p"); b.appendChild(document.createTextNode("Plan: ")); b.appendChild(el("code", null, x.plan)); paths.appendChild(b); }
-      section(f, "Files", paths);
+      section(facts, "Files", paths);
     }
-    if (d.truncated) f.appendChild(el("p", "status", "Some parts were shortened."));
-    if (!f.querySelector(".pane__sec") && !d.legacy) f.appendChild(el("p", "empty", "Nothing recorded for this card yet."));
     paneBody.textContent = "";
-    paneBody.appendChild(f);
+    paneBody.classList.toggle("dm__body--solo", !story.querySelector(".pane__sec") || !facts.querySelector(".pane__sec"));
+    if (d.truncated) story.appendChild(el("p", "status", "Some parts were shortened."));
+    if (!story.querySelector(".pane__sec") && !facts.querySelector(".pane__sec") && !d.legacy) story.appendChild(el("p", "empty", "Nothing recorded for this card yet."));
+    paneBody.appendChild(story);
+    if (facts.childNodes.length) paneBody.appendChild(facts);
     paneBody.scrollTop = keep ? top : 0;
     Array.prototype.forEach.call(paneBody.querySelectorAll("pre"), function (p) { if (p.scrollWidth > p.clientWidth) p.tabIndex = 0; });
   }
@@ -950,34 +940,34 @@
   }
 
   function openCard(slug, fromHash) {
-    if (!slug || (slug === openSlug && !pane.hidden)) return;
+    if (!slug || (slug === openSlug && pane.open)) return;
     openSlug = slug; openerKey = "open|" + slug;
     if (!fromHash) {
       try {
         var h = "#card=" + encodeURIComponent(slug);
         if (location.hash !== h) {
-          if (!pane.hidden) history.replaceState(null, "", location.pathname + location.search + h);
+          if (pane.open) history.replaceState(null, "", location.pathname + location.search + h);
           else { location.hash = h; pushed = true; }
         }
       } catch (e) { /* ignore */ }
     }
     var loc = locate(slug);
     paneTitle.textContent = loc ? loc.card.title : "Card";
-    pane.hidden = false; layout.classList.add("layout--open");
-    paneMode(); showLoading();
+    paneMeta.textContent = "";
+    if (!pane.open) pane.showModal();
+    showLoading();
     paneTitle.focus();
     fetchCard(slug, false);
   }
   function closeCard() {
     if (pushed && /^#card=/.test(location.hash)) {
       pushed = false;
-      try { history.back(); setTimeout(function () { if (!pane.hidden) closeCard(); }, 300); return; } catch (e) { /* fall through */ }
+      try { history.back(); setTimeout(function () { if (pane.open) closeCard(); }, 300); return; } catch (e) { /* fall through */ }
     }
     pushed = false;
-    var had = !pane.hidden;
-    pane.hidden = true; layout.classList.remove("layout--open");
+    var had = pane.open;
+    if (pane.open) pane.close();
     openSlug = ""; openSig = null; retryKeep = false; paneSeq++;
-    paneMode();
     if (/^#card=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
     if (had) {
       var b = document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(openerKey) : openerKey) + '"]');
@@ -985,7 +975,7 @@
     }
   }
   function paneSync() {
-    if (!openSlug || pane.hidden) return;
+    if (!openSlug || !pane.open) return;
     var s = sigFor(openSlug);
     if (s === null) return;
     if (openSig === null) { if (retryKeep) { retryKeep = false; fetchCard(openSlug, true); } else openSig = s; return; }
@@ -998,27 +988,14 @@
   }
   function onHash() {
     var s = hashSlug();
-    if (s) openCard(s, true); else if (!pane.hidden) closeCard();
+    if (s) openCard(s, true); else if (pane.open) closeCard();
   }
   document.addEventListener("card:open", function (e) { openCard(e.detail && e.detail.slug, false); });
   window.addEventListener("hashchange", onHash);
   $("panel-close").addEventListener("click", function () { closeCard(); });
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape" || e.defaultPrevented || pane.hidden) return;
-    if (e.target && e.target.closest && e.target.closest("#confirm, .inline-form")) return;
-    e.preventDefault(); closeCard();
-  });
-  pane.addEventListener("keydown", function (e) {
-    if (e.key !== "Tab" || !narrow.matches) return;
-    var f = Array.prototype.filter.call(pane.querySelectorAll("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])"), function (n) { return !n.disabled; });
-    if (!f.length) { e.preventDefault(); return; }
-    var first = f[0], last = f[f.length - 1], a = document.activeElement;
-    if (e.shiftKey && (a === first || a === paneTitle)) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
-  });
-  document.addEventListener("focusin", function (e) {
-    if (narrow.matches && !pane.hidden && !pane.contains(e.target)) paneTitle.focus();
-  });
+  pane.addEventListener("cancel", function (e) { e.preventDefault(); closeCard(); });
+  pane.addEventListener("click", function (e) { if (e.target === pane) closeCard(); });
+  pane.addEventListener("close", function () { if (openSlug) closeCard(); });
 
   // ---- start
   if (!token) showForbidden(); else { load(); if (hashSlug()) openCard(hashSlug(), true); }

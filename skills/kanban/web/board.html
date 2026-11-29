@@ -25,7 +25,6 @@
   <p class="status"><span id="alert" role="status"></span> <span id="updated"></span> <span id="start-note"></span></p>
   <div id="confirm"></div>
 
-  <div class="layout" id="layout">
   <main id="main">
     <p class="empty" id="loading">Loading board…</p>
     <div class="cols" id="cols" hidden>
@@ -35,16 +34,20 @@
       <section class="col" data-col="shipped" aria-labelledby="shipped-h"><h2 id="shipped-h" tabindex="-1">Shipped</h2><ol class="col__list"></ol></section>
     </div>
   </main>
-  <aside id="panel" class="pane" aria-labelledby="panel-title" hidden>
-    <div class="pane__head">
-      <h2 id="panel-title" tabindex="-1"></h2>
-      <button type="button" id="panel-close" class="btn btn--secondary" aria-label="Close details">Close</button>
-    </div>
-    <div class="pane__body" id="panel-body" tabindex="0" role="region" aria-label="Card story"></div>
-  </aside>
-  </div>
   <footer><p class="status">Changes you make here reach Claude at its next step.</p></footer>
 </div>
+<dialog id="panel" class="dm" aria-labelledby="panel-title">
+  <div class="dm__box">
+    <header class="dm__head">
+      <div class="dm__titles">
+        <h2 id="panel-title" tabindex="-1"></h2>
+        <div class="meta" id="panel-meta"></div>
+      </div>
+      <button type="button" id="panel-close" class="dm__close" aria-label="Close details"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </header>
+    <div class="dm__body" id="panel-body" tabindex="0" role="region" aria-label="Card story"></div>
+  </div>
+</dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
