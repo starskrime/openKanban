@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.32.0] - 2026-11-29
+
+### Added
+- Acceptance criteria on every card: an indented `Accept: a; b; c` line (1-3 checkable statements) that the lead writes at sizing as its call, shown as "Done when" in the card window's Overview and editable on Backlog cards (a bad item is refused with which item and why; nothing is ever dropped). The review checks the branch against it, and `board.py evidence` warns when the card has more criteria than `--check` proofs.
+
 ## [0.31.0] - 2026-11-29
 
 ### Changed

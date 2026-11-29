@@ -8,8 +8,6 @@ Board: running
 
 ## QA
 
-- **Idea: Acceptance criteria on every card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: build. Branch: `feat/accept-criteria`. Scratchpad: `docs/superpowers/scratchpads/accept-criteria.md`. Idea 1 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-  Note (you, 2026-11-29): go
 
 ## Backlog
 
@@ -35,6 +33,7 @@ Board: running
 
 ## Shipped
 
+- **Idea: Acceptance criteria on every card** — v0.32.0 (2026-11-29): every card carries 1-3 "Done when" criteria, written at sizing and editable on the web board; the review checks the work against them and the ship evidence lists one proof per criterion. Story: `docs/superpowers/cards/accept-criteria.md`.
 - **the modal window which opens on clikc does** — v0.31.0 (2026-11-29): the card window has tabs on top (Overview, Tasks, Decisions, Evidence and Release, Timeline), each with its own information; empty tabs are hidden, the chosen tab stays while the window refreshes, and it works with the keyboard and on a phone. Story: `docs/superpowers/cards/card-tabs.md`.
 - **agents not updating the ticket accordingly, i want** — v0.30.0 (2026-11-29): each card's Done is a live checklist of what is done and what is still pending, with "x of y done" on the card window and its board tile; an open card window refreshes by itself, without losing your selection or typing; the lead updates the checklist after every step. Story: `docs/superpowers/cards/live-progress.md`.
 - **also i want to have ability to setup** — v0.29.0 (2026-11-29): set how many cards run at once (`parallel`, 1-4, default 1) on the setup or Configuration page; each card gets its own worktree, branch and lead claim, board updates go through one lock so none are lost, cards ship one at a time with the version chosen at ship, pause and pause now act on every card, and one card's failure leaves the others running. At 1 the board works as before. Story: `docs/superpowers/cards/parallel-cards.md`.
