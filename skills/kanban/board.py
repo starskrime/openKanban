@@ -9117,7 +9117,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert "Live checklist" in read(ff), ff
         board_js = read(os.path.join(kdir, "web", "board.js"))
         assert '" of " + d.done_total + " done"' in board_js and "d.done_checked" in board_js and "doneSection(facts, s.done)" in board_js and "cb.disabled = true" in board_js
-        assert "innerHTML" not in board_js and "inflightCol(h.col)" in board_js, "the open card window refreshes on the poll"
+        assert "innerHTML" not in board_js and "inflightCol(h.col)" in board_js and "str === lastCard || paneBusy()" in board_js and "if (paneBusy()) return;" in board_js and "paneBody.contains(a)" in board_js and "sel.isCollapsed" in board_js, "the open card window refreshes on the poll"
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
             assert "board.py move" in tx_ and "one card in Doing, ever" not in tx_ and "still in Doing" not in tx_ and "still in QA" in tx_, nm_
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:

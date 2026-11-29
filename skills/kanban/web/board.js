@@ -1039,17 +1039,21 @@
     if (!text || !text.trim() || text.trim().toLowerCase() === "none") return;
     var boxes = text.split("\n").filter(function (l) { return /^\s*- \[[ xX]\]/.test(l); });
     if (!boxes.length) return mdSection(frag, "Done", text);
-    var ul = el("ul", "checklist"), ticked = 0, wrap = el("div");
+    var ticked = 0, wrap = el("div"), ul = null, plain = [];
+    function flush() { if (plain.length) { wrap.appendChild(markdown(plain.join("\n"))); plain = []; } }
     text.split("\n").forEach(function (line) {
-      var m = /^\s*- \[([ xX])\]\s*(.*)$/.exec(line);
-      if (!m) { if (line.trim()) wrap.appendChild(el("p", "status", line.trim())); return; }
-      var li = el("li"), cb = el("input"), lab = el("span", null, m[2]), on = m[1] !== " ";
-      cb.type = "checkbox"; cb.checked = on; cb.disabled = true; cb.setAttribute("aria-label", m[2]);
+      var m = /^(\s*)- \[([ xX])\]\s*(.*)$/.exec(line);
+      if (!m) { if (ul) ul = null; plain.push(line); return; }
+      flush();
+      if (!ul) { ul = el("ul", "checklist"); wrap.appendChild(ul); }
+      var li = el("li"), cb = el("input"), on = m[2] !== " ";
+      cb.type = "checkbox"; cb.checked = on; cb.disabled = true; cb.setAttribute("aria-label", m[3]);
       if (on) ticked++;
-      li.appendChild(cb); li.appendChild(document.createTextNode(" ")); li.appendChild(lab); ul.appendChild(li);
+      li.style.marginLeft = Math.min(Math.floor(m[1].length / 2), 4) + "rem";
+      li.appendChild(cb); li.appendChild(document.createTextNode(" ")); li.appendChild(el("span", null, m[3])); ul.appendChild(li);
     });
+    flush();
     wrap.insertBefore(el("p", "status", ticked + " of " + boxes.length + " done"), wrap.firstChild);
-    wrap.appendChild(ul);
     section(frag, "Done", wrap);
   }
   function mdSection(frag, title, text) { if (text && text.trim() && text.trim().toLowerCase() !== "none") section(frag, title, markdown(text)); }
@@ -1204,6 +1208,9 @@
       if (r.status === 404) { closeCard(); toast("That card is no longer on the board."); return; }
       if (r.status === 403) return showForbidden();
       if (r.status !== 200) throw new Error("status " + r.status);
+      var str = JSON.stringify(r.body);
+      if (keep && (str === lastCard || paneBusy())) return;
+      lastCard = str;
       renderCard(r.body, keep);
     }).catch(function () {
       if (mine !== paneSeq) return;
@@ -1256,13 +1263,20 @@
       if (b && !b.closest(".tile[hidden]")) b.focus(); else $("search").focus();
     }
   }
-  var openAt = 0;
+  var openAt = 0, lastCard = "";
+  // the live refresh must not rebuild the window under the reader: a selection or focus inside it (a follow-up form, any input) holds it
+  function paneBusy() {
+    var a = document.activeElement, sel = window.getSelection && window.getSelection();
+    if (a && a !== paneBody && paneBody.contains(a)) return true;
+    return !!(sel && !sel.isCollapsed && sel.anchorNode && paneBody.contains(sel.anchorNode));
+  }
   function paneSync() {
     if (!openSlug || !pane.open) return;
     var s = sigFor(openSlug);
     if (s === null) return;
     if (openSig === null) { if (retryKeep) { retryKeep = false; fetchCard(openSlug, true); } else openSig = s; return; }
     var h = locate(openSlug);
+    if (paneBusy()) return;
     if (s !== openSig || (h && inflightCol(h.col) && Date.now() - openAt > 9000)) fetchCard(openSlug, true);
   }
   function hashSlug() {
