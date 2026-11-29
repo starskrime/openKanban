@@ -15,7 +15,7 @@ Done when: a new card on a Superpowers project shows each Superpowers step done 
 Goals
 - One table of required steps per framework and size, in code (`STEPS` in board.py), mirrored in each flow file and in SKILL.md.
 - `board.py step <slug> <name> [--note "<text>"]` appends to the scratchpad's `## Steps` section; only names the framework defines are accepted.
-- `board.py gate` and the ship path (`evidence`, `approval <slug> ship`) refuse with exit 1 and a message naming the missing step.
+- `board.py gate` and the ship path (`evidence`, `approval <slug> ship`) refuse with a message naming the missing step: `evidence` and `gate` exit 1, `approval ship` exits 2 (an error to fix, not a wait on the user).
 - Every subagent brief names the framework skill or command it must invoke (brief template, section 6).
 - The tests-role-only rule becomes checkable (section 7).
 - The card modal lists the steps done (section 8).
@@ -137,7 +137,7 @@ Unknown names fail: `board.py step <slug> bogus` exits 1 with "not a step of sup
 - Gains one more check after `stop_reason`/`pad_reason`: for the card in Doing, the step its `Phase`/`Step` section names must have all earlier required steps logged. The gate message names the first missing one, e.g. `Missing step "brainstorming" (superpowers, project). Run it, then board.py step <slug> brainstorming --note ...`. Exit 1, same exit code `gate` already uses for a reason.
 - Not enforced when the scratchpad has no `## Steps` heading (section 9).
 
-Ship refusal: `board.py evidence <slug> ...` and `board.py approval <slug> ship` (the two calls that precede every merge in all four flows) run `steps_missing(root, slug)` first. Any required step still missing makes them exit 1 with `ERROR: cannot ship: missing step "<name>" (<framework>, <size>). Run it, or board.py step <slug> <name> --skip "<why>".` `finishing-a-development-branch` is exempt from the check at `evidence` (it runs after) and is checked by `archive` instead: `archive <slug>` refuses when it is missing, so a card cannot be filed away without it.
+Ship refusal: `board.py evidence <slug> ...` and `board.py approval <slug> ship` (the two calls that precede every merge in all four flows) run `steps_missing(root, slug)` first. Any required step still missing makes `evidence` exit 1 and `approval ship` exit 2, with `ERROR: cannot ship: missing step "<name>" (<framework>, <size>). Run it, or board.py step <slug> <name> --skip "<why>".` `finishing-a-development-branch` is exempt from the check at `evidence` (it runs after) and is checked by `archive` instead: `archive <slug>` refuses when it is missing, so a card cannot be filed away without it.
 
 My call on the enforcement points: `evidence` and `approval ship` are already mandatory and already read the scratchpad; adding the check there needs no new mandatory command in the flows.
 
@@ -220,7 +220,7 @@ Steps (superpowers, project)
 
 ## 10. The gate/ship message contract (testable)
 
-- Missing step: exit 1, one line `ERROR: cannot ship: missing step "<name>" ...` or, from `gate`, `Missing step "<name>" ...`.
+- Missing step: exit 1 (`approval ship`: exit 2), one line `ERROR: cannot ship: missing step "<name>" ...` or, from `gate`, `Missing step "<name>" ...`.
 - Unknown step name: exit 1, names the allowed list.
 - Out of order: exit 1, `step "<name>" needs "<missing>" first`.
 - Skip without reason: exit 1.
@@ -232,7 +232,7 @@ Steps (superpowers, project)
 
 board.py already runs a self-test (`do(...)` fixtures, ~L3182). Add, per framework (superpowers, speckit, bmad, plain), a fixture repo with a Doing card and scratchpad:
 - all steps logged in order: gate "Go on.", `evidence` passes.
-- one step missing in the middle: `evidence` and `approval ship` exit 1 naming that step.
+- one step missing in the middle: `evidence` (exit 1) and `approval ship` (exit 2) name that step.
 - out of order logging refused; unknown name refused.
 - `--skip` logs, satisfies the check, is written to Decisions; `tests` skip refused; short reason refused.
 - red test with no `systematic-debugging` refused; with it, passes.

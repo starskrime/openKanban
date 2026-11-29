@@ -1513,9 +1513,10 @@ def step(root, slug, name="", note="", skip="", adopt="", skip_planning="", red=
             if name in expected:
                 sat = _steps_satisfied(expected, entries)
                 idxs = [i for i, n in enumerate(expected) if n == name]
-                target = next((i for i in idxs if not sat[i]), None)  # None: a redo, always allowed
-                missing = next((expected[i] for i in range(target) if not sat[i]), None) if target is not None else None
-                if missing and any(sat[i] for i in idxs if i < target):
+                target = next((i for i in idxs if not sat[i]), None)  # None: a redo (every slot of this name is logged)
+                upto = idxs[-1] if target is None else target
+                missing = next((expected[i] for i in range(upto) if not sat[i]), None)
+                if missing and target is not None and any(sat[i] for i in idxs if i < target):
                     missing = None  # a redo of an earlier slot of the same name (a fix wave)
                 if missing:
                     raise BoardError('step "%s" needs "%s" first' % (name, missing))
@@ -1586,7 +1587,7 @@ def _retro(root, slug, line, candidates):
         raise BoardError("no scratchpad " + rel)
     parts = scratchpad_sections(text)
     for e in read_steps(text):
-        if e["state"] == "skipped" and e["name"].lower() not in line.lower():
+        if e["state"] == "skipped" and not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(e["name"]), line, re.I):
             print('WARNING: skipped step "%s" is not named in the retro line' % e["name"])
     fixes = len(FIX_WAVE.findall(parts.get("Done", "")))
     found = " ".join(parts.get("Open findings", "").split())
@@ -2848,7 +2849,7 @@ def approval(root, slug, gate, why=""):
     if gate == "ship":
         error, warning = steps_ship_check(root, slug)
         if error:
-            return 1, "ERROR: " + error
+            raise BoardError(error)
     code, said = _approval(root, slug, gate, why)
     return code, "\n".join(x for x in (warning, said) if x)
 
@@ -5088,9 +5089,12 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert cap(["approval", "fx", "ship"], d)[0] == 0, fw
             d, wt, first, tip = st_repo(fw)
             st_pad(d, full, tip, drop=(mid,))
-            for argv in (["evidence", "fx", "--tests", "make test", "--result", "12 passed"], ["approval", "fx", "ship"]):
+            for argv, want in ((["evidence", "fx", "--tests", "make test", "--result", "12 passed"], 1), (["approval", "fx", "ship"], 2)):
                 code, out = cap(argv, d)
-                assert code == 1 and 'cannot ship: missing step "%s"' % mid in out, (fw, argv, code, out)
+                assert code == want and 'cannot ship: missing step "%s"' % mid in out, (fw, argv, code, out)
+            # the step command names the missing earlier step too
+            code, out = cap(["step", "fx", full[3], "--note", "x"], d)
+            assert code == 1 and 'needs "%s" first' % mid in out, (fw, code, out)
             code, out = cap(["gate"], d)
             assert code == 1 and 'Missing step "%s"' % mid in out, (fw, code, out)
             d, wt, first, tip = st_repo(fw)
@@ -5154,6 +5158,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert code == 0 and 'WARNING: skipped step "brainstorming"' in out, (code, out)
         code, out = cap(["retro", "fx", "--line", "Skipped brainstorming for the outage."], d)
         assert code == 0 and "WARNING" not in out, (code, out)
+        code, out = cap(["retro", "fx", "--line", "Nothing slowed us; brainstormings were short."], d)
+        assert code == 0 and 'WARNING: skipped step "brainstorming"' in out, "a longer word does not name the step: %s %s" % (code, out)
         assert "skipped steps: 1" in cap(["status"], d)[1], cap(["status"], d)[1]
         assert "Steps" in KEEP and load_config(d)["steps"] is True
 
