@@ -1088,12 +1088,18 @@ def uses_board(root):
     return bool(re.search(r"^Board: (running|pausing|paused)\b", top_part(text), re.M | re.I))
 
 
-def lead_slug(title):
-    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "card"
+def card_slugs(board):
+    """[(card, column, slug)] for every in-flight card, slugs from card_slug with one shared taken set (as step briefs and move do)."""
+    taken = set()
+    return [(c, col, card_slug(c, taken)) for c, col in board.inflight_all()]
 
 
 def _lead_dir(root):
     return os.path.join(root, ".claude", "kanban-lead.d")
+
+
+def _legacy_path(root):
+    return os.path.join(root, ".claude", "kanban-lead")
 
 
 def _read_json(path):
@@ -1105,33 +1111,40 @@ def _read_json(path):
     return lead if isinstance(lead, dict) else None
 
 
+def _legacy_slug(board, legacy):
+    """The slug of the in-flight card the legacy claim's `card` names, or None."""
+    return next((slug for c, _, slug in card_slugs(board) if c.title == legacy.get("card")), None)
+
+
 def read_leads(root):
-    """{slug: {card, session}} from .claude/kanban-lead.d/. A legacy .claude/kanban-lead counts as the claim of the first in-flight card."""
+    """{slug: {card, session}} from .claude/kanban-lead.d/. A legacy .claude/kanban-lead counts as the claim of the in-flight card its `card` names."""
     out = {}
     try:
         names = sorted(os.listdir(_lead_dir(root)))
     except OSError:
         names = []
     for name in names:
-        lead = _read_json(os.path.join(_lead_dir(root), name))
+        lead = ".tmp" not in name and _read_json(os.path.join(_lead_dir(root), name))
         if lead:
             out[name] = lead
-    legacy = _read_json(os.path.join(root, ".claude", "kanban-lead"))
+    legacy = _read_json(_legacy_path(root))
     if legacy:
-        first = Board(root).inflight()[0]
-        out.setdefault(lead_slug(first.title if first else str(legacy.get("card") or "")), legacy)
+        slug = _legacy_slug(Board(root), legacy)
+        if slug:
+            out.setdefault(slug, legacy)
     return out
 
 
 def lead_reason(root, board, call, slug=None):
-    """One session owns each in-flight card: .claude/kanban-lead.d/<slug> names it. Returns a deny reason when another session holds the card (default: the first in-flight one)."""
+    """One session owns each in-flight card: .claude/kanban-lead.d/<card_slug> names it. Returns a deny reason when another session holds the card (default: the first in-flight one)."""
     sid = call.get("session_id")
-    card, column = board.inflight()
+    found = card_slugs(board)
     if slug is not None:
-        card, column = next(((c, col) for c, col in board.inflight_all() if lead_slug(c.title) == slug), (None, ""))
-    if not sid or not card or not uses_board(root):
+        found = [f for f in found if f[2] == slug]
+    if not sid or not found or not uses_board(root):
         return None
-    lead = read_leads(root).get(lead_slug(card.title)) or {}
+    card, column, slug = found[0]
+    lead = read_leads(root).get(slug) or {}
     if lead.get("card") == card.title:
         if lead.get("session") == sid:
             return None
@@ -1140,10 +1153,27 @@ def lead_reason(root, board, call, slug=None):
     return None
 
 
+def _drop_legacy_if(root, title=None, slug=None):
+    """Deletes the legacy claim file only when it names this card (by title, or by the card_slug of an in-flight card)."""
+    legacy = _read_json(_legacy_path(root))
+    if not legacy:
+        return
+    if title is None and slug is not None:
+        title = next((c.title for c, _, sl in card_slugs(Board(root)) if sl == slug), None)
+    if legacy.get("card") == title:
+        try:
+            os.remove(_legacy_path(root))
+        except OSError:
+            pass
+
+
 def write_lead(root, card, sid):
-    """Atomically record that session sid owns the in-flight card (and remove a legacy kanban-lead file). Never raises."""
-    path = os.path.join(_lead_dir(root), lead_slug(card))
+    """Atomically record that session sid owns the in-flight card titled `card` (and remove a legacy file that names it). Never raises."""
     try:
+        slug = next((sl for c, _, sl in card_slugs(Board(root)) if c.title == card), None)
+        if not slug:
+            return
+        path = os.path.join(_lead_dir(root), slug)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".tmp%d" % os.getpid()
         with open(tmp, "w", encoding="utf-8") as f:
@@ -1151,15 +1181,13 @@ def write_lead(root, card, sid):
         os.replace(tmp, path)
     except OSError:
         return
-    try:
-        os.remove(os.path.join(root, ".claude", "kanban-lead"))
-    except OSError:
-        pass
+    _drop_legacy_if(root, title=card)
 
 
 def drop_lead(root, slug=None):
-    """Drops one card's claim, or (no slug) every claim including a legacy file."""
+    """Drops one card's claim (by card_slug), or (no slug) every claim including a legacy file."""
     if slug is not None:
+        _drop_legacy_if(root, slug=slug)
         try:
             os.remove(os.path.join(_lead_dir(root), slug))
         except OSError:
@@ -1175,7 +1203,7 @@ def drop_lead(root, slug=None):
         except OSError:
             pass
     try:
-        os.remove(os.path.join(root, ".claude", "kanban-lead"))
+        os.remove(_legacy_path(root))
     except OSError:
         pass
 
@@ -1353,6 +1381,7 @@ def archive(root, slug, frm=None):
         raise BoardError("not a card slug: %s" % slug)
     with _steps_lock(root, slug):
         _archive(root, slug, frm)
+    drop_lead(root, slug)  # the card has left flight: its claim goes with it
 
 
 def _archive(root, slug, frm=None):
@@ -4275,14 +4304,64 @@ def selftest_parallel_claims():
         assert read_leads(d)["card-a"]["session"] == "old", read_leads(d)
         assert lead_reason(d, board, {"session_id": "other"}) is not None, "the legacy claim still denies"
         assert lead_reason(d, board, {"session_id": "old"}) is None
-        write_lead(d, "Card B", "s9")
-        assert not os.path.exists(legacy), "write_lead deletes the legacy file"
-        assert set(read_leads(d)) == {"card-b"}, read_leads(d)
+        write_lead(d, "Card A", "s9")
+        assert not os.path.exists(legacy), "write_lead for the card the legacy file names deletes it"
+        assert read_leads(d) == {"card-a": {"card": "Card A", "session": "s9"}}, read_leads(d)
         with open(legacy, "w", encoding="utf-8") as f:
             f.write("not json")
-        assert read_leads(d) == {"card-b": {"card": "Card B", "session": "s9"}}, "a garbled legacy file is ignored"
+        assert read_leads(d) == {"card-a": {"card": "Card A", "session": "s9"}}, "a garbled legacy file is ignored"
         drop_lead(d)
         assert not os.path.exists(legacy) and read_leads(d) == {}, "drop_lead() with no slug drops everything"
+        # N=2: a legacy claim is mapped by its card title, and only the write/drop of that card deletes it
+        with open(legacy, "w", encoding="utf-8") as f:
+            f.write('{"card": "Card B", "session": "old"}')
+        assert list(read_leads(d)) == ["card-b"] and read_leads(d)["card-b"]["session"] == "old", read_leads(d)
+        assert lead_reason(d, board, {"session_id": "s1"}, "card-b") is not None
+        assert lead_reason(d, board, {"session_id": "s1"}, "card-a") is None
+        write_lead(d, "Card A", "s1")
+        assert os.path.exists(legacy), "writing card A's claim keeps the legacy file that names card B"
+        drop_lead(d, "card-a")
+        assert os.path.exists(legacy), "dropping card A keeps it too"
+        drop_lead(d, "card-b")
+        assert not os.path.exists(legacy), "dropping card B removes the legacy claim that names it"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    # claims are keyed by card_slug (the scratchpad stem), as step, move and archive key a card
+    d = os.path.realpath(tempfile.mkdtemp())
+    try:
+        git(d, "init", "-q", "-b", "main")
+        for a in (["config", "user.email", "t@example.com"], ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
+            git(d, *a)
+        pads = os.path.join(d, "docs", "superpowers", "scratchpads")
+        os.makedirs(pads)
+        cards = "".join('- **Title %s words** (asked 2026-01-01) \u2014 user: "x". Size: small. Scratchpad: `docs/superpowers/scratchpads/stem-%s.md`.\n\n' % (t, t) for t in "AB")
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# Project\n\nBoard: running\n\n## Doing\n\n" + cards + "## Backlog\n\n## Shipped\n\n")
+        for t in "AB":
+            with open(os.path.join(pads, "stem-%s.md" % t), "w", encoding="utf-8") as f:
+                f.write("# Scratchpad: Title %s words\n" % t)
+        board = Board(d)
+        write_lead(d, "Title A words", "s1")
+        write_lead(d, "Title B words", "s2")
+        assert sorted(os.listdir(os.path.join(d, ".claude", "kanban-lead.d"))) == ["stem-A", "stem-B"]
+        denied = lead_reason(d, board, {"session_id": "s1"}, "stem-B")
+        assert denied and "owns the in-flight card" in denied, denied
+        assert lead_reason(d, board, {"session_id": "s2"}, "stem-B") is None
+        drop_lead(d, "stem-A")
+        assert sorted(os.listdir(os.path.join(d, ".claude", "kanban-lead.d"))) == ["stem-B"]
+        # archive drops the claim of the card that left flight
+        board_text = open(os.path.join(d, "backlog.md"), encoding="utf-8").read()
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        shipped = board_text.replace("## Doing\n\n" + cards, "## Doing\n\n").replace("## Shipped\n\n", "## Shipped\n\n" + cards.split("\n\n")[1] + "\n\n")
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(shipped)
+        write_lead(d, "Title B words", "s2")
+        assert os.path.exists(os.path.join(d, ".claude", "kanban-lead.d", "stem-B"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            archive(d, "stem-B")
+        assert os.path.exists(os.path.join(d, "docs", "superpowers", "cards", "stem-B.md")), "the card was archived"
+        assert not os.path.exists(os.path.join(d, ".claude", "kanban-lead.d", "stem-B")), "archive drops the claim"
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
