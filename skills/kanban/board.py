@@ -754,7 +754,7 @@ def status(board, width=None):
     out += ["", "In flight: %d/%d%s" % (len(flight), board.limit, " (%s)" % ", ".join(sec for _, sec in flight) if flight else "")]
     if len(flight) > board.limit:
         out.append("WARNING: more than one card in flight")
-    for c, sec in flight:
+    for c, sec in (flight if board.limit > 1 or len(flight) > 1 else []):
         secs = scratchpad_sections(read_text(os.path.join(board.root, c.scratchpad))) if c.scratchpad else {}
         facts = [(k, (secs.get(h) or "").split("\n")[0].strip()) for k, h in (("worktree", "Worktree"), ("last", "Step"))]
         out += textwrap.wrap("%s [%s]%s" % (c.title, sec, "".join("  %s: %s" % (k, v) for k, v in facts if v and v != "none")),
@@ -785,8 +785,8 @@ def _pause(board, now):
     flight = board.doing_all
     held = board.paused_cards
     everything = board.line and board.state == "paused" and (not held or all(c.title in held for c in flight))
-    if everything:
-        print("Already paused since %s." % board.since)
+    if everything or (board.line and board.state == "paused" and not now):
+        print("Already paused since %s." % board.since + (' Still paused: "%s".' % '", "'.join(held) if held else ""))
     elif now or not board.doing:
         board.set("paused (%s)" % today, "board paused")
         drop_lead(board.root)
@@ -1390,7 +1390,9 @@ def hook(root, call):
     if command is None and said[0].strip().lower().startswith("intake:"):
         return None  # the prompt optimizer at intake (an Agent call; Bash and release commands never pass here)
     board = Board(root)
-    who = card_identity(root, board, call) if command is None and uses_board(root) else None
+    who = card_identity(root, board, call) if uses_board(root) else None
+    if command is not None and who == "?":
+        who = None  # only dispatches are refused for naming no card
     two = _named(root, call, card_slugs(board)) if who == "?" else []
     if len(two) > 1:
         return {"hookSpecificOutput": {
@@ -2220,6 +2222,7 @@ def step_brief(root, slug, step_name, role=None):
     lines.append("Lessons: " + ("\n".join("- " + a["text"] for a in accepted) if accepted else "none accepted yet"))
     if config.get("graphify"):
         lines.append("Code map: `graphify explain \"<Symbol>\"` / `graphify query \"<question>\"` first, then read the lines it names.")
+    lines.append("With 2 or more cards in flight `KANBAN_CARD=<slug>` is set; test ports must come from the OS (port 0), never a fixed port.")
     lines.append('Autonomous: where the skill asks the user, decide, and write "my call: <decision> — why: <reason>".')
     if role == "tests" and step_name == "tests":
         lines.append('When done run: board.py step %s tests --note "%s -> <result> on <sha>"' % (slug, config.get("tests") or "<test command>"))
@@ -4602,6 +4605,7 @@ def selftest_board_lock():
                 assert False, "lock was free"
         except BoardError as e:
             assert "board lock busy (held by" in str(e) and str(holder.pid) in str(e), e
+        holder.terminate()
         holder.join(10)
         # ship wait: a live pid in kanban-shipping earns the long wait and the message; a dead pid or none is stale
         ship = common_file(d, "kanban-shipping")
@@ -4637,6 +4641,7 @@ def selftest_board_lock():
                     pass
                 took = time.time() - t0
                 assert (took >= 1.1 and "waiting: Card A is shipping" in out.getvalue()) if long_wait else (took < 1.0 and not out.getvalue()), (long_wait, took, out.getvalue())
+                holder.terminate()
                 holder.join(10)
         finally:
             BOARD_LOCK_WAIT, SHIP_LOCK_WAIT = saved
@@ -4968,6 +4973,14 @@ def selftest_parallel_pause():
         assert Board(d).state == "paused" and Board(d).paused_cards == ["Card B"] and 'cards: "Card B"' in Board(d).line
         assert not denied(d, "card-a") and denied(d, "card-b") and "paused" in Board(d).stop_reason("card-b") and Board(d).stop_reason("card-a") == ""
         assert cap(["pick"], d)[0] == 1, "no pick while any card is paused"
+        line_before = Board(d).line
+        code, out = cap(["pause"], d)
+        assert code == 0 and out.startswith("Already paused") and "Card B" in out and Board(d).line == line_before, out
+        assert Board(d).state == "paused" and denied(d, "card-b"), "a plain pause must not un-pause the cards still held"
+        push = lambda slug: hook(d, {"session_id": "s1", "cwd": os.path.join(d, ".claude", "worktrees", slug),
+                                     "tool_input": {"command": "git push", "description": "card:%s: push" % slug}})
+        assert push("card-a") is None, "a resumed card's push passes while another stays paused"
+        assert push("card-b")["hookSpecificOutput"].get("permissionDecision") == "deny"
         assert cap(["resume", "nobody"], d)[0] == 1 and Board(d).paused_cards == ["Card B"]
         code, out = cap(["gate", "card-a"], d)
         assert code == 0 and "Go on." in out, out
@@ -5268,7 +5281,7 @@ def selftest_parallel_web():
 
     def ask(d, path, body=None):
         srv, tok = make_server(d, False)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        threading.Thread(target=srv.serve_forever, args=(0.05,), daemon=True).start()
         try:
             req = urllib.request.Request("http://127.0.0.1:%d%s" % (srv.server_address[1], path),
                                          data=None if body is None else json.dumps(body).encode(), headers={"X-Token": tok})
@@ -5347,6 +5360,8 @@ def selftest_parallel_real_state():
         git(d, "add", "-A")
         git(d, "commit", "-qm", "copy")
         # keep the copy's Backlog from being empty: top up with two plain cards when the real one is short
+        bl = read_text(os.path.join(d, "backlog.md"))
+        write_atomic(os.path.join(d, "backlog.md"), re.sub(r"(?m)^Board:.*$", "Board: running", bl, count=1))
         board = Board(d)
         assert board.limit == 1, "no parallel key means N=1"
         for k in range(len(board.cards("Backlog")) + len(board.inflight_all()), 3):
@@ -5362,8 +5377,14 @@ def selftest_parallel_real_state():
         code, out = run("pick")
         assert "Traceback" not in out, out
         after1 = len(Board(d).inflight_all())
-        assert after1 <= 1, "N=1 never holds two cards"
+        assert after1 == max(inflight0, 1), ("N=1 fills one card, never more", inflight0, after1)
         assert run("pick")[0] in (0, 1) and len(Board(d).inflight_all()) == after1
+        # the legacy kanban-lead file maps to the in-flight card it names
+        first = Board(d).inflight_all()[0][0]
+        with open(os.path.join(d, ".claude", "kanban-lead"), "w", encoding="utf-8") as f:
+            json.dump({"card": first.title, "session": "legacy-s"}, f)
+        assert [v["session"] for v in read_leads(d).values()] == ["legacy-s"], read_leads(d)
+        os.remove(os.path.join(d, ".claude", "kanban-lead"))
         json.loads(run("json")[1])
         assert "Traceback" not in run("status")[1]
         # N=2: pick fills a second card, status lists both
@@ -5371,7 +5392,7 @@ def selftest_parallel_real_state():
         json.dump(conf, open(cfg, "w", encoding="utf-8"))
         run("pick")
         flight = Board(d).inflight_all()
-        assert len(flight) == 2, [c.title for c, _ in flight]
+        assert len(flight) == max(inflight0, 2), (inflight0, [c.title for c, _ in flight])
         out = run("status")[1]
         assert all(c.title in out for c, _ in flight) and "Traceback" not in out, out
         assert len(json.loads(run("json")[1])["cards"]) == 2
@@ -5423,9 +5444,9 @@ def selftest_parallel_ship():
         git(d, "commit", "-qm", "start")
         git(d, "tag", "-a", "v0.28.0", "-m", "v0.28.0")
         log = os.path.join(tools, "log")
-        for name, body in (("tests.sh", 'echo "ts $(python3 -c "import time;print(time.time())") $(basename $PWD) $(git rev-parse HEAD)" >> %s\nsleep 0.3\n'
+        for name, body in (("tests.sh", 'echo "ts $(python3 -c "import time;print(time.time())") $(basename $PWD) $(git rev-parse HEAD)" >> %s\nsleep 0.05\n'
                                         'echo "te $(python3 -c "import time;print(time.time())")" >> %s\n' % (log, log)),
-                           ("release.sh", 'echo "rs $(python3 -c "import time;print(time.time())") $1" >> %s\nsleep 0.3\n'
+                           ("release.sh", 'echo "rs $(python3 -c "import time;print(time.time())") $1" >> %s\nsleep 0.05\n'
                                           'git tag -a "v$1" -m "v$1"\necho "re $(python3 -c "import time;print(time.time())")" >> %s\n' % (log, log))):
             with open(os.path.join(tools, name), "w") as f:
                 f.write(body)
@@ -5594,7 +5615,7 @@ def selftest_parallel_ship():
 
         # a mutator during a ship waits for it
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
-        slow = "sh -c 'sleep 1.5; true'"
+        slow = "sh -c 'sleep 0.5; true'"
         p = board_py(d, *ship_args(d, tools, "ann", tests=slow))
         deadline = time.time() + 20
         while not shipping_title(common_file(d, "kanban-shipping")) and time.time() < deadline:
