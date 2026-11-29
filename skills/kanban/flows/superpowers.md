@@ -55,7 +55,7 @@ If config `graphify` is true, run `graphify update .` after the merge.
 | `test-driven-development` | small | implementer (`superpowers:test-driven-development`), lead logs it after the report |
 | `subagent-driven-development` | project | lead (`superpowers:subagent-driven-development`), after all plan tasks are Done |
 | `tests` | small, project | the tests role logs it itself (lead only relays when native); in parallel with `requesting-code-review` (card in Review) |
-| `requesting-code-review` | small, project | lead (`final_review` role; card in Ready for review), in parallel with the first `tests` |
+| `requesting-code-review` | small, project | lead (`final_review` role; card in Review), in parallel with the first `tests` |
 | `receiving-code-review` | small, project | lead, one fix wave |
 | `tests` (again) | small, project | the tests role, full run after the fix wave (card in QA) |
 | `verification-before-completion` | small, project | lead, evidence before green |

@@ -7111,6 +7111,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
             assert "in one message" in tx_, (nm_, "review and tests are dispatched in one message")
         assert "in parallel with `requesting-code-review` (card in Review)" in read(os.path.join(kdir, "flows", "superpowers.md")), "superpowers tests row names the parallel pair"
+        step7 = skill_md[skill_md.index("7. **Review**"):skill_md.index("8. **Ship**")]
+        assert step7.count("board.py move <slug> qa") == 1, "step 7 names move qa once"
         step8 = skill_md[skill_md.index("8. **Ship**"):skill_md.index("## 9. Loop")]
         assert "board.py retro" in step8 and step8.index("board.py retro") < step8.index("board.py archive"), "step 8 runs retro before archive"
         never = skill_md[skill_md.index("## Never"):]
