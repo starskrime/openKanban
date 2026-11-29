@@ -101,9 +101,17 @@
     $("ship").value = (c.release || []).join("\n");
     $("block").value = (c.release_commands || []).join("\n");
     $("opt").checked = !!c.prompt_optimizer;
+    var gates = $("gates"); gates.textContent = "";
+    Object.keys(GATE_LABEL).forEach(function (g) {
+      var label = el("label", "choice"), b = el("input"); b.type = "checkbox"; b.value = g; b.checked = (c.gates || []).indexOf(g) >= 0;
+      label.append(b, el("span", null, GATE_LABEL[g])); gates.appendChild(label);
+    });
     buildRoles(c.models);
     refresh();
   }
+
+  var GATE_LABEL = { spec: "Spec: approve before the build starts", ship: "Ship: approve before merge and release",
+    dependency: "Dependency: approve changes to package manifests and lockfiles", migration: "Migration: approve database migrations and .sql files" };
 
   function opts(sel, all, cur, label) {
     all.forEach(function (x) { var o = el("option", null, label(x)); o.value = x; o.selected = x === cur; sel.appendChild(o); });
@@ -144,7 +152,8 @@
       framework: f ? f.value : "none", models: models,
       tools: Array.prototype.map.call(document.querySelectorAll("#tools input:checked"), function (b) { return b.value; }),
       prompt_optimizer: $("opt").checked, tests: $("tests").value.trim(),
-      release: lines("ship"), release_commands: lines("block")
+      release: lines("ship"), release_commands: lines("block"),
+      gates: Array.prototype.map.call(document.querySelectorAll("#gates input:checked"), function (b) { return b.value; })
     };
   }
   function dirty() { return JSON.stringify(collect()) !== baseline; }
@@ -209,13 +218,14 @@
   }
 
   // ---- errors
-  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt"];
+  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt", "gates"];
   function clearErrors() { ERR_FIELDS.forEach(function (k) { $("err-" + k).textContent = ""; }); }
   function fieldFor(msg) {
     if (/^framework/.test(msg)) return "fw";
     if (/^tools/.test(msg)) return "tools";
     if (/^Not a valid pattern|^release_commands/.test(msg)) return "block";
     if (/^tests|^release/.test(msg)) return "tests";
+    if (/^gates/.test(msg)) return "gates";
     if (/^prompt_optimizer/.test(msg)) return "opt";
     if (/^models|^\w+: (model|mode)/.test(msg)) return "models";
     return null;
@@ -260,6 +270,7 @@
       "Test command: " + (cfg.tests || "from CLAUDE.md"),
       "Ship steps: " + (cfg.release.length ? cfg.release.join("; ") : "merge fast-forward to main and push"),
       "Blocked while paused: " + (cfg.release_commands.length ? cfg.release_commands.length + " pattern" + (cfg.release_commands.length > 1 ? "s" : "") : "git push, git merge and gh pr merge only"),
+      "Approval gates: " + ((cfg.gates || []).length ? cfg.gates.join(", ") : "none"),
       "Prompt optimizer: " + (cfg.prompt_optimizer ? "on" : "off"),
       modelsSummary(cfg).replace(/^Current: /, "Models: ")];
     list(sum, items);

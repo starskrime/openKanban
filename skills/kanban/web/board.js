@@ -292,6 +292,15 @@
       var w = data.blocked_waits[i];
       if (w) card.appendChild(el("p", null, "Waits on " + w));
       var row = el("div", "card__actions");
+      if (c.gate) {
+        var ap = button("Approve " + c.gate, "btn--primary", c.title + "|approve", function () {
+          mark("backlog-h"); busy(row, true);
+          api("/api/approve", { slug: c.slug, gate: c.gate }).then(function (r) { handle(r, row, "Approved " + c.gate + " on " + c.title); })
+            .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
+        });
+        ap.setAttribute("aria-label", "Approve " + c.gate + " on " + c.title);
+        row.appendChild(ap);
+      }
       addRespond(card, row, c);
       row.appendChild(button("Unblock", "btn--secondary", c.title + "|unblock", function () {
         move(row, c.title, "blocked", "backlog", null, "Moved " + c.title + " to Backlog");

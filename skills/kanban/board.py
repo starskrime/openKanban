@@ -21,6 +21,7 @@
   board.py json                the board as JSON (what the web pane reads)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
+  board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
@@ -71,7 +72,9 @@ DEFAULTS = {"version": 1, "framework": "none", "graphify": False, "prompt_optimi
                        "final_review": {"model": "opus", "mode": "subagent"},
                        "research": {"model": "sonnet", "mode": "subagent"},
                        "optimizer": {"model": "sonnet", "mode": "subagent"}},
-            "tests": "", "release": [], "release_commands": []}
+            "tests": "", "release": [], "release_commands": [], "gates": []}
+# Approval gates a project may switch on in kanban.json "gates"; each makes the card wait for the user.
+GATES = ("spec", "ship", "dependency", "migration")
 # Tools setup can install (setup.md now, the setup page later). "install" commands run in the terminal, in order.
 TOOLS = {
     "graphify": {"label": "graphify (token economy: a code map the agents query)",
@@ -613,8 +616,12 @@ def card_slug(card, taken):
 
 
 def brief(card, taken):
-    return {"title": card.title, "slug": card_slug(card, taken), "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"),
-            "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt}
+    out = {"title": card.title, "slug": card_slug(card, taken), "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"),
+           "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt}
+    gate = re.search(r"Waits on you: approve (\w+)", card.text.split("\n")[0])
+    if gate and gate.group(1) in GATES:
+        out["gate"] = gate.group(1)
+    return out
 
 
 def shipped_entries(text):
@@ -1307,6 +1314,15 @@ def run(args, root):
             print("ERROR: %s" % e)
             return 1
         return 0
+    if command == "approval" and len(args) in (3, 5) and args[3:4] in ([], ["--why"]):
+        try:
+            code, said = approval(root, args[1], args[2], args[4] if len(args) == 5 else "")
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        if said:
+            print(said)
+        return code
     if command in ("config", "gitignore", "tools", "updates", "set-model"):
         board = None
     else:
@@ -1584,7 +1600,7 @@ def remove_card(root, slug, frm, title=None):
     add_event(root, '"%s" removed' % card.title)
 
 
-def move_card(root, title, to, frm=None, reason=None, before=None):
+def move_card(root, title, to, frm=None, reason=None, before=None, approved=None):
     """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
     board = Board(root)
     if to not in ("backlog", "blocked", "backlog-top"):
@@ -1626,7 +1642,9 @@ def move_card(root, title, to, frm=None, reason=None, before=None):
         nxt = next((i for i in range(end, section_end(lines, h)) if lines[i].strip()), None)
         if before == title or (nxt is not None and card_title(lines[nxt]) == before):
             return "Already there."
-    block[0] = re.sub(r"\s+Waits on user: [^\n]*\.\s*$", "", block[0])
+    block[0] = re.sub(r"\s+Waits on (?:user|you): [^\n]*\.\s*$", "", block[0])
+    if approved:
+        block.append("  Approved (you, %s): %s" % (date.today().isoformat(), approved))
     if to == "blocked":
         block[0] += " Waits on user: %s." % reason
     del lines[start:end]
@@ -1647,10 +1665,67 @@ def move_card(root, title, to, frm=None, reason=None, before=None):
         return "Already there."
     label = "top of Backlog" if to == "backlog-top" else "Backlog, before " + before if before else dest
     try:
-        save_board(root, "\n".join(lines), "backlog.md: %s moved to %s (web)" % (title, label))
+        save_board(root, "\n".join(lines), "backlog.md: %s %s (web)" % (title, "approved " + approved if approved else "moved to " + label))
     except BoardError as e:
         raise BoardError("moved in backlog.md, but " + str(e))
-    add_event(root, '"%s" moved to %s' % (title, label))
+    add_event(root, "approved %s on %s" % (approved, title) if approved else '"%s" moved to %s' % (title, label))
+
+
+def approve_card(root, slug, gate):
+    """The user approves the gate a Blocked card waits on: Approved line, card to the top of Backlog; one commit."""
+    if gate not in GATES:
+        raise BoardError("gate must be one of " + ", ".join(GATES))
+    require_clean(root)
+    card = find_editable(root, slug, "blocked")[4]
+    if "Waits on you: approve %s" % gate not in card.text.split("\n")[0]:
+        raise BoardError("The board changed; try again.", 409)
+    move_card(root, card.title, "backlog-top", "blocked", approved=gate)
+
+
+DEPENDENCY_FILES = re.compile(r"(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|"
+                              r"Pipfile(\.lock)?|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?|composer\.(json|lock))")
+
+
+def approval(root, slug, gate, why=""):
+    """Exit 0 when the Doing card may pass the gate; else moves it to Blocked with "Waits on you: approve <gate>" and returns 1."""
+    if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug) or gate not in GATES:
+        raise BoardError("usage: board.py approval <slug> <%s> [--why \"<reason>\"]" % "|".join(GATES))
+    if gate not in (load_config(root).get("gates") or []):
+        return 0, ""
+    board = Board(root)
+    doing = board.doing
+    if not doing or card_slug(doing, set()) != slug:
+        raise BoardError("%s is not the card in Doing" % slug)
+    if re.search(r"^  Approved \(you, [^)]*\): %s\s*$" % gate, doing.text, re.M):
+        return 0, ""
+    if gate in ("dependency", "migration"):
+        branch, default = doing.field("Branch"), default_branch(root)
+        base = git(root, "merge-base", "refs/heads/" + default, "refs/heads/" + branch, timeout=5) if default and re.fullmatch(r"[\w./-]+", branch) and not branch.startswith("-") else None
+        if not base or base.returncode:
+            raise BoardError("cannot compare the card's branch with the default branch")
+        names = git(root, "diff", "--name-only", base.stdout.strip(), "refs/heads/" + branch, timeout=30).stdout.split("\n")
+        parts = lambda n: n.split("/")
+        hit = [n for n in names if n and (DEPENDENCY_FILES.fullmatch(parts(n)[-1]) if gate == "dependency"
+                                         else n.endswith(".sql") or {"migrations", "migrate"} & set(parts(n)))]
+        if not hit:
+            return 0, ""
+    why = " ".join((why or "").replace('"', "").split())[:200].strip()
+    waits = "approve %s%s" % (gate, " \u2014 " + why if why else "")
+    lines = board.text.split("\n")
+    start = next(i for i, l in enumerate(lines) if l.startswith("- **%s**" % doing.title))
+    end = card_block(lines, start)
+    block = lines[start:end]
+    block[0] = re.sub(r"\s+Waits on (?:user|you): [^\n]*\.\s*$", "", block[0]) + " Waits on you: %s." % waits
+    del lines[start:end]
+    if lines[start - 1] == "" and start < len(lines) and lines[start] == "":
+        del lines[start]
+    h = next(i for i, l in enumerate(lines) if l.rstrip() == "## Blocked")
+    stop = next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    filled = [i for i in range(h + 1, stop) if lines[i].strip()]
+    at = filled[-1] + 1 if filled else h + 1
+    lines[at:at] = block if filled else [""] + block
+    save_board(root, "\n".join(lines), "backlog.md: %s blocked, waits on you: approve %s" % (doing.title, gate))
+    return 1, "Blocked: %s. Waits on you: %s. Pick the next card." % (doing.title, waits)
 
 
 def check_setup(body):
@@ -1677,8 +1752,12 @@ def check_setup(body):
         raise BoardError("tests must be text and release a list of text")
     if not isinstance(body.get("prompt_optimizer", False), bool):
         raise BoardError("prompt_optimizer must be true or false")
+    gates = body.get("gates", [])
+    if not isinstance(gates, list) or any(g not in GATES for g in gates):
+        raise BoardError("gates must be a list of: " + ", ".join(GATES))
     config = {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
-              "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()]}
+              "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()],
+              "gates": [g for g in GATES if g in gates]}
     if "release_commands" in body:
         patterns = body["release_commands"]
         if not isinstance(patterns, list) or not all(isinstance(p, str) for p in patterns):
@@ -1811,6 +1890,9 @@ def make_server(root, setup):
                                  body.get("from") and str(body["from"]), body.get("reason") and str(body["reason"]),
                                  body.get("before") and str(body["before"]))
                 return 200, {"ok": True, "message": said} if said else {"ok": True}
+            elif post and path == "/api/approve":
+                approve_card(root, str(body.get("slug", "")), str(body.get("gate", "")))
+                return 200, {"ok": True}
             elif post and path == "/api/edit":
                 said = edit_card(root, str(body.get("slug", "")), body["title"] if isinstance(body.get("title"), str) else None,
                                  body["prompt"] if isinstance(body.get("prompt"), str) else None,
@@ -3097,6 +3179,39 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 nothing = subprocess.run([sys.executable, here, "web-url", "--open"], cwd=web, universal_newlines=True,
                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=quiet)
                 assert nothing.returncode == 1 and nothing.stdout == "", (nothing.returncode, nothing.stdout, nothing.stderr)
+                # POST /api/approve: the Approved line, back to the top of Backlog, one event
+                ar = os.path.realpath(tempfile.mkdtemp())
+                try:
+                    for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                              ["config", "commit.gpgsign", "false"]):
+                        git(ar, *a)
+                    write("# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n- **First** (asked 2026-01-01) \u2014 user: \"x\". Size: small.\n\n"
+                          "## Blocked\n\n- **Ag** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Branch: `feat/ag`. Waits on you: approve ship \u2014 why.\n  Prompt: P.\n"
+                          "- **Other** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Waits on user: a key.\n\n## Shipped\n\n", os.path.join(ar, "backlog.md"))
+                    git(ar, "add", "-A")
+                    git(ar, "commit", "-qm", "start")
+                    asrv, atok = make_server(ar, False)
+                    threading.Thread(target=asrv.serve_forever, daemon=True).start()
+                    try:
+                        pane = call(asrv, atok, "/api/board")[1]
+                        assert pane["blocked"][0]["gate"] == "ship" and "gate" not in pane["blocked"][1], pane["blocked"]
+                        assert call(asrv, atok, "/api/approve", {"slug": "ag", "gate": "ship"}, header=False)[0] == 403
+                        assert call(asrv, atok, "/api/approve", {"slug": "ag", "gate": "bogus"})[0] == 400
+                        assert call(asrv, atok, "/api/approve", {"slug": "ag", "gate": "spec"})[0] == 409, "the card waits on ship, not spec"
+                        assert call(asrv, atok, "/api/approve", {"slug": "other", "gate": "ship"})[0] == 409, "no approval is asked"
+                        assert call(asrv, atok, "/api/approve", {"slug": "ag", "gate": "ship"}) == (200, {"ok": True})
+                        t = read(os.path.join(ar, "backlog.md"))
+                        assert [c.title for c in Board(ar).cards("Backlog")] == ["Ag", "First"], t
+                        assert "Waits on you" not in t and "  Approved (you, %s): ship\n" % date.today().isoformat() in t and "Prompt: P." in t, t
+                        assert git(ar, "log", "-1", "--format=%s").stdout.startswith("backlog.md: Ag approved"), git(ar, "log", "-1").stdout
+                        assert 'approved ship on Ag' in unread_events(ar), "event"
+                        assert call(asrv, atok, "/api/approve", {"slug": "ag", "gate": "ship"})[0] == 409, "already approved"
+                    finally:
+                        asrv.shutdown()
+                        asrv.server_close()
+                finally:
+                    shutil.rmtree(ar)
+
                 # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
                 cr = os.path.realpath(tempfile.mkdtemp())
                 try:
@@ -3434,6 +3549,45 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n", base="master")
         code, out = cap(["evidence", "e2", "--tests", "t", "--result", "ok"], d)
         assert code == 0 and "## Evidence" in read(pp), (code, out)
+
+        # approval gates: the card waits on the user unless the gate is off or approved
+        ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '
+                   'Scratchpad: `docs/superpowers/scratchpads/ag.md`.\n  Prompt: P.\n')
+        ag_board = "# P\n\nBoard: running\n\n## Doing\n\n" + ag_card + "\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
+
+        def ag_repo(gates, files=("a.txt",), approved=""):
+            d = git_repo({"backlog.md": ag_board.replace("\n## Backlog", approved + "\n## Backlog", 1) if approved else ag_board, "a0.txt": "0\n"})
+            git(d, "checkout", "-q", "-b", "feat/ag")
+            for f in files:
+                write("x\n", os.path.join(d, f))
+            git(d, "add", "-A")
+            git(d, "commit", "-qm", "work")
+            git(d, "checkout", "-q", "main")
+            if gates is not None:
+                write(json.dumps({"gates": gates}), os.path.join(d, ".claude", "kanban.json"))
+            return d
+        d = ag_repo(None)
+        assert load_config(d)["gates"] == [] and cap(["approval", "ag", "ship"], d)[0] == 0, "no gates: pass"
+        assert "approve" not in read(os.path.join(d, "backlog.md")), "nothing written"
+        d = ag_repo(["ship"])
+        code, out = cap(["approval", "ag", "ship", "--why", "release v1"], d)
+        bl = read(os.path.join(d, "backlog.md"))
+        assert code == 1 and "Waits on you: approve ship" in out, (code, out)
+        assert bl.split("## Blocked")[1].count("**Ag**") == 1 and "**Ag**" not in bl.split("## Blocked")[0].split("## Doing")[1], bl
+        assert "Waits on you: approve ship \u2014 release v1." in bl and "Branch: `feat/ag`" in bl and "Prompt: P." in bl, bl
+        assert git(d, "log", "-1", "--format=%s").stdout.startswith("backlog.md: Ag blocked"), git(d, "log", "-1").stdout
+        assert cap(["approval", "ag", "spec"], ag_repo(["ship"]))[0] == 0, "an unlisted gate passes"
+        assert cap(["approval", "ag", "bogus"], d)[0] == 1 and cap(["approval", "../x", "ship"], d)[0] == 1
+        d = ag_repo(["ship"], approved="  Approved (you, 2026-11-28): ship\n")
+        assert cap(["approval", "ag", "ship"], d)[0] == 0 and "Blocked" not in cap(["approval", "ag", "ship"], d)[1], "approved passes"
+        assert cap(["approval", "ag", "spec"], ag_repo(["spec"], approved="  Approved (you, 2026-11-28): ship\n"))[0] == 1, "another gate's approval does not count"
+        for files, hit in ((("package-lock.json",), 1), (("src/requirements-dev.txt",), 1), (("go.mod",), 1), (("a.txt",), 0)):
+            code, out = cap(["approval", "ag", "dependency"], ag_repo(["dependency"], files))
+            assert code == hit, (files, code, out)
+        for files, hit in ((("db/migrations/001.py",), 1), (("q.sql",), 1), (("db/migrate/x.rb",), 1), (("src/migration.py",), 0)):
+            code, out = cap(["approval", "ag", "migration"], ag_repo(["migration"], files))
+            assert code == hit, (files, code, out)
+        assert cap(["approval", "ag", "dependency"], ag_repo(["spec"], ("package.json",)))[0] == 0, "dependency gate off"
 
         gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                                      "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})

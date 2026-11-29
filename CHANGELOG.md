@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.16.0] - 2026-11-28
+
+### Added
+- Approval gates by risk: `gates` in `.claude/kanban.json` (`spec`, `ship`, `dependency`, `migration`; default none, so the board stays autonomous). `board.py approval <slug> <gate>` blocks the Doing card with "Waits on you: approve <gate>" unless the gate is off, not touched (dependency and migration look at the branch diff), or already approved. The web board shows an Approve button on such a card (`POST /api/approve`): it writes an `Approved` line and returns the card to the top of Backlog. Setup (terminal and web page) offers the gates; the flows call `board.py approval` at the end of step 4 and the start of step 8.
+
 ## [0.15.0] - 2026-11-28
 
 ### Added

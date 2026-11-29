@@ -8,6 +8,8 @@ Start each step with `board.py gate`. Update the card's `Phase` at each step. Ro
 ## 4. Plan (project only)
 Write a short plan in the card's scratchpad (goal, tasks of one commit each, files, how to check each). Re-read the user's words on the card and fix the plan where it drifts. Commit.
 
+Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a project setting `gates`). On exit 1 the card is now Blocked with "Waits on you: approve spec": pick the next card; the user's Approve on the board puts it back at the top of Backlog.
+
 ## 5. Isolate
 Branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
 
@@ -18,5 +20,7 @@ One `implement` role run (subagent or native, as its mode says) per task, in the
 Strike the card. Phase: review. One review of the whole branch (the `final_review` role), one fix wave, one scoped check that each finding is fixed. The `tests` role (subagent or native, as its mode says) runs the full tests; you need evidence before you claim green.
 
 ## 8. Ship
+Approval gates, before anything is merged or pushed: run `board.py approval <slug> dependency`, then `... migration`, then `... ship` (each exits 0 when its gate is off, not touched, or approved). On exit 1 the card is Blocked with "Waits on you: approve <gate>": pick the next card; the user's Approve puts it back at the top of Backlog and the next pick resumes it here.
+
 Rebase the branch onto main, rerun the tests, state `Tests passed: <command> on <rebased sha>`, then run `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]` (writes `## Evidence` from git and test output), then `git merge --ff-only`, push, then do each step in config `release`, in order. A step an agent cannot do goes to the card's Blocked note. When shipped: fill `## Release`, run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit.
 If config `graphify` is true, run `graphify update .` after the merge.

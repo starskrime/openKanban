@@ -23,6 +23,8 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 
 5b. **Models and optimizer.** Defaults are in `board.py config` `models` (the project's current values when set). Ask one question per role (orchestrator, implement, tests, review, final_review, research, optimizer): model opus / sonnet / haiku / inherit with the default first, and for every role but the orchestrator, mode subagent (default) or native. Offer "Use the defaults" first and skip the per-role questions if chosen. Warn that a native `final_review` is less independent. Then ask whether to turn the prompt optimizer on (default off).
 
+5c. **Approval gates.** Ask which gates make a card stop and wait for the user's Approve on the board (multi-select, default none): `spec` (before the build), `ship` (before merge and release), `dependency` (manifest or lockfile changes), `migration` (migrations or .sql files). Write the chosen ones as `gates`.
+
 6. **Write `.claude/kanban.json`** (keep other keys if the file exists):
 ```json
 { "version": 1, "framework": "superpowers|speckit|bmad|none", "graphify": false, "prompt_optimizer": false,
@@ -30,7 +32,7 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
               "tests": { "model": "haiku", "mode": "subagent" }, "review": { "model": "sonnet", "mode": "subagent" },
               "final_review": { "model": "opus", "mode": "subagent" }, "research": { "model": "sonnet", "mode": "subagent" },
               "optimizer": { "model": "sonnet", "mode": "subagent" } },
-  "tests": "", "release": [], "release_commands": [] }
+  "tests": "", "release": [], "release_commands": [], "gates": [] }
 ```
    Write the chosen answers (an old string-form file is rewritten in the new form). Then run `board.py set-model <orchestrator model>` (writes `"model"` into `.claude/settings.json`, other keys kept; skip for `inherit`) and tell the user it applies from the next session, or `/model <model>` now. Then `board.py gitignore <framework> [--graphify]` (pass `--graphify` only when graphify was installed). It adds `.claude/worktrees/`, plus `.superpowers/` for Superpowers and `graphify-out/` for graphify, under a `# openKanban` marker. Spec Kit's `.specify/` and `specs/` and BMAD's `_bmad*` are committed, not ignored.
 
