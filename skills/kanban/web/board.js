@@ -529,7 +529,13 @@
   function openAdd(trigger) {
     var open = document.querySelector("#main .add-form");
     if (open) { open.querySelector("textarea").focus(); return; }
-    if (document.querySelector("#main .inline-form")) return;
+    var other = document.querySelector("#main .inline-form");
+    if (other) {
+      var first = other.querySelector("input, textarea, select, button");
+      if (first) first.focus();
+      toast("Finish or cancel the open form first.");
+      return;
+    }
     var f = el("form", "inline-form edit-form add-form"), err = el("p", "form-error"), uid = Math.random().toString(36).slice(2);
     err.setAttribute("role", "alert"); f.noValidate = true; f.setAttribute("role", "group"); f.setAttribute("aria-label", "Add a card to Backlog");
     var wf = el("div", "field"), wl = el("label", null, "Your words"); wl.htmlFor = "aw-" + uid;

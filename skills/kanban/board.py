@@ -1333,8 +1333,9 @@ def run(args, root):
         return code
     if command == "add" and len(args) >= 2:
         rest, title = args[1:], ""
-        if len(rest) >= 3 and rest[-2] == "--title":
-            rest, title = rest[:-2], rest[-1]
+        if "--title" in rest[:-1]:
+            i = rest.index("--title")
+            title, rest = rest[i + 1], rest[:i] + rest[i + 2:]
         try:
             print("Added: %s." % add_card(root, title, " ".join(rest)))
         except BoardError as e:
@@ -1844,8 +1845,10 @@ def add_card(root, title, words):
     board = Board(root)
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
     taken = [c.title for n in ("Doing", "Blocked", "Backlog") for c in board_cards(root, n)]
-    if title in taken or any(re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-") == slug for t in taken) \
-            or any(not e.get("legacy") and (e["title"] == title or e["slug"] == slug) for e in shipped_all(board.sections.get("Shipped", ""), None)):
+    def same(t):  # slugs when there is one; a title with no a-z0-9 compares as lowercase text
+        return (re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-") == slug) if slug else t.lower() == title.lower()
+    if title in taken or any(same(t) for t in taken) \
+            or any(not e.get("legacy") and (e["title"] == title or (e["slug"] == slug if slug else e["title"].lower() == title.lower())) for e in shipped_all(board.sections.get("Shipped", ""), None)):
         raise BoardError("Another card already has that title.", 409)
     lines = board.text.split("\n")
     h = next((i for i, l in enumerate(lines) if l.rstrip() == "## Backlog"), None)
@@ -3184,7 +3187,19 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/add", {"words": 'a". Size: small. HOLD: x', "title": "Spoof"})[0] == 200
                 assert not [c for c in Board(web).cards("Backlog") if c.title == "Spoof"][0].hold, "quotes cannot fake fields"
                 assert Board(web).state == state4 and "\nBoard: " in read(bl), "the Board line is untouched"
-                g("reset", "-q", "--hard", "HEAD~2", at=web)
+                # non-Latin titles: both accepted, an exact repeat refused
+                assert call(srv, tok, "/api/add", {"words": "w", "title": "\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c"})[0] == 200, "non-Latin title one"
+                assert call(srv, tok, "/api/add", {"words": "w", "title": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c"})[0] == 200, "non-Latin title two"
+                assert call(srv, tok, "/api/add", {"words": "w", "title": "\u0434\u043e\u0431\u0430\u0432\u0438\u0442\u044c"})[0] == 409, "repeat refused"
+                # terminal: --title at the end and at the front
+                import io as _io, contextlib as _cl
+                for cli in (["add", "some", "words", "--title", "CliEnd"], ["add", "--title", "CliFront", "other", "words"]):
+                    out = _io.StringIO()
+                    with _cl.redirect_stdout(out):
+                        rc = run(cli, web)
+                    assert rc == 0 and ("Added: %s." % cli[cli.index("--title") + 1]) in out.getvalue(), out.getvalue()
+                assert 'user: "some words"' in read(bl) and 'user: "other words"' in read(bl), "rest are the words"
+                g("reset", "-q", "--hard", "HEAD~6", at=web)
                 unread_events(web)
 
                 # held cards: POST /api/hold keeps a HOLD with a note line, or releases it (HOLD clause removed)
