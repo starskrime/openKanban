@@ -57,7 +57,7 @@ Committed with the project. No file means framework `none` and these defaults.
   "release_commands": [] }
 ```
 
-`framework` is `superpowers`, `speckit`, `bmad` or `none`. `tests` is your test command (empty: the board asks CLAUDE.md). `release` lists ship steps in words (empty: merge and push). `release_commands` are regexes the pause gate also blocks. `python3 skills/kanban/board.py config` prints the merged result.
+`framework` is `superpowers`, `speckit`, `bmad` or `none`. `tests` is your test command (empty: the board asks CLAUDE.md). `release` lists ship steps in words (empty: merge and push). `release_commands` are regexes the pause gate also blocks. `python3 skills/kanban/board.py config` prints the merged result. `"steps": false` turns the framework-step checks off.
 
 **Models per role.** Each role has a `model` (`opus`, `sonnet`, `haiku`, `inherit`) and a `mode`: `subagent` (a fresh agent with that model) or `native` (the lead does it itself; a native final review is less independent). `orchestrator` is the session model: setup writes it to `.claude/settings.json` (merged, other keys kept) and it applies from the next session, or `/model` now. The 0.1.0 form (`"code": "sonnet"`) still loads: `code` becomes `implement`, as a subagent.
 
@@ -109,3 +109,5 @@ Semantic versioning. `.claude-plugin/plugin.json` holds the version; `CHANGELOG.
 ## License
 
 MIT
+
+**Framework steps.** Whatever framework you pick is followed and recorded: each has required steps (for Superpowers: brainstorming, builder-check, writing-plans, worktree, build, tests, code review, verification, finishing). The lead logs each with `board.py step <slug> <name> --note ...`; `board.py brief` prints the header for subagent briefs; `evidence`, `approval ship` and `archive` refuse while a step is missing, and `--skip "<why>"` is the recorded escape. The card modal lists the steps.

@@ -103,6 +103,20 @@ Every role comes from `board.py config` `models`: `{ "model": opus|sonnet|haiku|
 | `research` | research, sizing, drift checks |
 | `optimizer` | rewrites the user's words as a task prompt (intake, when `prompt_optimizer` is true) |
 
+**Brief template.** Every subagent brief starts with the header `board.py brief <slug> <step> [--role <role>]` prints (the one canonical copy; the flows point here):
+```
+Framework: <superpowers|speckit|bmad|plain>   Step: <step name from board.py>   Role: <implement|tests|review|final_review|research>
+Invoke first: <skill or command, e.g. superpowers:test-driven-development>
+Card: <user's words verbatim>   Task: <plan task n of m, files with line ranges>
+Rules: <CLAUDE.md rules that apply> <accepted lessons from .claude/kanban-lessons.md>
+Autonomous: where the skill asks the user, decide, and write "my call: <decision> — why: <reason>".
+When done run: board.py step <slug> <step name> --note "<proof>"   (step `tests` only from the tests role)
+Reply in <=10 lines: what changed (files), test result, open issues.
+```
+Only the lead invokes `receiving-code-review`, `verification-before-completion` and `finishing-a-development-branch` (or the framework's equivalent): they judge subagent output.
+
+**Steps.** The flow file lists the framework's required steps. After each one ran, log it: `board.py step <slug> <name> --note "<proof>"` (appends to the scratchpad's `## Steps`; unknown names and out-of-order steps are refused). `--skip "<why>"` (15+ characters) logs a skipped step for a hot fix or a step that does not apply, never for `tests`, `verification` or `finishing-a-development-branch`; `--adopt a,b` marks steps of a card begun before steps existed. The step names, in order: superpowers `brainstorming`, `builder-check`, `writing-plans`, `using-git-worktrees`, `test-driven-development` (small) or `subagent-driven-development` (project), `tests`, `requesting-code-review`, `receiving-code-review`, `tests`, `verification-before-completion`, `finishing-a-development-branch`; speckit `using-git-worktrees`, `specify`, `clarify`, `plan`, `tasks`, `analyze`, `implement`, `tests`, `analyze-final`, `final-review`, `verification`; bmad `analyst`, `pm`, `architect`, `po`, `using-git-worktrees`, `dev`, `tests`, `code-review`, `verification`; plain `plan`, `using-git-worktrees`, `implement`, `tests`, `final-review`, `verification`. `board.py gate` names a missing earlier step; `evidence`, `approval <slug> ship` and `archive` refuse while a required step is missing. Config `steps: false` turns the checks off.
+
 Config `tests` is the project's test command (empty: CLAUDE.md says); config `release` lists the ship steps (empty: merge fast-forward to main and push).
 
 Steps 3 to 8, in outline (the flow file has the details):
@@ -152,6 +166,9 @@ Every heading is filled in; write "none" where there is nothing. Facts come from
 ## Step
 <step number and name above; the plan task, e.g. "6 Build, task 3 of 5">
 
+## Steps
+<framework steps logged by `board.py step`: `- <n> <name> — <time> — <note>`; written by the command, never by hand, or none>
+
 ## Done
 <each finished task: `<task> — <commit> — why: <reason>`>
 
@@ -195,4 +212,4 @@ Every heading is filled in; write "none" where there is nothing. Facts come from
 A card that waits on the user or on a third party moves to `## Blocked` with what it waits for and the exact action that unblocks it ("Waits on <who>: <action>."). Examples: a deploy only the user can approve, a credential, a review by someone else. Then run `board.py notify blocked "<title>" --detail "<what it waits for>"` (the approval gates already notify as `gate`), and pick the next card.
 
 ## Never
-Rules in CLAUDE.md bind every subagent too: put the ones that apply in each brief. So do the user's accepted lessons: at the start of each step read `.claude/kanban-lessons.md` if it exists and paste its lessons into every brief. Besides those: never delete the user's data, never push or merge a `wip(kanban)` commit, never edit the `Board:` line by hand. Never edit `notify`, `tests` or `release` in kanban.json: only the user sets them, via setup. Never write an `Approved (you, …)` line yourself, and never run `board.py approve`: only the user's Approve (web board or `board.py approve`) does. Never write or edit `.claude/kanban-lessons.md` or `.claude/kanban-lessons-rejected.txt`, and never run `board.py lessons accept` or `lessons reject`: only the user's Lessons window or terminal does (a hook denies Bash calls that try). A retro candidate is only a proposal.
+The lead never runs the test command itself: the `tests` role does (subagent, or native, in which case the lead says `native tests role` in the step note and the Bash description starts `tests-native:`). The lead invokes the skill of each step it owns before acting and logs the step (`board.py step`) after; never log a step for a skill you did not invoke. Rules in CLAUDE.md bind every subagent too: put the ones that apply in each brief. So do the user's accepted lessons: at the start of each step read `.claude/kanban-lessons.md` if it exists and paste its lessons into every brief. Besides those: never delete the user's data, never push or merge a `wip(kanban)` commit, never edit the `Board:` line by hand. Never edit `notify`, `tests` or `release` in kanban.json: only the user sets them, via setup. Never write an `Approved (you, …)` line yourself, and never run `board.py approve`: only the user's Approve (web board or `board.py approve`) does. Never write or edit `.claude/kanban-lessons.md` or `.claude/kanban-lessons-rejected.txt`, and never run `board.py lessons accept` or `lessons reject`: only the user's Lessons window or terminal does (a hook denies Bash calls that try). A retro candidate is only a proposal.

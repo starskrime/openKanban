@@ -1450,10 +1450,10 @@ def steps_reminder(root, call):
 
 
 def _reminded(root, card):
-    """True the first time for this card at its current step count (remembered in the git dir), None after."""
+    """True the first time for this card at its current step count (remembered in the git dir), None after or with no scratchpad link."""
     slug = os.path.basename(card.scratchpad)[:-3] if card.scratchpad.endswith(".md") else ""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
-        return True
+        return None
     try:
         n = len(read_steps(_steps_pad(root, slug)[1]))
     except BoardError:
@@ -6265,6 +6265,22 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         never = skill_md[skill_md.index("## Never"):]
         assert "lessons accept" in never and "kanban-lessons.md" in never, "the Never rule names the lessons files and subcommands"
         assert "[0.20.0] - 2026-11-28" in read(os.path.join(os.path.dirname(os.path.dirname(kdir)), "CHANGELOG.md"))
+
+        # framework steps: docs name every step, the brief template, and the version matches the changelog
+        root_dir = os.path.dirname(os.path.dirname(kdir))
+        flow_of = {"superpowers": "superpowers", "speckit": "speckit", "bmad": "bmad", "none": "plain"}
+        for fw, fname in flow_of.items():
+            ft = read(os.path.join(kdir, "flows", fname + ".md"))
+            for sz in ("small", "project"):
+                for nm in steps_expected(fw, sz):
+                    assert nm in ft and nm in skill_md, (fw, sz, nm)
+            assert "board.py step" in ft and "--skip" in ft and "--adopt" in ft, fname
+        assert "Invoke first:" in skill_md and "board.py step" in skill_md and "board.py brief" in skill_md
+        assert "never runs the test command" in skill_md and "## Steps" in skill_md
+        top = re.search(r"^## \[(\d+\.\d+\.\d+)\]", read(os.path.join(root_dir, "CHANGELOG.md")), re.M).group(1)
+        assert top == "0.23.0" and "[0.23.0] - 2026-11-28" in read(os.path.join(root_dir, "CHANGELOG.md")), top
+        # a Doing card without a Scratchpad link is not reminded on every brief
+        assert _reminded(os.path.dirname(here), type("C", (), {"scratchpad": ""})()) is None
 
         # H. uncommitted changes in the worktree: refused, nothing removed
         d = cl_repo(False)

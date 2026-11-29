@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.23.0] - 2026-11-28
+
+### Added
+- Framework steps: each framework (Superpowers, Spec Kit, BMAD, plain) has a table of required steps; `board.py step <slug> <name> [--note] [--skip "<why>"]` logs each in the scratchpad's `## Steps`, `board.py brief` prints the subagent brief header naming the skill to invoke, the card modal shows the steps, `steps: false` in kanban.json turns the checks off, and hook reminders nudge briefs that name no framework skill.
+
+### Fixed
+- The selected framework's process is now followed and recorded per card; `evidence`, `approval <slug> ship` and `archive` refuse when a required step is missing (with `--skip "<why>"` as the recorded escape).
+
 ## [0.22.0] - 2026-11-28
 
 ### Fixed

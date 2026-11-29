@@ -44,3 +44,23 @@ Approval gates, before anything is merged or pushed: run `board.py approval <slu
 2. Do each step in config `release`, in order, checking each result.
 If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: fill `## Release`, run `board.py retro <slug> --line "<what slowed us, a fact; \"Nothing slowed us.\" is allowed>" [--candidate "<lesson>"]` (0-2 candidates, only from this card's fix waves, blocked waits or surprises; reuse the wording of a candidate or lesson that `board.py lessons` prints), then run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit. Then `board.py notify shipped "<title>" --detail "<version>"`. Moving a card to Blocked by hand: `board.py notify blocked "<title>" --detail "<what it waits for>"`.
 If config `graphify` is true, run `graphify update .` after the merge.
+
+## Steps (board.py step)
+| Step | Size | Who invokes |
+|---|---|---|
+| `brainstorming` | project | lead (`superpowers:brainstorming`), after the spec is committed |
+| `builder-check` | project | lead, after the check and the "theirs" pile are settled |
+| `writing-plans` | project | lead (`superpowers:writing-plans`), after the plan is committed |
+| `using-git-worktrees` | small, project | lead (`superpowers:using-git-worktrees`), after `Branch:` is written |
+| `test-driven-development` | small | implementer (`superpowers:test-driven-development`), lead logs it after the report |
+| `subagent-driven-development` | project | lead (`superpowers:subagent-driven-development`), after all plan tasks are Done |
+| `tests` | small, project | the tests role logs it itself (lead only relays when native) |
+| `requesting-code-review` | small, project | lead (`final_review` role) |
+| `receiving-code-review` | small, project | lead, one fix wave |
+| `tests` (again) | small, project | the tests role, full run after the fix wave |
+| `verification-before-completion` | small, project | lead, evidence before green |
+| `finishing-a-development-branch` | small, project | lead, always "merge locally", after the merge and before `retro` |
+
+`systematic-debugging` (`superpowers:systematic-debugging`) is logged with the root cause in `--note` (and `--red` on the red `tests` step) whenever a test went red; ship refuses a red result with none after it.
+
+Rules for every step: invoke the skill or command, run it, then `board.py step <slug> <name> --note "<proof>"` right after it ran; never log a step you did not run. Steps go in this order; `board.py step` refuses one whose earlier step is missing. `board.py brief <slug> <step> [--role <role>]` prints the brief header (`Invoke first:` and the step line); the full template is under "Roles" in SKILL.md. `--skip "<why>"` (15+ characters) logs a step as skipped and is for a hot fix or a step that does not apply; never for `tests`, `verification` or `finishing-a-development-branch`. `--skip-planning "<why>"` skips the planning steps of a hot fix (`Kind: bug`, `Hot fix:` note). A card begun before steps existed: `--adopt a,b` marks earlier steps as adopted. `evidence` and `approval <slug> ship` refuse while a required step is missing.
