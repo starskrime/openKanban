@@ -129,3 +129,11 @@ My call: B. The whole framework (hook, gate, lead claim, pause, Board: line, the
 - Per-card env/ports for project tests that use fixed ports (board.py itself uses port 0): pass `KANBAN_CARD` and a port base in the step brief; no code change otherwise.
 - graphify: `graphify update .` runs on main only, under the board lock if scripted; worktrees query read-only.
 - Task order for the plan (suggested: setting, board lock, claims and hook, pick and S2, ship lock and version, pause, UI, docs, tests).
+
+## Builder check: settled (2026-11-29)
+1. my call: ship holds the board lock for its whole window: merge, version/CHANGELOG commit and release.sh. While it does, other cards' *mutating* board.py calls wait on the lock (blocking, up to the ship-lock timeout) and print `waiting: <title> is shipping`. Read-only commands (status, json, gate, pick) never take it. Subagents working in worktrees are unaffected. Why: release.sh needs a clean main tree, and a short wait on bookkeeping is cheaper than a second release path.
+2. my call: one global lock order, **ship → board → step** (per-slug), never the reverse. Every function that takes more than one takes them in that order. A selftest asserts it by taking them from two threads.
+3. my call: no new `kind` field. The bump comes from the card's existing `Kind:` and its branch prefix: `fix/` or `Kind: bug` → patch; `feat/` or anything else → minor. There is no major bump (the user does that by hand). The CHANGELOG section heading uses Fixed or Added from the same kind.
+4. my call: dispatch calls (Agent, SendMessage, Workflow) identify the card only by the `card:<slug>` description prefix. Bash also accepts a cwd inside `.claude/worktrees/<slug>` when the hook payload carries a cwd. With one card in flight no prefix is needed, as today. With 2 or more, a dispatch without a prefix is denied with the message `name the card: card:<slug> …`.
+5. my call: on a rebase conflict or a red retest inside ship, ship runs `git rebase --abort` (conflict only), releases both locks, and moves the card back to Doing as a finding, not Blocked. The lead fixes it like any finding. It goes to Blocked only for something only the user can do.
+6. my call: a hand edit of backlog.md during a move is out of scope. backlog.md stays user-editable as today, and the lock protects board.py's own writes.
