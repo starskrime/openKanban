@@ -4,25 +4,25 @@
 user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution." (asked 2026-11-28). Released by the user with Note: go. Size: project. Idea 12 in docs/ideas/2026-11-28-agentic-sdlc-ideas.md: at ship, one what-went-wrong-or-slowed-us line (fix rounds, blocked reasons, surprises); a periodic `board.py lessons` summary; accepted lessons appended to CLAUDE.md or a project rules file the briefs already include. Who: agent (no repeated mistakes across cards); user (plugin improves with use). Fits: step 8 and scratchpad Release; briefs in flow files; a web Lessons tab. Risks: bad lessons poison later cards, so the user approves each; keep the file short.
 
 ## Branch
-none yet
+feat/retro-lessons
 
 ## Worktree
-none yet
+.claude/worktrees/retro-lessons
 
 ## Head
 none yet
 
 ## Step
-4 Spec and plan
+6 Build, tasks 1-5 of 5 (one implementer, commit per task)
 
 ## Done
-none
+- spec + plan — docs/superpowers/specs/2026-11-28-retro-lessons-design.md, docs/superpowers/plans/2026-11-28-retro-lessons.md — why: project card.
 
 ## In flight
 none
 
 ## Next action
-Research role writes spec docs/superpowers/specs/2026-11-28-retro-lessons-design.md and plan docs/superpowers/plans/2026-11-28-retro-lessons.md on main.
+Implementer runs plan tasks 1-5 in the worktree, one commit per task; then per-task review + final review.
 
 ## Decisions
 - my call: lessons file `.claude/kanban-lessons.md` (committed, short, max ~30 lines) holding only user-accepted lessons; every subagent brief and the lead read it (SKILL.md + flows say: include it in each brief) — why: CLAUDE.md belongs to the user; a separate file keeps the plugin's writes contained.
