@@ -201,6 +201,7 @@
     setPill(state, WORD[state] || state);
     document.title = "● " + (WORD[state] || state) + " · " + project + " — Kanban";
     Array.prototype.forEach.call(document.querySelectorAll("#main .card__actions button"), function (x) { x.disabled = state === "offline"; });
+    $("add-card").disabled = state === "offline";
   }
   function renderAll(state) {
     $("project").textContent = project || "Kanban";
@@ -525,6 +526,39 @@
     card.appendChild(f);
     ti.focus();
   }
+  function openAdd(trigger) {
+    var open = document.querySelector("#main .add-form");
+    if (open) { open.querySelector("textarea").focus(); return; }
+    if (document.querySelector("#main .inline-form")) return;
+    var f = el("form", "inline-form edit-form add-form"), err = el("p", "form-error"), uid = Math.random().toString(36).slice(2);
+    err.setAttribute("role", "alert"); f.noValidate = true; f.setAttribute("role", "group"); f.setAttribute("aria-label", "Add a card to Backlog");
+    var wf = el("div", "field"), wl = el("label", null, "Your words"); wl.htmlFor = "aw-" + uid;
+    var wi = el("textarea"); wi.id = "aw-" + uid; wi.rows = 5; wi.maxLength = 4000; wi.required = true;
+    wf.appendChild(wl); wf.appendChild(wi);
+    var tf = el("div", "field"), tl = el("label", null, "Title (optional)"); tl.htmlFor = "at-" + uid;
+    var ti = el("input"); ti.id = "at-" + uid; ti.type = "text"; ti.maxLength = 120; ti.autocomplete = "off"; ti.placeholder = "Made from your words when empty";
+    tf.appendChild(tl); tf.appendChild(ti);
+    var save = el("button", "btn btn--primary", "Add"); save.type = "submit";
+    var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
+    f.appendChild(wf); f.appendChild(tf); f.appendChild(err); f.appendChild(save); f.appendChild(no);
+    function close() { f.remove(); trigger.focus(); draw(false); }
+    no.addEventListener("click", close);
+    f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
+    wi.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.requestSubmit(); } });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); err.textContent = "";
+      if (!wi.value.trim()) { err.textContent = "Write your words first."; wi.focus(); return; }
+      formBusy(f, true);
+      api("/api/add", { words: wi.value, title: ti.value }).then(function (r) {
+        if (r.status === 403) return showForbidden();
+        if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); (r.status === 409 ? ti : wi).focus(); return; }
+        f.remove(); trigger.focus(); toast("Added " + ((r.body && r.body.title) || "the card") + " to Backlog."); after();
+      }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
+    });
+    trigger.closest(".col").insertBefore(f, trigger.closest(".col").querySelector(".col__list"));
+    wi.focus();
+  }
+  $("add-card").addEventListener("click", function () { openAdd(this); });
   function openRemove(card, trigger, c, column) {
     var open = card.querySelector(".inline-form");
     if (open) { var first = open.querySelector("input,textarea,button"); if (first) first.focus(); return; }

@@ -24,6 +24,7 @@
   board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
   board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
+  board.py add <words> [--title T]  a new card at the bottom of Backlog, your words verbatim (what the web board's Add does)
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
@@ -1330,6 +1331,16 @@ def run(args, root):
         if said:
             print(said)
         return code
+    if command == "add" and len(args) >= 2:
+        rest, title = args[1:], ""
+        if len(rest) >= 3 and rest[-2] == "--title":
+            rest, title = rest[:-2], rest[-1]
+        try:
+            print("Added: %s." % add_card(root, title, " ".join(rest)))
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
     if command == "metrics":
         return metrics_command(root, args[1:])
     if command == "approve" and len(args) == 3:
@@ -1814,6 +1825,48 @@ def edit_card(root, slug, title=None, prompt=None, was=None):
     add_event(root, '"%s" edited%s' % (old, " (now \"%s\")" % title if title and title != old else ""))
 
 
+def add_card(root, title, words):
+    """Adds a Backlog card at the bottom, in the /kanban backlog add format; one commit. Returns its title."""
+    words = " ".join(str(words).split())
+    if not words:
+        raise BoardError("Write your words first.", 400)
+    if len(words) > 4000:
+        raise BoardError("Your words are limited to 4000 characters.", 400)
+    if re.search(r'"\.?\s+Size:', words):
+        words = words.replace('"', "'")  # a quote must not end the user: field early
+    title = " ".join(str(title or "").replace("**", "").split())
+    if not title:
+        title = " ".join(words.replace("**", "").replace('"', "").split()[:8]).strip("* ")
+        title = title[:120].strip("* ") or "New card"
+    if len(title) > 120 or '"' in title or title[0] == "*" or title[-1] == "*" or "(asked " in title:
+        raise BoardError("The title must be one line of 1 to 120 characters, without quotes, a leading or trailing *, or (asked.", 400)
+    require_clean(root)
+    board = Board(root)
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    taken = [c.title for n in ("Doing", "Blocked", "Backlog") for c in board_cards(root, n)]
+    if title in taken or any(re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-") == slug for t in taken) \
+            or any(not e.get("legacy") and (e["title"] == title or e["slug"] == slug) for e in shipped_all(board.sections.get("Shipped", ""), None)):
+        raise BoardError("Another card already has that title.", 409)
+    lines = board.text.split("\n")
+    h = next((i for i, l in enumerate(lines) if l.rstrip() == "## Backlog"), None)
+    if h is None:
+        raise BoardError("backlog.md has no ## Backlog section.", 409)
+    stop = next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    at = stop
+    while at > h + 1 and not lines[at - 1].strip():
+        at -= 1
+    line = '- **%s** (asked %s) \u2014 user: "%s". Size: ?. Phase: intake.' % (title, date.today().isoformat(), words)
+    if at == h + 1:
+        lines[at:at] = ["", line]
+        if lines[at + 2:at + 3] != [""]:
+            lines.insert(at + 2, "")
+    else:
+        lines.insert(at, line)
+    save_board(root, "\n".join(lines), "backlog.md: card \u2014 %s (web)" % title)
+    add_event(root, 'added "%s"' % title)
+    return title
+
+
 def hold_card(root, slug, note="", release=False, was=None):
     """Saves a dated Note line under a held Backlog/Blocked card and/or removes its HOLD clause; one commit."""
     require_clean(root)
@@ -2171,6 +2224,8 @@ def make_server(root, setup):
                 if slug:
                     reply["slug"] = slug
                 return 200, reply
+            elif post and path == "/api/add":
+                return 200, {"ok": True, "title": add_card(root, body.get("title") or "", str(body.get("words") or ""))}
             elif post and path == "/api/hold":
                 hold_card(root, str(body.get("slug", "")), str(body.get("note") or ""), bool(body.get("release")),
                           body["title"] if isinstance(body.get("title"), str) else None)
@@ -3112,6 +3167,25 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/remove", {"slug": slug_of("Beta renamed"), "from": "backlog"})[0] == 200
                 unread_events(web)  # drain the removed event
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held"], "other cards untouched"
+
+                # add: a new Backlog card at the bottom, words verbatim; /api/add and `board.py add` share add_card
+                assert call(srv, tok, "/api/add", {"words": "x"}, header=False)[0] == 403, "add needs the token"
+                state4 = Board(web).state
+                head4 = int(g("rev-list", "--count", "HEAD", at=web))
+                st, ans = call(srv, tok, "/api/add", {"words": 'make the  login\nfaster, "please" and add a spinner today', "title": ""})
+                assert st == 200 and ans["title"] == 'make the login faster, please and add a', ans
+                assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]][-1] == ans["title"], "bottom of Backlog"
+                assert ('- **make the login faster, please and add a** (asked %s) \u2014 user: "make the login faster, "please" and add a spinner today". Size: ?. Phase: intake.' % date.today().isoformat()) in read(bl), read(bl)
+                assert int(g("rev-list", "--count", "HEAD", at=web)) == head4 + 1 and g("log", "-1", "--format=%s", at=web).startswith("backlog.md: card"), "one commit"
+                assert "added" in unread_events(web), "the event says added"
+                assert call(srv, tok, "/api/add", {"words": "again", "title": "Held"})[0] == 409, "duplicate title"
+                assert call(srv, tok, "/api/add", {"words": "  ", "title": "Empty"})[0] == 400, "empty words"
+                assert call(srv, tok, "/api/add", {"words": "w" * 4001})[0] == 400 and call(srv, tok, "/api/add", {"words": "w", "title": "t" * 121})[0] == 400
+                assert call(srv, tok, "/api/add", {"words": 'a". Size: small. HOLD: x', "title": "Spoof"})[0] == 200
+                assert not [c for c in Board(web).cards("Backlog") if c.title == "Spoof"][0].hold, "quotes cannot fake fields"
+                assert Board(web).state == state4 and "\nBoard: " in read(bl), "the Board line is untouched"
+                g("reset", "-q", "--hard", "HEAD~2", at=web)
+                unread_events(web)
 
                 # held cards: POST /api/hold keeps a HOLD with a note line, or releases it (HOLD clause removed)
                 import datetime

@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] - 2026-11-28
+
+### Added
+- Add button on the Backlog column of the web board: an inline form (your words, optional title) adds a card at the bottom of Backlog in the `/kanban backlog add` format (`POST /api/add`, also `board.py add <words> [--title T]`). The title is made from your first words when empty; a duplicate title or empty words is refused. The card is its own commit and reaches Claude as a web board change, so the prompt optimizer can run.
+
 ## [0.17.0] - 2026-11-28
 
 ### Added

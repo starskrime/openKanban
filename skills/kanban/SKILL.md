@@ -16,6 +16,8 @@ You are the lead. You keep the board, make decisions and dispatch subagents. Sub
 
 A run is **fully autonomous**: never ask the user a question during `start`, `resume` or `continue`. Every assumption you make is written down as "my call" in the spec or on the card. Anything only the user can do goes to **Blocked**, and you move on. (`/kanban setup` is the one interactive command.)
 
+When "Changed on the web board: added "<title>"" arrives (the Add button on the Backlog column wrote the card in the format below, user words verbatim), run the Prompt optimizer on that card when `prompt_optimizer` is on, exactly as for `backlog add` (step 1), then go back to where you were; the card waits its turn at the bottom. Start nothing.
+
 When "Changed on the web board: start (…)" arrives and Doing is empty, go to step 2 (as `/kanban start`); if Doing is not empty, ignore it.
 
 Lines `  Note (you, <date>): …` on a card and "Changed on the web board: … released / noted …" events are the user's instructions for that card: honour them when the card is picked. A released card is only pickable, not a start.
