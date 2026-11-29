@@ -22,6 +22,7 @@
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
+  board.py step <slug> <name> [--note T] [--skip WHY] [--red] [--adopt a,b] [--skip-planning WHY]  log a framework step in the scratchpad's ## Steps (order, proofs, skips)
   board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count
   board.py lessons accept <id> [--text "<edited>"]  you accept a candidate into .claude/kanban-lessons.md (one commit); `lessons reject <id>` records it as rejected
   board.py notify <shipped|blocked|gate> "<title>" [--detail "<text>"]  log the event; bell, desktop message or your command when kanban.json "notify" turns them on (all off by default)
@@ -1122,6 +1123,311 @@ def evidence(root, slug, tests, result, checks):
     print(block, end="")
 
 
+# MARK: framework steps
+
+_BOTH, _SMALL, _PROJECT = ("small", "project"), ("small",), ("project",)
+
+
+def _s(name, sizes=_BOTH, proof="none", planning=False, alt_small=False):
+    return {"name": name, "sizes": sizes, "alt_small": alt_small, "proof": proof, "planning": planning}
+
+
+# Each framework's required steps in order. proof: none | note (non-empty) | spec | plan | branch | tests | specs-file | bmad | plan-text
+STEPS = {
+    "superpowers": [
+        _s("brainstorming", _PROJECT, "spec", True), _s("builder-check", _PROJECT, "none", True),
+        _s("writing-plans", _PROJECT, "plan", True), _s("using-git-worktrees", _BOTH, "branch"),
+        _s("test-driven-development", _SMALL, "none", alt_small=True), _s("subagent-driven-development", _PROJECT),
+        _s("tests", _BOTH, "tests"), _s("requesting-code-review"), _s("receiving-code-review"), _s("tests", _BOTH, "tests"),
+        _s("verification-before-completion", _BOTH, "tests"), _s("finishing-a-development-branch")],
+    "speckit": [
+        _s("using-git-worktrees", _BOTH, "branch"), _s("specify", _PROJECT, "specs-file", True), _s("clarify", _PROJECT, "note", True),
+        _s("plan", _PROJECT, "specs-file", True), _s("tasks", _PROJECT, "specs-file", True), _s("analyze", _PROJECT, "note", True),
+        _s("implement", _BOTH, "note"), _s("tests", _BOTH, "tests"), _s("analyze-final", _PROJECT, "note"),
+        _s("final-review", _BOTH, "note"), _s("verification", _BOTH, "tests")],
+    "bmad": [
+        _s("analyst", _PROJECT, "bmad", True), _s("pm", _PROJECT, "bmad", True), _s("architect", _PROJECT, "bmad", True),
+        _s("po", _PROJECT, "bmad", True), _s("using-git-worktrees", _BOTH, "branch"), _s("dev", _BOTH, "note"),
+        _s("tests", _BOTH, "tests"), _s("code-review", _BOTH, "note"), _s("verification", _BOTH, "tests")],
+    "none": [
+        _s("plan", _PROJECT, "plan-text", True), _s("using-git-worktrees", _BOTH, "branch"), _s("implement", _BOTH, "note"),
+        _s("tests", _BOTH, "tests"), _s("final-review", _BOTH, "note"), _s("verification", _BOTH, "tests")],
+}
+# Board stage (SKILL.md) -> the first step that stage needs; the first candidate the card's size lists counts.
+STAGE_FIRST = {
+    "superpowers": {4: ("brainstorming",), 5: ("using-git-worktrees",), 6: ("subagent-driven-development", "test-driven-development"),
+                    7: ("tests",), 8: ("verification-before-completion",)},
+    "speckit": {4: ("specify",), 5: ("using-git-worktrees",), 6: ("implement",), 7: ("tests",), 8: ("verification",)},
+    "bmad": {4: ("analyst",), 5: ("using-git-worktrees",), 6: ("dev",), 7: ("tests",), 8: ("verification",)},
+    "none": {4: ("plan",), 5: ("using-git-worktrees",), 6: ("implement",), 7: ("tests",), 8: ("verification",)},
+}
+NO_SKIP = ("tests", "verification", "verification-before-completion", "finishing-a-development-branch")
+STEP_EXTRAS = {"superpowers": ["systematic-debugging"]}  # allowed any time, never required
+STEPS_NONE = "~nosteps"
+
+
+def steps_framework(config):
+    fw = config.get("framework")
+    return fw if fw in STEPS else "none"
+
+
+def steps_size(size):
+    return "small" if size == "small" else "project"
+
+
+def steps_expected(framework, size):
+    """The required step names in order for this framework and size ("tests" twice for superpowers); unknown means plain and project."""
+    size = steps_size(size)
+    return [e["name"] for e in STEPS.get(framework, STEPS["none"]) if size in e["sizes"]]
+
+
+def read_steps(text):
+    """The `## Steps` lines as {n, name, when, note, state} (state done|skipped|adopted), in log order."""
+    out = []
+    for line in scratchpad_sections(text).get("Steps", "").split("\n"):
+        found = re.match(r"- (\d+) (\S+) — (.*?)(?: — (.*))?$", line.strip())
+        if found:
+            when = found.group(3)
+            out.append({"n": int(found.group(1)), "name": found.group(2), "when": when, "note": found.group(4) or "",
+                        "state": {"SKIPPED": "skipped", "ADOPTED": "adopted"}.get(when, "done")})
+    return out
+
+
+def _steps_satisfied(expected, entries):
+    """Per expected step: logged (latest line counts); a repeated name needs a line after the previous step's latest line."""
+    last = {}
+    for i, e in enumerate(entries):
+        last[e["name"]] = i
+    out, prev = [], -1
+    for i, name in enumerate(expected):
+        pos = last.get(name, -1)
+        out.append(pos >= 0 and (name not in expected[:i] or pos > prev))
+        prev = pos
+    return out
+
+
+def _steps_pad(root, slug):
+    if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
+        raise BoardError("not a card slug: %s" % slug)
+    path = os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return path, f.read()
+    except OSError:
+        raise BoardError("no scratchpad docs/superpowers/scratchpads/%s.md" % slug)
+
+
+def _steps_card(root, slug):
+    """The card whose Scratchpad link is <slug>.md, or None."""
+    try:
+        board = Board(root)
+        for section in ("Doing", "Backlog", "Blocked"):
+            for card in (board.cards(section) if section in board.sections else []):
+                if os.path.basename(card.scratchpad) == slug + ".md":
+                    return card
+    except BoardError:
+        pass
+    return None
+
+
+def steps_missing(root, slug, upto=None):
+    """The first required step not logged (stopping before `upto`), None when none is, STEPS_NONE when not enforced."""
+    config = load_config(root)
+    path, text = _steps_pad(root, slug)
+    if config.get("steps") is False or "Steps" not in scratchpad_sections(text):
+        return STEPS_NONE
+    card = _steps_card(root, slug)
+    expected = steps_expected(steps_framework(config), card.field("Size") if card else "")
+    for name, ok in zip(expected, _steps_satisfied(expected, read_steps(text))):
+        if name == upto:
+            return None
+        if not ok:
+            return name
+    return None
+
+
+def branch_tip_ok(root, branch, sha):
+    """sha is the branch tip, or an ancestor of it whose later commits touch only docs/ and backlog.md."""
+    tip = git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch, timeout=5).stdout.strip()
+    full = git(root, "rev-parse", "--verify", "-q", sha + "^{commit}", timeout=5).stdout.strip()
+    if not tip or not full:
+        return False
+    if tip == full:
+        return True
+    if git(root, "merge-base", "--is-ancestor", full, tip, timeout=5).returncode:
+        return False
+    names = git(root, "diff", "--name-only", full, tip, timeout=10).stdout.split("\n")
+    return all(n == "" or n == "backlog.md" or n.startswith("docs/") for n in names)
+
+
+def _section_add(head, name, lines, before=("Done", "Evidence", "Retro", "Release")):
+    """Append lines to `## name` in head (a bare "none" body is replaced); a missing section goes before the first of `before`."""
+    found = re.search(r"^## %s[ \t]*$" % re.escape(name), head, re.M)
+    if found:
+        nxt = re.search(r"^## ", head[found.end():], re.M)
+        pos = found.end() + nxt.start() if nxt else len(head)
+        body = head[found.end():pos].strip("\n")
+        old = [] if body.strip().lower() in ("", "none") else body.split("\n")
+        return head[:found.start()] + "## %s\n\n%s\n\n" % (name, "\n".join(old + lines)) + head[pos:]
+    block = "## %s\n\n%s\n\n" % (name, "\n".join(lines))
+    where = re.search(r"^## (?:%s)[ \t]*$" % "|".join(before), head, re.M)
+    if where:
+        return head[:where.start()] + block + head[where.start():]
+    return head.rstrip("\n") + "\n\n" + block
+
+
+@contextlib.contextmanager
+def _steps_lock(root, slug):
+    """One writer at a time per scratchpad (two roles may log at once); the lock file lives in the git dir."""
+    try:
+        import fcntl
+    except ImportError:
+        yield
+        return
+    common = git(root, "rev-parse", "--git-common-dir").stdout.strip() or ".git"
+    fd = os.open(os.path.join(root, common, "kanban-step-%s.lock" % slug), os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _step_proof(root, entry, name, note, parts, card, config):
+    proof = entry["proof"]
+    if proof == "none":
+        return
+    if proof in ("spec", "plan"):
+        path = card.field("Spec" if proof == "spec" else "Plan") if card else ""
+        if not path:
+            if not note:
+                raise BoardError('step "%s" needs --note naming the %s file (the card has no %s: link)' % (name, proof, proof.title()))
+            return
+        if not re.fullmatch(r"[\w./-]+", path) or path.startswith("-") or ".." in path:
+            raise BoardError("not a readable %s path: %s" % (proof, path))
+        if not git(root, "log", "--all", "--oneline", "-1", "--", path).stdout.strip():
+            raise BoardError('step "%s" needs the %s file %s committed first' % (name, proof, path))
+    elif proof == "specs-file":
+        want = {"specify": "spec.md", "plan": "plan.md", "tasks": "tasks.md"}[name]
+        if not git(root, "log", "--all", "--oneline", "-1", "--", "specs/*/" + want).stdout.strip():
+            raise BoardError('step "%s" needs a committed specs/NNN-*/%s first' % (name, want))
+    elif proof == "plan-text":
+        if not parts.get("Plan", "").strip():
+            raise BoardError('step "plan" needs a ## Plan in the scratchpad first')
+    elif proof == "bmad":
+        base = os.path.join(root, "_bmad-output")
+        started = 0
+        with contextlib.suppress(OSError):
+            started = os.stat(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % card.scratchpad.split("/")[-1][:-3])).st_ctime if card else 0
+        fresh = any(os.path.getmtime(os.path.join(dp, f)) > started for dp, _, fs in os.walk(base) for f in fs)
+        if not fresh and not note:
+            raise BoardError('step "%s" needs a newer file under _bmad-output/ or --note naming the skill used' % name)
+    elif proof == "note":
+        if not note:
+            raise BoardError('step "%s" needs --note (what ran, what came of it)' % name)
+    elif proof == "branch":
+        branch = _steps_branch(parts, card)
+        if not git(root, "rev-parse", "--verify", "-q", "refs/heads/" + branch).stdout.strip():
+            raise BoardError('step "%s": branch %s does not exist' % (name, branch))
+        wt = worktree_of(root, branch)
+        if not wt or not os.path.isdir(wt):
+            raise BoardError('step "%s": branch %s has no worktree' % (name, branch))
+    elif proof == "tests":
+        cmd = str(config.get("tests", "")).strip()
+        if not note or (cmd and cmd not in note):
+            raise BoardError('step "%s" needs --note "%s -> <result> on <sha>"' % (name, cmd or "<command> -> <result> on <sha>"))
+        found = re.findall(r"\bon ([0-9a-f]{7,40})\b", note)
+        if not found:
+            raise BoardError('step "%s": the note must end "on <sha>" (the branch tip it ran on)' % name)
+        if not branch_tip_ok(root, _steps_branch(parts, card), found[-1]):
+            raise BoardError('step "%s": %s is not the branch tip (or an ancestor with only docs/ changes after it)' % (name, found[-1]))
+
+
+def _steps_branch(parts, card):
+    branch = parts.get("Branch", "").strip().split("\n")[0].strip() or (card.field("Branch") if card else "")
+    if not branch or branch.startswith("-") or not re.fullmatch(r"[\w./-]+", branch):
+        raise BoardError("the scratchpad has no readable ## Branch")
+    return branch
+
+
+def step(root, slug, name="", note="", skip="", adopt="", skip_planning="", red=False):
+    """Log one framework step in the scratchpad's `## Steps` (see STEPS); refuses unknown, out-of-order and unproven steps."""
+    config = load_config(root)
+    fw = steps_framework(config)
+    note = re.sub(r"^(?:-\s+)+", "", " ".join(str(note).split()))
+    skip, skip_planning = " ".join(str(skip).split()), " ".join(str(skip_planning).split())
+    if red and name != "tests":
+        raise BoardError("--red belongs to the tests step")
+    if red:
+        note = ("RED " + note).strip()
+    with _steps_lock(root, slug):
+        path, text = _steps_pad(root, slug)
+        head, sep, ledger = text.partition("\n## Ledger\n")
+        parts = scratchpad_sections(text)
+        card = _steps_card(root, slug)
+        size = steps_size(card.field("Size") if card else "")
+        table = [e for e in STEPS[fw] if size in e["sizes"]]
+        expected = [e["name"] for e in table]
+        allowed = list(dict.fromkeys(expected + STEP_EXTRAS.get(fw, [])))
+        entries = read_steps(text)
+        new, decisions = [], []
+        stamp = datetime.now().isoformat(timespec="seconds")
+
+        def add(step_name, when, text_):
+            new.append("- %d %s — %s%s" % (len(entries) + 1, step_name, when, " — " + text_ if text_ else ""))
+            entries.append({"name": step_name, "state": {"SKIPPED": "skipped", "ADOPTED": "adopted"}.get(when, "done")})
+
+        def skipped(step_name, why):
+            if len(why) < 15:
+                raise BoardError("--skip needs a reason of at least 15 characters")
+            add(step_name, "SKIPPED", why)
+            decisions.append("my call: skipped %s — why: %s" % (step_name, why))
+
+        if skip_planning:
+            if not card or card.field("Kind") != "bug" or "Hot fix:" not in parts.get("Notes", "") + card.text:
+                raise BoardError("--skip-planning is for a Kind: bug card with Hot fix: in its Notes")
+            plan_names = [e["name"] for e in table if e["planning"]]
+            for n in plan_names:
+                if not any(x["name"] == n for x in entries):
+                    skipped(n, skip_planning)
+            if not new:
+                raise BoardError("the planning steps are already logged")
+        else:
+            if name not in allowed:
+                raise BoardError("%s is not a step of %s; allowed: %s" % (name, fw, ", ".join(allowed)))
+            if skip and name in NO_SKIP:
+                raise BoardError("%s cannot be skipped: it is evidence, not process" % name)
+            if adopt:
+                if entries:
+                    raise BoardError("--adopt is for the card's first step call; its Steps already has lines")
+                before = expected[:expected.index(name)] if name in expected else []
+                for n in [x.strip() for x in adopt.split(",") if x.strip()]:
+                    if n not in before:
+                        raise BoardError("cannot adopt %s: not an earlier step of %s before %s" % (n, fw, name))
+                    add(n, "ADOPTED", "started before framework steps")
+            if name in expected:
+                sat = _steps_satisfied(expected, entries)
+                idxs = [i for i, n in enumerate(expected) if n == name]
+                target = next((i for i in idxs if not sat[i]), None)  # None: a redo, always allowed
+                missing = next((expected[i] for i in range(target) if not sat[i]), None) if target is not None else None
+                if missing:
+                    raise BoardError('step "%s" needs "%s" first' % (name, missing))
+            if skip:
+                skipped(name, skip)
+            else:
+                if name in STEP_EXTRAS.get(fw, []):
+                    if not note:
+                        raise BoardError('step "%s" needs --note with the root cause' % name)
+                else:
+                    _step_proof(root, table[expected.index(name)], name, note, parts, card, config)
+                add(name, stamp, note)
+        head = _section_add(head.rstrip("\n") + "\n", "Steps", new, ("Done", "Evidence", "Retro", "Release"))
+        if decisions:
+            head = _section_add(head, "Decisions", decisions, ("Steps", "Done"))
+        write_atomic(path, head.rstrip("\n") + "\n" + (sep + ledger if sep else ""))
+    return "\n".join(new)
+
+
 LESSON_MIN, LESSON_MAX = 10, 160
 HIDDEN_CATEGORIES = {"Cc", "Cf", "Zl", "Zp", "Co"}  # control, format (zero-width, tags), line and paragraph separators, private use
 
@@ -1543,6 +1849,25 @@ def run(args, root):
             return 1
         try:
             evidence(root, args[1], opts["--tests"][0], opts["--result"][0], opts["--check"])
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "step" and len(args) >= 2:
+        opts, i, name = {"--note": "", "--skip": "", "--adopt": "", "--skip-planning": ""}, 2, ""
+        if i < len(args) and not args[i].startswith("--"):
+            name, i = args[i], i + 1
+        red = False
+        while i < len(args) and (args[i] == "--red" or (args[i] in opts and i + 1 < len(args))):
+            if args[i] == "--red":
+                red, i = True, i + 1
+            else:
+                opts[args[i]], i = args[i + 1], i + 2
+        if i != len(args) or not (name or opts["--skip-planning"]):
+            print('ERROR: usage: board.py step <slug> <name> [--note T] [--skip WHY] [--red] [--adopt a,b] [--skip-planning WHY]')
+            return 1
+        try:
+            print(step(root, args[1], name, opts["--note"], opts["--skip"], opts["--adopt"], opts["--skip-planning"], red))
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1
@@ -4446,6 +4771,144 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n", base="master")
         code, out = cap(["evidence", "e2", "--tests", "t", "--result", "ok"], d)
         assert code == 0 and "## Evidence" in read(pp), (code, out)
+
+        # step: the framework's required steps, logged in order with cheap proofs
+        def st_repo(fw, size="project", card_extra="", pad=None, tests="make test"):
+            pad = pad or ("# Scratchpad: Fx\n\n## Branch\n\nfeat/fx\n\n## Plan\n\nDo the thing.\n\n## Decisions\n\nnone\n\n"
+                          "## Done\n\nnone\n\n## Ledger\n\nL\n")
+            sz = ("Size: %s. " % size) if size else ""
+            card = ('- **Fx card** (asked 2026-01-01) — user: "x". %sPhase: build. Branch: `feat/fx`. Spec: `docs/superpowers/specs/fx.md`. '
+                    'Plan: `docs/superpowers/plans/fx.md`. %sScratchpad: `docs/superpowers/scratchpads/fx.md`.\n  Prompt: P.\n') % (sz, card_extra)
+            d = git_repo({"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n" + card + "\n## Backlog\n\n## Blocked\n\n## Shipped\n\n",
+                          ".claude/kanban.json": json.dumps({"framework": fw, "tests": tests}),
+                          "docs/superpowers/scratchpads/fx.md": pad, "a.txt": "0\n"})
+            wt = d + "-wt"
+            git(d, "worktree", "add", "-q", "-b", "feat/fx", wt)
+            repos.append(wt)
+            write("code\n", os.path.join(wt, "code.txt"))
+            git(wt, "add", "-A")
+            git(wt, "commit", "-qm", "code")
+            first = git(wt, "rev-parse", "--short", "HEAD").stdout.strip()
+            write("doc\n", os.path.join(wt, "docs", "note.md"))
+            git(wt, "add", "-A")
+            git(wt, "commit", "-qm", "docs")
+            return d, wt, first, git(wt, "rev-parse", "--short", "HEAD").stdout.strip()
+
+        d, wt, first, tip = st_repo("superpowers")
+        sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
+        code, out = cap(["step", "fx", "bogus"], d)
+        assert code == 1 and "not a step of superpowers; allowed:" in out, (code, out)
+        code, out = cap(["step", "fx", "writing-plans", "--note", "x"], d)
+        assert code == 1 and 'needs "brainstorming" first' in out, (code, out)
+        assert cap(["step", "fx", "brainstorming"], d)[0] == 1, "no committed spec"
+        write("spec\n", os.path.join(d, "docs/superpowers/specs/fx.md"))
+        assert cap(["step", "fx", "brainstorming"], d)[0] == 1, "spec written but not committed"
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "spec")
+        code, out = cap(["step", "fx", "brainstorming"], d)
+        assert code == 0 and "- 1 brainstorming — " in read(sp), (code, out, read(sp))
+        assert "## Steps" in read(sp) and read(sp).index("## Steps") < read(sp).index("## Done") < read(sp).index("## Ledger"), read(sp)
+        assert cap(["step", "fx", "builder-check", "--skip", "short"], d)[0] == 1
+        for nope in ("tests", "verification-before-completion", "finishing-a-development-branch"):
+            code, out = cap(["step", "fx", nope, "--skip", "hot fix, outage, no time to plan"], d)
+            assert code == 1 and "cannot be skipped" in out, (nope, code, out)
+        code, out = cap(["step", "fx", "builder-check", "--skip", "hot fix, outage, no time to plan"], d)
+        assert code == 0 and "builder-check — SKIPPED — hot fix, outage, no time to plan" in read(sp), (code, out)
+        assert "my call: skipped builder-check — why: hot fix, outage, no time to plan" in scratchpad_sections(read(sp))["Decisions"], read(sp)
+        code, out = cap(["step", "fx", "brainstorming", "--note", "x\n- y | <script>—z"], d)
+        assert code == 0 and "x - y | <script>—z" in read(sp), read(sp)
+        code, out = cap(["step", "fx", "brainstorming", "--note", "- leading"], d)
+        assert code == 0 and re.search(r"^- 4 brainstorming — [^\n]* — leading$", read(sp), re.M), read(sp)
+        assert cap(["step", "fx", "writing-plans"], d)[0] == 1, "no committed plan"
+        write("plan\n", os.path.join(d, "docs/superpowers/plans/fx.md"))
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "plan")
+        assert cap(["step", "fx", "writing-plans"], d)[0] == 0
+        assert cap(["step", "fx", "using-git-worktrees"], d)[0] == 0
+        assert cap(["step", "fx", "test-driven-development"], d)[0] == 1, "small-only step"
+        assert cap(["step", "fx", "subagent-driven-development"], d)[0] == 0
+        cmd = "make test"
+        code, out = cap(["step", "fx", "tests", "--note", "12 passed on " + tip], d)
+        assert code == 1 and "make test" in out, (code, out)
+        code, out = cap(["step", "fx", "tests", "--note", "%s -> 12 passed on %s" % (cmd, git(d, "rev-parse", "--short", "main").stdout.strip())], d)
+        assert code == 1, "stale sha (code commits came after it)"
+        code, out = cap(["step", "fx", "tests", "--red", "--note", "%s -> 1 failed on %s" % (cmd, first)], d)
+        assert code == 0 and re.search(r"tests — [^\n]* — RED", read(sp)), (code, out, read(sp))
+        code, out = cap(["step", "fx", "tests", "--note", "%s -> 12 passed on %s" % (cmd, tip)], d)
+        assert code == 0, (code, out)
+        errs = []
+
+        def log(*a):
+            try:
+                step(d, "fx", *a)
+            except Exception as e:
+                errs.append(e)
+        ts = [threading.Thread(target=log, args=("requesting-code-review",)),
+              threading.Thread(target=log, args=("systematic-debugging", "root cause: x"))]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        steps = read_steps(read(sp))
+        assert not errs, errs
+        assert {"requesting-code-review", "systematic-debugging"} <= {s["name"] for s in steps}, (errs, read(sp))
+        assert [s["n"] for s in steps] == list(range(1, len(steps) + 1)) and read(sp).endswith("\nL\n"), read(sp)
+        assert read_steps(read(sp))[1]["state"] == "skipped" and steps_expected("superpowers", "project").count("tests") == 2
+        assert steps_expected("superpowers", "small")[:3] == ["using-git-worktrees", "test-driven-development", "tests"]
+        assert steps_missing(d, "fx") == "receiving-code-review", steps_missing(d, "fx")
+        assert steps_missing(d, "fx", upto="receiving-code-review") is None
+
+        # adopt: earlier steps logged ADOPTED once; a card without a Steps record is not enforced
+        d, wt, first, tip = st_repo("superpowers")
+        sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
+        assert steps_missing(d, "fx") == "~nosteps"
+        write("spec\n", os.path.join(d, "docs/superpowers/specs/fx.md"))
+        write("plan\n", os.path.join(d, "docs/superpowers/plans/fx.md"))
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "spec and plan")
+        code, out = cap(["step", "fx", "writing-plans", "--adopt", "brainstorming,builder-check"], d)
+        assert code == 0 and read(sp).count("ADOPTED") == 2 and "- 3 writing-plans — " in read(sp), (code, out, read(sp))
+        assert cap(["step", "fx", "using-git-worktrees", "--adopt", "brainstorming"], d)[0] == 1, "adopt only once"
+        assert [s["state"] for s in read_steps(read(sp))] == ["adopted", "adopted", "done"]
+        write(json.dumps({"framework": "superpowers", "steps": False}), os.path.join(d, ".claude/kanban.json"))
+        assert steps_missing(d, "fx") == "~nosteps", "config steps:false turns the checks off"
+
+        # hot fix: planning steps skipped in one go, only for a bug card that says Hot fix
+        d, wt, first, tip = st_repo("superpowers", card_extra="Kind: bug. ")
+        sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
+        assert cap(["step", "fx", "--skip-planning", "outage, no time to plan"], d)[0] == 1, "needs Hot fix: in Notes"
+        write(read(sp).replace("## Done", "## Notes\n\nHot fix: outage\n\n## Done"), sp)
+        code, out = cap(["step", "fx", "--skip-planning", "outage, no time to plan"], d)
+        assert code == 0 and [s["name"] for s in read_steps(read(sp)) if s["state"] == "skipped"] == ["brainstorming", "builder-check", "writing-plans"], (code, out, read(sp))
+
+        # size: small has its own list; no Size means the project list
+        d, wt, first, tip = st_repo("superpowers", size="small")
+        code, out = cap(["step", "fx", "brainstorming"], d)
+        assert code == 1 and "not a step of superpowers; allowed: using-git-worktrees, test-driven-development" in out, out
+        assert cap(["step", "fx", "using-git-worktrees"], d)[0] == 0
+        d, wt, first, tip = st_repo("superpowers", size="")
+        assert steps_expected("superpowers", "") == steps_expected("superpowers", "project")
+        code, out = cap(["step", "fx", "writing-plans"], d)
+        assert code == 1 and 'needs "brainstorming" first' in out, out
+        code, out = cap(["step", "nope", "brainstorming"], d)
+        assert code == 1 and "no scratchpad" in out, out
+
+        # the other frameworks: first step logs, out of order and unknown names refused
+        for fw, size, firstname, later, second_needed in (
+                ("speckit", "project", "using-git-worktrees", "plan", "specify"),
+                ("bmad", "project", "analyst", "dev", "pm"),
+                ("none", "project", "plan", "tests", "using-git-worktrees"),
+                ("", "project", "plan", "tests", "using-git-worktrees")):
+            d, wt, first, tip = st_repo(fw, size=size)
+            label = fw or "plain"
+            code, out = cap(["step", "fx", "bogus"], d)
+            assert code == 1 and "not a step of %s; allowed: %s" % (fw or "none", firstname) in out, (fw, code, out)
+            code, out = cap(["step", "fx", later, "--note", "x"], d)
+            assert code == 1 and 'needs "%s" first' % (firstname if firstname != later else second_needed) in out, (fw, code, out)
+            code, out = cap(["step", "fx", firstname, "--note", "ok"], d)
+            assert code == 0 and ("- 1 %s — " % firstname) in read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")), (fw, code, out)
+            code, out = cap(["step", "fx", later, "--note", "x"], d)
+            assert code == 1 and 'needs "%s" first' % second_needed in out, (fw, code, out)
 
         # approval gates: the card waits on the user unless the gate is off or approved
         ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '
