@@ -33,7 +33,7 @@
   board.py add <words> [--title T]  a new card at the bottom of Backlog, your words verbatim (what the web board's Add does)
   board.py add <words> --follow-up <slug> [--kind bug|feature]  a Backlog card asking for a fix or feature on a shipped card, linked to its story
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
-  board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
+  board.py init                create backlog.md (Board: RUNNING, six columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
   board.py version             the plugin version
   board.py update-check        one line if a newer release exists (once a day, silent on any error)
@@ -117,12 +117,18 @@ Board: RUNNING
 
 ## Doing
 
+## Ready for review
+
+## QA
+
 ## Backlog
 
 ## Blocked
 
 ## Shipped
 """
+INFLIGHT = ("Doing", "Ready for review", "QA")  # columns where a card is being worked, in flow order
+OPTIONAL_SECTIONS = ("Ready for review", "QA")  # boards made before these columns lack them: read as empty
 
 
 def card_block(lines, start):
@@ -373,6 +379,8 @@ class Board:
 
     def cards(self, section):
         if section not in self.sections:
+            if section in OPTIONAL_SECTIONS:
+                return []
             raise BoardError('backlog.md has no "## %s" section' % section)
         cards = []
         lines = self.sections[section].split("\n")
@@ -390,10 +398,18 @@ class Board:
                 i += 1
         return cards
 
+    def inflight_all(self):
+        """Every in-flight card with its column name, in flow order."""
+        return [(c, sec) for sec in INFLIGHT for c in self.cards(sec)]
+
+    def inflight(self):
+        """(first in-flight card, its column name), or (None, "") when none."""
+        found = self.inflight_all()
+        return found[0] if found else (None, "")
+
     @property
     def doing(self):
-        cards = self.cards("Doing")
-        return cards[0] if cards else None
+        return self.inflight()[0]
 
     def stop_reason(self):
         """Why board work must stop now; empty when it may go on."""
@@ -3522,6 +3538,40 @@ def last_kanban_session(root):
 
 # MARK: selftest
 
+def selftest_inflight():
+    """The board model: Ready for review and QA sections, the in-flight accessor, old files without them."""
+    old_text = "# Backlog\n\nBoard: RUNNING\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n"
+    d = os.path.realpath(tempfile.mkdtemp())
+    try:
+        def load(text):
+            with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+                f.write(text)
+            return Board(d)
+
+        def with_card(text, sec, title):
+            return text.replace("## %s\n" % sec, "## %s\n\n- **%s** (asked 2026-01-01) \u2014 user: \"x\". Size: small.\n" % (sec, title), 1)
+
+        old = load(old_text)
+        assert old.cards("QA") == [] and old.cards("Ready for review") == [], "old file: missing optional sections read as empty"
+        try:
+            old.cards("Nope")
+            assert False, "an unknown section must raise"
+        except BoardError:
+            pass
+        assert old.inflight() == (None, "") and old.inflight_all() == [] and old.doing is None
+        new = load(SKELETON)
+        assert list(new.sections)[:3] == ["Doing", "Ready for review", "QA"], list(new.sections)
+        assert INFLIGHT == ("Doing", "Ready for review", "QA")
+        for sec in INFLIGHT:
+            b = load(with_card(SKELETON, sec, "T"))
+            assert b.inflight()[1] == sec and b.doing.title == "T", sec
+        two = load(with_card(with_card(SKELETON, "QA", "B"), "Doing", "A"))
+        assert two.inflight()[1] == "Doing" and len(two.inflight_all()) == 2
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def selftest():
     import shutil
 
@@ -3650,8 +3700,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         os.makedirs(fresh)
         with contextlib.redirect_stdout(io.StringIO()):
             run(["init"], fresh)
-        assert Board(fresh).state == "running" and [c for n in ("Doing", "Backlog", "Blocked", "Shipped")
+        assert Board(fresh).state == "running" and [c for n in ("Doing", "Ready for review", "QA", "Backlog", "Blocked", "Shipped")
                                                     for c in Board(fresh).cards(n)] == []
+        assert list(Board(fresh).sections) == ["Doing", "Ready for review", "QA", "Backlog", "Blocked", "Shipped"]
         assert hook(fresh, {"tool_input": {"command": "git push"}}) is None, "new board gates nothing"
         for bad in ("python3 skills/kanban/board.py lessons accept L123456", "board.py lessons reject L123456 && true",
                     "echo hi >> .claude/kanban-lessons.md", "echo x | tee .claude/kanban-lessons-rejected.txt",
@@ -6474,6 +6525,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     finally:
         for d in cl_dirs:
             shutil.rmtree(d, ignore_errors=True)
+    selftest_inflight()
     print("board.py: selftest passed")
     return 0
 
