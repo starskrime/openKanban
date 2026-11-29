@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-11-28
+
+### Added
+- Respond to held cards from the web board: save a note or release the card to be built.
 ## [0.9.0] - 2026-11-28
 
 ### Changed

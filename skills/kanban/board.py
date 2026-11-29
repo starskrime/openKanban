@@ -295,6 +295,11 @@ class Card:
         return found.group(1).strip()[:600] if found else ""
 
 
+    @property
+    def notes(self):
+        return [m.strip()[:1000] for m in re.findall(r"^\s+Note \(you, [\d-]+\): ?(.*)", self.text, re.M)]
+
+
 class Board:
     def __init__(self, root):
         self.root = root
@@ -1115,7 +1120,7 @@ def card_story(root, slug):
     if real:
         plan_tasks = [{"n": int(n), "title": t.strip()} for n, t in re.findall(r"^### Task (\d+): (.+)$", read_text(real), re.M)]
     reply = {"title": card.title if card else (entry["title"] if entry else slug), "column": column, "quote": quote, "prompt": prompt,
-             "fields": fields, "plan_tasks": plan_tasks, "sections": secs,
+             "fields": fields, "plan_tasks": plan_tasks, "sections": secs, "notes": card.notes if card else [],
              "timeline": card_timeline(root, card.title if card else entry["title"], path) if card or entry and not entry.get("legacy") else [],
              "changelog": changelog_section(root, version) if version else "", "legacy": bool(entry and entry.get("legacy")), "truncated": False}
     while len(json.dumps(reply).encode("utf-8")) > CARD_CAP:
@@ -1467,6 +1472,26 @@ def edit_card(root, slug, title=None, prompt=None, was=None):
     add_event(root, '"%s" edited%s' % (old, " (now \"%s\")" % title if title and title != old else ""))
 
 
+def hold_card(root, slug, note="", release=False, was=None):
+    """Saves a dated Note line under a held Backlog/Blocked card and/or removes its HOLD clause; one commit."""
+    require_clean(root)
+    note = " ".join(note.replace('"', "").split())
+    if len(note) > 1000:
+        raise BoardError("The note is limited to 1000 characters.")
+    board, lines, start, end, card, _ = find_editable(root, slug, None, was)
+    if not card.hold:
+        raise BoardError("This card has no HOLD." if release else "Only held cards take a note here.")
+    if not (note or release):
+        raise BoardError("Write a note first.")
+    if release:
+        lines[start] = re.sub(r" ?\bHOLD:.*?(?:\.(?=\s|$)|$)", "", lines[start], count=1)
+    if note:
+        at = next((i for i in range(start + 1, end) if lines[i].startswith("  Prompt:")), start)
+        lines.insert(at + 1, "  Note (you, %s): %s" % (date.today().isoformat(), note))
+    save_board(root, "\n".join(lines), "backlog.md: %s %s (web)" % (card.title, "released" if release else "noted"))
+    add_event(root, '"%s" %s%s' % (card.title, "released" if release else "noted", ": " + note if note else ""))
+
+
 def board_cards(root, name):
     board = Board(root)
     return ([board.doing] if board.doing else []) if name == "Doing" else board.cards(name)
@@ -1727,6 +1752,10 @@ def make_server(root, setup):
                 if slug:
                     reply["slug"] = slug
                 return 200, reply
+            elif post and path == "/api/hold":
+                hold_card(root, str(body.get("slug", "")), str(body.get("note") or ""), bool(body.get("release")),
+                          body["title"] if isinstance(body.get("title"), str) else None)
+                return 200, {"ok": True}
             elif post and path == "/api/remove":
                 remove_card(root, str(body.get("slug", "")), str(body.get("from", "")),
                             body["title"] if isinstance(body.get("title"), str) else None)
@@ -2632,6 +2661,56 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/remove", {"slug": slug_of("Beta renamed"), "from": "backlog"})[0] == 200
                 unread_events(web)  # drain the removed event
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]] == ["Held"], "other cards untouched"
+
+                # held cards: POST /api/hold keeps a HOLD with a note line, or releases it (HOLD clause removed)
+                import datetime
+                today = datetime.date.today().isoformat()
+                write(read(bl).replace("## Backlog\n\n", '## Backlog\n\n- **P** (asked 2026-01-01) — user: "p". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it.\n', 1), bl)
+                g("add", "-A", at=web)
+                g("commit", "-qm", "setup: P held", at=web)
+
+                def hold_at(title):
+                    lines = read(bl).splitlines()
+                    return lines, next(i for i, x in enumerate(lines) if x.startswith("- **%s**" % title))
+
+                p = slug_of("P")
+                hd = int(g("rev-list", "--count", "HEAD", at=web))
+                assert call(srv, tok, "/api/hold", {"slug": p, "title": "P", "note": "do X first", "release": False})[0] == 200
+                lines, i = hold_at("P")
+                assert lines[i].endswith("HOLD: proposal, remove this HOLD to build it."), lines[i]
+                assert lines[i + 1] == "  Note (you, %s): do X first" % today, lines[i:i + 3]
+                assert int(g("rev-list", "--count", "HEAD", at=web)) == hd + 1, "one commit per hold answer"
+                assert "noted" in unread_events(web), "the event says noted"
+
+                assert call(srv, tok, "/api/hold", {"slug": p, "title": "P", "note": 'say "hi"\nthen stop.', "release": False})[0] == 200
+                lines, i = hold_at("P")
+                assert "  Note (you, %s): say hi then stop." % today in lines[i:i + 4], lines[i:i + 4]
+                assert "HOLD:" in lines[i], lines[i]
+                assert call(srv, tok, "/api/hold", {"slug": p, "title": "Stale", "note": "", "release": True})[0] == 409, "a stale title changes nothing"
+                with open(bl, "a") as f:
+                    f.write("\n")
+                assert call(srv, tok, "/api/hold", {"slug": p, "title": "P", "note": "x", "release": False})[0] == 409, "uncommitted backlog.md"
+                g("checkout", "--", "backlog.md", at=web)
+
+                hd = int(g("rev-list", "--count", "HEAD", at=web))
+                assert call(srv, tok, "/api/hold", {"slug": p, "title": "P", "note": "", "release": True})[0] == 200
+                lines, i = hold_at("P")
+                assert lines[i] == '- **P** (asked 2026-01-01) — user: "p". Size: small. Phase: intake.', lines[i]
+                assert int(g("rev-list", "--count", "HEAD", at=web)) == hd + 1, "one commit per release"
+                assert "released" in unread_events(web), "the event says released"
+                assert call(srv, tok, "/api/board")[1]["pickable"] is True, "a released card can be picked"
+                assert call(srv, tok, "/api/hold", {"slug": p, "title": "P", "note": "", "release": True})[0] == 400, "no HOLD to release"
+                assert call(srv, tok, "/api/hold", {"slug": "alpha", "title": "Alpha", "note": "", "release": True})[0] == 400, "Doing is not released"
+
+                held = slug_of("Held")
+                assert call(srv, tok, "/api/hold", {"slug": held, "title": "Held", "note": "ok, build it", "release": True})[0] == 200
+                lines, i = hold_at("Held")
+                assert lines[i] == '- **Held** (asked 2026-01-01) — user: "x". Size: small. Phase: intake.', lines[i]
+                assert "  Note (you, %s): ok, build it" % today in lines[i:i + 3], lines[i:i + 3]
+
+                st, story = call(srv, tok, "/api/card?slug=" + p)
+                assert st == 200 and "do X first" in json.dumps(story), "card_story shows the note"
+                unread_events(web)  # drain the hold events
 
                 # review fix wave: same-title cards, stale slugs, odd titles, nested prompts, remove needs from
                 rc_line = lambda t, extra="": '- **%s** (asked 2026-01-01) — user: "w". Size: small. Phase: intake.%s\n' % (t, extra)

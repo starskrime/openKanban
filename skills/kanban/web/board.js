@@ -286,6 +286,7 @@
       var w = data.blocked_waits[i];
       if (w) card.appendChild(el("p", null, "Waits on " + w));
       var row = el("div", "card__actions");
+      addRespond(card, row, c);
       row.appendChild(button("Unblock", "btn--secondary", c.title + "|unblock", function () {
         move(row, c.title, "blocked", "backlog", null, "Moved " + c.title + " to Backlog");
       }));
@@ -305,6 +306,7 @@
       if (i > 0) row.appendChild(button("To top", "btn--secondary", c.title + "|top", function () {
         move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
       })).setAttribute("aria-label", "Move " + c.title + " to top");
+      addRespond(card, row, c);
       var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title); });
       blk.setAttribute("aria-label", "Block " + c.title);
       row.appendChild(blk);
@@ -365,6 +367,48 @@
       e.preventDefault(); inp.focus(); inp.select();
     });
   })();
+  function addRespond(card, row, c) {
+    if (!c.hold) return;
+    var b = button("Respond", "btn--primary", c.title + "|respond", function () { openRespond(card, row, b, c); });
+    b.setAttribute("aria-label", "Respond to the hold on " + c.title);
+    row.appendChild(b);
+  }
+  function openRespond(card, row, trigger, c) {
+    var title = c.title;
+    if (card.querySelector(".inline-form")) return;
+    var f = el("form", "inline-form");
+    var field = el("div", "field"), err = el("p", "form-error");
+    var id = "reply-" + Math.random().toString(36).slice(2);
+    var lab = el("label", null, "Your reply or proposal"); lab.htmlFor = id;
+    var ta = el("textarea"); ta.id = id; ta.rows = 3; ta.maxLength = 1000;
+    field.appendChild(lab); field.appendChild(ta);
+    var save = el("button", "btn btn--secondary", "Save note"); save.type = "button";
+    var rel = el("button", "btn btn--primary", "Release to build"); rel.type = "button";
+    var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
+    f.appendChild(field); f.appendChild(err); f.appendChild(save); f.appendChild(rel); f.appendChild(no);
+    function close() { f.remove(); trigger.focus(); draw(false); }
+    function send(release) {
+      var note = ta.value.trim();
+      if (!note && !release) { err.textContent = "Write a note first, or release the card."; ta.focus(); return; }
+      err.textContent = "";
+      [save, rel, no].forEach(function (x) { x.disabled = true; });
+      api("/api/hold", { slug: c.slug, title: title, note: note, release: release }).then(function (r) {
+        if (r.status === 403) return showForbidden();
+        if (r.status !== 200 || (r.body && r.body.error)) {
+          [save, rel, no].forEach(function (x) { x.disabled = false; });
+          err.textContent = errText(r); return;
+        }
+        f.remove(); toast(release ? "Released " + title + " to build" : "Saved your note on " + title); after();
+      }).catch(function () { [save, rel, no].forEach(function (x) { x.disabled = false; }); err.textContent = "Could not reach the board server."; });
+    }
+    save.addEventListener("click", function () { send(false); });
+    rel.addEventListener("click", function () { send(true); });
+    no.addEventListener("click", close);
+    f.addEventListener("submit", function (e) { e.preventDefault(); });
+    f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+    card.appendChild(f);
+    ta.focus();
+  }
   function openBlock(card, row, trigger, title) {
     if (card.querySelector(".inline-form")) return;
     var f = el("form", "inline-form");
@@ -824,6 +868,7 @@
     var acts = cardActions(d); if (acts) f.appendChild(acts);
     if (d.quote) { var q = el("blockquote", "pane__quote", d.quote); section(f, "Your words", q); }
     mdSection(f, "Prompt", d.prompt);
+    if (d.notes && d.notes.length) { var nl = el("ul"); d.notes.forEach(function (n) { nl.appendChild(el("li", null, n)); }); section(f, "Your notes", nl); }
     if (d.column === "shipped" || d.changelog || d.legacy) {
       var rel = el("div");
       if (s.release && s.release.trim()) rel.appendChild(markdown(s.release));
