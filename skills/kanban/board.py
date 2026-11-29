@@ -6948,6 +6948,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for ff in flow_files:
             ft = read(ff)
             assert "kanban-lessons.md" in ft and ft.index("board.py retro") < ft.index("board.py archive"), ff
+        for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
+            assert "board.py move" in tx_ and "one card in Doing, ever" not in tx_ and "still in Doing" not in tx_ and "still in QA" in tx_, nm_
         step8 = skill_md[skill_md.index("8. **Ship**"):skill_md.index("## 9. Loop")]
         assert "board.py retro" in step8 and step8.index("board.py retro") < step8.index("board.py archive"), "step 8 runs retro before archive"
         never = skill_md[skill_md.index("## Never"):]

@@ -32,9 +32,9 @@ Tests: the test agent runs config `tests` (empty: the command CLAUDE.md names). 
 Review limits (they override superpowers' fix loop): each task gets **one** review, spec and quality together. Then **at most one** fix round, with no re-review: the tests agent re-runs the task's tests. Findings left go into the scratchpad's Open findings, for the final review.
 
 ## 7. Review
-1. Strike the card (`~~**title**~~`). Phase: review.
+1. Strike the card (`~~**title**~~`). Once the build is done and the step tests are green, `board.py move <slug> review` (Phase: review; the `final_review` and `review` roles work it in this column).
 2. `superpowers:requesting-code-review` on the whole branch with the `final_review` role, once. Handle findings with `superpowers:receiving-code-review`, in one fix wave; then one scoped check that each finding is fixed (the `review` role, not a new review). The `tests` role (subagent or native, as its mode says) validates the branch's tests.
-3. The `tests` role (subagent or native, as its mode says) runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green.
+3. After the fix wave, `board.py move <slug> qa` (Phase: qa; the `tests` role and verification work it in this column). The `tests` role (subagent or native, as its mode says) runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green. Green continues to Ship from QA; a finding or a red run: `board.py move <slug> doing`, Phase back to the build step.
 
 ## 8. Ship
 Approval gates, before anything is merged or pushed: run `board.py approval <slug> dependency`, then `... migration`, then `... ship` (each exits 0 when its gate is off, not touched, or approved). On exit 1 the card is Blocked with "Waits on you: approve <gate>": pick the next card; on exit 2 (an error) fix the cause and rerun; never write an `Approved (you, …)` line yourself; the user's Approve puts it back at the top of Backlog and the next pick resumes it here.
@@ -42,7 +42,7 @@ Approval gates, before anything is merged or pushed: run `board.py approval <slu
 `superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:
 1. Rebase the branch onto main, the `tests` role reruns the tests on the rebased branch and logs `board.py step <slug> tests --note "<command> -> <result> on <rebased sha>"` (the lead never runs them), then log the verification step again on that sha (`evidence` and `approval <slug> ship` refuse when the latest `tests` or verification entry names another sha), then run `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]` (writes `## Evidence` from git and test output), then `git merge --ff-only`, push.
 2. Do each step in config `release`, in order, checking each result.
-If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: fill `## Release`, run `board.py retro <slug> --line "<what slowed us, a fact; \"Nothing slowed us.\" is allowed>" [--candidate "<lesson>"]` (0-2 candidates, only from this card's fix waves, blocked waits or surprises; reuse the wording of a candidate or lesson that `board.py lessons` prints), then run `board.py archive <slug>` while the card is still in Doing (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit. Then `board.py notify shipped "<title>" --detail "<version>"`. Moving a card to Blocked by hand: `board.py notify blocked "<title>" --detail "<what it waits for>"`.
+If a step cannot be done by an agent (a credential, a device, an approval), add it to the card's Blocked note and carry on. When shipped: fill `## Release`, run `board.py retro <slug> --line "<what slowed us, a fact; \"Nothing slowed us.\" is allowed>" [--candidate "<lesson>"]` (0-2 candidates, only from this card's fix waves, blocked waits or surprises; reuse the wording of a candidate or lesson that `board.py lessons` prints), then run `board.py archive <slug>` while the card is still in QA (moves the scratchpad to `docs/superpowers/cards/<slug>.md`, trimmed), take the card out of QA, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` (it must print Clean), commit. Then `board.py notify shipped "<title>" --detail "<version>"`. Moving a card to Blocked by hand: `board.py notify blocked "<title>" --detail "<what it waits for>"`.
 If config `graphify` is true, run `graphify update .` after the merge.
 
 ## Steps (board.py step)
@@ -55,9 +55,9 @@ If config `graphify` is true, run `graphify update .` after the merge.
 | `test-driven-development` | small | implementer (`superpowers:test-driven-development`), lead logs it after the report |
 | `subagent-driven-development` | project | lead (`superpowers:subagent-driven-development`), after all plan tasks are Done |
 | `tests` | small, project | the tests role logs it itself (lead only relays when native) |
-| `requesting-code-review` | small, project | lead (`final_review` role) |
+| `requesting-code-review` | small, project | lead (`final_review` role; card in Ready for review) |
 | `receiving-code-review` | small, project | lead, one fix wave |
-| `tests` (again) | small, project | the tests role, full run after the fix wave |
+| `tests` (again) | small, project | the tests role, full run after the fix wave (card in QA) |
 | `verification-before-completion` | small, project | lead, evidence before green |
 | `finishing-a-development-branch` | small, project | lead, always "merge locally", after the merge and before `retro` |
 
