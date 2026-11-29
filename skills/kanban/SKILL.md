@@ -18,6 +18,8 @@ A run is **fully autonomous**: never ask the user a question during `start`, `re
 
 When "Changed on the web board: start (…)" arrives and Doing is empty, go to step 2 (as `/kanban start`); if Doing is not empty, ignore it.
 
+Lines `  Note (you, <date>): …` on a card and "Changed on the web board: … released / noted …" events are the user's instructions for that card: honour them when the card is picked. A released card is only pickable, not a start.
+
 User's input: `$ARGUMENTS`
 
 The board now:

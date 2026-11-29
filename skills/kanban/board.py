@@ -297,7 +297,7 @@ class Card:
 
     @property
     def notes(self):
-        return [m.strip()[:1000] for m in re.findall(r"^\s+Note \(you, [\d-]+\): ?(.*)", self.text, re.M)]
+        return [m.strip()[:1000] for m in re.findall(r"^  Note \(you, [\d-]+\): ?(.*)", self.text, re.M)]
 
 
 class Board:
@@ -1484,9 +1484,16 @@ def hold_card(root, slug, note="", release=False, was=None):
     if not (note or release):
         raise BoardError("Write a note first.")
     if release:
-        lines[start] = re.sub(r" ?\bHOLD:.*?(?:\.(?=\s|$)|$)", "", lines[start], count=1)
+        first = lines[start]
+        found = re.search(r'"\.?\s+(Size:.*)', first)
+        cut = found.start(1)
+        tail = re.sub(r" ?\bHOLD:.*?(?:\.(?=\s|$)|$)", "", first[cut:], count=1)
+        lines[start] = first[:cut] + tail
+        if Card(lines[start]).hold or first[:cut] != lines[start][:cut]:
+            raise BoardError("Could not release this card safely; edit backlog.md by hand.")
     if note:
-        at = next((i for i in range(start + 1, end) if lines[i].startswith("  Prompt:")), start)
+        mine = [i for i in range(start + 1, end) if lines[i].startswith("  Note (you, ")]
+        at = mine[-1] if mine else next((i for i in range(start + 1, end) if lines[i].startswith("  Prompt:")), start)
         lines.insert(at + 1, "  Note (you, %s): %s" % (date.today().isoformat(), note))
     save_board(root, "\n".join(lines), "backlog.md: %s %s (web)" % (card.title, "released" if release else "noted"))
     add_event(root, '"%s" %s%s' % (card.title, "released" if release else "noted", ": " + note if note else ""))
@@ -2711,6 +2718,31 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 st, story = call(srv, tok, "/api/card?slug=" + p)
                 assert st == 200 and "do X first" in json.dumps(story), "card_story shows the note"
                 unread_events(web)  # drain the hold events
+
+                # held-card review wave: the quote survives release, sub-card notes stay on the sub-card, notes read oldest first
+                write(read(bl).replace("## Backlog\n\n", '## Backlog\n\n- **Q** (asked 2026-01-01) — user: "do HOLD: later. ok". Size: small. Phase: intake. HOLD: wait.\n- **O** (asked 2026-01-01) — user: "o". Size: small. Phase: intake.\n\n  - **Sub** (asked 2026-01-01). Waits.\n    Note (you, 2026-01-01): sub note\n\n- **R** (asked 2026-01-01) — user: "r". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it.\n', 1), bl)
+                g("add", "-A", at=web)
+                g("commit", "-qm", "setup: quote, sub-card and note-order cases", at=web)
+                q, o, r = slug_of("Q"), slug_of("O"), slug_of("R")
+                assert call(srv, tok, "/api/hold", {"slug": q, "title": "Q", "note": "", "release": True})[0] == 200
+                lines, i = hold_at("Q")
+                assert lines[i] == '- **Q** (asked 2026-01-01) — user: "do HOLD: later. ok". Size: small. Phase: intake.', lines[i]
+                assert call(srv, tok, "/api/board")[1]["pickable"] is True, "a released quote-card is pickable"
+                assert not next(c for c in Board(web).cards("Backlog") if c.title == "Q").hold, "a released card is not held"
+                unread_events(web)  # drain the release event
+
+                outer = next(c for c in Board(web).cards("Backlog") if c.title == "O")
+                assert not any("sub note" in n for n in outer.notes), outer.notes
+
+                assert call(srv, tok, "/api/hold", {"slug": r, "title": "R", "note": "first", "release": False})[0] == 200
+                assert call(srv, tok, "/api/hold", {"slug": r, "title": "R", "note": "second", "release": False})[0] == 200
+                lines, i = hold_at("R")
+                assert [x for x in lines[i:i + 6] if "Note (you," in x] == ["  Note (you, %s): first" % today, "  Note (you, %s): second" % today], lines[i:i + 6]
+                assert next(c for c in Board(web).cards("Backlog") if c.title == "R").notes == ["first", "second"], "details list oldest first"
+                unread_events(web)  # drain the note events
+
+                skill = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "SKILL.md"), encoding="utf-8").read()
+                assert "Note (you," in skill and "released" in skill, "SKILL.md teaches the Note (you, lines and the released/noted events"
 
                 # review fix wave: same-title cards, stale slugs, odd titles, nested prompts, remove needs from
                 rc_line = lambda t, extra="": '- **%s** (asked 2026-01-01) — user: "w". Size: small. Phase: intake.%s\n' % (t, extra)
