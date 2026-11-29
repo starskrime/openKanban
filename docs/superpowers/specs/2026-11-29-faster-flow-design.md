@@ -59,3 +59,18 @@ Old logs have two `tests` entries with review after the first. They must stay va
 
 ## Left to the builder
 The exact helper names, the `group` key shape in `_s`, the hook length chosen above (1.5 s or the marker poll), the exact wording of SKILL.md/flows beyond the quoted sentences, a CHANGELOG entry and version, and whether `analyze-final` joins the speckit pair (my call above: yes).
+
+## Builder check: settled (2026-11-29)
+1. my call: the 6 s hook beat an old 5 s default `git()` timeout. That default is gone (now None), and the pause commit uses `timeout=60` (board.py:184, :243). The test now has two parts:
+   - a short slow hook (about 1.5 s), proving the commit waits for a slow hook;
+   - an instant assertion that the pause commit path passes a timeout of at least 60 s, or none. A regression back to a short timeout is then caught without waiting.
+   This saves about 4.5 s, which keeps item 3's target at about 66 s.
+2. my call: every reader of the step tables must use the same pair-aware helper, never its own ordered walk. The builder greps all consumers of `STEPS`, `steps_expected`, `STAGE_FIRST` and `_steps_satisfied`:
+   - `pane_data` `next_step`
+   - the gate message
+   - the ship check
+   - `evidence`
+   - `verify`
+   - `/api/card` `steps_expected` and the modal
+   - `brief`
+   Each gets a selftest case with the pair logged in both orders.
