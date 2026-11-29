@@ -111,3 +111,10 @@ Edit, remove, hold: the lead's own commands that name a card by slug search the 
 - Whether `move` also takes `--phase` to set `Phase` in the same commit (my call: yes would save a write, but not required).
 - Exact error wording, commit message wording and the test file split.
 - Whether to add the two sections to existing boards on `init`/`update` (my call: no).
+
+## Builder check: settled (2026-11-29)
+1. my call: "ship only from QA" is enforced in `board.py archive`: it refuses the in-flight card unless it is in QA ("move it first: board.py move qa"). `evidence` and `approval <slug> ship` do not check the column. The flows say to move to QA before the post-review tests run.
+2. my call: the transition table adds Doing -> QA, for a hot fix or a card whose review was skipped, and for a card already in flight when this ships. A card already in Doing at upgrade moves forward with `board.py move` like any other. There is no exemption list. `move` adds a missing section to the file on first use.
+3. my call: while the board is `pausing` (pause after the current card), the in-flight card keeps moving forward through ship. While it is `paused` (pause now, or a stopped board), forward moves are refused and a move back to Doing is allowed. Resume clears it.
+4. my call: Python checks that read `.doing` keep doing so (Board.doing is the in-flight accessor). User-facing texts that say "in Doing" become "in flight (Doing, Ready for review or QA)" where they mean in flight. Selftests asserting the old strings are updated to the new wording.
+5. my call: `move` does not check logged steps. Step order stays the steps gate's job, unchanged.
