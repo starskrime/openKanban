@@ -38,6 +38,7 @@ Board: running
   Prompt: From an opened Shipped card, the user can add a follow-up ask, such as a bug to fix or a feature to add on top of it. The ask becomes work the agent picks up, carrying the shipped card's info (its story, release version and what was done), with the user's follow-up words kept verbatim. The Shipped card stays as history, the new work uses the same card format, and it reaches Claude like other web board changes. Done when opening a Shipped card, adding a follow-up ask, and seeing Claude receive it with that card's info and act on it.
 - **Kanban data in graphify** (asked 2026-11-28) — user: "we need to all kanban data will be in graphify". Size: ?. Phase: intake.
   Prompt: Put all kanban data (cards, scratchpads, archived stories, specs, plans) into the graphify graph, linked where known to the branches, commits and files each card touched. Build the nodes and edges from board.py's own parsing (graphify has no no-model path for markdown; it has merge-graphs) and merge them into graphify-out/graph.json. No model calls for this data unless the user turns it on; refresh it whenever the board changes; never break the code map. Done when graphify explain or query about a card returns its story and the files it changed.
+- **One Pause button with options** (asked 2026-11-28) — user: "pause and pause now button be single button with sub option like pause oin next ticket or pause now". Size: ?. Phase: intake.
 
 
 ## Blocked
