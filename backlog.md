@@ -36,6 +36,8 @@ Board: running
   Prompt: Put all kanban data (cards, scratchpads, archived stories, specs, plans) into the graphify graph, linked where known to the branches, commits and files each card touched. Build the nodes and edges from board.py's own parsing (graphify has no no-model path for markdown; it has merge-graphs) and merge them into graphify-out/graph.json. No model calls for this data unless the user turns it on; refresh it whenever the board changes; never break the code map. Done when graphify explain or query about a card returns its story and the files it changed.
 - **One Pause button with options** (asked 2026-11-28) — user: "pause and pause now button be single button with sub option like pause oin next ticket or pause now". Size: ?. Phase: intake.
   Prompt: Replace the separate Pause and Pause now buttons in the web board header with one Pause button that opens sub-options: Pause on next ticket (finish the current card, then stop, same as board.py pause) and Pause now (stop at once and save work, same as board.py pause now, with the same confirm as today). Keep Start and Resume as they are. It must work by keyboard and screen reader, fit phone widths, and add no new page. Done when both options behave exactly as the two old buttons did.
+- **Web board still shows claude-kanban** (asked 2026-11-28) — user: "kanban web still shows claude-kanban.". Size: ?. Phase: intake.
+- **Start and Pause as one toggle** (asked 2026-11-28) — user: "also i see the start button and also see running lable. start button should be translated to pause and pause back to start.". Size: ?. Phase: intake.
 
 
 ## Blocked
