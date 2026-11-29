@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.25.0] - 2026-11-29
+
+### Added
+- The Doing card on the web board shows the card's next framework step next to its Phase (e.g. "Phase: build · next: implement"), in the chosen framework's own words; selftests prove Spec Kit and BMAD cards get their own steps in `/api/card`, `gate` and `step`.
+
+### Changed
+- A fresh setup turns graphify on by default (code-only map, no model) when graphify, uv or pipx is on PATH: the setup page preselects it and the chat setup offers yes. Superpowers stays the preselected framework. A saved project's answers are never changed, and projects without `.claude/kanban.json` keep the plain flow.
+
 ## [0.24.1] - 2026-11-29
 
 ### Fixed

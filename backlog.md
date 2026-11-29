@@ -3,8 +3,6 @@
 Board: running
 
 ## Doing
-- ~~**we need to make sure if user select**~~ (asked 2026-11-28) — user: "we need to make sure if user select other framework like speckit or bmad the board will adopt to that steps. also we need to make graphify by default and superpowers by default". Size: small. Phase: review. Branch: `feat/framework-adopt-defaults`. Scratchpad: `docs/superpowers/scratchpads/framework-adopt-defaults.md`.
-  Prompt: With speckit or bmad selected, make the board follow that framework's own steps (Phase values on cards, the web board's step names, the card details modal, gate and flow checks), and make superpowers and graphify the defaults in setup.md, the setup page and the board.py DEFAULTS. Leave a saved project choice alone. Turn graphify on by default only where it is installed or installable, code-only. Done when a speckit card and a bmad card show their own steps on the web board, and a fresh setup shows both defaults.
 
 
 ## Backlog
@@ -37,6 +35,7 @@ Board: running
 
 ## Shipped
 
+- **we need to make sure if user select** — v0.25.0 (2026-11-29): with Spec Kit or BMAD chosen, every card follows that framework's own steps (now proven by tests), and the Doing card on the web board shows its next step in that framework's words; a fresh setup preselects Superpowers and turns graphify on (code-only) when it is installed or installable, and a saved choice is never changed. Story: `docs/superpowers/cards/framework-adopt-defaults.md`.
 - **Web board still shows claude-kanban** — v0.24.1 (2026-11-29): the web board and setup page now name the project after its git remote (openKanban here), not the folder; a repo with no remote shows its folder name, and a token in the remote URL never reaches the page. Story: `docs/superpowers/cards/web-project-name.md`.
 - **One Pause button with options** — v0.24.0 (2026-11-28): covered by Start and Pause as one toggle: the Pause button opens Pause on next ticket and Pause now, each as the old buttons did. Nothing new built. Story: `docs/superpowers/cards/start-pause-toggle.md`.
 - **Start and Pause as one toggle** — v0.24.0 (2026-11-28): one header control on the web board: Start when paused or when nothing is in Doing (the label then says Idle / Ready, not Running), and Pause while a card runs, with Pause on next ticket and Pause now. Story: `docs/superpowers/cards/start-pause-toggle.md`.
