@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.29.0] - 2026-11-29
+
+### Added
+- Parallel cards: `parallel` (1-4, default 1) in kanban.json, the setup page and the Configuration page sets how many cards are in flight at once. `pick` fills up to that many, moving each into Doing. Each card has its own worktree, branch and lead claim (`.claude/kanban-lead.d/<slug>`); with 2 or more cards a subagent names its card with a `card:<slug>:` description prefix. Every board.py write to backlog.md takes one board lock, so concurrent updates are never lost. `board.py ship <slug>` ships one card at a time under a ship lock: it rebases, retests, merges the tested commit, picks the version from the latest tag and the card's kind (fix → patch, else minor), writes the CHANGELOG section, runs the release and archives; other cards' writes wait and say which card is shipping; a conflict or a red retest sends the card back to Doing. pause and pause now act on every card, and one card's failure or Blocked leaves the others running. Status, the web board (one tile per card) and the band list every card in flight. With `parallel` at 1 the board works as before (pick now moves the card into Doing itself).
+
+### Changed
+- The selftest takes about 135 s (was about 90 s) because of the new concurrency tests.
+
 ## [0.28.1] - 2026-11-29
 
 ### Fixed
