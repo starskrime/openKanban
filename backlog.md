@@ -36,6 +36,7 @@ Board: running
   Prompt: Add an Add button at the top of the Backlog column on the web board that adds a new card to the Backlog. It opens an inline form where the user types their words, kept verbatim as the card's user quote, plus a title. Write the card in the same format as /kanban backlog add (title, asked date, user quote verbatim, Size: ?, Phase: intake) at the bottom of Backlog, commit it to backlog.md so it reaches Claude as a web board change and the prompt optimizer can run, and add no new page. Done when clicking Add, entering words and a title, and saving shows the new card in Backlog and Claude receives it.
 - **Follow-up ask on a shipped card** (asked 2026-11-28) — user: "we need to have option to open shipped ticket and add follow up ask where agent will use that info do fix bug or add feature". Size: ?. Phase: intake.
   Prompt: From an opened Shipped card, the user can add a follow-up ask, such as a bug to fix or a feature to add on top of it. The ask becomes work the agent picks up, carrying the shipped card's info (its story, release version and what was done), with the user's follow-up words kept verbatim. The Shipped card stays as history, the new work uses the same card format, and it reaches Claude like other web board changes. Done when opening a Shipped card, adding a follow-up ask, and seeing Claude receive it with that card's info and act on it.
+- **Kanban data in graphify** (asked 2026-11-28) — user: "we need to all kanban data will be in graphify". Size: ?. Phase: intake.
 
 
 ## Blocked
