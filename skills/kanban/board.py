@@ -2737,7 +2737,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert call(srv, tok, "/api/hold", {"slug": r, "title": "R", "note": "first", "release": False})[0] == 200
                 assert call(srv, tok, "/api/hold", {"slug": r, "title": "R", "note": "second", "release": False})[0] == 200
                 lines, i = hold_at("R")
-                assert [x for x in lines[i:i + 6] if "Note (you," in x] == ["  Note (you, %s): first" % today, "  Note (you, %s): second" % today], lines[i:i + 6]
+                end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith(("- **", "## "))), len(lines))
+                block = lines[i:end]
+                assert [x for x in block if "Note (you," in x] == ["  Note (you, %s): first" % today, "  Note (you, %s): second" % today], block
                 assert next(c for c in Board(web).cards("Backlog") if c.title == "R").notes == ["first", "second"], "details list oldest first"
                 unread_events(web)  # drain the note events
 
