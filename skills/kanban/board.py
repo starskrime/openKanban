@@ -21,7 +21,8 @@
   board.py json                the board as JSON (what the web pane reads)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
-  board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it
+  board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
+  board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
   board.py init                create backlog.md (Board: RUNNING, four columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
@@ -552,7 +553,12 @@ def pick(board):
     if not ready:
         print("Nothing to pick: Backlog is empty or on HOLD.")
         return 1
-    print('Next: "%s"' % ready[0].title)
+    first = ready[0]
+    phase = first.field("Phase")
+    if first.field("Branch") or phase not in ("", "intake"):
+        print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
+    else:
+        print('Next: "%s"' % first.title)
     return 0
 
 
@@ -618,7 +624,7 @@ def card_slug(card, taken):
 def brief(card, taken):
     out = {"title": card.title, "slug": card_slug(card, taken), "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"),
            "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt}
-    gate = re.search(r"Waits on you: approve (\w+)", card.text.split("\n")[0])
+    gate = re.search(r"Waits on you: approve (\w+)", card.fields)
     if gate and gate.group(1) in GATES:
         out["gate"] = gate.group(1)
     return out
@@ -1319,10 +1325,18 @@ def run(args, root):
             code, said = approval(root, args[1], args[2], args[4] if len(args) == 5 else "")
         except BoardError as e:
             print("ERROR: %s" % e)
-            return 1
+            return 2
         if said:
             print(said)
         return code
+    if command == "approve" and len(args) == 3:
+        try:
+            approve_card(root, args[1], args[2])
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        print("Approved %s on %s: top of Backlog." % (args[2], args[1]))
+        return 0
     if command in ("config", "gitignore", "tools", "updates", "set-model"):
         board = None
     else:
@@ -1677,7 +1691,7 @@ def approve_card(root, slug, gate):
         raise BoardError("gate must be one of " + ", ".join(GATES))
     require_clean(root)
     card = find_editable(root, slug, "blocked")[4]
-    if "Waits on you: approve %s" % gate not in card.text.split("\n")[0]:
+    if not re.search(r"Waits on you: approve %s\b" % gate, card.fields):
         raise BoardError("The board changed; try again.", 409)
     move_card(root, card.title, "backlog-top", "blocked", approved=gate)
 
@@ -2498,6 +2512,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert do("pick") == (0, 'Doing: "Alpha"\n') and do("gate")[0] == 0 and not denies(description="x")
         write(sample.replace(alpha, ""))
         assert do("pick") == (0, 'Next: "Beta"\n'), "HOLD is skipped"
+        sk = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "SKILL.md"), encoding="utf-8").read()
+        assert "`Resume: " in sk and "git worktree add <path> <branch>" in sk and "Never write an `Approved (you," in sk and "exit 2" in sk, "SKILL.md teaches Resume, exit 2, no self-approval"
         write(sample)
 
         # pause: Alpha goes on, nothing after it
@@ -3577,7 +3593,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert "Waits on you: approve ship \u2014 release v1." in bl and "Branch: `feat/ag`" in bl and "Prompt: P." in bl, bl
         assert git(d, "log", "-1", "--format=%s").stdout.startswith("backlog.md: Ag blocked"), git(d, "log", "-1").stdout
         assert cap(["approval", "ag", "spec"], ag_repo(["ship"]))[0] == 0, "an unlisted gate passes"
-        assert cap(["approval", "ag", "bogus"], d)[0] == 1 and cap(["approval", "../x", "ship"], d)[0] == 1
+        assert cap(["approval", "ag", "bogus"], d)[0] == 2 and cap(["approval", "../x", "ship"], d)[0] == 2, "errors exit 2, not 1"
+        assert cap(["approval", "zz", "ship"], d)[0] == 2, "not the Doing card is an error"
         d = ag_repo(["ship"], approved="  Approved (you, 2026-11-28): ship\n")
         assert cap(["approval", "ag", "ship"], d)[0] == 0 and "Blocked" not in cap(["approval", "ag", "ship"], d)[1], "approved passes"
         assert cap(["approval", "ag", "spec"], ag_repo(["spec"], approved="  Approved (you, 2026-11-28): ship\n"))[0] == 1, "another gate's approval does not count"
@@ -3588,6 +3605,18 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             code, out = cap(["approval", "ag", "migration"], ag_repo(["migration"], files))
             assert code == hit, (files, code, out)
         assert cap(["approval", "ag", "dependency"], ag_repo(["spec"], ("package.json",)))[0] == 0, "dependency gate off"
+        # terminal approve: same move as the web Approve; a quote that says "Waits on you" does not count
+        d = ag_repo(["ship"])
+        cap(["approval", "ag", "ship"], d)
+        assert cap(["approve", "ag", "bogus"], d)[0] == 1 and cap(["approve", "ag", "spec"], d)[0] == 1, "wrong gate refused"
+        code, out = cap(["approve", "ag", "ship"], d)
+        bl = read(os.path.join(d, "backlog.md"))
+        assert code == 0 and bl.split("## Backlog")[1].split("## Blocked")[0].count("**Ag**") == 1, (code, out, bl)
+        assert "Approved (you, %s): ship" % date.today().isoformat() in bl and "Waits on you" not in bl, bl
+        assert cap(["approve", "ag", "ship"], d)[0] == 1, "no longer blocked"
+        code, out = cap(["pick"], d)
+        assert out == 'Resume: "Ag" (Phase: build)\n', out
+        assert cap(["approval", "ag", "ship"], d)[0] == 2, "no longer in Doing: an error, not Blocked"
 
         gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                                      "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})

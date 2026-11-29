@@ -15,7 +15,7 @@ Write `Size:` on the card.
 3. Drift check: re-read the user's words on the card. Fix the plan wherever it builds something they did not ask for, or misses something they did.
 4. Link the spec and plan on the card. Commit.
 
-Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a project setting `gates`). On exit 1 the card is now Blocked with "Waits on you: approve spec": pick the next card; the user's Approve on the board puts it back at the top of Backlog.
+Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a project setting `gates`). On exit 1 the card is now Blocked with "Waits on you: approve spec": pick the next card; on exit 2 (an error) fix the cause and rerun; never write an `Approved (you, …)` line yourself; the user's Approve on the board puts it back at the top of Backlog.
 
 ## 5. Isolate
 `superpowers:using-git-worktrees`. Branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), worktree in `.claude/worktrees/<slug>`. Write `Branch:` on the card.
@@ -37,7 +37,7 @@ Review limits (they override superpowers' fix loop): each task gets **one** revi
 3. The `tests` role (subagent or native, as its mode says) runs the full test command. Then `superpowers:verification-before-completion`: evidence before you claim green.
 
 ## 8. Ship
-Approval gates, before anything is merged or pushed: run `board.py approval <slug> dependency`, then `... migration`, then `... ship` (each exits 0 when its gate is off, not touched, or approved). On exit 1 the card is Blocked with "Waits on you: approve <gate>": pick the next card; the user's Approve puts it back at the top of Backlog and the next pick resumes it here.
+Approval gates, before anything is merged or pushed: run `board.py approval <slug> dependency`, then `... migration`, then `... ship` (each exits 0 when its gate is off, not touched, or approved). On exit 1 the card is Blocked with "Waits on you: approve <gate>": pick the next card; on exit 2 (an error) fix the cause and rerun; never write an `Approved (you, …)` line yourself; the user's Approve puts it back at the top of Backlog and the next pick resumes it here.
 
 `superpowers:finishing-a-development-branch`; the choice is always "merge locally": ship when done, never hold for a batch. Then:
 1. Rebase the branch onto main, rerun the tests, state `Tests passed: <command> on <rebased sha>`, then run `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]` (writes `## Evidence` from git and test output), then `git merge --ff-only`, push.

@@ -65,6 +65,7 @@ Several tasks in one input become several cards: each quotes its own part verbat
 Run `board.py pick`. It names the card, and it skips cards marked `HOLD: <why>` after `Size:`.
 - `Doing: …` → resume it at its `Phase`, reading the card's Branch, Spec, Plan and Scratchpad links.
 - `Next: …` → move that Backlog card into Doing.
+- `Resume: "<title>" (Phase: <phase>)` → an approved or unblocked card is back at the top of Backlog: move it into Doing and resume it at its Phase, reading its Branch, Spec, Plan and Scratchpad. Do not size or isolate again; if its worktree is gone, re-add it from the existing branch with `git worktree add <path> <branch>`.
 - It refuses (exit 1) → print `board.py status` and stop.
 
 Start each of steps 3 to 8, and each step inside Ship, with `board.py gate`. Do what a refusal (the gate's, or the hook's on a subagent or a release command) says: no scratchpad → make it; the board is paused → it was paused from somewhere else, follow **Pause now**; the card is no longer in Doing → step 2; another session owns the card → `/kanban resume` in this session takes it over. The pause wins over any framework's rule about not stopping between tasks. Work outside the board passes the hook with a description or message that starts with `other:`; never use that for a card. Intake's optimizer uses `intake:` (Agent calls only).
@@ -105,11 +106,11 @@ Steps 3 to 8, in outline (the flow file has the details):
 
 3. **Size**: `small` (a few files, no new design; skip step 4) or `project`. Write `Size:` on the card.
 4. **Spec and plan** (project only), linked on the card and committed.
-   Approval gate: `board.py approval <slug> spec` (exit 1: the card is Blocked, "Waits on you: approve spec"; pick the next card).
+   Approval gate: `board.py approval <slug> spec` (exit 1: the card is Blocked, "Waits on you: approve spec"; pick the next card. Exit 2: an error; fix the cause and rerun).
 5. **Isolate**: branch `feat/<slug>` or `fix/<slug>` from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`; write `Branch:` on the card.
 6. **Build**: one review per task, at most one fix round.
 7. **Review**: strike the card, one final review of the whole branch, evidence before "green".
-8. **Ship**: when done, never held for a batch. First `board.py approval <slug> dependency`, `... migration`, `... ship`: exit 1 means the card is Blocked waiting on the user (pick the next card); exit 0 passes (gates are off unless `gates` in kanban.json lists them). Rebase the branch onto main, rerun the tests, state `Tests passed: <command> on <rebased sha>`, then run `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]` (writes `## Evidence` from git and test output), then `git merge --ff-only`, push; then fill the scratchpad's `## Release`, run `board.py archive <slug>` on main after the merge, while the card is still in Doing (moves it to `docs/superpowers/cards/<slug>.md`, trimmed; fails if that file exists), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` from the main checkout (it must print Clean), commit.
+8. **Ship**: when done, never held for a batch. First `board.py approval <slug> dependency`, `... migration`, `... ship`: exit 1 means the card is Blocked waiting on the user (pick the next card); exit 2 is an error (fix the cause and rerun); exit 0 passes (gates are off unless `gates` in kanban.json lists them). Rebase the branch onto main, rerun the tests, state `Tests passed: <command> on <rebased sha>`, then run `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]` (writes `## Evidence` from git and test output), then `git merge --ff-only`, push; then fill the scratchpad's `## Release`, run `board.py archive <slug>` on main after the merge, while the card is still in Doing (moves it to `docs/superpowers/cards/<slug>.md`, trimmed; fails if that file exists), take the card out of Doing, add `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, after the merge and push run `board.py cleanup <branch>` from the main checkout (it must print Clean), commit.
 
 ## 9. Loop
 Print 3 lines: shipped, next, blocked. Then go back to step 2.
@@ -190,4 +191,4 @@ Every heading is filled in; write "none" where there is nothing. Facts come from
 A card that waits on the user or on a third party moves to `## Blocked` with what it waits for and the exact action that unblocks it ("Waits on <who>: <action>."). Examples: a deploy only the user can approve, a credential, a review by someone else. Then pick the next card.
 
 ## Never
-Rules in CLAUDE.md bind every subagent too: put the ones that apply in each brief. Besides those: never delete the user's data, never push or merge a `wip(kanban)` commit, never edit the `Board:` line by hand.
+Rules in CLAUDE.md bind every subagent too: put the ones that apply in each brief. Besides those: never delete the user's data, never push or merge a `wip(kanban)` commit, never edit the `Board:` line by hand. Never write an `Approved (you, …)` line yourself, and never run `board.py approve`: only the user's Approve (web board or `board.py approve`) does.
