@@ -2449,6 +2449,18 @@ def make_server(root, setup):
             elif post and path == "/api/approve":
                 approve_card(root, str(body.get("slug", "")), str(body.get("gate", "")))
                 return 200, {"ok": True}
+            elif path == "/api/lessons":
+                if not post:
+                    return 200, lessons_data(root)
+                action, id, text = body.get("action"), body.get("id"), body.get("text")
+                if action not in ("accept", "reject") or not isinstance(id, str) or not (text is None or isinstance(text, str)):
+                    raise BoardError("bad lesson request")
+                if action == "accept":
+                    lessons_accept(root, id, text)
+                else:
+                    lessons_reject(root, id)
+                add_event(root, "%sed lesson %s" % (action, id) if action == "accept" else "rejected lesson " + id)
+                return 200, {"ok": True}
             elif post and path == "/api/edit":
                 said = edit_card(root, str(body.get("slug", "")), body["title"] if isinstance(body.get("title"), str) else None,
                                  body["prompt"] if isinstance(body.get("prompt"), str) else None,
@@ -3807,6 +3819,51 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                         asrv.server_close()
                 finally:
                     shutil.rmtree(ar)
+
+                # /api/lessons: token, shape, accept and reject through the web, bad input, dirty file, one event each
+                lr = os.path.realpath(tempfile.mkdtemp())
+                try:
+                    for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                              ["config", "commit.gpgsign", "false"]):
+                        git(lr, *a)
+                    LW = ["Run ship steps with set -e so a failed merge stops.", "Never pkill the user's web server, kill the pid.", "Keep every brief short, then add what matters."]
+                    write("# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n", os.path.join(lr, "backlog.md"))
+                    for sl in ("w1", "w2"):
+                        write("# Scratchpad: %s\n\n## Retro\n\n- Slowed us: x\n%s\n" % (sl, "".join("Lesson candidate: %s\n" % c for c in LW)),
+                              os.path.join(lr, "docs/superpowers/cards/%s.md" % sl))
+                    git(lr, "add", "-A")
+                    git(lr, "commit", "-qm", "start")
+                    lsrv, ltok = make_server(lr, False)
+                    threading.Thread(target=lsrv.serve_forever, daemon=True).start()
+                    try:
+                        assert call(lsrv, ltok, "/api/lessons", header=False)[0] == 403
+                        assert call(lsrv, ltok, "/api/lessons", {"action": "accept", "id": lesson_id(LW[0])}, header=False)[0] == 403
+                        st, ans = call(lsrv, ltok, "/api/lessons")
+                        assert st == 200 and set(ans) == {"accepted", "candidates", "rejected", "used", "cap"} and len(ans["candidates"]) == 3, ans
+                        assert ans["candidates"][0]["count"] == 2 and ans["candidates"][0]["cards"], ans
+                        i0, i1 = lesson_id(LW[0]), lesson_id(LW[1])
+                        for bad in ({"action": "drop", "id": i0}, {"action": "accept", "id": "Lffffff"}, {"action": "accept", "id": "../x"},
+                                    {"action": "accept", "id": i0, "text": "x" * 161}, {"action": "accept", "id": i0, "text": "with `tick` inside it"},
+                                    {"action": "accept", "id": i0, "text": 5}, {"action": "reject", "id": ["x"]}):
+                            assert call(lsrv, ltok, "/api/lessons", bad)[0] == 400, bad
+                        assert git(lr, "status", "--porcelain").stdout == "" and unread_events(lr) == "", "bad input changed nothing"
+                        assert call(lsrv, ltok, "/api/lessons", {"action": "accept", "id": i0, "text": "Use set -e in ship commands, always."}) == (200, {"ok": True})
+                        assert "Changed on the web board: accepted lesson %s" % i0 in unread_events(lr), "event"
+                        assert call(lsrv, ltok, "/api/lessons", {"action": "reject", "id": i1}) == (200, {"ok": True})
+                        assert "rejected lesson %s" % i1 in unread_events(lr), "event"
+                        st, ans = call(lsrv, ltok, "/api/lessons")
+                        assert [a["id"] for a in ans["accepted"]] == [i0] and ans["accepted"][0]["text"].startswith("Use set -e") and ans["rejected"] == 1, ans
+                        assert [c["id"] for c in ans["candidates"]] == [lesson_id(LW[2])], ans
+                        assert git(lr, "log", "-2", "--format=%s").stdout.split("\n")[:2] == ["lessons: reject " + i1, "lessons: accept " + i0]
+                        assert call(lsrv, ltok, "/api/lessons", {"action": "accept", "id": i0})[0] == 400, "decided already"
+                        write(read(os.path.join(lr, ".claude/kanban-lessons.md")) + "- hand edit that is long. [L111111] (w1)\n", os.path.join(lr, ".claude/kanban-lessons.md"))
+                        assert call(lsrv, ltok, "/api/lessons", {"action": "accept", "id": lesson_id(LW[2])})[0] == 409, "dirty file"
+                        assert "hand edit" in read(os.path.join(lr, ".claude/kanban-lessons.md"))
+                    finally:
+                        lsrv.shutdown()
+                        lsrv.server_close()
+                finally:
+                    shutil.rmtree(lr)
 
                 # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
                 cr = os.path.realpath(tempfile.mkdtemp())
