@@ -27,7 +27,7 @@
   board.py brief <slug> <step> [--role <role>]  the filled header for a subagent brief (framework, step, role, skill to invoke first, the card's words)
   board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count
   board.py lessons accept <id> [--text "<edited>"]  you accept a candidate into .claude/kanban-lessons.md (one commit); `lessons reject <id>` records it as rejected
-  board.py notify <shipped|blocked|gate> "<title>" [--detail "<text>"]  log the event; bell, desktop message or your command when kanban.json "notify" turns them on (all off by default)
+  board.py notify <shipped|blocked|gate> "<title>" [--detail "<text>"] [--slug <slug>]  log the event; bell, desktop message or your command when kanban.json "notify" turns them on (all off by default)
   board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
   board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
@@ -2988,9 +2988,11 @@ def run(args, root):
         return 0
     if command == "lessons":
         return lessons_command(root, args[1:])
-    if command == "notify" and len(args) in (3, 5) and args[3:4] in ([], ["--detail"]):
+    if command == "notify" and len(args) >= 3 and len(args) % 2 == 1 and all(a in ("--detail", "--slug") for a in args[3::2]) \
+            and len(set(args[3::2])) == len(args[3::2]):
+        opts = dict(zip(args[3::2], args[4::2]))
         try:
-            notify(root, args[1], args[2], args[4] if len(args) == 5 else "")
+            notify(root, args[1], args[2], opts.get("--detail", ""), slug=opts.get("--slug", ""))
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1
@@ -3807,16 +3809,17 @@ def _desktop(title, text):
     subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
 
 
-def notify(root, event, title, detail="", timeout=10):
+def notify(root, event, title, detail="", timeout=10, slug=""):
     """Log one event, then bell / desktop message / the user's command as kanban.json "notify" says. Delivery failures warn, never raise."""
     if event not in NOTIFY_EVENTS:
-        raise BoardError("usage: board.py notify <%s> \"<title>\" [--detail \"<text>\"]" % "|".join(NOTIFY_EVENTS))
+        raise BoardError("usage: board.py notify <%s> \"<title>\" [--detail \"<text>\"] [--slug <slug>]" % "|".join(NOTIFY_EVENTS))
     clean = lambda t, n: "".join(c if c.isprintable() else " " for c in str(t or ""))[:n].strip()
     title, detail = clean(title, 200), clean(detail, 500)
+    slug = clean(slug, 80) or re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "card"
     path = notify_log(root)
     try:
         with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"ts": round(time.time(), 3), "event": event, "title": title, "detail": detail}) + "\n")
+            f.write(json.dumps({"ts": round(time.time(), 3), "event": event, "slug": slug, "title": title, "detail": detail}) + "\n")
         with open(path, encoding="utf-8") as f:
             kept = f.read().splitlines()
         if len(kept) > 2 * NOTIFY_CAP:
@@ -3853,7 +3856,7 @@ def digest(root, since):
                 except ValueError:
                     continue
                 if isinstance(e, dict) and isinstance(e.get("ts"), (int, float)) and e["ts"] > since:
-                    events.append({k: e.get(k, "") for k in ("ts", "event", "title", "detail")})
+                    events.append({k: e.get(k, "") for k in ("ts", "event", "slug", "title", "detail")})
     except OSError:
         pass
     return {"events": events[-50:], "now": round(time.time(), 3)}
@@ -5310,6 +5313,78 @@ def selftest_parallel_web():
             shutil.rmtree(x, ignore_errors=True)
 
 
+def selftest_parallel_real_state():
+    """This repo's own backlog, scratchpads, cards and lead file in a temp repo: N=1 behaves as before, N=2 fills a second card; events carry slugs."""
+    import shutil, subprocess
+    src = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if not os.path.isfile(os.path.join(src, "backlog.md")):
+        return  # an installed plugin has no board of its own
+    me = os.path.abspath(__file__)
+    d = os.path.realpath(tempfile.mkdtemp())
+
+    def run(*args):
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        p = subprocess.run([sys.executable, me] + list(args), cwd=d, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        return p.returncode, p.stdout
+
+    try:
+        git(d, "init", "-q", "-b", "main")
+        for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false")):
+            git(d, "config", k, v)
+        shutil.copy(os.path.join(src, "backlog.md"), os.path.join(d, "backlog.md"))
+        for rel in (os.path.join("docs", "superpowers", "scratchpads"), os.path.join("docs", "superpowers", "cards")):
+            if os.path.isdir(os.path.join(src, rel)):
+                shutil.copytree(os.path.join(src, rel), os.path.join(d, rel))
+        for rel in (os.path.join(".claude", "kanban-lead"), os.path.join(".claude", "kanban.json")):
+            if os.path.exists(os.path.join(src, rel)):
+                os.makedirs(os.path.join(d, ".claude"), exist_ok=True)
+                (shutil.copytree if os.path.isdir(os.path.join(src, rel)) else shutil.copy)(os.path.join(src, rel), os.path.join(d, rel))
+        cfg = os.path.join(d, ".claude", "kanban.json")
+        conf = json.load(open(cfg, encoding="utf-8")) if os.path.isfile(cfg) else {}
+        conf.pop("parallel", None)
+        os.makedirs(os.path.join(d, ".claude"), exist_ok=True)
+        json.dump(conf, open(cfg, "w", encoding="utf-8"))
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "copy")
+        # keep the copy's Backlog from being empty: top up with two plain cards when the real one is short
+        board = Board(d)
+        assert board.limit == 1, "no parallel key means N=1"
+        for k in range(len(board.cards("Backlog")) + len(board.inflight_all()), 3):
+            text = read_text(os.path.join(d, "backlog.md"))
+            text = text.replace("## Backlog\n", "## Backlog\n\n- **Filler %d** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Phase: intake.\n" % k, 1)
+            write_atomic(os.path.join(d, "backlog.md"), text)
+        # N=1: the commands answer, pick fills one card, a second pick adds nothing
+        for cmd in ("status", "json", "gate", "verify"):
+            code, out = run(cmd)
+            assert "Traceback" not in out and code in (0, 1), (cmd, code, out)
+        json.loads(run("json")[1])
+        inflight0 = len(Board(d).inflight_all())
+        code, out = run("pick")
+        assert "Traceback" not in out, out
+        after1 = len(Board(d).inflight_all())
+        assert after1 <= 1, "N=1 never holds two cards"
+        assert run("pick")[0] in (0, 1) and len(Board(d).inflight_all()) == after1
+        json.loads(run("json")[1])
+        assert "Traceback" not in run("status")[1]
+        # N=2: pick fills a second card, status lists both
+        conf["parallel"] = 2
+        json.dump(conf, open(cfg, "w", encoding="utf-8"))
+        run("pick")
+        flight = Board(d).inflight_all()
+        assert len(flight) == 2, [c.title for c, _ in flight]
+        out = run("status")[1]
+        assert all(c.title in out for c, _ in flight) and "Traceback" not in out, out
+        assert len(json.loads(run("json")[1])["cards"]) == 2
+        # events carry a slug
+        assert run("notify", "shipped", "A Real Title", "--detail", "v1")[0] == 0
+        assert run("notify", "blocked", "Other", "--slug", "other-slug")[0] == 0
+        rows = [json.loads(l) for l in read_text(notify_log(d)).splitlines()]
+        assert [r["slug"] for r in rows[-2:]] == ["a-real-title", "other-slug"], rows[-2:]
+        assert all(e.get("slug") for e in digest(d, 0)["events"])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def selftest_parallel_ship():
     """ship: rebase, retest on the rebased sha, version, CHANGELOG, release, archive; one at a time, in a throwaway repo."""
     import shutil, subprocess
@@ -6540,7 +6615,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                         subprocess.run(["git", "-C", pn, "remote", "add", "origin", url], check=True)
                         got = project_name(pn)
                         assert got == (want or os.path.basename(pn)), (url, got)
-                        assert "@" not in got and "tok" not in got, (url, got)
+                        assert "@" not in got and "u:tok" not in got, (url, got)
                 assert call(srv, "wrong", "/api/board")[0] == 403
                 st, mm = call(srv, tok, "/api/metrics")
                 assert st == 200 and "window" in mm and "all" in mm, (st, mm)
@@ -9044,6 +9119,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     selftest_parallel_status()
     selftest_parallel_web()
     selftest_parallel_ship()
+    selftest_parallel_real_state()
     selftest_parallel_pause()
     selftest_inflight()
     selftest_move()

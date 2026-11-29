@@ -2,7 +2,7 @@
 
 openKanban was called claude-kanban; the old GitHub URL redirects.
 
-A Claude Code plugin that turns a `backlog.md` file into a Kanban board (Backlog, Doing, Ready for review, QA, Blocked, Shipped) and works it one card at a time, through to ship. It follows the framework you pick per project: Superpowers, GitHub Spec Kit, BMAD Method, or none.
+A Claude Code plugin that turns a `backlog.md` file into a Kanban board (Backlog, Doing, Ready for review, QA, Blocked, Shipped) and works it through to ship, one card at a time by default or up to four at once (setting `parallel`). It follows the framework you pick per project: Superpowers, GitHub Spec Kit, BMAD Method, or none.
 
 ## Install
 
@@ -27,7 +27,7 @@ Setup is interactive and safe to re-run. It creates `backlog.md`, asks which fra
 | `/kanban backlog add <task>` | Adds a card to Backlog; starts nothing. |
 | `board.py add <words> [--title T]` | Same card from the terminal (the web board's Add button uses it). |
 | `board.py add <words> --follow-up <slug> [--kind bug\|feature]` | A follow-up ask on a shipped card (the Follow up section of its window uses it): a Backlog card `Follow-up: <title>` with `Follow-up of:` (its story) and `Kind:` fields. |
-| `/kanban start` | Works the board one card at a time through to ship. |
+| `/kanban start` | Works the board through to ship: up to `parallel` cards at once (default 1). |
 | `/kanban pause` / `pause now` | Pause after the current card / at once (work saved to a scratchpad). |
 | `/kanban resume` / `continue` | Carry on. |
 | `/kanban status` | Print the board. |
@@ -35,6 +35,8 @@ Setup is interactive and safe to re-run. It creates `backlog.md`, asks which fra
 A `start` run is fully autonomous: it never asks questions; assumptions are recorded as "my call" and anything only you can do goes to Blocked. The pause switch is one line: `/kanban pause` (after the current card) or `/kanban pause now`; `/kanban resume` undoes it. When Claude has uncommitted edits to `backlog.md`, pause and resume commit only the Board line and skip git hooks. New boards start RUNNING. While the board is paused, a hook blocks subagents and ship commands (`git push`, `git merge`, `gh pr merge`, plus your `release_commands`).
 
 ## Config: `.claude/kanban.json`
+
+**Parallel cards.** `"parallel": N` (1 to 4, default 1; also on the setup page) is the WIP limit: `pick` fills up to N cards across Doing, Ready for review and QA, each in its own branch and worktree, with its own scratchpad, steps and lead file. The lead keeps one loop over them, tags every dispatch `card:<slug>:`, and ships one card at a time (`board.py ship <slug>` takes a lock, rebases, retests, versions, updates CHANGELOG, runs release.sh and archives). `pause` and `pause now` act on all cards; one card's failure or Blocked leaves the others running.
 
 Committed with the project. No file means framework `none` and these defaults.
 
