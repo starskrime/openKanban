@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Idea: Notifications on Blocked and ship** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: build. Branch: feat/notifications. Scratchpad: `docs/superpowers/scratchpads/notifications.md`. Idea 14 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-  Note (you, 2026-11-28): go
 
 ## Backlog
 
@@ -49,6 +47,7 @@ Board: running
 
 ## Shipped
 
+- **Idea: Notifications on Blocked and ship** — v0.21.0 (2026-11-28): opt in (setup) to a terminal bell, a desktop message or your own command when a card ships, is Blocked or stops at an approval gate; the web board shows Needs you and a since-you-last-looked panel. All off by default. Story: `docs/superpowers/cards/notifications.md`.
 - **Idea: Retro and lessons learned fed back to the agent** — v0.20.0 (2026-11-28): each shipped card gets a short Retro (what went wrong or slowed it, from facts) with lesson candidates; you accept or reject them in the web Lessons panel or `board.py lessons`, and only accepted lessons (max 28, in `.claude/kanban-lessons.md`) go into every agent brief. Story: `docs/superpowers/cards/retro-lessons.md`.
 - **Follow-up ask on a shipped card** — v0.19.0 (2026-11-28): open a shipped card, pick Bug or Feature and write what should change; a Follow-up card lands in Backlog with your words and the shipped card's story and version, and the agent reads that story first (fix/ or feat/ branch). Also `board.py add <words> --follow-up <slug> --kind bug|feature`. Story: `docs/superpowers/cards/follow-up.md`.
 - **Add button on the Backlog column** — v0.18.0 (2026-11-28): an Add button at the top of Backlog on the web board opens a small form; your words (and an optional title) become a card exactly like `/kanban backlog add`, and Claude writes its prompt. Also `board.py add <words> [--title T]`. Story: `docs/superpowers/cards/add-button.md`.
