@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-11-28
+
+### Changed
+- The project is now openKanban (it was claude-kanban). GitHub: https://github.com/starskrime/openKanban. The old URL redirects, so existing installs keep updating and need no reinstall.
+- The update check now asks `starskrime/openKanban`.
+- `board.py gitignore` writes `# openKanban` and still recognises an existing `# claude-kanban` block.
+- The marketplace `kanban-plugins`, the plugin `kanban` and the `/kanban` command are unchanged.
+
 ## [0.8.0] - 2026-11-28
 
 ### Added

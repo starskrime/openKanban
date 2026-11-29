@@ -173,7 +173,7 @@
     var files = [".claude/kanban.json (these choices)"];
     if (cfg.tools.indexOf("graphify") >= 0) files.push("CLAUDE.md (a short graphify note)");
     if (cfg.models.orchestrator.model !== "inherit") files.push(".claude/settings.json (the orchestrator model)");
-    files.push(".gitignore (a few lines under a openKanban marker)");
+    files.push(".gitignore (a few lines under an openKanban marker)");
     list(after, files);
     after.appendChild(el("h3", null, "Commit"));
     var fwf = { speckit: ", .specify/ and specs/", bmad: ", the _bmad* folders" }[cfg.framework] || "";
