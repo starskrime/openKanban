@@ -480,6 +480,8 @@ def gaps(board):
         found.append('"## Next action" must be exactly one line')
     if git(board.root, "status", "--porcelain", "--", card.scratchpad).stdout.strip():
         found.append("%s is not committed" % card.scratchpad)
+    if git(board.root, "status", "--porcelain", "--", "backlog.md").stdout.strip():
+        found.append("backlog.md is not committed")
     if card.scratchpad not in git(board.root, "show", "HEAD:backlog.md").stdout:
         found.append("the card's Scratchpad link is not committed")
 
@@ -1407,8 +1409,8 @@ def _steps_satisfied(expected, entries, groups=None):
         run = []
         for k in range(i, end):
             pos = last.get(expected[k], -1)
-            if groups[i] is not None and expected[k] in expected[end:] and pos >= 0:
-                # a later slot of this name exists: this slot's line is the latest one before the step after the run
+            if groups[i] is not None and pos >= 0:
+                # this slot's line is the latest one before the step after the run
                 after = last.get(expected[end], len(entries)) if end < len(expected) else len(entries)
                 pos = max([p for p, e in enumerate(entries) if e["name"] == expected[k] and p < after] or [-1])
             ok = pos >= 0 and (expected[k] not in expected[:k] or (pos > prev and prev_ok))
@@ -1426,12 +1428,10 @@ def _steps_satisfied(expected, entries, groups=None):
     return out
 
 
-def steps_next(expected, groups, entries, name=None):
-    """The earliest unmet step ("" when all are met); with name, the earliest unmet step before it outside its own group."""
+def steps_next(expected, groups, entries):
+    """The earliest unmet step ("" when all are met)."""
     sat = _steps_satisfied(expected, entries, groups)
-    limit = expected.index(name) if name in expected else len(expected)
-    mine = groups[limit] if name in expected else None
-    return next((n for k, (n, ok) in enumerate(zip(expected, sat)) if k < limit and not ok and (mine is None or groups[k] != mine)), "")
+    return next((n for n, ok in zip(expected, sat) if not ok), "")
 
 
 def _steps_pad(root, slug):
@@ -3740,6 +3740,23 @@ def selftest_pairs(st_repo, st_pad, cap, read, write):
     assert steps_groups("bmad", "small").count("review") == 2 and steps_groups("none", "small").count("review") == 2
     assert len(steps_groups("bmad", "project")) == len(steps_expected("bmad", "project"))
 
+    # the QA run: a tests line logged after the pair and the step after it, then verification, ships in every framework and size
+    for fw in ("superpowers", "speckit", "bmad", "none"):
+        for size in ("project", "small"):
+            full, grp = steps_expected(fw, size), steps_groups(fw, size)
+            vi = max(i for i, n in enumerate(full) if n.startswith("verification"))
+            a = grp.index("review")
+            b = len(grp) - grp[::-1].index("review")  # the pair is full[a:b]; speckit small has one member
+            for order in (full[a:b], full[a:b][::-1]):
+                names = full[:a] + order + full[b:vi] + ["tests"] + full[vi:]
+                ent = [{"name": n} for n in names]
+                assert all(_steps_satisfied(full, ent, grp)), (fw, size, order, _steps_satisfied(full, ent, grp))
+                assert steps_next(full, grp, ent) == "", (fw, size, order, steps_next(full, grp, ent))
+            # a half-logged pair stays refused
+            if b - a == 2:
+                half = full[:a] + ["tests"] + full[b:vi] + ["tests"] + full[vi:]
+                assert not all(_steps_satisfied(full, [{"name": n} for n in half], grp)), (fw, size, "half pair")
+
     def note(n, tip):
         return "make test -> 12 passed on " + tip if n in ("tests", "verification", "verification-before-completion") else "ok"
 
@@ -3795,10 +3812,10 @@ def selftest_pairs(st_repo, st_pad, cap, read, write):
 
     # the real starting state: scratchpads of cards shipped before this change, old wording and old order
     cards = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "superpowers", "cards")
-    for slug, size in (("qa-review-columns", "project"), ("start-pause-toggle", "small"), ("framework-adopt-defaults", "small")):
+    for slug, size in (("qa-review-columns", "project"), ("start-pause-toggle", "small"), ("framework-adopt-defaults", "small"),
+                       ("web-project-name", "small")):
         path = os.path.join(cards, slug + ".md")
-        if not os.path.isfile(path):
-            continue
+        assert os.path.isfile(path), "the old-card fixture %s is missing" % path
         steps_block = re.search(r"^## Steps\n(.*?)(?=^## )", read(path), re.M | re.S).group(1)
         d, wt, first, tip = st_repo("superpowers", size=size)
         sp_ = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
@@ -4687,11 +4704,23 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         g("commit", "-qam", "checkpoint: pause")
         assert do("verify") == (0, "Nothing would be lost.\n"), do("verify")
         assert "fact between checkpoints" in g("show", "HEAD:" + note)
-        assert do("resume")[0] == 0 and "fact between checkpoints" in read(path)
+        # an on-disk Phase edit: pause now commits only the Board line, so verify must name an uncommitted backlog.md
+        assert do("resume")[0] == 0
+        bl = os.path.join(root, "backlog.md")
+        write(re.sub(r"Phase: [^.]*\.", "Phase: edited.", read(bl), count=1), bl)
+        assert do("pause", "now")[0] == 0 and Board(root).state == "paused"
+        write(read(path) + "\n- fact after the phase edit\n", path)
+        g("add", note)
+        g("commit", "-qm", "scratchpad only", "--", note)
+        assert "backlog.md is not committed" in do("verify")[1], do("verify")
+        g("commit", "-qam", "phase")
+        assert do("verify") == (0, "Nothing would be lost.\n"), do("verify")
+        code, out = do("resume")
+        assert code == 0 and out.startswith("Running.") and "fact between checkpoints" in read(path), (code, out)
         g("reset", "-q", "--soft", "HEAD~1", at=tree)
 
         skill_text = read(os.path.join(os.path.dirname(here), "SKILL.md"))
-        for word in ("intake", "build done", "review done", "commit before any long wait"):
+        for word in ("build done", "review done", "commit before any long wait"):
             assert word in skill_text, word
         assert "at every step and after every subagent report" not in skill_text
 
@@ -6037,7 +6066,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert code == 0, (n, code, out)
         code, out = cap(["evidence", "fx", "--tests", "make test", "--result", "ok"], d)
         assert code == 0, out
-        assert steps_expected("superpowers", "project").count("tests") == 2  # parallel run + one post-fix run
+        logged = [e["name"] for e in read_steps(read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")))]
+        assert logged.count("tests") == 3, logged  # parallel run, the second slot, and the post-rebase run
 
         # finishing-a-development-branch: evidence passes without it, archive does not
         full = steps_expected("superpowers", "project")
