@@ -4153,6 +4153,14 @@ def selftest_paths():
             shutil.rmtree(d, ignore_errors=True)
 
 
+def wait_until(cond, deadline, step=0.02):
+    """Selftest helper: poll cond every step seconds; AssertionError('timed out') after deadline seconds."""
+    end = time.monotonic() + deadline
+    while not cond():
+        assert time.monotonic() < end, "timed out"
+        time.sleep(step)
+
+
 def selftest():
     import shutil
 
@@ -5566,10 +5574,9 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 worker = threading.Thread(target=srv.serve_forever, daemon=True)
                 worker.start()
                 try:
-                    for _ in range(8):
-                        assert call(srv, tok, "/api/ping", {}) == (200, {"ok": True})
-                        time.sleep(0.2)
-                    assert worker.is_alive(), "pings every 0.2 s keep the setup server up for 1.5 s"
+                    t0 = time.monotonic()
+                    wait_until(lambda: (call(srv, tok, "/api/ping", {}) == (200, {"ok": True})) and time.monotonic() - t0 >= 1.0, 5)  # SETUP_IDLE = 0.5
+                    assert worker.is_alive(), "pings keep the setup server up for twice the idle limit"
                 finally:
                     srv.shutdown()
                     srv.server_close()
@@ -6558,15 +6565,28 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                      ["config", "commit.gpgsign", "false"], ["add", "-A"], ["commit", "-qm", "start"]):
             subprocess.run(["git", "-C", nr] + args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         pc_hook = os.path.join(nr, ".git", "hooks", "pre-commit")
-        write("#!/bin/sh\nsleep 6\n", pc_hook)
+        write("#!/bin/sh\nsleep 1.5\n", pc_hook)
         os.chmod(pc_hook, 0o755)
+        t0 = time.monotonic()
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 code = run(["pause"], nr)
         finally:
             os.remove(pc_hook)
+        assert time.monotonic() - t0 >= 1.4, "the commit waited for the slow hook"
         assert code == 0 and 'after "Alpha"' in read(os.path.join(nr, "backlog.md")), code
         assert git(nr, "status", "--porcelain").stdout == "" and not os.path.exists(os.path.join(nr, ".git", "index.lock")), "commit cut off"
+        # instant: the pause commit path never passes a short timeout (a regression fails here without waiting)
+        write(sample, os.path.join(nr, "backlog.md"))
+        seen, real_run = [], subprocess.run
+        subprocess.run = lambda *a, **k: (seen.append((a[0], k.get("timeout"))), real_run(*a, **k))[1]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                run(["pause"], nr)
+        finally:
+            subprocess.run = real_run
+        commits = [t for c, t in seen if "commit" in c]
+        assert commits and all(t is None or t >= 60 for t in commits), commits
 
         head = "# Project\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
         many = "".join("- **Card %d** — v1.%d.0 (2026-11-28): did %d. Story: `docs/superpowers/cards/card%d.md`.\n" % (n, n, n, n)
