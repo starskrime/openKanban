@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-11-28
+
+### Changed
+- The web board uses the full window width: the header and the four columns stretch across wide screens. The setup page keeps its narrow width.
+
 ## [0.10.0] - 2026-11-28
 
 ### Added
