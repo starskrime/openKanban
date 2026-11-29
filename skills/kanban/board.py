@@ -1198,11 +1198,12 @@ def _steps_satisfied(expected, entries):
     last = {}
     for i, e in enumerate(entries):
         last[e["name"]] = i
-    out, prev = [], -1
+    out, prev, prev_ok = [], -1, True
     for i, name in enumerate(expected):
         pos = last.get(name, -1)
-        out.append(pos >= 0 and (name not in expected[:i] or pos > prev))
-        prev = pos
+        ok = pos >= 0 and (name not in expected[:i] or (pos > prev and prev_ok))
+        out.append(ok)
+        prev, prev_ok = pos, ok
     return out
 
 
@@ -1279,6 +1280,8 @@ def _section_add(head, name, lines, before=("Done", "Evidence", "Retro", "Releas
 @contextlib.contextmanager
 def _steps_lock(root, slug):
     """One writer at a time per scratchpad (two roles may log at once); the lock file lives in the git dir."""
+    if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
+        raise BoardError("not a card slug: %s" % slug)
     try:
         import fcntl
     except ImportError:
@@ -1317,8 +1320,8 @@ def _step_proof(root, entry, name, note, parts, card, config):
     elif proof == "bmad":
         base = os.path.join(root, "_bmad-output")
         started = 0
-        with contextlib.suppress(OSError):
-            started = os.stat(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % card.scratchpad.split("/")[-1][:-3])).st_ctime if card else 0
+        with contextlib.suppress(ValueError, TypeError):
+            started = datetime.strptime(asked(card), "%Y-%m-%d").timestamp() if card else 0
         fresh = any(os.path.getmtime(os.path.join(dp, f)) > started for dp, _, fs in os.walk(base) for f in fs)
         if not fresh and not note:
             raise BoardError('step "%s" needs a newer file under _bmad-output/ or --note naming the skill used' % name)
@@ -1410,6 +1413,8 @@ def step(root, slug, name="", note="", skip="", adopt="", skip_planning="", red=
                 idxs = [i for i, n in enumerate(expected) if n == name]
                 target = next((i for i in idxs if not sat[i]), None)  # None: a redo, always allowed
                 missing = next((expected[i] for i in range(target) if not sat[i]), None) if target is not None else None
+                if missing and any(sat[i] for i in idxs if i < target):
+                    missing = None  # a redo of an earlier slot of the same name (a fix wave)
                 if missing:
                     raise BoardError('step "%s" needs "%s" first' % (name, missing))
             if skip:
@@ -4909,6 +4914,28 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             assert code == 0 and ("- 1 %s — " % firstname) in read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")), (fw, code, out)
             code, out = cap(["step", "fx", later, "--note", "x"], d)
             assert code == 1 and 'needs "%s" first' % second_needed in out, (fw, code, out)
+
+        # review fixes: bad slug, repeated slot order, bmad start from the asked date (not file ctime)
+        d, wt, first, tip = st_repo("superpowers")
+        code, out = cap(["step", "a/b", "brainstorming"], d)
+        assert code == 1 and "not a card slug" in out and "Traceback" not in out, (code, out)
+        code, out = cap(["step", "../x", "brainstorming"], d)
+        assert code == 1 and "not a card slug" in out, (code, out)
+        ex = ["x", "tests", "y", "tests"]
+        ent = [{"name": "x"}, {"name": "tests"}]
+        assert _steps_satisfied(ex, ent) == [True, True, False, False], _steps_satisfied(ex, ent)
+        ent = [{"name": "x"}, {"name": "tests"}, {"name": "tests"}]
+        assert _steps_satisfied(ex, ent)[3] is False, "a second tests slot needs y logged before it"
+        d, wt, first, tip = st_repo("bmad")
+        bo = os.path.join(d, "_bmad-output", "brief.md")
+        write("b\n", bo)
+        write(read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")) + "\n", os.path.join(d, "docs/superpowers/scratchpads/fx.md"))  # new ctime
+        code, out = cap(["step", "fx", "analyst"], d)
+        assert code == 0, (code, out)
+        d, wt, first, tip = st_repo("bmad")
+        write("b\n", os.path.join(d, "_bmad-output", "brief.md"))
+        os.utime(os.path.join(d, "_bmad-output", "brief.md"), (1000000000, 1000000000))
+        assert cap(["step", "fx", "analyst"], d)[0] == 1, "a file older than the card needs a note"
 
         # approval gates: the card waits on the user unless the gate is off or approved
         ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '
