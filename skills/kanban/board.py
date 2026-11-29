@@ -218,13 +218,23 @@ BOARD_LOCK_WAIT = 60.0
 SHIP_LOCK_WAIT = 1800.0
 
 
-def shipping_title(root):
-    """The title of the card a ship is landing (task 7 writes kanban-shipping in the git dir), else ''."""
+def write_shipping(root, title):
+    """Marks a ship in progress: "pid<TAB>title" in the git dir. Waiters trust it only while that pid is alive."""
+    with open(common_file(root, "kanban-shipping"), "w", encoding="utf-8") as f:
+        f.write("%d\t%s" % (os.getpid(), " ".join(title.split())))
+
+
+def shipping_title(path):
+    """The title a live ship is landing (file at path), else ''. A missing, malformed or dead-pid file is stale."""
     try:
-        with open(common_file(root, "kanban-shipping"), encoding="utf-8") as f:
-            return f.read().strip()
-    except (OSError, BoardError):
+        with open(path, encoding="utf-8") as f:
+            pid, _, title = f.read().partition("\t")
+        os.kill(int(pid), 0)
+    except PermissionError:
+        pass  # the pid exists, owned by someone else
+    except (OSError, ValueError):
         return ""
+    return title.strip()
 
 
 @contextlib.contextmanager
@@ -249,6 +259,7 @@ def board_lock(root, timeout=None):
         return
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
     start, told = time.time(), False
+    ship_path = common_file(root, "kanban-shipping")  # once: not a git call per poll
     try:
         while True:
             try:
@@ -256,7 +267,7 @@ def board_lock(root, timeout=None):
                 break
             except OSError:
                 pass
-            ship = shipping_title(root)
+            ship = shipping_title(ship_path)
             if ship and not told:
                 print("waiting: %s is shipping" % ship)
                 told = True
@@ -694,15 +705,22 @@ def _resume(board, repaired):
     return 0
 
 
+def _stale_pausing(board):
+    return board.state == "pausing" and (not board.doing or board.doing.title != board.last_card)
+
+
 def pick(board):
-    if board.state == "pausing" and (not board.doing or board.doing.title != board.last_card):
-        last = board.last_card
-        board.set("paused (%s)" % date.today().isoformat(), "board paused")
-        if board.doing:
-            print('Paused: "%s" is now in %s (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, board.inflight()[1], last))
-        else:
-            print('Paused: "%s" is done. Stop here.' % last)
-        return 1
+    if _stale_pausing(board):
+        with board_lock(board.root):
+            board.__init__(board.root)  # decide on the file as it is now, not as it was read
+            if _stale_pausing(board):
+                last = board.last_card
+                board.set("paused (%s)" % date.today().isoformat(), "board paused")
+                if board.doing:
+                    print('Paused: "%s" is now in %s (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, board.inflight()[1], last))
+                else:
+                    print('Paused: "%s" is done. Stop here.' % last)
+                return 1
     reason = board.stop_reason()
     if reason:
         print(reason + " Stop here.")
@@ -4047,6 +4065,56 @@ def selftest_board_lock():
         except BoardError as e:
             assert "board lock busy (held by" in str(e) and str(holder.pid) in str(e), e
         holder.join(10)
+        # ship wait: a live pid in kanban-shipping earns the long wait and the message; a dead pid or none is stale
+        ship = common_file(d, "kanban-shipping")
+        assert shipping_title(ship) == ""
+        write_shipping(d, "Card A")
+        assert open(ship).read() == "%d\tCard A" % os.getpid() and shipping_title(ship) == "Card A"
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        with open(ship, "w") as f:
+            f.write("%d\tCard A" % dead.pid)
+        assert shipping_title(ship) == "", "dead pid is stale"
+        with open(ship, "w") as f:
+            f.write("garbage")
+        assert shipping_title(ship) == ""
+        global BOARD_LOCK_WAIT, SHIP_LOCK_WAIT
+        saved = BOARD_LOCK_WAIT, SHIP_LOCK_WAIT
+        BOARD_LOCK_WAIT, SHIP_LOCK_WAIT = 0.3, 1.2
+        try:
+            for pid, long_wait in ((os.getpid(), True), (dead.pid, False)):
+                with open(ship, "w") as f:
+                    f.write("%d\tCard A" % pid)
+                holder = ctx.Process(target=_hold_lock, args=(d, ready + "2", 3))
+                holder.start()
+                while not os.path.exists(ready + "2"):
+                    time.sleep(0.05)
+                os.remove(ready + "2")
+                out, t0 = io.StringIO(), time.time()
+                try:
+                    with contextlib.redirect_stdout(out):
+                        with board_lock(d):
+                            assert False, "lock was free"
+                except BoardError:
+                    pass
+                took = time.time() - t0
+                assert (took >= 1.1 and "waiting: Card A is shipping" in out.getvalue()) if long_wait else (took < 1.0 and not out.getvalue()), (long_wait, took, out.getvalue())
+                holder.join(10)
+        finally:
+            BOARD_LOCK_WAIT, SHIP_LOCK_WAIT = saved
+            os.remove(ship)
+        # pick decides under the lock: a stale "pausing" read must not pause a board that is running now
+        with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+            running = f.read()
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(running.replace("Board: running", 'Board: pausing (2026-01-01) \u2014 after "Gone"', 1))
+        stale = Board(d)
+        assert stale.state == "pausing"
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(running)
+        with contextlib.redirect_stdout(io.StringIO()):
+            pick(stale)
+        assert "Board: running" in open(os.path.join(d, "backlog.md"), encoding="utf-8").read(), "pick paused a running board"
         with board_lock(d):
             with board_lock(d):
                 pass
