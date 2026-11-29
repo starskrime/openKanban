@@ -4,8 +4,6 @@ Board: running
 
 ## Doing
 
-- **Add button on the Backlog column** (asked 2026-11-28) — user: ": add add button on web kanban board on top of backlog column which will add ticket to backlog". Size: small. Phase: build. Branch: feat/add-button. Scratchpad: `docs/superpowers/scratchpads/add-button.md`.
-  Prompt: Add an Add button at the top of the Backlog column on the web board that adds a new card to the Backlog. It opens an inline form where the user types their words, kept verbatim as the card's user quote, plus a title. Write the card in the same format as /kanban backlog add (title, asked date, user quote verbatim, Size: ?, Phase: intake) at the bottom of Backlog, commit it to backlog.md so it reaches Claude as a web board change and the prompt optimizer can run, and add no new page. Done when clicking Add, entering words and a title, and saving shows the new card in Backlog and Claude receives it.
 
 ## Backlog
 
@@ -43,6 +41,7 @@ Board: running
 
 ## Shipped
 
+- **Add button on the Backlog column** — v0.18.0 (2026-11-28): an Add button at the top of Backlog on the web board opens a small form; your words (and an optional title) become a card exactly like `/kanban backlog add`, and Claude writes its prompt. Also `board.py add <words> [--title T]`. Story: `docs/superpowers/cards/add-button.md`.
 - **Idea: Flow metrics (DORA-style)** — v0.17.0 (2026-11-28): `board.py metrics` and a strip on the web board show cards shipped, cycle time, blocked time, fix rounds, reopened cards and rollbacks, each with its sample size, from the board's own git history. Story: `docs/superpowers/cards/flow-metrics.md`.
 - **Idea: Approval gates by risk** — v0.16.0 (2026-11-28): choose stop points in setup (spec, dependency, migration, ship; none by default); a card that reaches one waits in Blocked until you press Approve on the web board or run `board.py approve`, then resumes where it stopped. Story: `docs/superpowers/cards/approval-gates.md`.
 - **Idea: Evidence report at ship** — v0.15.0 (2026-11-28): every shipped card now carries an Evidence block (tests and result on the exact commit, diff size, commits, open findings, checks with their proof), written from command output and shown in the card's pop-up. Story: `docs/superpowers/cards/evidence-report.md`.
