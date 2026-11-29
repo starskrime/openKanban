@@ -7175,8 +7175,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         # Item 6: batch review on project cards; fix wave named once; no-findings run on the shipping sha
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
             assert "each task gets one review" not in tx_.replace("**", "") and "one review per task" not in tx_, (nm_, "no per-task review")
-            assert "dispatch the fix wave on that sha" in tx_ and "in one fix wave" not in tx_ and "one fix wave, one scoped check; one fix wave" not in tx_, (nm_, "fix wave named once")
-            assert "no findings" in tx_ and "still runs once after the rebase, on the sha that ships" in tx_, (nm_, "no-findings run on the shipping sha")
+            assert tx_.count("the one fix wave on that sha (no second wave)") == 1 and "dispatch the fix wave" not in tx_ and "in one fix wave" not in tx_, (nm_, "one fix wave cap, named once")
+            assert "no findings there is no fix wave" in tx_ and "receiving-code-review" in tx_, (nm_, "no-findings path; the lead judges findings first")
+            assert "whether or not there was a fix wave" in tx_ and "the sha that ships" in tx_ and "after the fix wave" not in tx_ and "post-review tests run in QA" not in tx_, (nm_, "tests run once in QA on the shipping sha")
+            assert tx_.index("receiving-code-review") < tx_.index("Then rebase the branch onto main") < tx_.index("the one fix wave on that sha") if "Then rebase the branch onto main" in tx_ else True, nm_
         for nm_ in ("SKILL.md", "superpowers.md", "plain.md", "speckit.md"):
             tx_ = skill_md if nm_ == "SKILL.md" else read(os.path.join(kdir, "flows", nm_))
             assert "batches of 2-3 with one `review` call (spec and quality together)" in tx_, nm_
