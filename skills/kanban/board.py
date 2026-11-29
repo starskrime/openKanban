@@ -1404,7 +1404,9 @@ def step_brief(root, slug, step_name, role=None):
     if invoke.startswith("lead only"):
         lines.append("(%s: do not put this step in a subagent brief.)" % step_name)
     lines += ["Card: %s   Task: <plan task n of m, files with line ranges>" % (card.quote or card.title),
-              "Rules: <CLAUDE.md rules that apply> <lessons from .claude/kanban-lessons.md>"]
+              "Rules: <paste the CLAUDE.md rules that apply to this task here>"]
+    accepted = lessons_data(root)["accepted"]
+    lines.append("Lessons: " + ("\n".join("- " + a["text"] for a in accepted) if accepted else "none accepted yet"))
     if config.get("graphify"):
         lines.append("Code map: `graphify explain \"<Symbol>\"` / `graphify query \"<question>\"` first, then read the lines it names.")
     lines.append('Autonomous: where the skill asks the user, decide, and write "my call: <decision> — why: <reason>".')
@@ -1418,26 +1420,54 @@ BOARD_ROLE = re.compile(r"(implement|tests?|review|final[ _-]?review|research)\b
 
 
 def steps_reminder(root, call):
-    """Advice for the hook (never a deny): a board Agent brief without a framework header, or the lead running the test command."""
+    """Advice for the hook (never a deny): a board Agent brief without a framework header (once per card step), or the lead running the test command."""
     asked = call.get("tool_input") or {}
+    said = str(asked.get("description") or "").strip()
+    command = asked.get("command")
+    if command is None and not BOARD_ROLE.match(said):
+        return None
+    if command is not None and said.lower().startswith("tests-native:"):
+        return None
     try:
         config = load_config(root)
         if config.get("steps") is False or not uses_board(root) or not Board(root).doing or call.get("agent_id"):
             return None
     except BoardError:
         return None
-    said = str(asked.get("description") or "").strip()
-    command = asked.get("command")
     if command is None:
         prompt = str(asked.get("prompt") or "")
-        if BOARD_ROLE.match(said) and not (re.search(r"^Framework:", prompt, re.M) and re.search(r"^Invoke first:", prompt, re.M)):
-            return "Name the framework skill in this brief: board.py brief <slug> <step> [--role <role>] prints the header (Framework, Step, Role, Invoke first)."
-        return None
+        if re.search(r"^Framework:", prompt, re.M) and re.search(r"^Invoke first:", prompt, re.M):
+            return None
+        mark = _reminded(root, Board(root).doing)
+        if mark is None:
+            return None
+        return "Name the framework skill in this brief: board.py brief <slug> <step> [--role <role>] prints the header (Framework, Step, Role, Invoke first)."
     tests = str(config.get("tests") or "").strip()
-    if tests and str(command).strip() == tests and not said.lower().startswith("tests-native:"):
+    if tests and str(command).strip() == tests:
         return ('Tests run only through the tests role: dispatch it, or act as it natively (description "tests-native: ...") '
                 'and say so in the tests step note.')
     return None
+
+
+def _reminded(root, card):
+    """True the first time for this card at its current step count (remembered in the git dir), None after."""
+    slug = os.path.basename(card.scratchpad)[:-3] if card.scratchpad.endswith(".md") else ""
+    if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
+        return True
+    try:
+        n = len(read_steps(_steps_pad(root, slug)[1]))
+    except BoardError:
+        n = 0
+    common = git(root, "rev-parse", "--git-common-dir").stdout.strip() or ".git"
+    path = os.path.join(root, common, "kanban-reminded-%s" % slug)
+    if read_text(path).strip() == str(n):
+        return None
+    try:
+        with open(path, "w") as f:
+            f.write(str(n))
+    except OSError:
+        pass
+    return True
 
 
 def branch_tip_ok(root, branch, sha):
@@ -5293,6 +5323,32 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert hook(d, {"tool_input": {"command": "ls"}}) is None
         d3, _, _, _ = st_repo("superpowers", tests="")
         assert hook(d3, {"tool_input": {"command": ""}}) is None and hook(d3, {"tool_input": {"command": "make test"}}) is None, "no config tests, no reminder"
+
+        # brief pastes the accepted lessons; the Agent reminder fires once per card step, and only after a cheap check
+        assert "<lessons from" not in cap(["brief", "fx", "tests"], d)[1] and "Lessons: none accepted yet" in cap(["brief", "fx", "tests"], d)[1], "no lessons file"
+        write("# Kanban lessons\n- Never pkill the web server. [Labcdef] (a, b)\n- Log steps right after they ran. [L123456] (c)\n", os.path.join(d, ".claude/kanban-lessons.md"))
+        out = cap(["brief", "fx", "tests"], d)[1]
+        assert "- Never pkill the web server." in out and "- Log steps right after they ran." in out and "[L" not in out, out
+        assert "CLAUDE.md" in out and "paste" in out.lower(), out
+        d, wt, first, tip = st_repo("superpowers")
+        agent = {"tool_input": {"description": "implement: build the thing", "prompt": "Do it."}}
+        assert "board.py brief" in ctx(hook(d, agent)).get("additionalContext", "")
+        assert hook(d, agent) is None, "second brief in the same step: no second reminder"
+        st_pad(d, full[:1], tip)
+        assert "board.py brief" in ctx(hook(d, agent)).get("additionalContext", ""), "a logged step reopens the reminder"
+        real_load, calls = globals()["load_config"], []
+        globals()["load_config"] = lambda *a, **k: calls.append(1) or real_load(*a, **k)
+        try:
+            for cheap in ({"tool_input": {"description": "other: docs", "prompt": "x"}}, {"tool_input": {"description": "Explore", "prompt": "x"}},
+                          {"tool_input": {"command": "ls", "description": "tests-native: x"}}):
+                assert steps_reminder(d, cheap) is None and not calls, (cheap, calls)
+        finally:
+            globals()["load_config"] = real_load
+        # a legitimate redo with every step logged is not refused
+        st_pad(d, full, tip)
+        for redo in ("tests", "requesting-code-review"):
+            code, out = cap(["step", "fx", redo, "--note", "make test -> 12 passed on " + tip], d)
+            assert code == 0, (redo, code, out)
 
         # approval gates: the card waits on the user unless the gate is off or approved
         ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '
