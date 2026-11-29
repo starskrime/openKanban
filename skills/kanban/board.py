@@ -21,6 +21,7 @@
   board.py json                the board as JSON (what the web pane reads)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
+  board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
   board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
   board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
@@ -38,6 +39,7 @@ The project is the main checkout of the git repository at $CLAUDE_PROJECT_DIR (e
 """
 import contextlib
 import glob
+import hashlib
 import hmac
 import io
 import json
@@ -902,7 +904,7 @@ def hook(root, call):
         "permissionDecisionReason": reason + " Only if this is not board work, start the description or message with `other:`."}}
 
 
-KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Evidence", "Release"]
+KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Evidence", "Retro", "Release"]
 
 
 def shipped_runs(text):
@@ -1094,8 +1096,67 @@ def evidence(root, slug, tests, result, checks):
     print(block, end="")
 
 
+LESSON_MIN, LESSON_MAX = 10, 160
+
+
+def check_lesson_text(text):
+    """A lesson's text: trimmed, one line, 10-160 chars, no backtick; else BoardError."""
+    text = str(text).strip()
+    if "\n" in text or "\r" in text:
+        raise BoardError("a lesson is one line")
+    if "`" in text:
+        raise BoardError("a lesson has no backticks")
+    if not LESSON_MIN <= len(text) <= LESSON_MAX:
+        raise BoardError("a lesson is %d-%d characters (this one is %d)" % (LESSON_MIN, LESSON_MAX, len(text)))
+    return text
+
+
+def lesson_id(text):
+    """L + 6 hex of sha1 over the text lowercased, punctuation removed, whitespace collapsed."""
+    norm = " ".join(re.sub(r"[^\w\s]", "", text.lower()).split())
+    return "L" + hashlib.sha1(norm.encode("utf-8")).hexdigest()[:6]
+
+
+def retro(root, slug, line, candidates):
+    """Write the scratchpad's `## Retro` block (before ## Release, replacing an older one); prints it."""
+    if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
+        raise BoardError("not a card slug: %s" % slug)
+    if len(candidates) > 2:
+        raise BoardError("at most 2 lesson candidates per card (got %d)" % len(candidates))
+    line = " ".join(str(line).split())
+    if not line:
+        raise BoardError("--line says what slowed us (\"Nothing slowed us.\" is allowed)")
+    candidates = [check_lesson_text(c) for c in candidates]
+    rel = "docs/superpowers/scratchpads/%s.md" % slug
+    path = os.path.join(root, rel)
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        raise BoardError("no scratchpad " + rel)
+    parts = scratchpad_sections(text)
+    fixes = len(re.findall(r"^- .*\bfix\b", parts.get("Done", ""), re.M | re.I))
+    found = " ".join(parts.get("Open findings", "").split())
+    title = re.match(r"# Scratchpad: (.+)", text)
+    waits = 0
+    if title:
+        waits = sum(1 for t in card_timeline(root, title.group(1).strip(), rel) if re.search(r"\bblocked\b", t["subject"], re.I))
+    block = "## Retro\n\n- Slowed us: %s\n- Fix waves: %d\n- Open findings at ship: %s\n" % (
+        line, fixes, "none" if not found or found.lower().rstrip(".") == "none" else found)
+    if waits:
+        block += "- Blocked waits: %d\n" % waits
+    for c in candidates:
+        block += "Lesson candidate: %s\n" % c
+    head, sep, ledger = text.partition("\n## Ledger\n")
+    head = re.sub(r"^## Retro[ \t]*\n.*?(?=^## |\Z)", "", head + "\n", flags=re.M | re.S).rstrip("\n") + "\n"
+    m = re.search(r"^## Release[ \t]*$", head, re.M)
+    head = head[:m.start()] + block + "\n" + head[m.start():] if m else head + "\n" + block
+    write_atomic(path, head + (sep + ledger if sep else ""))
+    print(block, end="")
+
+
 CARD_CAP = 64 * 1024
-STORY_KEYS = {"done": "Done", "decisions": "Decisions", "open_findings": "Open findings", "tests": "Tests", "notes": "Notes", "evidence": "Evidence", "release": "Release"}
+STORY_KEYS = {"done": "Done", "decisions": "Decisions", "open_findings": "Open findings", "tests": "Tests", "notes": "Notes", "evidence": "Evidence", "retro": "Retro", "release": "Release"}
 
 
 def inside_docs(root, rel):
@@ -1329,6 +1390,20 @@ def run(args, root):
             return 1
         try:
             evidence(root, args[1], opts["--tests"][0], opts["--result"][0], opts["--check"])
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "retro" and len(args) >= 2:
+        opts, i = {"--line": [], "--candidate": []}, 2
+        while i + 1 < len(args) and args[i] in opts:
+            opts[args[i]].append(args[i + 1])
+            i += 2
+        if i != len(args) or len(opts["--line"]) != 1:
+            print('ERROR: usage: board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...')
+            return 1
+        try:
+            retro(root, args[1], opts["--line"][0], opts["--candidate"])
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1
@@ -4687,6 +4762,43 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
 
         # F/G. pushed, then rebased and fast-forwarded into main (main pushed): local and origin removed,
         # and the success message says so
+        # retro: block before Release, replaced on rerun, candidates checked, facts from the scratchpad
+        rr = git_repo({"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n",
+                       "docs/superpowers/scratchpads/rt.md": "# Scratchpad: Rt\n\n## Done\n\n- built it\n- fix: handle empty list\n\n## Open findings\n\nF9 still open\n\n## Evidence\n\n- Tests: ok\n\n## Release\n\nnone yet\n\n## Ledger\n\nL\n"})
+        rrp = os.path.join(rr, "docs/superpowers/scratchpads/rt.md")
+        code, out = cap(["retro", "rt", "--line", "Review found two bugs.", "--candidate", "Run ship steps with set -e so a failed merge stops."], rr)
+        t = read(rrp)
+        assert code == 0 and out.startswith("## Retro\n"), (code, out)
+        assert t.index("## Evidence") < t.index("## Retro") < t.index("## Release") < t.index("## Ledger"), t
+        assert "- Slowed us: Review found two bugs." in t and "Lesson candidate: Run ship steps with set -e so a failed merge stops." in t, t
+        assert "Fix waves: 1" in t and "F9 still open" in t, "facts from the scratchpad: " + t
+        code, out = cap(["retro", "rt", "--line", "Nothing slowed us."], rr)
+        t = read(rrp)
+        assert code == 0 and t.count("## Retro") == 1 and "Review found" not in t and "Lesson candidate" not in t, t
+        before = read(rrp)
+        three = ["retro", "rt", "--line", "x"] + sum((["--candidate", "Lesson number %d is long enough." % i] for i in range(3)), [])
+        assert cap(three, rr)[0] == 1 and read(rrp) == before, "3 candidates refused, file unchanged"
+        for bad in ("too short", "x" * 161, "has a `tick` inside it", "two\nlines of text here"):
+            try:
+                check_lesson_text(bad)
+                raise AssertionError("accepted: %r" % bad)
+            except BoardError:
+                pass
+            assert cap(["retro", "rt", "--line", "x", "--candidate", bad], rr)[0] == 1 and read(rrp) == before, repr(bad)
+        assert check_lesson_text("  Ten chars ok.  ") == "Ten chars ok."
+        assert cap(["retro", "rt"], rr)[0] == 1 and cap(["retro", "../x", "--line", "x"], rr)[0] == 1
+        assert lesson_id("Use set -e.") == lesson_id("use  SET -e") and lesson_id("Use set -e.") != lesson_id("Use set -u.")
+        assert re.fullmatch(r"L[0-9a-f]{6}", lesson_id("Use set -e."))
+        assert cap(["retro", "nope", "--line", "x"], rr)[0] == 1, "no scratchpad"
+        code, _ = cap(["archive", "rt"], rr)
+        assert code == 0 and "## Retro\n\n- Slowed us: Nothing slowed us." in read(os.path.join(rr, "docs/superpowers/cards/rt.md"))
+        # card_story: the Retro block, and "" for a story archived before retros
+        old_back = "# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n- **Rt** \u2014 v0.1.0 (2026-01-01): did it. Story: `docs/superpowers/cards/rt.md`.\n- **Old** \u2014 v0.1.0 (2026-01-01): did it. Story: `docs/superpowers/cards/old.md`.\n"
+        write(old_back, os.path.join(rr, "backlog.md"))
+        write("# Scratchpad: Old\n\n## Done\n\n- x\n", os.path.join(rr, "docs/superpowers/cards/old.md"))
+        assert "Nothing slowed us." in card_story(rr, "rt")["sections"]["retro"]
+        assert card_story(rr, "old")["sections"]["retro"] == ""
+
         d = cl_repo(True)
         wt = cl_branch(d, "feat/x", "x", push=True)
         write("m\n", os.path.join(d, "m.txt"))
