@@ -32,6 +32,7 @@ Board: running
   Note (you, 2026-11-28): go
 - **Start button does not start the board** (asked 2026-11-28) — user: "And also I found that the start button on a Kanban board actually not starting board. It does nothing. So we need to fix that also. So have these tickets and work on it.". Size: ?. Phase: intake.
   Prompt: Start button does nothing: find the root cause of why clicking Start on the web board has no effect, and fix it. Known background: Start only records an event that Claude sees at its next prompt in an open Claude Code session, and the page cannot wake Claude on its own, so the fix must work within or around that limit rather than just patching the button. Done means, from the user's experience, that clicking Start actually gets the board working: the ready card moves into Doing and gets worked, or the user is clearly told what to do if Claude cannot be started. A button that silently does nothing is not acceptable.
+- **Hide the ponytail board from the chat** (asked 2026-11-28) — user: "hide ponytail board from chat". Size: ?. Phase: intake.
 
 
 ## Blocked
