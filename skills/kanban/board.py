@@ -23,6 +23,7 @@
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
   board.py step <slug> <name> [--note T] [--skip WHY] [--red] [--adopt a,b] [--skip-planning WHY]  log a framework step in the scratchpad's ## Steps (order, proofs, skips)
+  board.py brief <slug> <step> [--role <role>]  the filled header for a subagent brief (framework, step, role, skill to invoke first, the card's words)
   board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count
   board.py lessons accept <id> [--text "<edited>"]  you accept a candidate into .claude/kanban-lessons.md (one commit); `lessons reject <id>` records it as rejected
   board.py notify <shipped|blocked|gate> "<title>" [--detail "<text>"]  log the event; bell, desktop message or your command when kanban.json "notify" turns them on (all off by default)
@@ -900,6 +901,11 @@ def lessons_guard(command):
     return False
 
 
+def _advise(root, call):
+    note = steps_reminder(root, call)
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}} if note else None
+
+
 def hook(root, call):
     """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first. Intake's optimizer says `intake:`."""
     asked = call.get("tool_input") or {}
@@ -907,7 +913,7 @@ def hook(root, call):
     if command is not None and lessons_guard(str(command)):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": LESSONS_DENY}}
     if command is not None and not release_match(root, str(command)):
-        return None
+        return _advise(root, call)
     said = [str(asked.get(k) or "") for k in ("description", "message", "summary")]
     if any(s.strip().lower().startswith("other:") for s in said):
         return None
@@ -928,7 +934,7 @@ def hook(root, call):
     if not reason:
         if command is None and call.get("session_id") and board.doing and uses_board(root):
             write_lead(root, board.doing.title, call["session_id"])
-        return None
+        return _advise(root, call)
     return {"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": reason + " Only if this is not board work, start the description or message with `other:`."}}
@@ -1347,6 +1353,91 @@ def steps_ship_check(root, slug):
         return ('cannot ship: missing step "%s" (%s). Run it, or board.py step %s %s --skip "<why>".'
                 % (missing, _steps_label(root, slug), slug, missing)), ""
     return "", ""
+
+
+LEAD = "lead only: the lead invokes it itself, never a subagent"
+INVOKE = {
+    "superpowers": {
+        "brainstorming": "superpowers:brainstorming", "builder-check": "a fresh subagent that reads the spec cold (builder-check-prompt.md)",
+        "writing-plans": "superpowers:writing-plans", "using-git-worktrees": "superpowers:using-git-worktrees",
+        "test-driven-development": "superpowers:test-driven-development", "subagent-driven-development": "superpowers:subagent-driven-development",
+        "tests": "superpowers:test-driven-development (only to write tests); superpowers:systematic-debugging when red",
+        "requesting-code-review": "superpowers:requesting-code-review", "receiving-code-review": LEAD + " (superpowers:receiving-code-review)",
+        "verification-before-completion": LEAD + " (superpowers:verification-before-completion)",
+        "finishing-a-development-branch": LEAD + " (superpowers:finishing-a-development-branch)",
+        "systematic-debugging": "superpowers:systematic-debugging"},
+    "speckit": {
+        "using-git-worktrees": "superpowers:using-git-worktrees (or git worktree add)", "specify": "/speckit.specify", "clarify": "/speckit.clarify",
+        "plan": "/speckit.plan", "tasks": "/speckit.tasks", "analyze": "/speckit.analyze", "implement": "/speckit.implement",
+        "tests": "the project's tests; superpowers:test-driven-development only to write tests", "analyze-final": "/speckit.analyze",
+        "final-review": "superpowers:requesting-code-review", "verification": LEAD + " (run the checks the card promised)"},
+    "bmad": {
+        "analyst": "the BMAD analyst agent", "pm": "the BMAD pm agent", "architect": "the BMAD architect agent", "po": "the BMAD po agent",
+        "using-git-worktrees": "superpowers:using-git-worktrees (or git worktree add)", "dev": "the BMAD dev agent",
+        "tests": "the project's tests; superpowers:test-driven-development only to write tests", "code-review": "the BMAD qa agent",
+        "verification": LEAD + " (run the checks the card promised)"},
+    "none": {
+        "plan": "write the plan in the scratchpad's ## Plan", "using-git-worktrees": "git worktree add", "implement": "the plan's tasks, tests first",
+        "tests": "the project's tests", "final-review": "a fresh reviewer subagent", "verification": LEAD + " (run the checks the card promised)"},
+}
+ROLE_OF = {"tests": "tests", "requesting-code-review": "review", "code-review": "review", "final-review": "final_review",
+           "brainstorming": "research", "specify": "research", "clarify": "research", "analyze": "research", "analyze-final": "research",
+           "analyst": "research", "pm": "research", "architect": "research", "po": "research", "plan": "research", "builder-check": "research"}
+BRIEF_ROLES = ("implement", "tests", "review", "final_review", "research")
+
+
+def step_brief(root, slug, step_name, role=None):
+    """The filled header of a subagent brief (spec 6.1): framework, step, role, skill to invoke, the card's words, the step command."""
+    config = load_config(root)
+    fw = steps_framework(config)
+    known = list(dict.fromkeys([e["name"] for e in STEPS[fw]] + STEP_EXTRAS.get(fw, [])))
+    if step_name not in known:
+        raise BoardError("%s is not a step of %s; allowed: %s" % (step_name, fw, ", ".join(known)))
+    card = _steps_card(root, slug)
+    if not card:
+        raise BoardError("no card with the scratchpad %s.md" % slug)
+    role = role or ROLE_OF.get(step_name, "implement")
+    if role not in BRIEF_ROLES:
+        raise BoardError("role must be one of: %s" % ", ".join(BRIEF_ROLES))
+    invoke = INVOKE[fw].get(step_name, "")
+    lines = ["Framework: %s   Step: %s   Role: %s" % ("plain" if fw == "none" else fw, step_name, role), "Invoke first: " + invoke]
+    if invoke.startswith("lead only"):
+        lines.append("(%s: do not put this step in a subagent brief.)" % step_name)
+    lines += ["Card: %s   Task: <plan task n of m, files with line ranges>" % (card.quote or card.title),
+              "Rules: <CLAUDE.md rules that apply> <lessons from .claude/kanban-lessons.md>"]
+    if config.get("graphify"):
+        lines.append("Code map: `graphify explain \"<Symbol>\"` / `graphify query \"<question>\"` first, then read the lines it names.")
+    lines.append('Autonomous: where the skill asks the user, decide, and write "my call: <decision> — why: <reason>".')
+    if role == "tests" and step_name == "tests":
+        lines.append('When done run: board.py step %s tests --note "%s -> <result> on <sha>"' % (slug, config.get("tests") or "<test command>"))
+    lines.append("Reply in <=10 lines: what changed (files), test result, open issues.")
+    return "\n".join(lines)
+
+
+BOARD_ROLE = re.compile(r"(implement|tests?|review|final[ _-]?review|research)\b", re.I)
+
+
+def steps_reminder(root, call):
+    """Advice for the hook (never a deny): a board Agent brief without a framework header, or the lead running the test command."""
+    asked = call.get("tool_input") or {}
+    try:
+        config = load_config(root)
+        if config.get("steps") is False or not uses_board(root) or not Board(root).doing or call.get("agent_id"):
+            return None
+    except BoardError:
+        return None
+    said = str(asked.get("description") or "").strip()
+    command = asked.get("command")
+    if command is None:
+        prompt = str(asked.get("prompt") or "")
+        if BOARD_ROLE.match(said) and not (re.search(r"^Framework:", prompt, re.M) and re.search(r"^Invoke first:", prompt, re.M)):
+            return "Name the framework skill in this brief: board.py brief <slug> <step> [--role <role>] prints the header (Framework, Step, Role, Invoke first)."
+        return None
+    tests = str(config.get("tests") or "").strip()
+    if tests and str(command).strip() == tests and not said.lower().startswith("tests-native:"):
+        return ('Tests run only through the tests role: dispatch it, or act as it natively (description "tests-native: ...") '
+                'and say so in the tests step note.')
+    return None
 
 
 def branch_tip_ok(root, branch, sha):
@@ -1984,6 +2075,13 @@ def run(args, root):
             return 1
         try:
             print(step(root, args[1], name, opts["--note"], opts["--skip"], opts["--adopt"], opts["--skip-planning"], red))
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "brief" and len(args) in (3, 5) and args[3:4] in ([], ["--role"]):
+        try:
+            print(step_brief(root, args[1], args[2], args[4] if len(args) == 5 else None))
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1
@@ -5162,6 +5260,39 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert code == 0 and 'WARNING: skipped step "brainstorming"' in out, "a longer word does not name the step: %s %s" % (code, out)
         assert "skipped steps: 1" in cap(["status"], d)[1], cap(["status"], d)[1]
         assert "Steps" in KEEP and load_config(d)["steps"] is True
+
+        # brief: the filled header for a subagent; hook reminders (advice, never a deny)
+        d, wt, first, tip = st_repo("superpowers")
+        code, out = cap(["brief", "fx", "test-driven-development", "--role", "implement"], d)
+        assert code == 0 and "Framework: superpowers" in out and "Invoke first: superpowers:test-driven-development" in out, (code, out)
+        assert "Card: x   Task:" in out and "Autonomous:" in out and "Role: implement" in out, out
+        assert "board.py step fx" not in out.split("Autonomous:")[0] and "When done run" not in out, "only the tests role logs a step: " + out
+        code, out = cap(["brief", "fx", "tests"], d)
+        assert code == 0 and "Role: tests" in out and 'board.py step fx tests --note "' in out, (code, out)
+        code, out = cap(["brief", "fx", "receiving-code-review"], d)
+        assert code == 0 and "lead only" in out, (code, out)
+        code, out = cap(["brief", "fx", "bogus"], d)
+        assert code == 1 and "not a step of superpowers" in out, (code, out)
+        code, out = cap(["brief", "nope", "tests"], d)
+        assert code == 1, (code, out)
+        for fw in ("speckit", "bmad", "none"):
+            d2, _, _, _ = st_repo(fw)
+            code, out = cap(["brief", "fx", steps_expected(fw, "project")[-1]], d2)
+            assert code == 0 and "Invoke first: " in out and ("Framework: %s" % ("plain" if fw == "none" else fw)) in out, (fw, code, out)
+
+        def ctx(r):
+            return (r or {}).get("hookSpecificOutput", {})
+        r = hook(d, {"tool_input": {"description": "implement: build the thing", "prompt": "Do it."}})
+        assert "board.py brief" in ctx(r).get("additionalContext", "") and "permissionDecision" not in ctx(r), r
+        assert hook(d, {"tool_input": {"description": "implement: build", "prompt": "Framework: superpowers\nInvoke first: x"}}) is None
+        assert hook(d, {"tool_input": {"description": "other: docs", "prompt": "Do it."}}) is None
+        assert hook(d, {"tool_input": {"description": "intake: optimize", "prompt": "Do it."}}) is None
+        r = hook(d, {"tool_input": {"command": "make test", "description": "run them"}})
+        assert "tests role" in ctx(r).get("additionalContext", "") and "permissionDecision" not in ctx(r), r
+        assert hook(d, {"tool_input": {"command": "make test", "description": "tests-native: the lead acts as tests"}}) is None
+        assert hook(d, {"tool_input": {"command": "ls"}}) is None
+        d3, _, _, _ = st_repo("superpowers", tests="")
+        assert hook(d3, {"tool_input": {"command": ""}}) is None and hook(d3, {"tool_input": {"command": "make test"}}) is None, "no config tests, no reminder"
 
         # approval gates: the card waits on the user unless the gate is off or approved
         ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '
