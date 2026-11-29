@@ -741,6 +741,7 @@ def pane_data(board):
         doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
                  "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
     return {"state": board.state, "doing": doing, "column": board.inflight()[1],
+            "col": next((k for k, v in COLUMN_ARGS.items() if v == board.inflight()[1]), ""),
             "blocked": [brief(c, taken) for c in board.cards("Blocked")],
             "backlog": [brief(c, taken) for c in board.cards("Backlog")],
             "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.fields or c.text.split('"')[-1]) or [0, ""])[1] for c in board.cards("Blocked")],
@@ -4716,6 +4717,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 assert "Alpha" in read(bl) and "1.9.0" in read(bl) and int(g("rev-list", "--count", "HEAD", at=web)) == head2
 
                 # Ready for review and QA are read-only for the web, like Doing
+                assert call(srv, tok, "/api/board")[1]["col"] == "doing", "a card in Doing: col is doing"
                 page = read(os.path.join(WEB, "board.html"))
                 assert 'id="col-review"' in page and 'id="col-qa"' in page and "Ready for review" in page, "the board page has both columns"
                 kept = read(bl)
@@ -4729,6 +4731,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                                        ("/api/move", {"title": "Alpha", "from": "backlog", "to": "backlog-top"})):
                         st, r = call(srv, tok, path, body)
                         assert st == 409, (sec, path, st, r)
+                    assert call(srv, tok, "/api/board")[1]["col"] == {"Ready for review": "review", "QA": "qa"}[sec], "the board names the column by its id"
                     assert "Claude is working on this card" in call(srv, tok, "/api/edit", {"slug": "alpha", "title": "Alpha 2"})[1]["error"]
                     started = call(srv, tok, "/api/start", {})[1]
                     assert started["ok"] is False and sec in started["message"], (sec, started)

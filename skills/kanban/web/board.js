@@ -386,7 +386,7 @@
   function renderNow() {
     INFLIGHT_COLS.forEach(function (col) {
       var list = listOf(col); list.textContent = "";
-      if (data.doing && (data.column || "doing") === col) renderInflight(list, data.doing);
+      if (data.doing && data.col === col) renderInflight(list, data.doing);
       else if (col === "doing") emptyItem(list, ["Idle. Run ", "/kanban start", " in Claude Code."]);
       else emptyItem(list, "Nothing here.");
     });
@@ -1007,7 +1007,7 @@
     if (!data) return null;
     var hit = null;
     function scan(col, list) { (list || []).forEach(function (c) { if (c && c.slug === slug && !hit) hit = { col: col, card: c }; }); }
-    scan(data.column || "doing", [data.doing]); scan("blocked", data.blocked); scan("backlog", data.backlog); scan("shipped", data.shipped);
+    scan(data.col, [data.doing]); scan("blocked", data.blocked); scan("backlog", data.backlog); scan("shipped", data.shipped);
     return hit;
   }
   function sigFor(slug) {
