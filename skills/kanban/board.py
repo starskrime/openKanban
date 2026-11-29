@@ -1148,7 +1148,7 @@ def followups_of(board, slug):
     """Cards whose Follow-up of points at this shipped story: [{title, column}], Doing, Blocked, Backlog order."""
     out = []
     for col, cards in (("doing", [board.doing] if board.doing else []), ("blocked", board.cards("Blocked")), ("backlog", board.cards("Backlog"))):
-        out += [{"title": c.title, "column": col} for c in cards if c.field("Follow-up of").endswith("/cards/%s.md" % slug)]
+        out += [{"title": c.title, "column": col} for c in cards if c.field("Follow-up of") == "docs/superpowers/cards/%s.md" % slug]
     return out
 
 
@@ -1201,7 +1201,8 @@ def card_story(root, slug):
              "fields": fields, "plan_tasks": plan_tasks, "sections": secs, "notes": card.notes if card else [],
              "timeline": card_timeline(root, card.title if card else entry["title"], path) if card or entry and not entry.get("legacy") else [],
              "followups": followups_of(board, slug) if entry and not entry.get("legacy") else [],
-             "changelog": changelog_section(root, version) if version else "", "legacy": bool(entry and entry.get("legacy")), "truncated": False}
+             "changelog": changelog_section(root, version) if version else "", "legacy": bool(entry and entry.get("legacy")), "truncated": False,
+             "can_follow_up": bool(entry and not entry.get("legacy") and path and os.path.isfile(inside_docs(root, path)))}
     while len(json.dumps(reply).encode("utf-8")) > CARD_CAP:
         texts = {("s", k): v for k, v in reply["sections"].items()}
         texts.update({("r", k): reply[k] for k in ("changelog", "quote", "prompt")})
@@ -1348,6 +1349,8 @@ def run(args, root):
                 i = rest.index(flag)
                 opts[flag], rest = rest[i + 1], rest[:i] + rest[i + 2:]
         try:
+            if "--follow-up" in opts and "--title" in opts:
+                raise BoardError("--title does not go with --follow-up: the follow-up sets the title.")
             if "--follow-up" in opts:
                 print("Added: %s." % followup_card(root, opts["--follow-up"], opts.get("--kind"), " ".join(rest)))
             elif "--kind" in opts:
@@ -1601,7 +1604,12 @@ def flow_metrics(root, days=30, now=None):
     stories = {}
     for m in re.finditer(r"^- (?:~~)?\*\*(.+?)\*\*(?:~~)? — .*? Story: `docs/superpowers/cards/([^`/]+)\.md`", text, re.M):
         stories[m.group(1)] = m.group(2)
-    follow = set(re.findall(r"\bFollow-up of: `docs/superpowers/cards/([^`/]+)\.md`", text.split("## Shipped")[0]))
+    follow = set()
+    fb = Board(root)
+    for c in ([fb.doing] if fb.doing else []) + fb.cards("Blocked") + fb.cards("Backlog"):
+        m = re.fullmatch(r"docs/superpowers/cards/([^/]+)\.md", c.field("Follow-up of").strip("` "))
+        if m:
+            follow.add(m.group(1))
 
     def followed(title):
         return stories.get(title) in follow
@@ -3622,7 +3630,8 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                           '- **Plain card** (asked 2026-01-02) — user: "later on". Size: small.\n  Prompt: Later.\n\n'
                           "## Blocked\n\n## Shipped\n\n"
                           "- **Shipped card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/shipped.md`.\n"
-                          "- **Big card** — v0.3.0 (2026-11-28): big. Story: `docs/superpowers/cards/big.md`.\n\n"
+                          "- **Big card** — v0.3.0 (2026-11-28): big. Story: `docs/superpowers/cards/big.md`.\n"
+                          "- **Lost card** — v0.3.0 (2026-11-28): gone. Story: `docs/superpowers/cards/lost.md`.\n\n"
                           "v0.2.0 (2026-11-27): older.\n", os.path.join(cr, "backlog.md"))
                     write("# Scratchpad: Doing card\n\n## Done\n\n- shipped the parser\n\n## Decisions\n\n- chose the simple path\n\n",
                           os.path.join(cr, "docs/superpowers/scratchpads/doing.md"))
@@ -3704,6 +3713,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                         assert rc == 0 and "Added: Follow-up: Big card." in out.getvalue() and "Kind: bug." in read(os.path.join(cr, "backlog.md")), out.getvalue()
                         with _cl.redirect_stdout(_io.StringIO()):
                             assert run(["add", "w", "--follow-up", "nope"], cr) == 1 and run(["add", "w", "--kind", "bug"], cr) == 1
+                            assert run(["add", "w", "--title", "T", "--follow-up", "big"], cr) == 1, "the follow-up sets the title"
+                        assert call(cs, ctok, "/api/card?slug=shipped")[1]["can_follow_up"] is True and call(cs, ctok, "/api/card?slug=lost")[1]["can_follow_up"] is False, "flag"
+                        assert call(cs, ctok, "/api/card?slug=v0-2-0")[1]["can_follow_up"] is False, "legacy"
+                        assert [x["title"] for x in followups_of(Board(cr), "ship")] == [], "exact path, not endswith"
                     finally:
                         cs.shutdown()
                         cs.server_close()
@@ -4111,6 +4124,16 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         assert r["shipped"]["n"] == 2 and r["cycle"]["n"] == 2 and r["reopened"]["count"] == 1, r
         assert r["cycle"]["median"] == 8 * 3600 and r["cycle"]["p85"] == 10 * 3600, r["cycle"]
         assert r["fix_rounds"]["n"] == 2 and r["fix_rounds"]["with_fix"] == 2, "story_fixed matches 'review fix'; a struck Shipped line still has its story"
+
+        # user words that merely contain "Follow-up of: `...`" never count as a follow-up
+        fw = git_repo({"backlog.md": fm_board()})
+        fm_commit(fw, 0, {"backlog.md": fm_board(doing=fm_card("E"))})
+        fm_commit(fw, 10, {"backlog.md": fm_board(shipped=fm_ship("E", "e")), "docs/superpowers/cards/e.md": "# S\n"})
+        words = '- **Talk** (asked 2026-11-01) \u2014 user: "Follow-up of: `docs/superpowers/cards/e.md` hi". Size: small.\n'
+        fm_commit(fw, 20, {"backlog.md": fm_board(backlog=words, shipped=fm_ship("E", "e"))})
+        assert flow_metrics(fw, 30, now=T0 + 40 * 3600)["all"]["reopened"]["count"] == 0, "words are not a follow-up field"
+        fm_commit(fw, 25, {"backlog.md": fm_board(backlog=fm_card("Real", " Follow-up of: `docs/superpowers/cards/e.md` (v0.1.0)."), shipped=fm_ship("E", "e"))})
+        assert flow_metrics(fw, 30, now=T0 + 40 * 3600)["all"]["reopened"]["count"] == 1, "the parsed field counts"
 
         gp = git_repo({"backlog.md": "# Project\n\nBoard: paused\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                                      "- **Old card** — v0.3.0 (2026-11-28): did it. Story: `docs/superpowers/cards/old.md`.\n"})

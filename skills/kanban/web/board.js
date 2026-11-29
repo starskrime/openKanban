@@ -1056,7 +1056,7 @@
     paneBody.classList.toggle("dm__body--solo", !story.querySelector(".pane__sec") || !facts.querySelector(".pane__sec"));
     if (d.truncated) story.appendChild(el("p", "status", "Some parts were shortened."));
     if (!story.querySelector(".pane__sec") && !facts.querySelector(".pane__sec") && !d.legacy) story.appendChild(el("p", "empty", "Nothing recorded for this card yet."));
-    if (d.column === "shipped" && !d.legacy) story.appendChild(followUp(d));
+    if (d.column === "shipped" && !d.legacy) story.appendChild(d.can_follow_up ? followUp(d) : el("p", "status", "No story was kept for this card, so it cannot take a follow-up."));
     paneBody.appendChild(story);
     if (facts.childNodes.length) paneBody.appendChild(facts);
     paneBody.scrollTop = keep ? top : 0;
