@@ -754,6 +754,11 @@ def status(board, width=None):
     out += ["", "In flight: %d/%d%s" % (len(flight), board.limit, " (%s)" % ", ".join(sec for _, sec in flight) if flight else "")]
     if len(flight) > board.limit:
         out.append("WARNING: more than one card in flight")
+    for c, sec in flight:
+        secs = scratchpad_sections(read_text(os.path.join(board.root, c.scratchpad))) if c.scratchpad else {}
+        facts = [(k, (secs.get(h) or "").split("\n")[0].strip()) for k, h in (("worktree", "Worktree"), ("last", "Step"))]
+        out += textwrap.wrap("%s [%s]%s" % (c.title, sec, "".join("  %s: %s" % (k, v) for k, v in facts if v and v != "none")),
+                             width, initial_indent="  ", subsequent_indent="    ")
     card = board.doing
     if card and card.scratchpad:
         out += ["", "Scratchpad: " + card.scratchpad]
@@ -1012,10 +1017,10 @@ def shipped_versions(text):
 
 
 def pane_data(board):
-    card = board.doing
     taken = set()
-    doing = None
-    if card:
+    cfg = load_config(board.root)
+
+    def fields(card):
         done, total = plan_progress(board, card)
         pad = os.path.join(board.root, card.scratchpad) if card.scratchpad else ""
         nxt = step = nstep = ""
@@ -1024,13 +1029,15 @@ def pane_data(board):
                 text = f.read()
             secs = scratchpad_sections(text)
             nxt, step = secs.get("Next action", ""), secs.get("Step", "")
-            cfg = load_config(board.root)
             if "Steps" in secs and cfg.get("steps") is not False:
                 expected = steps_expected(steps_framework(cfg), card.field("Size"))
                 nstep = steps_next(expected, steps_groups(steps_framework(cfg), card.field("Size")), read_steps(text))
-        doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
-                 "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
-    return {"state": board.state, "doing": doing, "column": board.inflight()[1],
+        return {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
+                "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
+
+    cards = [dict(fields(c), column=sec) for c, sec in board.inflight_all()]
+    doing = {k: v for k, v in cards[0].items() if k != "column"} if cards else None
+    return {"state": board.state, "doing": doing, "cards": cards, "column": board.inflight()[1],
             "col": next((k for k, v in COLUMN_ARGS.items() if v == board.inflight()[1]), ""),
             "blocked": [brief(c, taken) for c in board.cards("Blocked")],
             "backlog": [brief(c, taken) for c in board.cards("Backlog")],
@@ -5162,6 +5169,76 @@ def selftest_parallel_lock_order():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def selftest_parallel_status():
+    """status and pane_data list every in-flight card; N=1 output keeps its shape."""
+    import io, contextlib, shutil
+    dirs = []
+
+    def repo(n, cols):
+        d = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(d)
+        git(d, "init", "-q", "-b", "main")
+        git(d, "config", "user.email", "t@example.com")
+        git(d, "config", "user.name", "t")
+        git(d, "config", "commit.gpgsign", "false")
+        pad = "# Scratchpad\n\n" + "\n\n".join("## %s\n%s" % (h, "Task 3" if h == "Next action" else "none") for h in HEADINGS) + "\n"
+        body = ""
+        for sec in ("Doing", "Ready for review", "QA"):
+            body += "## %s\n\n" % sec + "".join(
+                '- **%s** (asked 2026-01-01) \u2014 user: "x". Size: small. Scratchpad: `docs/superpowers/scratchpads/%s.md`.\n' % (t, t.lower().replace(" ", "-"))
+                for t in cols.get(sec, ())) + "\n"
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# P\n\nBoard: running\n\n%s## Backlog\n\n## Blocked\n\n## Shipped\n" % body)
+        os.makedirs(os.path.join(d, ".claude"))
+        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
+            json.dump({"parallel": n}, f)
+        os.makedirs(os.path.join(d, "docs/superpowers/scratchpads"))
+        for ts in cols.values():
+            for t in ts:
+                with open(os.path.join(d, "docs/superpowers/scratchpads/%s.md" % t.lower().replace(" ", "-")), "w", encoding="utf-8") as f:
+                    f.write(pad)
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        return d
+
+    def status_out(d):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            run(["status"], d)
+        return out.getvalue()
+
+    try:
+        d = repo(1, {"Doing": ["Card A"]})
+        out = status_out(d)
+        assert "In flight: 1/1 (Doing)" in out and "WARNING" not in out, out
+        p = pane_data(Board(d))
+        assert p["doing"]["title"] == "Card A" and [c["title"] for c in p["cards"]] == ["Card A"], p["cards"]
+        assert p["cards"][0]["column"] == "Doing" and {k: v for k, v in p["cards"][0].items() if k != "column"} == p["doing"]
+        d = repo(1, {})
+        p = pane_data(Board(d))
+        assert p["cards"] == [] and not p["doing"]
+        d = repo(2, {"Doing": ["Card A"], "QA": ["Card B"]})
+        out = status_out(d)
+        assert "In flight: 2/2" in out and "WARNING" not in out, out
+        assert "Card A" in out.split("In flight:")[1] and "Card B" in out.split("In flight:")[1], out
+        assert [(c["title"], c["column"]) for c in pane_data(Board(d))["cards"]] == [("Card A", "Doing"), ("Card B", "QA")]
+        assert pane_data(Board(d))["column"] == "Doing"
+        assert "WARNING: more than one card in flight" in status_out(repo(1, {"Doing": ["Card A", "Card B"]}))
+        assert "WARNING: more than one card in flight" in status_out(repo(2, {"Doing": ["A", "B"], "QA": ["C"]}))
+        d = repo(2, {"Doing": ["Card A"], "QA": ["Card B"]})
+        for line in ("Board: paused since 2026-01-01", 'Board: pausing after "Card A"'):
+            with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+                t = re.sub(r"Board: .*", line, f.read(), count=1)
+            with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+                f.write(t)
+            out = status_out(d)
+            assert line.replace("Board: ", "Board: ").split(" since")[0].upper().split()[0] in out.upper() and "Card B" in out.split("In flight:")[1], out
+            assert len(pane_data(Board(d))["cards"]) == 2
+    finally:
+        for x in dirs:
+            shutil.rmtree(x, ignore_errors=True)
+
+
 def selftest_parallel_ship():
     """ship: rebase, retest on the rebased sha, version, CHANGELOG, release, archive; one at a time, in a throwaway repo."""
     import shutil, subprocess
@@ -8893,6 +8970,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     selftest_parallel_claims()
     selftest_parallel_hook()
     selftest_parallel_pick()
+    selftest_parallel_status()
     selftest_parallel_ship()
     selftest_parallel_pause()
     selftest_inflight()
