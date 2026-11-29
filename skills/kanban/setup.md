@@ -16,7 +16,7 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
    - None: nothing to install.
    Afterwards list what the install added (`git status --short`) so the user sees it.
 
-4. **Tools.** Run `board.py tools` (JSON: label, install commands, optional after-step) and ask which to install for this project (multi-select; graphify and ponytail). For each chosen tool say what you run, run its `install` commands in order, and show the version. If the CLI is missing or a command fails, give the user the exact command. Tell the user to run `/reload-plugins` after a plugin install (ponytail).
+4. **Tools.** Run `board.py tools` (JSON: label, install commands, optional after-step) and ask which to install for this project (multi-select; graphify and ponytail). Graphify defaults to yes (code-only) when `graphify`, `uv` or `pipx` is on PATH. For each chosen tool say what you run, run its `install` commands in order, and show the version. If the CLI is missing or a command fails, give the user the exact command. Tell the user to run `/reload-plugins` after a plugin install (ponytail).
    - graphify also: add to `CLAUDE.md` (create it if missing) a short section: "Find code with `graphify explain \"<Symbol>\"` or `graphify query \"<question>\"`, then read the lines it names; the source is the truth; refresh with `graphify update .`." Run `graphify update .` after each merge to main (the flows' Ship step does it); `graphify hook install` can do it on commits instead (then delete the `.gitattributes` line it adds). Never run `graphify claude install` or `graphify install --project`: they write into the project. Set `"graphify": true` below.
 
 5. **Tests and ship steps.** Ask for the test command and the ship steps, offering what you detect (`package.json` scripts, `Makefile`, `pyproject.toml`, `Cargo.toml`, release scripts). Empty tests means "ask CLAUDE.md"; empty ship steps means merge fast-forward to main and push. Ship steps are words, e.g. `["git push", "npm publish"]`. If a ship step runs a command that must wait while the board is paused, add its regex to `release_commands`.
@@ -27,7 +27,7 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 
 5d. **Notifications.** Optional, default all off: terminal bell, desktop message, and a command. Ask which to turn on (multi-select, default none) and write them as `notify`: `{"bell": false, "desktop": false, "command": ""}`. If the user wants a command, take their exact words as `command` and tell them it runs as a shell command on their machine, like the release commands; card text reaches it only as KANBAN_EVENT, KANBAN_TITLE and KANBAN_DETAIL. Never invent a command yourself.
 
-6. **Write `.claude/kanban.json`** (keep other keys if the file exists):
+6. **Write `.claude/kanban.json`** (keep other keys if the file exists; `graphify` is true when the user took the graphify default):
 ```json
 { "version": 1, "framework": "superpowers|speckit|bmad|none", "graphify": false, "prompt_optimizer": false,
   "models": { "orchestrator": { "model": "opus" }, "implement": { "model": "sonnet", "mode": "subagent" },

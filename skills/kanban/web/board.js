@@ -338,7 +338,7 @@
 
   function chips(parent, c) {
     var m = el("div", "meta");
-    if (c.phase && c.phase !== "?") m.appendChild(el("span", "chip", "Phase: " + c.phase));
+    if (c.phase && c.phase !== "?") m.appendChild(el("span", "chip", "Phase: " + c.phase + (c.next_step ? " \u00b7 next: " + c.next_step : "")));
     if (c.size && c.size !== "?") m.appendChild(el("span", "chip", "Size: " + c.size));
     if (c.asked) {
       var days = Math.floor((Date.now() - new Date(c.asked + "T00:00:00").getTime()) / 864e5);

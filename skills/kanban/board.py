@@ -700,13 +700,17 @@ def pane_data(board):
     if card:
         done, total = plan_progress(board, card)
         pad = os.path.join(board.root, card.scratchpad) if card.scratchpad else ""
-        nxt = step = ""
+        nxt = step = nstep = ""
         if os.path.isfile(pad):
             with open(pad, encoding="utf-8") as f:
-                secs = scratchpad_sections(f.read())
-                nxt, step = secs.get("Next action", ""), secs.get("Step", "")
+                text = f.read()
+            secs = scratchpad_sections(text)
+            nxt, step = secs.get("Next action", ""), secs.get("Step", "")
+            if "Steps" in secs and load_config(board.root).get("steps") is not False:
+                expected = steps_expected(steps_framework(load_config(board.root)), card.field("Size"))
+                nstep = next((n for n, ok in zip(expected, _steps_satisfied(expected, read_steps(text))) if not ok), "")
         doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
-                 "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip()}
+                 "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
     return {"state": board.state, "doing": doing,
             "blocked": [brief(c, taken) for c in board.cards("Blocked")],
             "backlog": [brief(c, taken) for c in board.cards("Backlog")],
@@ -3223,7 +3227,8 @@ def make_server(root, setup):
                     return 200, {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
                                  "models": MODELS, "modes": MODES, "defaults": DEFAULTS,
                                  "project": project,
-                                 "fresh": not os.path.exists(os.path.join(root, ".claude", "kanban.json"))}
+                                 "fresh": not os.path.exists(os.path.join(root, ".claude", "kanban.json")),
+                                 "graphify_available": bool(shutil.which("graphify") or shutil.which("uv") or shutil.which("pipx"))}
                 if post and path == "/api/ping":
                     server.last_ping = time.monotonic()
                     return 200, {"ok": True}
@@ -3844,7 +3849,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
-                        "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "step": "", "next_action": "Write the test."}, pane
+                        "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "step": "", "next_action": "Write the test.", "next_step": ""}, pane
         # hold reason and plan progress by task heading (box count is the fallback when a plan has no headings)
         keep = read()
         backlog = {c["title"]: c["hold"] for c in json.loads(do("json")[1])["backlog"]}
@@ -4853,6 +4858,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:
                 assert call(srv, tok, "/api/setup")[1].get("fresh") is True, "no kanban.json yet"
+                assert call(srv, tok, "/api/setup")[1].get("graphify_available") == bool(shutil.which("graphify") or shutil.which("uv") or shutil.which("pipx")), "graphify_available"
                 assert call(srv, tok, "/api/ping", {}) == (200, {"ok": True})
                 good = {"framework": "bmad", "tools": ["ponytail"], "prompt_optimizer": True, "tests": "make test", "release": [],
                         "release_commands": ["\\bnpm\\s+publish\\b"],
@@ -5521,6 +5527,22 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         d, wt, first, tip = st_repo("superpowers")
         story = card_story(d, "fx")
         assert story["sections"]["steps"] == "" and story["fields"]["steps_expected"] == steps_expected("superpowers", "project"), story
+        # a speckit / bmad project: the card, gate, step and board JSON all use that framework's own steps
+        for fw, own in (("speckit", "specify"), ("bmad", "analyst")):
+            d, wt, first, tip = st_repo(fw)
+            fwfull = steps_expected(fw, "project")
+            assert own in fwfull and "brainstorming" not in fwfull, (fw, fwfull)
+            st_pad(d, fwfull[:1], tip)
+            story = card_story(d, "fx")
+            assert story["fields"]["framework"] == fw and story["fields"]["steps_expected"] == fwfull, (fw, story["fields"])
+            code, out = cap(["gate"], d)
+            assert code == 0 and "next: %s" % fwfull[1] in out and "writing-plans" not in out, (fw, code, out)
+            code, out = cap(["step", "fx", "brainstorming", "--note", "x"], d)
+            assert code == 1 and "not a step of %s" % fw in out, (fw, code, out)
+            pane = json.loads(cap(["json"], d)[1])["doing"]
+            assert pane["next_step"] == fwfull[1], (fw, pane)
+            st_pad(d, fwfull, tip)
+            assert json.loads(cap(["json"], d)[1])["doing"]["next_step"] == "", fw
         d, wt, first, tip = st_repo("none", size="")
         assert card_story(d, "fx-card")["fields"]["framework"] == "none" and card_story(d, "fx-card")["fields"]["steps_expected"] == steps_expected("none", ""), card_story(d, "fx-card")["fields"]
 

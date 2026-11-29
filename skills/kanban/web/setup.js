@@ -91,7 +91,7 @@
     Object.keys(S.tools).forEach(function (k) {
       var m = /^(.*?)\s*\((.*)\)\s*$/.exec(S.tools[k].label || k);
       var label = el("label", "choice"), b = el("input"), box = el("span");
-      b.type = "checkbox"; b.value = k; b.checked = k === "graphify" && !!c.graphify;
+      b.type = "checkbox"; b.value = k; b.checked = k === "graphify" && (S.fresh && S.graphify_available ? true : !!c.graphify);
       b.setAttribute("aria-describedby", "td-" + k);
       var d = el("span", "choice__desc", m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : ""); d.id = "td-" + k;
       box.append(el("span", "choice__name", m ? m[1] : k), d); label.append(b, box); tools.appendChild(label);
