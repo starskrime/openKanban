@@ -1626,14 +1626,26 @@ def _flight_card(board, slug):
     return None, ""
 
 
+def _ver(text):
+    return tuple(int(x) for x in text.split("."))
+
+
 def ship_version(root, slug):
-    """The next version for the card: the latest v* tag (version order) bumped by patch for a fix/ branch or Kind: bug, else minor."""
+    """The next version for the card: bump(max(latest v* tag, plugin.json version)); patch for a fix/ branch or Kind: bug, else minor."""
     card, _ = _flight_card(Board(root), slug)
     branch = (card.field("Branch") if card else "") or slug
     patch = (card.field("Kind").lower() == "bug") if card else False
-    patch = patch or branch.startswith("fix/") or (not card and branch.startswith("fix"))
-    tags = [t for t in git(root, "tag", "--list", "v*", "--sort=-v:refname").stdout.split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
-    major, minor, fix = map(int, (tags[0][1:] if tags else "0.0.0").split("."))
+    patch = patch or branch.startswith("fix/") or (not card and branch.startswith("fix-"))
+    tags = [t[1:] for t in git(root, "tag", "--list", "v*", "--sort=-v:refname").stdout.split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+    base = tags[0] if tags else "0.0.0"
+    try:
+        with open(os.path.join(root, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            mine = json.load(f).get("version")
+        if isinstance(mine, str) and re.fullmatch(r"\d+\.\d+\.\d+", mine) and _ver(mine) > _ver(base):
+            base = mine
+    except (OSError, ValueError, AttributeError):
+        pass
+    major, minor, fix = _ver(base)
     return "%d.%d.%d" % ((major, minor, fix + 1) if patch else (major, minor + 1, 0))
 
 
@@ -1650,8 +1662,34 @@ def _ship_back(root, slug, title, wt, reason):
             text = read_text(pad)
             with open(pad, "w", encoding="utf-8") as f:
                 f.write(_section_add(text, "Findings", ["- ship: " + reason]))
-    move(root, slug, "doing")
+    try:
+        move(root, slug, "doing")
+    except BoardError as e:
+        raise BoardError("ship stopped: %s; the card could not go back to Doing: %s" % (reason, e))
     raise BoardError("ship stopped, \"%s\" is back in Doing as a finding: %s" % (title, reason))
+
+
+def _released_version(root, slug):
+    """The version this card already shipped as (its changelog commit is on HEAD and the tag exists), else ""."""
+    out = git(root, "log", "--format=%s", "--fixed-strings", "--grep=(%s)" % slug).stdout.split("\n")
+    for line in out:
+        m = re.fullmatch(r"changelog v(\d+\.\d+\.\d+) \(%s\)" % re.escape(slug), line.strip())
+        if m and git(root, "rev-parse", "-q", "--verify", "refs/tags/v" + m.group(1)).returncode == 0:
+            return m.group(1)
+    return ""
+
+
+def _ship_archive(root, slug, version):
+    """Archive after a release and commit just the card's story and scratchpad paths."""
+    try:
+        archive(root, slug)
+    except BoardError as e:
+        raise BoardError("released v%s; archive failed: %s; run board.py archive %s" % (version, e, slug))
+    for rel in ("docs/superpowers/cards/%s.md" % slug, "docs/superpowers/scratchpads/%s.md" % slug):
+        git(root, "add", "-A", "--", rel)
+    if git(root, "diff", "--cached", "--name-only").stdout.strip():
+        git(root, "commit", "-q", "-m", "ship: archive %s" % slug)
+    print("Shipped %s as v%s" % (slug, version))
 
 
 def ship(root, slug, tests_cmd=None, release_cmd=None):
@@ -1680,8 +1718,30 @@ def _ship(root, slug, tests_cmd, release_cmd):
         raise BoardError('"%s" has no worktree for its Branch: field' % title)
     if git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != main or git(root, "status", "--porcelain").stdout.strip():
         raise BoardError("%s must be checked out and clean to ship (commit or stash what is there)" % main)
+    done_before = _released_version(root, slug)
+    if done_before:
+        return _ship_archive(root, slug, done_before)  # released earlier, archive failed: never release twice
     if git(wt, "status", "--porcelain").stdout.strip():
         raise BoardError("%s has uncommitted changes: commit them, then ship" % wt)
+    top = re.search(r"^## \[v?(\d+\.\d+\.\d+)\]", read_text(os.path.join(root, "CHANGELOG.md")), re.M)
+    if top and git(root, "rev-parse", "-q", "--verify", "refs/tags/v" + top.group(1)).returncode:
+        raise BoardError("half-done release v%s: finish it with scripts/release.sh %s or remove that CHANGELOG section" % (top.group(1), top.group(1)))
+    version = ship_version(root, slug)
+    try:
+        with open(os.path.join(root, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            current = json.load(f).get("version")
+    except (OSError, ValueError, AttributeError):
+        current = None
+    if isinstance(current, str) and re.fullmatch(r"\d+\.\d+\.\d+", current) and _ver(version) <= _ver(current):
+        raise BoardError("v%s is not above plugin.json's %s: nothing was changed" % (version, current))
+    pad = read_text(os.path.join(wt, "docs/superpowers/scratchpads/%s.md" % slug))
+    if not pad:
+        raise BoardError("no scratchpad docs/superpowers/scratchpads/%s.md on the branch" % slug)
+    if os.path.exists(os.path.join(root, "docs/superpowers/cards/%s.md" % slug)):
+        raise BoardError("docs/superpowers/cards/%s.md already exists" % slug)
+    missing = _steps_missing_in(root, slug, pad)
+    if missing and missing != STEPS_NONE:
+        raise BoardError('cannot archive: missing step "%s" (%s)' % (missing, _steps_label(root, slug)))
     done = git(wt, "rebase", main)
     if done.returncode:
         git(wt, "rebase", "--abort")
@@ -1690,16 +1750,22 @@ def _ship(root, slug, tests_cmd, release_cmd):
     ran = subprocess.run(tests_cmd, shell=True, cwd=wt, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     if ran.returncode:
         _ship_back(root, slug, title, wt, "tests failed (exit %d) on %s: %s" % (ran.returncode, sha[:9], _tail(ran.stdout)))
-    done = git(root, "merge", "--ff-only", branch)
+    tip = git(wt, "rev-parse", "HEAD").stdout.strip()
+    if tip != sha or git(root, "rev-parse", "refs/heads/" + branch).stdout.strip() != sha:
+        raise BoardError("%s moved after the retest (%s to %s): nothing merged, run ship again" % (branch, sha[:9], tip[:9]))
+    done = git(root, "merge", "--ff-only", sha)
     if done.returncode:
         raise BoardError("the fast-forward merge of %s failed, nothing merged: %s" % (branch, _tail(done.stdout + done.stderr)))
-    version = ship_version(root, slug)
     half = "half-done: %s is merged into %s" % (branch, main)
 
     def stop(what):
-        raise BoardError("%s; %s. %s was not reset. Fix it by hand, then run scripts/release.sh %s" % (what, half, main, version))
+        if git(root, "rev-parse", "-q", "--verify", "refs/tags/v" + version).returncode == 0:
+            hint = "the tag v%s exists: push %s and v%s by hand" % (version, main, version)
+        else:
+            hint = "fix it by hand, then run scripts/release.sh %s" % version
+        raise BoardError("%s; %s. %s was not reset. %s" % (what, half, main, hint))
     try:
-        pad = read_text(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug))
+        pad = read_text(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug)) or pad
         notes = [l.strip() for l in scratchpad_sections(pad).get("Release", "").split("\n") if l.strip() and l.strip().lower() != "none"]
         bullets = [l if l.startswith("- ") else "- " + l for l in notes] or ["- " + title]
         kind = "Fixed" if version.split(".")[2] != "0" else "Added"
@@ -1708,7 +1774,7 @@ def _ship(root, slug, tests_cmd, release_cmd):
         at = re.search(r"^## \[", text, re.M)
         text = text[:at.start()] + entry + text[at.start():] if at else text.rstrip("\n") + "\n\n" + entry.rstrip("\n") + "\n"
         write_atomic(os.path.join(root, "CHANGELOG.md"), text)
-        done = git(root, "commit", "-q", "-m", "changelog v%s" % version, "--", "CHANGELOG.md")
+        done = git(root, "commit", "-q", "-m", "changelog v%s (%s)" % (version, slug), "--", "CHANGELOG.md")
         if done.returncode:
             stop("the CHANGELOG commit failed (%s)" % _tail(done.stdout + done.stderr))
     except OSError as e:
@@ -1722,11 +1788,7 @@ def _ship(root, slug, tests_cmd, release_cmd):
     if ran.returncode:
         tagged = git(root, "rev-parse", "-q", "--verify", "refs/tags/v" + version).returncode == 0
         stop("the release failed (exit %d: %s); the tag v%s %s" % (ran.returncode, _tail(ran.stdout), version, "exists" if tagged else "does not exist"))
-    archive(root, slug)
-    git(root, "add", "-A", "--", "docs/superpowers")
-    if git(root, "status", "--porcelain").stdout.strip():
-        git(root, "commit", "-q", "-m", "ship: archive %s" % slug)
-    print("Shipped %s as v%s" % (slug, version))
+    _ship_archive(root, slug, version)
 
 
 def default_branch(root):
@@ -4936,7 +4998,7 @@ def selftest_parallel_ship():
         out = p.communicate()[0]
         return p.returncode, out
 
-    def repo(cards, tests="true"):
+    def repo(cards, tests="true", plugin=None):
         """cards: (title, slug, branch, kind-field). Returns (root, tools, log, {slug: worktree})."""
         d = os.path.realpath(tempfile.mkdtemp())
         tools = os.path.realpath(tempfile.mkdtemp())
@@ -4945,9 +5007,9 @@ def selftest_parallel_ship():
             git(d, *c.split())
         qa = "".join('- **%s** (asked 2026-01-01) — user: "x". Size: small. Branch: %s. %sScratchpad: `docs/superpowers/scratchpads/%s.md`.\n'
                      % (t, b, k, s) for t, s, b, k in cards)
-        for name, text in (("backlog.md", "# P\n\nBoard: running\n\n## Doing\n\n## QA\n\n%s\n## Backlog\n\n## Blocked\n\n## Shipped\n" % qa),
+        for name, text in [("backlog.md", "# P\n\nBoard: running\n\n## Doing\n\n## QA\n\n%s\n## Backlog\n\n## Blocked\n\n## Shipped\n" % qa),
                            ("CHANGELOG.md", "# Changelog\n\n## [0.28.0] - 2026-01-01\n\n### Added\n- old\n"),
-                           ("base.txt", "base\n"), (".claude/kanban.json", json.dumps({"parallel": 3, "steps": False, "tests": tests}))):
+                           ("base.txt", "base\n")] + ([(".claude-plugin/plugin.json", json.dumps({"version": plugin}))] if plugin else []) + [(".claude/kanban.json", json.dumps({"parallel": 3, "steps": False, "tests": tests}))]:
             os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
             with open(os.path.join(d, name), "w", encoding="utf-8") as f:
                 f.write(text)
@@ -5064,6 +5126,65 @@ def selftest_parallel_ship():
         assert rc != 0 and "half-done" in out and "0.29.0" in out, (rc, out)
         assert os.path.exists(os.path.join(d, "ann.txt")) and "## [0.29.0]" in read_text(os.path.join(d, "CHANGELOG.md")), "main was reset"
         assert where(d, "Ann") == ["QA"] and not os.path.exists(common_file(d, "kanban-shipping"))
+
+        # fix round 1: the tested sha is what merges; a commit after the retest is refused
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])
+        before = git(d, "rev-parse", "main").stdout.strip()
+        late = "sh -c 'sh %s; git commit -q --allow-empty -m late'" % os.path.join(tools, "tests.sh")
+        rc, out = run_cli(d, *ship_args(d, tools, "ann", tests=late))
+        assert rc != 0 and "moved after the retest" in out, (rc, out)
+        assert git(d, "rev-parse", "main").stdout.strip() == before and "v0.29.0" not in git(d, "tag", "--list").stdout, "something merged"
+        assert where(d, "Ann") == ["QA"] and not os.path.exists(common_file(d, "kanban-shipping"))
+
+        # a release that failed before tagging blocks the next ship; no duplicate section
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
+        rc, out = run_cli(d, *ship_args(d, tools, "ann", release="false"))
+        assert rc != 0 and "half-done" in out, (rc, out)
+        after = git(d, "rev-parse", "main").stdout.strip()
+        rc, out = run_cli(d, *ship_args(d, tools, "bob"))
+        assert rc != 0 and ("half-done release v0.29.0: finish it with scripts/release.sh 0.29.0 or remove that CHANGELOG section") in out, (rc, out)
+        assert read_text(os.path.join(d, "CHANGELOG.md")).count("## [0.29.0]") == 1 and git(d, "rev-parse", "main").stdout.strip() == after
+        assert where(d, "Bob") == ["QA"]
+
+        # the version is bump(max(latest tag, plugin.json)), and the pre-flight keeps release.sh from refusing after the merge
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Fx", "fix-x", "fix/fix-x", "")], plugin="0.30.0")
+        assert ship_version(d, "ann") == "0.31.0" and ship_version(d, "fix-x") == "0.30.1", (ship_version(d, "ann"), ship_version(d, "fix-x"))
+        git(d, "tag", "-d", "v0.28.0")
+        assert ship_version(d, "ann") == "0.31.0"
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")], plugin="0.28.0")
+        git(d, "tag", "-d", "v0.28.0")
+        assert ship_version(d, "ann") == "0.29.0", ship_version(d, "ann")
+
+        # archive's preconditions run before the merge: nothing changes, the tests never ran
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])
+        os.makedirs(os.path.join(d, "docs/superpowers/cards"))
+        with open(os.path.join(d, "docs/superpowers/cards/ann.md"), "w") as f:
+            f.write("old\n")
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "story exists")
+        before = git(d, "rev-parse", "main").stdout.strip()
+        rc, out = run_cli(d, *ship_args(d, tools, "ann"))
+        assert rc != 0 and "docs/superpowers/cards/ann.md already exists" in out, (rc, out)
+        assert git(d, "rev-parse", "main").stdout.strip() == before and not os.path.exists(log), "ship went on past the archive check"
+
+        # archive fails after a good release: say so, and a retry archives without releasing again
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])
+        with open(os.path.join(tools, "release_bad.sh"), "w") as f:
+            f.write('git tag -a "v$1" -m "v$1"\nmkdir -p docs/superpowers/cards\necho x > docs/superpowers/cards/ann.md\n')
+        rc, out = run_cli(d, *ship_args(d, tools, "ann", release="sh " + os.path.join(tools, "release_bad.sh")))
+        assert rc != 0 and "released v0.29.0; archive failed" in out and "run board.py archive ann" in out, (rc, out)
+        os.remove(os.path.join(d, "docs/superpowers/cards/ann.md"))
+        rc, out = run_cli(d, *ship_args(d, tools, "ann"))
+        assert rc == 0 and "Shipped ann as v0.29.0" in out, (rc, out)
+        assert git(d, "tag", "--list", "v*").stdout.split() == ["v0.28.0", "v0.29.0"] and [e[0] for e in events(log)] == ["ts", "te"], "released twice"
+
+        # more cards in flight than parallel: the ship's own reason still reaches the output
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
+        with open(os.path.join(d, ".claude/kanban.json"), "w") as f:
+            json.dump({"parallel": 1, "steps": False, "tests": "true"}, f)
+        git(d, "commit", "-qam", "limit")
+        rc, out = run_cli(d, *ship_args(d, tools, "bob", tests="false"))
+        assert rc != 0 and "tests failed" in out and "could not go back to Doing" in out, (rc, out)
 
         # a mutator during a ship waits for it
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
