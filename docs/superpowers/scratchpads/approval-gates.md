@@ -1,0 +1,50 @@
+# Scratchpad: Idea: Approval gates by risk
+
+## Card
+user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution." (asked 2026-11-28). Released by the user with Note: go. Size: small. Spec: Idea 4 in docs/ideas/2026-11-28-agentic-sdlc-ideas.md: `gates` in kanban.json (e.g. spec, ship, migration, dependency): a card that reaches a listed gate goes to Blocked with "Waits on you: approve X", and the user approves from the web board. Default stays fully autonomous (empty). Approval must change what the gate allows, not just log assent.
+
+## Branch
+feat/approval-gates
+
+## Worktree
+.claude/worktrees/approval-gates
+
+## Head
+none yet
+
+## Step
+6 Build
+
+## Done
+none
+
+## In flight
+none
+
+## Next action
+Implementer: gates config + board.py approval command + web Approve button + flows.
+
+## Decisions
+- my call: `.claude/kanban.json` key `gates`: list from {spec, ship, dependency, migration}; default [] (absent = []); `board.py config` returns it.
+- my call: `board.py approval <slug> <gate>` (exit 0 = may pass, 1 = blocked): passes when the gate is not in `gates`, or the card has a line `  Approved (you, YYYY-MM-DD): <gate>`; otherwise it moves the card from Doing to Blocked with "Waits on you: approve <gate> — <reason>." (reason from `--why`), keeps Branch/Scratchpad, commits backlog.md (board-line-safe save_board), prints the refusal. For `dependency` and `migration` board.py decides itself from `git diff --name-only <merge-base>..<branch>`: dependency = manifest/lock files (package.json, package-lock.json, pnpm-lock.yaml, yarn.lock, requirements*.txt, pyproject.toml, poetry.lock, Pipfile*, go.mod, go.sum, Cargo.toml, Cargo.lock, Gemfile*, composer.*); migration = any path segment `migrations` / `migrate` or `*.sql`; when nothing matches the gate passes. Reuse the default-branch helper from v0.15.0.
+- my call: web board: a Blocked card that waits for approval shows an `Approve <gate>` button (and the existing Respond/Edit/Remove); POST /api/approve {slug, gate} (X-Token, CSP rules as the other APIs) writes the Approved line, moves the card back to the top of Backlog so the next pick resumes it at its Phase (pick resumes cards that have a Branch), records a web event "approved <gate> on <title>" like the other events.
+- my call: flows (skills/kanban/flows/*.md) + SKILL.md: end of step 4 `board.py approval <slug> spec`; start of step 8 `board.py approval <slug> dependency`, `... migration`, `... ship` (each: exit 1 → the card is Blocked, pick the next card). Setup (setup.md and the setup page) offers gates with the default none; keep it to a short checkbox list.
+- my call: release v0.16.0.
+
+## Open findings
+none
+
+## Tests
+selftest cases: no gates → pass; listed gate without approval → Blocked with the waits line and exit 1; Approved line → pass; dependency/migration detection on a git fixture; /api/approve writes the line and moves the card; bad gate name refused.
+
+## External state
+v0.15.0 released.
+
+## Notes
+- Subagent rules: NEVER pkill/killall; never board.py serve/serve stop from the worktree or main checkout; browser checks only on a throwaway copy with its own git init, killed by pid. No `timeout` binary.
+
+## Release
+none yet
+
+## Ledger
+none
