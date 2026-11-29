@@ -19,16 +19,16 @@ none
 none
 
 ## Step
-3 Research
+8 Done (report, no release)
 
 ## Done
-none
+- Report doc "Why the board got slower": https://claude.ai/artifact/Hru7RAQAU2fcCrHjWK2QqE — no code changed — why: the card
 
 ## In flight
-research (sonnet): per-card timings and agent counts before/after v0.23.0
+none
 
 ## Next action
-On the research data: write the report artifact (no code changes).
+none
 
 ## Decisions
 - my call: Size small, no branch/worktree — the user said "no code chnages"; the only output is a published artifact. Code-path steps (worktree, TDD, tests, review, finishing) do not apply; the card closes to Shipped without a release.
@@ -41,10 +41,10 @@ none
 none (no code)
 
 ## External state
-none
+Claude Docs doc https://claude.ai/artifact/Hru7RAQAU2fcCrHjWK2QqE (private to the user until shared)
 
 ## Notes
-none
+- Findings: project card 28 -> 57-64 min; small median 14 -> 17 min; selftest 53 -> 71 s, run twice per card; opus final review + fix wave on 3 of 4 cards since v0.23.0; 11 backlog.md commits per small card.
 
 ## Release
 none

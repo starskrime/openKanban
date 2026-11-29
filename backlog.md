@@ -3,8 +3,6 @@
 Board: running
 
 ## Doing
-- **development process slowed. Somthing go chnaged and no** (asked 2026-11-29) — user: "development process slowed. Somthing go chnaged and no idea why it becames slow. i need report what and why chnaged ? give in claude artifact. no code chnages". Size: small. Phase: research. Scratchpad: `docs/superpowers/scratchpads/slowdown-report.md`.
-  Prompt: Investigate why the openKanban development process (cards moving through the framework flow) has become slow, and write a report on what changed and why, delivered as a Claude artifact, making no code changes; compare before and after the recent releases (CHANGELOG.md top entries, including v0.23.0's enforced framework steps via board.py step/brief, required step order, and tests run only by the tests role) using evidence from git history, docs/superpowers/cards/*.md stories, and per-card durations, subagent and review counts, and tokens from board.py metrics and board.py tokens; acceptance check: the artifact states what changed, why it slowed development, and backs each claim with before/after numbers, and the repo has no modified files from this task.
 
 
 ## QA
@@ -42,6 +40,7 @@ Board: running
 
 ## Shipped
 
+- **development process slowed. Somthing go chnaged and no** — report (2026-11-29), no release: the doc "Why the board got slower" (https://claude.ai/artifact/Hru7RAQAU2fcCrHjWK2QqE) shows v0.23.0's enforced framework steps doubled project cards (28 to 57-64 min) and slowed small ones (14 to 17 min), with the causes and their numbers; no code changed. Story: `docs/superpowers/cards/slowdown-report.md`.
 - **i do not see QA and ready for** — v0.26.0 (2026-11-29): the board has Ready for review and QA columns (backlog.md, `board.py status`, the web board, the band above the prompt); the card in flight moves Doing, Ready for review (final review), QA (the tests role), Shipped, and back to Doing on a finding, one card in flight across the three; old boards open unchanged. Story: `docs/superpowers/cards/qa-review-columns.md`.
 - **we need to make sure if user select** — v0.25.0 (2026-11-29): with Spec Kit or BMAD chosen, every card follows that framework's own steps (now proven by tests), and the Doing card on the web board shows its next step in that framework's words; a fresh setup preselects Superpowers and turns graphify on (code-only) when it is installed or installable, and a saved choice is never changed. Story: `docs/superpowers/cards/framework-adopt-defaults.md`.
 - **Web board still shows claude-kanban** — v0.24.1 (2026-11-29): the web board and setup page now name the project after its git remote (openKanban here), not the folder; a repo with no remote shows its folder name, and a token in the remote URL never reaches the page. Story: `docs/superpowers/cards/web-project-name.md`.
