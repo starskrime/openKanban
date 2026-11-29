@@ -4,9 +4,6 @@ Board: running
 
 ## Doing
 
-- ~~**Rename the project to openKanban**~~ (asked 2026-11-28) — user: "i want rename project to openKanban from project till github, everthin gwhat we have claude-kanbane to openKanban". Size: small. Phase: review. Branch: feat/rename-openkanban. Scratchpad: `docs/superpowers/scratchpads/rename-openkanban.md`.
-  Prompt: Rename the project from claude-kanban to openKanban everywhere, from the repo itself through to GitHub: replace every claude-kanban in names, URLs (homepage and repository in .claude-plugin/plugin.json), README, CHANGELOG, docs, the update check that queries starskrime/claude-kanban releases, scripts/release.sh and tests; renaming the GitHub repository and the local folder are actions on the user's account and machine, so the board prepares them and puts them in Blocked with the exact commands. Keep the marketplace kanban-plugins, the plugin name kanban and the /kanban command (the user's words do not ask to change them), and existing installs must keep working through GitHub's redirect. Done when grep finds no claude-kanban left except old changelog history or deliberate redirect notes, the tests pass, and the update check points at starskrime/openKanban.
-
 ## Backlog
 
 - **Idea: Acceptance criteria on every card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 1 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -26,6 +23,9 @@ Board: running
 
 
 ## Blocked
+
+- **Rename the project to openKanban** (asked 2026-11-28) — user: "i want rename project to openKanban from project till github, everthin gwhat we have claude-kanbane to openKanban". Size: small. Phase: ship. Branch: feat/rename-openkanban. Scratchpad: `docs/superpowers/scratchpads/rename-openkanban.md`. Waits on user: run `gh repo rename openKanban -R starskrime/claude-kanban`, then move this card back to Backlog (Unblock) so the board ships v0.9.0 from branch feat/rename-openkanban (ready, reviewed, tests passed on f6248c2); after that, optionally rename the local folder (steps in the card scratchpad).
+  Prompt: Rename the project from claude-kanban to openKanban everywhere, from the repo itself through to GitHub: replace every claude-kanban in names, URLs (homepage and repository in .claude-plugin/plugin.json), README, CHANGELOG, docs, the update check that queries starskrime/claude-kanban releases, scripts/release.sh and tests; renaming the GitHub repository and the local folder are actions on the user's account and machine, so the board prepares them and puts them in Blocked with the exact commands. Keep the marketplace kanban-plugins, the plugin name kanban and the /kanban command (the user's words do not ask to change them), and existing installs must keep working through GitHub's redirect. Done when grep finds no claude-kanban left except old changelog history or deliberate redirect notes, the tests pass, and the update check points at starskrime/openKanban.
 
 - **Board pane mod (/kanban-board)** (asked 2026-11-28) — user: "later: a pane that shows the board beside the chat, and a compact /kanban-status". Size: ?. Phase: intake. HOLD: left out of 0.1.0. Waits on user: temp.
 
