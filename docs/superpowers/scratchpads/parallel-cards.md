@@ -16,7 +16,7 @@ feat/parallel-cards
 c085a50 (full sha: see git -C .claude/worktrees/parallel-cards rev-parse HEAD); worktree clean, no WIP commit needed
 
 ## Step
-6 Build, task 9 of 11 (task 8 built, review pending) — PAUSED by the user
+6 Build, task 9 of 11 (lean flow from v0.28.1)
 
 ## Steps
 
@@ -42,9 +42,10 @@ c085a50 (full sha: see git -C .claude/worktrees/parallel-cards rev-parse HEAD); 
 none (no subagent running)
 
 ## Next action
-On resume: dispatch task 9 (status/pane_data), then one review of tasks 8+9 together; no per-task test reruns (user's instruction).
+Tasks 9, 10, 11: one implementer each (no per-task review, no per-task test run); then 1 final_review of the whole branch (covers task 8 too), 1 fix round if needed; lead runs tests; ship.
 
 ## Decisions
+- v0.28.1 (user chose "Revert v0.23.0"): the rest of this card runs the lean flow: tasks 9-11 one implementer each, one whole-branch final_review (opus, per config), lead runs the tests.
 - user's choice (2026-11-29): "Pause, then fix speed" — this card steps out of Doing to Backlog #2 with Branch and Phase kept; the speed follow-up card is worked first. Resume from Backlog via pick's Resume path (Phase: build).
 - my call: Size project — ~10-14 tasks; every WIP-1 path (research file below).
 - drift fix (verbatim wins): the prompt's "no shared files outside a card's worktree" is impossible (backlog.md, CHANGELOG.md, plugin.json live on main by design); corrected to "change only under the board lock or at ship". Nothing the user asked was dropped.
