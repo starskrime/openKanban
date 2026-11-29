@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.33.0] - 2026-11-29
+
+### Added
+- Definition of Ready and Definition of Done: `ready` (`size`, `accept`) and `done` (`tests`, `checks`, `release`) checklists in kanban.json, shown as checkboxes on the setup and Configuration pages (an empty list turns one off). `board.py gate` refuses to start the build of a card that is not sized or has no Accept line, and `ship` and `approval <slug> ship` refuse until the evidence has a test run, one check per Accept item and the Release notes are written; each refusal names what is missing.
+
 ## [0.32.0] - 2026-11-29
 
 ### Added
