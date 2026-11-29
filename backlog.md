@@ -4,11 +4,11 @@ Board: running
 
 ## Doing
 
+- **Start and Pause as one toggle** (asked 2026-11-28) — user: "also i see the start button and also see running lable. start button should be translated to pause and pause back to start.". Size: small. Phase: build. Branch: feat/start-pause-toggle. Scratchpad: `docs/superpowers/scratchpads/start-pause-toggle.md`.
+  Prompt: One header control instead of a Start button plus a Running label: it reads Start when the board is paused or idle and Pause when it is running; Pause keeps the Pause on next ticket and Pause now options from the card One Pause button with options. The state label stays truthful (Running, Pausing, Paused) and no Start shows while running. Done when running shows Pause and no Start, paused or idle shows Start, and pressing each flips the control and the label.
 
 ## Backlog
 
-- **Start and Pause as one toggle** (asked 2026-11-28) — user: "also i see the start button and also see running lable. start button should be translated to pause and pause back to start.". Size: ?. Phase: intake.
-  Prompt: One header control instead of a Start button plus a Running label: it reads Start when the board is paused or idle and Pause when it is running; Pause keeps the Pause on next ticket and Pause now options from the card One Pause button with options. The state label stays truthful (Running, Pausing, Paused) and no Start shows while running. Done when running shows Pause and no Start, paused or idle shows Start, and pressing each flips the control and the label.
 - **One Pause button with options** (asked 2026-11-28) — user: "pause and pause now button be single button with sub option like pause oin next ticket or pause now". Size: ?. Phase: intake.
   Prompt: Replace the separate Pause and Pause now buttons in the web board header with one Pause button that opens sub-options: Pause on next ticket (finish the current card, then stop, same as board.py pause) and Pause now (stop at once and save work, same as board.py pause now, with the same confirm as today). Keep Start and Resume as they are. It must work by keyboard and screen reader, fit phone widths, and add no new page. Done when both options behave exactly as the two old buttons did.
 - **Web board still shows claude-kanban** (asked 2026-11-28) — user: "kanban web still shows claude-kanban.". Size: ?. Phase: intake.
