@@ -3,6 +3,8 @@
 Board: running
 
 ## Doing
+- **Follow-up: we need to make sure if user select** (asked 2026-11-29) — user: "something wrong after this implies. simple task takes hours to complete. do research and revert that back". Size: small. Phase: build. Branch: `fix/lean-flow`. Scratchpad: `docs/superpowers/scratchpads/lean-flow.md`. Follow-up of: `docs/superpowers/cards/framework-adopt-defaults.md` (v0.25.0). Kind: bug.
+  Prompt: so many agents creates and process i svery slow simple task takes hours to complete and everthing started after this shipped. eats so many toklen and very slow also does not folow the agent-model configurations. something is wrong and bad.
 
 
 ## Ready for review
@@ -12,8 +14,6 @@ Board: running
 
 ## Backlog
 
-- **Follow-up: we need to make sure if user select** (asked 2026-11-29) — user: "something wrong after this implies. simple task takes hours to complete. do research and revert that back". Size: ?. Phase: intake. Follow-up of: `docs/superpowers/cards/framework-adopt-defaults.md` (v0.25.0). Kind: bug.
-  Prompt: so many agents creates and process i svery slow simple task takes hours to complete and everthing started after this shipped. eats so many toklen and very slow also does not folow the agent-model configurations. something is wrong and bad.
 - **also i want to have ability to setup** (asked 2026-11-28) — user: "also i want to have ability to setup count of parallel running tickets and we need to have all that ecosystem to make sure it is really isolated and doe snot afecting each other". Size: project. Phase: build. Spec: `docs/superpowers/specs/2026-11-29-parallel-cards-design.md`. Plan: `docs/superpowers/plans/2026-11-29-parallel-cards.md`. Branch: `feat/parallel-cards`. Scratchpad: `docs/superpowers/scratchpads/parallel-cards.md`.
   Prompt: Add a setting for how many cards run in parallel (default 1). Doing holds up to N cards, each worked by its own subagents in its own worktree and branch, and the lead dispatches them; the setting lives in kanban.json and on the setup/configuration page. Isolation: shared files on main (backlog.md, CHANGELOG.md, plugin.json) change only under the board lock or at ship; per-card worktree, branch, ports (already ephemeral), caches and env; per-card scratchpads; board.py writes serialized under its lock; merges and releases one at a time, each branch rebased on the latest main and retested before merge; version numbers claimed at ship, not at pick; one card's failure or pause leaves the others intact; pause and pause now stop all. Done when, with N=2, two cards build at once in separate worktrees and both ship cleanly in order with no cross-card file or version clash, and N=1 behaves as today. Likely project size (spec and plan).
 - **agents not updating the ticket accordingly, i want** (asked 2026-11-29) — user: "agents not updating the ticket accordingly, i want ticket to be updated realtime and to always see latest progress on what is done and what is still pending ticket". Size: ?. Phase: intake.
