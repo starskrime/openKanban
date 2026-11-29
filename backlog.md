@@ -7,8 +7,6 @@ Board: running
 
 ## QA
 
-- ~~**i do not see QA and ready for**~~ (asked 2026-11-28) — user: "i do not see QA and ready for review columns in kanban board where already existing agents will pick and work". Size: project. Phase: review. Spec: `docs/superpowers/specs/2026-11-29-qa-review-columns-design.md`. Plan: `docs/superpowers/plans/2026-11-29-qa-review-columns.md`. Branch: `feat/qa-review-columns`. Scratchpad: `docs/superpowers/scratchpads/qa-review-columns.md`.
-  Prompt: The web board shows Ready for review and QA columns; a card moves into them as its work reaches review and testing, and the existing agents (review and final_review roles for Ready for review, tests role for QA) pick cards from those columns and work them. Scope: the columns on the web board and in backlog.md and board.py status; a card moves Doing, Ready for review, QA, Shipped, and goes back to Doing on findings. Keep the WIP limit of 1 meaningful by counting one card in flight across Doing, Ready for review and QA; existing boards and stories still load and work; Blocked and pause still work. Done when a card visibly passes through both new columns, the matching agent picks it up there, a finding returns it to Doing, and an old backlog.md still opens.
 
 ## Backlog
 
@@ -44,6 +42,7 @@ Board: running
 
 ## Shipped
 
+- **i do not see QA and ready for** — v0.26.0 (2026-11-29): the board has Ready for review and QA columns (backlog.md, `board.py status`, the web board, the band above the prompt); the card in flight moves Doing, Ready for review (final review), QA (the tests role), Shipped, and back to Doing on a finding, one card in flight across the three; old boards open unchanged. Story: `docs/superpowers/cards/qa-review-columns.md`.
 - **we need to make sure if user select** — v0.25.0 (2026-11-29): with Spec Kit or BMAD chosen, every card follows that framework's own steps (now proven by tests), and the Doing card on the web board shows its next step in that framework's words; a fresh setup preselects Superpowers and turns graphify on (code-only) when it is installed or installable, and a saved choice is never changed. Story: `docs/superpowers/cards/framework-adopt-defaults.md`.
 - **Web board still shows claude-kanban** — v0.24.1 (2026-11-29): the web board and setup page now name the project after its git remote (openKanban here), not the folder; a repo with no remote shows its folder name, and a token in the remote URL never reaches the page. Story: `docs/superpowers/cards/web-project-name.md`.
 - **One Pause button with options** — v0.24.0 (2026-11-28): covered by Start and Pause as one toggle: the Pause button opens Pause on next ticket and Pause now, each as the old buttons did. Nothing new built. Story: `docs/superpowers/cards/start-pause-toggle.md`.

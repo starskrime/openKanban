@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.26.0] - 2026-11-29
+
+### Added
+- Ready for review and QA columns: `## Ready for review` and `## QA` sections in backlog.md, shown by `board.py status` (with an `In flight: 1/1 (<column>)` line), the web board and the Claude Code band. The lead moves the card in flight with `board.py move <slug> review|qa|doing`: Doing to Ready for review for the final review, to QA for the tests role's full run, back to Doing on a finding or a red run; a card ships (archive) only from QA. One card is in flight across Doing, Ready for review and QA; the user cannot edit, drag or remove a card in those columns. Old backlog.md files open unchanged and get the sections on the first move.
+
 ## [0.25.0] - 2026-11-29
 
 ### Added
