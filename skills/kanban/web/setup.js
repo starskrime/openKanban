@@ -55,7 +55,7 @@
     $("loaderr").hidden = true; $("form").hidden = true;
     setStatus("Loading…");
     api(BOARD ? "/api/config" : "/api/setup").then(function (r) {
-      if (r.status === 403) return loadFail("Open the link Claude printed when it started setup.");
+      if (r.status === 403) return loadFail(BOARD ? "Open the board again with /kanban web." : "Open the link Claude printed when it started setup.");
       if (r.status !== 200 || !r.body.config) return loadFail((r.body && r.body.error) || "Could not load the setup (status " + r.status + ").");
       S = r.body; project = S.project || "";
       var what = BOARD ? "Kanban configuration" : "Kanban setup";
@@ -65,12 +65,14 @@
       $("form").hidden = false; setStatus("");
       baseline = JSON.stringify(collect());
       if (BOARD) boardMode(); else startPing();
-    }).catch(function () { loadFail("Could not reach the setup server. It may have ended: run /kanban setup again."); });
+    }).catch(function () { loadFail(BOARD ? "Could not reach the board server. Open the board again with /kanban web." : "Could not reach the setup server. It may have ended: run /kanban setup again."); });
   }
   function boardMode() {
     $("tools").parentNode.hidden = true;  // installs need the terminal
     $("after").parentNode.hidden = true;
     $("cancel").hidden = true;
+    Array.prototype.forEach.call(document.querySelectorAll("#fw input"), function (r) { r.disabled = true; });
+    $("fw").parentNode.appendChild(el("p", "help", "Change the framework with /kanban setup (it installs the framework's tools)"));
     $("save").textContent = "Save";
     var p = $("save").parentNode.appendChild(el("p", "help", "Install or update tools with /kanban setup"));
     p.id = "board-note";
@@ -265,7 +267,7 @@
     api(BOARD ? "/api/config" : "/api/save", cfg).then(function (r) {
       if (r.status === 200 && !r.body.error) return BOARD ? savedOnBoard(cfg) : saved(cfg);
       saving = false; busy(false);
-      if (r.status === 403) return showError("Open the link Claude printed when it started setup.");
+      if (r.status === 403) return showError(BOARD ? "Open the board again with /kanban web." : "Open the link Claude printed when it started setup.");
       showError(r.body.error || "Could not save (status " + r.status + "). Try again.");
     }).catch(function () { ended(); });
   }
@@ -292,7 +294,7 @@
   }
   function savedOnBoard(cfg) {
     saving = false; busy(false); baseline = JSON.stringify(collect());
-    setStatus("Saved. The next step uses it. The orchestrator model applies from the next session (or /model now); role models from the next subagent.");
+    setStatus("Saved. The next step uses it. The orchestrator model applies from the next session (or /model now); role models from the next step. Saved to .claude/kanban.json (not committed).");
   }
   function ended() { result("Setup ended", "Setup session ended. Run /kanban setup again."); }
   function cancelNow() {

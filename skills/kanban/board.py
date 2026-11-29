@@ -3437,11 +3437,13 @@ def make_server(root, setup):
                 if not post:
                     return 200, dict(setup_payload(False), board=True)
                 chosen, _ = check_setup(body)
-                if chosen["framework"] != load_config(root).get("framework") and Board(root).inflight_all():
-                    raise BoardError("Finish or move the card in flight first", 409)
+                old = load_config(root)
+                if chosen["framework"] != old.get("framework"):
+                    raise BoardError("Change the framework with /kanban setup (it installs the framework's tools)", 409)
+                new_model = chosen["models"].get("orchestrator", {}).get("model")
+                if new_model and new_model != "inherit" and new_model != old["models"].get("orchestrator", {}).get("model"):
+                    set_session_model(root, new_model)  # first: a malformed settings.json fails the save with nothing written
                 saved = write_config(root, chosen)
-                if "orchestrator" in chosen["models"] and chosen["models"]["orchestrator"]["model"] != "inherit":
-                    set_session_model(root, chosen["models"]["orchestrator"]["model"])
                 return 200, {"ok": True, "config": saved}
             elif not post and path == "/api/board":
                 return 200, dict(pane_data(Board(root)), project=project, graph=bool(graph_page(root)),
@@ -5635,7 +5637,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                 empty = "# P\n\nBoard: running\n\n## Doing\n\n## Ready for review\n\n## QA\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n"
                 write(empty, os.path.join(cfr, "backlog.md"))
                 os.makedirs(os.path.join(cfr, ".claude"))
-                write('{"framework": "superpowers", "gates": [], "models": {}}\n', os.path.join(cfr, ".claude", "kanban.json"))
+                write('{"framework": "superpowers", "gates": [], "models": {"orchestrator": {"model": "sonnet"}}}\n', os.path.join(cfr, ".claude", "kanban.json"))
                 write('{"permissions": {"allow": []}}\n', os.path.join(cfr, ".claude", "settings.json"))
                 git(cfr, "add", "-A")
                 git(cfr, "commit", "-qm", "start")
@@ -5661,14 +5663,23 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     assert json.load(open(os.path.join(cfr, ".claude", "settings.json"))) == {"permissions": {"allow": []}, "model": "opus"}, "the orchestrator model is written to settings.json, other keys stay"
                     inherit = call(csrv, ctok, "/api/config", dict(base, models={"orchestrator": {"model": "inherit"}}))
                     assert inherit[0] == 200 and json.load(open(os.path.join(cfr, ".claude", "settings.json")))["model"] == "opus", "inherit leaves settings.json as it was"
-                    for col in ("Doing", "Ready for review", "QA"):
-                        write(empty.replace("## %s\n\n" % col, "## %s\n\n" % col + card % "Busy"), os.path.join(cfr, "backlog.md"))
+                    sfile = os.path.join(cfr, ".claude", "settings.json")
+                    assert call(csrv, ctok, "/api/config", base)[0] == 200  # saved orchestrator is opus again
+                    write('{"model": "opus[1m]"}\n', sfile)
+                    assert call(csrv, ctok, "/api/config", base)[0] == 200 and read(sfile) == '{"model": "opus[1m]"}\n', "an unchanged orchestrator leaves settings.json byte-identical"
+                    assert call(csrv, ctok, "/api/config", dict(base, models={"orchestrator": {"model": "haiku"}}))[0] == 200 and json.load(open(sfile))["model"] == "haiku", "a changed orchestrator is written"
+                    write("{not json", sfile)
+                    before = read(cfile)
+                    st, ans = call(csrv, ctok, "/api/config", dict(base, models={"orchestrator": {"model": "sonnet"}}))
+                    assert st == 400 and read(cfile) == before and read(sfile) == "{not json", (st, ans, "a malformed settings.json fails the save with nothing written")
+                    write('{"model": "sonnet"}\n', sfile)
+                    msg = "Change the framework with /kanban setup (it installs the framework's tools)"
+                    for col in (None, "Doing", "Ready for review", "QA"):
+                        write(empty if not col else empty.replace("## %s\n\n" % col, "## %s\n\n" % col + card % "Busy"), os.path.join(cfr, "backlog.md"))
                         before = read(cfile)
                         st, ans = call(csrv, ctok, "/api/config", dict(base, framework="bmad"))
-                        assert st == 409 and ans == {"error": "Finish or move the card in flight first"} and read(cfile) == before, (col, st, ans)
-                        assert call(csrv, ctok, "/api/config", dict(base, tests="make test", gates=[]))[0] == 200 and load_config(cfr)["tests"] == "make test", "other keys save while a card is in " + col
-                    write(empty, os.path.join(cfr, "backlog.md"))
-                    assert call(csrv, ctok, "/api/config", dict(base, framework="bmad"))[0] == 200 and load_config(cfr)["framework"] == "bmad", "framework changes with nothing in flight"
+                        assert st == 409 and ans == {"error": msg} and read(cfile) == before, (col, st, ans)
+                        assert call(csrv, ctok, "/api/config", dict(base, tests="make " + str(col), gates=[]))[0] == 200 and load_config(cfr)["tests"] == "make " + str(col), "same-framework saves pass: " + str(col)
                     assert call(csrv, ctok, "/api/save", base)[0] == 404 and call(csrv, ctok, "/api/ping", {})[0] == 404, "setup routes stay off the board server"
                 finally:
                     csrv.shutdown()
@@ -5686,6 +5697,10 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                         assert subprocess.run(["node", "--check", os.path.join(WEB, js)]).returncode == 0, js
                 setup_js = read(os.path.join(WEB, "setup.js"))
                 assert "Install or update tools with /kanban setup" in setup_js and "/api/config" in setup_js, "setup.js board mode"
+                for line in ("Change the framework with /kanban setup (it installs the framework's tools)", "Open the board again with /kanban web",
+                             "role models from the next step", "Saved to .claude/kanban.json (not committed)"):
+                    assert line in setup_js, line
+                assert "via setup or the Configuration page" in read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "SKILL.md")), "SKILL.md wording"
                 assert 'id="config-btn"' in read(os.path.join(WEB, "board.html")) and "/setup?token=" in read(os.path.join(WEB, "board.js")), "the Configuration button"
             finally:
                 shutil.rmtree(cfr)
