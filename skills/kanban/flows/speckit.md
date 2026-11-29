@@ -16,6 +16,7 @@ Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a proj
 Create the worktree in `.claude/worktrees/<slug>` on branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), before any Spec Kit command. If Spec Kit then switches that worktree to its own `NNN-<feature>` branch, keep it and write that name as `Branch:` on the card. Never let it touch the main checkout.
 
 ## 6. Build
+Before the first run, write `## Done` as the live checklist (SKILL.md "Live checklist"): the plan's tasks on a project card, build, review, tests and ship on a small one; tick it after every report.
 `/speckit-implement` in the worktree, driven by `specs/NNN-*/tasks.md`; if a `/speckit-converge` command exists, repeat implement and converge until it says "Converged". The implement step and all code are done by the `implement` role (subagents or native, as its mode says) (give them the command and the tasks file); each implementer runs its own tests (TDD). No per-task review: the one review comes in step 7. Leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
 
 ## 7. Review

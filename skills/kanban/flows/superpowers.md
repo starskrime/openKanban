@@ -21,6 +21,7 @@ Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a proj
 `superpowers:using-git-worktrees`. Branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), worktree in `.claude/worktrees/<slug>`. Write `Branch:` on the card.
 
 ## 6. Build
+Before the first run, write `## Done` as the live checklist (SKILL.md "Live checklist"): the plan's tasks on a project card, build, review, tests and ship on a small one; tick it after every report.
 For a project, follow `superpowers:subagent-driven-development` with 1 implementer per plan task and no per-task review (that overrides its review loops). For a small card, 1 implementer subagent with `superpowers:test-driven-development`, within CLAUDE.md's testing rules. A small card uses 2 or 3 agents: implementer, 1 review, a fix round only if needed.
 
 Roles come from `board.py config` `models` (see "Roles" in SKILL.md): `implement` writes code, `review` the one review of a small card, `final_review` the one whole-branch review of a project card; each runs as its `mode` says (subagent or native).

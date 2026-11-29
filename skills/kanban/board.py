@@ -1024,16 +1024,19 @@ def pane_data(board):
         done, total = plan_progress(board, card)
         pad = os.path.join(board.root, card.scratchpad) if card.scratchpad else ""
         nxt = step = nstep = ""
+        ticked = listed = 0
         if os.path.isfile(pad):
             with open(pad, encoding="utf-8") as f:
                 text = f.read()
             secs = scratchpad_sections(text)
             nxt, step = secs.get("Next action", ""), secs.get("Step", "")
+            boxes = re.findall(r"^\s*- \[([ xX])\]", secs.get("Done", ""), re.M)
+            ticked, listed = sum(b != " " for b in boxes), len(boxes)
             if "Steps" in secs and cfg.get("steps") is not False:
                 expected = steps_expected(steps_framework(cfg), card.field("Size"))
                 nstep = steps_next(expected, steps_groups(steps_framework(cfg), card.field("Size")), read_steps(text))
         return {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
-                "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
+                "done_checked": ticked, "done_total": listed, "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
 
     cards = [dict(fields(c), column=sec) for c, sec in board.inflight_all()]
     doing = {k: v for k, v in cards[0].items() if k != "column"} if cards else None
@@ -6310,7 +6313,22 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
-                        "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "step": "", "next_action": "Write the test.", "next_step": ""}, pane
+                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "step": "", "next_action": "Write the test.", "next_step": ""}, pane
+        # the Done checklist: counts come from the scratchpad on disk, the page shows them as "x of y done"
+        pad_done = lambda body: write(pad_text.replace("\n## Ledger\n", "\n## Next action\n\nWrite the test.\n\n## Done\n" + body + "\n\n## Ledger\n"), os.path.join(root, pad))
+        pad_done("- [x] a - abc1234\n- [ ] b\n- [X] c\nplain line")
+        pane = json.loads(do("json")[1])["doing"]
+        assert (pane["done_checked"], pane["done_total"]) == (2, 3), pane
+        pad_done("none")
+        pane = json.loads(do("json")[1])["doing"]
+        assert (pane["done_checked"], pane["done_total"]) == (0, 0), "no checklist lines, no count"
+        pad_done("- [x] a\n- [ ] b")
+        good = read()
+        for word in ("pausing", "paused", "running"):  # the tile shows the card in every board state
+            write(re.sub(r"(?m)^Board:.*$", "Board: " + word, good, count=1))
+            shown = json.loads(do("json")[1])
+            assert shown["state"] == word and (shown["doing"]["done_checked"], shown["doing"]["done_total"]) == (1, 2), (word, shown["state"])
+        write(good)
         # hold reason and plan progress by task heading (box count is the fallback when a plan has no headings)
         keep = read()
         backlog = {c["title"]: c["hold"] for c in json.loads(do("json")[1])["backlog"]}
@@ -9094,6 +9112,12 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
         for ff in flow_files:
             ft = read(ff)
             assert "kanban-lessons.md" in ft and ft.index("board.py retro") < ft.index("board.py archive"), ff
+        assert "Live checklist" in skill_md and "- [x] <item>" in skill_md and "right after every subagent report" in skill_md and "plan's tasks" in skill_md, "SKILL.md teaches the live Done checklist"
+        for ff in flow_files:
+            assert "Live checklist" in read(ff), ff
+        board_js = read(os.path.join(kdir, "web", "board.js"))
+        assert '" of " + d.done_total + " done"' in board_js and "d.done_checked" in board_js and "doneSection(facts, s.done)" in board_js and "cb.disabled = true" in board_js
+        assert "innerHTML" not in board_js and "inflightCol(h.col)" in board_js, "the open card window refreshes on the poll"
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
             assert "board.py move" in tx_ and "one card in Doing, ever" not in tx_ and "still in Doing" not in tx_ and "still in QA" in tx_, nm_
         for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:

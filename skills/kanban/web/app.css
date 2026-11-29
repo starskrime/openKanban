@@ -423,3 +423,5 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .pausemenu__list[hidden] { display: none; }
 .pausemenu__list .btn { white-space: nowrap; justify-content: flex-start; }
 @media (max-width: 599px) { .pausemenu { display: block; flex: 1 1 auto; } .pausemenu > .btn { width: 100%; } .pausemenu__list { left: auto; right: 0; width: max-content; max-width: calc(100vw - 32px); } }
+.checklist { list-style: none; margin: var(--s1) 0 0; padding: 0; }
+.checklist li { margin: 0 0 var(--s1); }

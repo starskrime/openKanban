@@ -14,6 +14,7 @@ Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a proj
 Branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
 
 ## 6. Build
+Before the first run, write `## Done` as the live checklist (SKILL.md "Live checklist"): the plan's tasks on a project card, build, review, tests and ship on a small one; tick it after every report.
 One `implement` role run (subagent or native, as its mode says) per task, in the worktree. Each brief gives the card text, the task, the files, the CLAUDE.md rules, and ends: **"Reply in <=10 lines: what changed (files), test result, open issues."** Each implementer runs its own tests (TDD). No per-task review: the one review comes in step 7. Leftovers go into the scratchpad's Open findings. Red tests: find the root cause, never patch around it.
 
 ## 7. Review

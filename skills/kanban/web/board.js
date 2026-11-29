@@ -410,6 +410,7 @@
       li.appendChild(p);
       li.appendChild(el("p", "status", d.plan_done + " of " + d.plan_total + " tasks"));
     } else if (d.plan_total > 0) li.appendChild(el("p", "status", d.plan_total + " tasks planned"));
+    if (d.done_total > 0) li.appendChild(el("p", "status", d.done_checked + " of " + d.done_total + " done"));
     if (d.step) { var s = el("p"); s.appendChild(el("strong", null, "Step: ")); s.appendChild(document.createTextNode(d.step)); li.appendChild(s); }
     if (d.next_action) { var n = el("p"); n.appendChild(el("strong", null, "Next action: ")); n.appendChild(document.createTextNode(d.next_action)); li.appendChild(n); }
     list.appendChild(li);
@@ -1023,7 +1024,7 @@
   function sigFor(slug) {
     if (!data) return null;
     var h = locate(slug);
-    return h ? h.col + "|" + (h.card.phase || "") + "|" + (h.card.plan_done || 0) : "gone";
+    return h ? [h.col, h.card.phase || "", h.card.plan_done || 0, h.card.done_checked || 0, h.card.done_total || 0, h.card.step || "", h.card.next_action || ""].join("|") : "gone";
   }
 
   function when(s) {
@@ -1032,6 +1033,24 @@
   }
   function section(frag, title, node) {
     var s = el("section", "pane__sec"); s.appendChild(el("h3", null, title)); s.appendChild(node); frag.appendChild(s);
+  }
+  // Done lines "- [x] item" / "- [ ] item" as read-only checkboxes, with "x of y done" above; DOM nodes and textContent only
+  function doneSection(frag, text) {
+    if (!text || !text.trim() || text.trim().toLowerCase() === "none") return;
+    var boxes = text.split("\n").filter(function (l) { return /^\s*- \[[ xX]\]/.test(l); });
+    if (!boxes.length) return mdSection(frag, "Done", text);
+    var ul = el("ul", "checklist"), ticked = 0, wrap = el("div");
+    text.split("\n").forEach(function (line) {
+      var m = /^\s*- \[([ xX])\]\s*(.*)$/.exec(line);
+      if (!m) { if (line.trim()) wrap.appendChild(el("p", "status", line.trim())); return; }
+      var li = el("li"), cb = el("input"), lab = el("span", null, m[2]), on = m[1] !== " ";
+      cb.type = "checkbox"; cb.checked = on; cb.disabled = true; cb.setAttribute("aria-label", m[2]);
+      if (on) ticked++;
+      li.appendChild(cb); li.appendChild(document.createTextNode(" ")); li.appendChild(lab); ul.appendChild(li);
+    });
+    wrap.insertBefore(el("p", "status", ticked + " of " + boxes.length + " done"), wrap.firstChild);
+    wrap.appendChild(ul);
+    section(frag, "Done", wrap);
   }
   function mdSection(frag, title, text) { if (text && text.trim() && text.trim().toLowerCase() !== "none") section(frag, title, markdown(text)); }
 
@@ -1159,7 +1178,7 @@
       section(facts, "Plan tasks", ol);
     }
     section(facts, "Steps" + (x.framework ? " (" + (x.framework === "none" ? "plain" : x.framework) + ")" : ""), stepsBlock(d));
-    mdSection(facts, "Done", s.done);
+    doneSection(facts, s.done);
     if (x.spec || x.plan) {
       var paths = el("div");
       if (x.spec) { var a = el("p"); a.appendChild(document.createTextNode("Spec: ")); a.appendChild(el("code", null, x.spec)); paths.appendChild(a); }
@@ -1179,7 +1198,7 @@
 
   function fetchCard(slug, keep) {
     var mine = ++paneSeq;
-    openSig = sigFor(slug);
+    openSig = sigFor(slug); openAt = Date.now();
     api("/api/card?slug=" + encodeURIComponent(slug)).then(function (r) {
       if (mine !== paneSeq || slug !== openSlug) return;
       if (r.status === 404) { closeCard(); toast("That card is no longer on the board."); return; }
@@ -1237,12 +1256,14 @@
       if (b && !b.closest(".tile[hidden]")) b.focus(); else $("search").focus();
     }
   }
+  var openAt = 0;
   function paneSync() {
     if (!openSlug || !pane.open) return;
     var s = sigFor(openSlug);
     if (s === null) return;
     if (openSig === null) { if (retryKeep) { retryKeep = false; fetchCard(openSlug, true); } else openSig = s; return; }
-    if (s !== openSig) fetchCard(openSlug, true);
+    var h = locate(openSlug);
+    if (s !== openSig || (h && inflightCol(h.col) && Date.now() - openAt > 9000)) fetchCard(openSlug, true);
   }
   function hashSlug() {
     var m = /^#card=(.+)$/.exec(location.hash);

@@ -16,6 +16,7 @@ Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a proj
 Branch `feat/<slug>` or `fix/<slug>` (`Kind: bug` on the card means `fix/`, `Kind: feature` means `feat/`) from the up-to-date main (`git fetch` when a remote exists, fast-forward main), then `git worktree add -b <branch> .claude/worktrees/<slug> main`. Write `Branch:` on the card.
 
 ## 6. Build
+Before the first run, write `## Done` as the live checklist (SKILL.md "Live checklist"): the plan's tasks on a project card, build, review, tests and ship on a small one; tick it after every report.
 For each story, the dev agent/skill (v6 `dev-story`; v7 `bmad-agent-dev` or `bmad-build`), in the worktree. Each implementer runs its own tests (TDD). No per-task review: the one review comes in step 7. Leftovers go to the scratchpad's Open findings. Red tests: root cause, never a patch.
 
 ## 7. Review
