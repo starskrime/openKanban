@@ -34,6 +34,7 @@ Board: running
   Prompt: The web board header shows openKanban, not claude-kanban. The project name comes from os.path.basename(root) in board.py, so it shows the folder name; derive it from the git remote's repo name (origin URL, minus any .git suffix) and fall back to the folder name when there is no remote. No folder rename; works for any user's project. Done when, with this folder still named claude-kanban and origin pointing at starskrime/openKanban, the header reads openKanban, and a repo with no remote shows its folder name.
 - **Start and Pause as one toggle** (asked 2026-11-28) — user: "also i see the start button and also see running lable. start button should be translated to pause and pause back to start.". Size: ?. Phase: intake.
   Prompt: One header control instead of a Start button plus a Running label: it reads Start when the board is paused or idle and Pause when it is running; Pause keeps the Pause on next ticket and Pause now options from the card One Pause button with options. The state label stays truthful (Running, Pausing, Paused) and no Start shows while running. Done when running shows Pause and no Start, paused or idle shows Start, and pressing each flips the control and the label.
+- **i do not see QA and ready for** (asked 2026-11-28) — user: "i do not see QA and ready for review columns in kanban board where already existing agents will pick and work". Size: ?. Phase: intake.
 
 
 ## Blocked
