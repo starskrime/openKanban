@@ -17,7 +17,7 @@
   board.py set-model <model>   write "model" into .claude/settings.json, keeping its other keys
   board.py serve [--setup]     the live board (or the setup page) in the browser: 127.0.0.1, token, stdlib only
   board.py serve stop          stop the web board
-  board.py web-url             the running web board's URL (exit 1, no output, when none runs)
+  board.py web-url [--open]    the running web board's URL, opened in the browser with --open (exit 1, no output, when none runs)
   board.py json                the board as JSON (what the web pane reads)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
@@ -1232,8 +1232,8 @@ def run(args, root):
         return init(root)
     if args[:1] == ["serve"]:
         return serve(root, args[1:])
-    if args == ["web-url"]:
-        return web_url(root)
+    if args in (["web-url"], ["web-url", "--open"]):
+        return web_url(root, bool(args[1:]))
     if command == "cleanup" and len(args) in (2, 3) and args[2:] in ([], ["--check"]):
         return cleanup(root, args[1], check=bool(args[2:]))
     if command == "archive" and len(args) in (2, 4) and args[2:3] in ([], ["--from"]):
@@ -1839,8 +1839,9 @@ def url_file(root):
     return os.path.join(root, ".claude", "kanban-web.url")
 
 
-def web_url(root):
-    """Prints the running board server's URL and returns 0; returns 1 with no output when none runs."""
+def web_url(root, open_browser=False):
+    """Prints the running board server's URL and returns 0; returns 1 with no output when none runs.
+    open_browser also opens it, unless KANBAN_NO_BROWSER is set."""
     try:
         live_pid(root)
         with open(url_file(root)) as f:
@@ -1849,7 +1850,9 @@ def web_url(root):
         return 1
     if not url:
         return 1
-    print(url)
+    print(url, flush=True)
+    if open_browser and not os.environ.get("KANBAN_NO_BROWSER"):
+        webbrowser.open(url)
     return 0
 
 
@@ -3004,6 +3007,32 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
                     started.wait()
                     with contextlib.suppress(OSError):
                         os.remove(url_file)
+                # web-url --open: a live server's URL, exit 0, and no browser opened under KANBAN_NO_BROWSER=1; no server: exit 1
+                opened_marker = os.path.join(web, "browser-opened")
+                fake_browser = os.path.join(web, "fake-browser")
+                with open(fake_browser, "w") as f:
+                    f.write("#!/bin/sh\ntouch '%s'\n" % opened_marker)
+                os.chmod(fake_browser, 0o755)
+                quiet = dict(os.environ, KANBAN_NO_BROWSER="1", BROWSER=fake_browser)
+                opener = subprocess.Popen([sys.executable, here, "serve"], cwd=web, universal_newlines=True,
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=quiet)
+                try:
+                    shown = opener.stdout.readline().strip()
+                    assert shown.startswith("http://127.0.0.1:"), shown
+                    opened = subprocess.run([sys.executable, here, "web-url", "--open"], cwd=web, universal_newlines=True,
+                                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=quiet)
+                    assert opened.returncode == 0 and opened.stdout.strip() == shown, (opened.returncode, opened.stdout, opened.stderr)
+                    assert not os.path.exists(opened_marker), "KANBAN_NO_BROWSER=1 still opened a browser"
+                    subprocess.run([sys.executable, here, "serve", "stop"], cwd=web, universal_newlines=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=quiet)
+                finally:
+                    opener.kill()
+                    opener.wait()
+                    with contextlib.suppress(OSError):
+                        os.remove(url_file)
+                nothing = subprocess.run([sys.executable, here, "web-url", "--open"], cwd=web, universal_newlines=True,
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=quiet)
+                assert nothing.returncode == 1 and nothing.stdout == "", (nothing.returncode, nothing.stdout, nothing.stderr)
                 # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
                 cr = os.path.realpath(tempfile.mkdtemp())
                 try:

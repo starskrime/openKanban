@@ -27,20 +27,52 @@ let data: Pane | null = null
 let isShown = true
 let isStarting = false
 
-async function refresh($: Api) {
+let inflight: Promise<void> | null = null
+let sig = ''
+let isBoard = false
+
+// A real board: backlog.md whose top part (before the first "## " line) has a Board: line.
+async function hasBoard($: Api) {
+  const file = `${cwd}/backlog.md`
+  if (!(await $.fs.exists(file))) { sig = ''; return false }
+  let now = ''
   try {
-    if (!board) {
-      const env = await $.process.hookEnv()
-      board = `${env.CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py`
+    const st = await $.fs.stat(file)
+    now = `${st.mtimeMs}:${st.size}`
+  } catch {}
+  if (now && now === sig) return isBoard
+  const text = await $.fs.read(file)
+  const top = text.split(/^## /m)[0] ?? ''
+  isBoard = /^Board: (running|pausing|paused)\b/im.test(top)
+  sig = now
+  return isBoard
+}
+
+function refresh($: Api): Promise<void> {
+  if (!inflight) inflight = doRefresh($).finally(() => { inflight = null })
+  return inflight
+}
+
+async function doRefresh($: Api) {
+  try {
+    if (!(await hasBoard($))) {
+      if (!raw && !data) return
+      raw = ''
+      data = null
+    } else {
+      if (!board) {
+        const env = await $.process.hookEnv()
+        board = `${env.CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py`
+      }
+      const r = await $.process.run(['python3', board, 'json'], {
+        cwd: cwd || undefined,
+        timeoutMs: 10000,
+      })
+      const text = r.exitCode === 0 ? r.stdout : ''
+      if (text === raw) return
+      raw = text
+      data = text ? (JSON.parse(text) as Pane) : null
     }
-    const r = await $.process.run(['python3', board, 'json'], {
-      cwd: cwd || undefined,
-      timeoutMs: 10000,
-    })
-    const text = r.exitCode === 0 ? r.stdout : ''
-    if (text === raw) return
-    raw = text
-    data = text ? (JSON.parse(text) as Pane) : null
   } catch {
     raw = ''
     data = null
@@ -59,26 +91,36 @@ async function open($: Api) {
   if (isStarting) return
   isStarting = true
   try {
-    // A running board server keeps its URL in a file; ask board.py. $ has no way to open a URL: toast it.
-    const live = await $.process.run(['python3', board, 'web-url'], { cwd: cwd || undefined, timeoutMs: 10000 })
-    const known = live.exitCode === 0 ? live.stdout.trim() : ''
-    if (known) {
-      $.ui.toast(`Board: ${known}`, { timeoutMs: 10000 })
+    if (!board) {
+      const env = await $.process.hookEnv()
+      board = `${env.CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py`
+    }
+    // A running board server keeps its URL in a file; web-url --open opens it in the browser.
+    const live = await $.process.run(['python3', board, 'web-url', '--open'], { cwd: cwd || undefined, timeoutMs: 10000 })
+    if (live.exitCode === 0) {
+      const url = live.stdout.trim()
+      $.ui.toast(`Opened the board.${url ? ` ${url}` : ''}`, { timeoutMs: 10000 })
       isStarting = false
       return
     }
     // serve lives as long as this child: the loop is never left.
     void (async () => {
       let said = false
-      for await (const { text } of $.process.spawn({
-        argv: ['python3', board, 'serve'],
-        cwd: cwd || undefined,
-      })) {
-        if (!said && text.includes('http')) {
-          said = true
-          $.ui.toast(`Board: ${text.trim().split('\n')[0]}`, { timeoutMs: 10000 })
+      let err = ''
+      try {
+        for await (const { stream, text } of $.process.spawn({
+          argv: ['python3', board, 'serve'],
+          cwd: cwd || undefined,
+        })) {
+          if (!said && text.includes('http')) {
+            said = true
+            $.ui.toast(`Board: ${text.trim().split('\n')[0]}`, { timeoutMs: 10000 })
+          } else if (!said && !err && stream === 'stderr' && text.trim()) {
+            err = text.trim().split('\n')[0]
+          }
         }
-      }
+      } catch {}
+      if (!said && err) $.ui.toast(err, { timeoutMs: 10000 })
       isStarting = false
     })()
     $.clock.after(3000, () => { isStarting = false })
@@ -97,13 +139,13 @@ export const register: Register = on => {
       description: 'Toggle the kanban board band above the prompt; shows a compact status',
     })
     void refresh($)
-    $.clock.every(5000, () => void refresh($))
+    $.clock.every(5000, () => { if (isShown) void refresh($) })
 
     return next(e)
   })
 
   on('prompt.submit', async ($, e, next) => {
-    void refresh($)
+    if (isShown) void refresh($)
 
     return next(e)
   })

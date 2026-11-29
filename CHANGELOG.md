@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.12.0] - 2026-11-28
 
 ### Added
-- A board band above the chat prompt (state, the Doing card and its step, card counts, and an Open board button) and `/kanban-board` to toggle it and print a compact status. It is a Claude Code mod in `hooks/register.tsx`, loaded next to the command hooks.
+- A board band above the chat prompt (state, the Doing card and its step, card counts, and an Open board button) and `/kanban-board` to toggle it and print a compact status. It is a Claude Code mod in `hooks/register.tsx`, loaded next to the command hooks. It needs a Claude Code build with mod support (built and tested on 2.1.332). It shows only in a project with a real board (a `backlog.md` whose top has a `Board:` line), never runs two refreshes at once, stops polling while hidden with `/kanban-board`, and Open board opens the running board in the browser (`board.py web-url --open`), starting the server when none runs.
 
 ## [0.11.0] - 2026-11-28
 

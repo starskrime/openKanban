@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const BOARD = JSON.stringify({
   state: 'running',
@@ -28,6 +28,8 @@ function stub(on: any, json: string | null, web: { exitCode: number; stdout: str
       ? { ...web, stderr: '' }
       : json === null ? { exitCode: 1, stdout: '', stderr: 'no board' } : { exitCode: 0, stdout: json, stderr: '' },
   }))
+  on('fs.exists', () => ({ value: json !== null }))
+  on('fs.read', () => ({ value: '# P\n\nBoard: running\n\n## Doing\n' }))
   on('ui.invalidate', () => ({ value: undefined }))
   on('clock.every', () => ({ value: undefined }))
 }
@@ -35,7 +37,7 @@ function stub(on: any, json: string | null, web: { exitCode: number; stdout: str
 test('the band shows the Doing title and counts', async ($, on) => {
   stub(on, BOARD)
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
-  for (let i = 0; i < 20; i++) await Promise.resolve()
+  for (let i = 0; i < 200; i++) await Promise.resolve()
   const ui = await $.ui.mount(BAND as any)
   expect((await ui.find({ type: 'Text', text: /Board pane mod/ }))?.text).toMatch(/Doing: Board pane mod/)
   expect((await ui.find({ type: 'Text', text: /B3 D1 Bl1 S2/ }))?.text).toMatch(/B3 D1 Bl1 S2/)
@@ -46,7 +48,7 @@ test('the band shows the Doing title and counts', async ($, on) => {
 test('the band is hidden with no board', async ($, on) => {
   stub(on, null)
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
-  for (let i = 0; i < 20; i++) await Promise.resolve()
+  for (let i = 0; i < 200; i++) await Promise.resolve()
   const ui = await $.ui.mount(BAND as any)
   expect(await ui.find({ type: 'Button', key: 'open' })).toBeFalsy()
   await ui.unmount()
@@ -70,11 +72,11 @@ test('Open board toasts the URL of a running board server and starts nothing', a
   const spawned: string[][] = []
   on('ui.toast', (_: any, e: any) => { toasts.push(e.text); return { value: undefined } })
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
-  for (let i = 0; i < 20; i++) await Promise.resolve()
+  for (let i = 0; i < 200; i++) await Promise.resolve()
   const ui = await $.ui.mount(BAND as any)
   await ui.press({ key: 'open', plugin: ((await ui.drawn()) as any).part.plugin })
-  for (let i = 0; i < 20; i++) await Promise.resolve()
-  expect(toasts).toEqual([`Board: ${URL_}`])
+  for (let i = 0; i < 200; i++) await Promise.resolve()
+  expect(toasts).toEqual([`Opened the board. ${URL_}`])
   expect(spawned).toEqual([])
   await ui.unmount()
 })
@@ -87,11 +89,125 @@ test('Open board starts board.py serve when no board server runs', async ($, on)
   on('process.spawn', async function* (_: any, e: any) { spawned.push(e.argv); yield { stream: 'stdout', text: URL_ + '\n' }; return { value: { code: 0, signal: null } } })
   on('clock.after', () => ({ value: undefined }))
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
-  for (let i = 0; i < 20; i++) await Promise.resolve()
+  for (let i = 0; i < 200; i++) await Promise.resolve()
   const ui = await $.ui.mount(BAND as any)
   await ui.press({ key: 'open', plugin: ((await ui.drawn()) as any).part.plugin })
-  for (let i = 0; i < 20; i++) await Promise.resolve()
+  for (let i = 0; i < 200; i++) await Promise.resolve()
   expect(spawned).toEqual([['python3', '/p/skills/kanban/board.py', 'serve']])
   expect(toasts).toEqual([`Board: ${URL_}`])
+  await ui.unmount()
+})
+
+const ON_BOARD = '# Project\n\nBoard: running\n\n## Doing\n'
+const ALREADY = 'A board server is already running (pid 1).'
+
+// Records every spawn the module makes (process.hookEnv, process.run, process.spawn) into `calls`.
+// `web` answers `board.py web-url` (with or without --open); `backlog` null means no backlog.md.
+function stubBoardFs(on: any, calls: string[][], backlog: string | null, web: { exitCode: number; stdout: string; stderr: string } = { exitCode: 1, stdout: '', stderr: '' }, slow: Promise<void> | null = null) {
+  on('command.register', () => ({ value: { command: 'kanban-board' } }))
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('process.hookEnv', () => {
+    calls.push(['hookEnv'])
+    return { value: { CLAUDE_PLUGIN_ROOT: '/p' } }
+  })
+  on('process.run', async (_: any, e: any) => {
+    calls.push(e.argv)
+    if (slow) await slow
+    if (e.argv.includes('web-url')) return { value: web }
+    return { value: { exitCode: 0, stdout: BOARD, stderr: '' } }
+  })
+  on('fs.exists', (_: any, e: any) => ({ value: backlog !== null && String(e.path).endsWith('backlog.md') }))
+  on('fs.read', (_: any, e: any) => {
+    if (backlog === null || !String(e.path).endsWith('backlog.md')) throw new Error(`ENOENT: ${e.path}`)
+    return { value: backlog }
+  })
+  on('ui.invalidate', () => ({ value: undefined }))
+}
+
+async function noBoardRefreshSpawns(on: any, $: any, backlog: string | null) {
+  const clock = mock.clock(on)
+  const calls: string[][] = []
+  stubBoardFs(on, calls, backlog)
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.advance(5000)
+  return calls
+}
+
+test('no backlog.md: the refresh spawns no process', async ($, on) => {
+  expect(await noBoardRefreshSpawns(on, $, null)).toEqual([])
+})
+
+test('a backlog.md with no Board line in its top part: the refresh spawns no process', async ($, on) => {
+  expect(await noBoardRefreshSpawns(on, $, '# Notes\n\nNo board here.\n')).toEqual([])
+})
+
+test('a Board line under a heading does not count: the refresh spawns no process', async ($, on) => {
+  expect(await noBoardRefreshSpawns(on, $, '# P\n\n## Backlog\n\nBoard: running\n')).toEqual([])
+})
+
+test('back-to-back refreshes spawn at most one process (in-flight guard)', async ($, on) => {
+  const clock = mock.clock(on)
+  const calls: string[][] = []
+  let release!: () => void
+  const gate = new Promise<void>(r => (release = r))
+  stubBoardFs(on, calls, ON_BOARD, undefined, gate)
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  void $.command.run({ command: 'kanban-board', args: '' } as any)
+  await clock.settle()
+  const runs = calls.filter(c => c.includes('json'))
+  release()
+  await clock.settle()
+  expect(runs.length).toBeLessThanOrEqual(1)
+  expect(runs.length).toBe(1)
+})
+
+test('while the band is hidden via /kanban-board, ticks spawn nothing', async ($, on) => {
+  const clock = mock.clock(on)
+  const calls: string[][] = []
+  stubBoardFs(on, calls, ON_BOARD)
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  await $.command.run({ command: 'kanban-board', args: '' } as any)
+  calls.length = 0
+  await clock.advance(5000)
+  await clock.advance(5000)
+  expect(calls).toEqual([])
+})
+
+test('Open board toasts the stderr of a server that is already running', async ($, on) => {
+  const clock = mock.clock(on)
+  const calls: string[][] = []
+  const toasts: string[] = []
+  stubBoardFs(on, calls, ON_BOARD, { exitCode: 1, stdout: '', stderr: '' })
+  on('process.spawn', async function* (_: any, e: any) {
+    calls.push(e.argv)
+    yield { stream: 'stderr', text: ALREADY + '\n' }
+    return { value: { code: 1, signal: null } }
+  })
+  on('ui.toast', (_: any, e: any) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(BAND as any)
+  await ui.press({ key: 'open', plugin: ((await ui.drawn()) as any).part.plugin })
+  await clock.settle()
+  expect(toasts.some(t => t.includes(ALREADY))).toBe(true)
+  await ui.unmount()
+})
+
+test('Open board asks board.py web-url --open first', async ($, on) => {
+  const clock = mock.clock(on)
+  const calls: string[][] = []
+  stubBoardFs(on, calls, ON_BOARD, { exitCode: 0, stdout: URL_ + '\n', stderr: '' })
+  on('ui.toast', () => ({ value: undefined }))
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(BAND as any)
+  calls.length = 0
+  await ui.press({ key: 'open', plugin: ((await ui.drawn()) as any).part.plugin })
+  await clock.settle()
+  expect(calls[0]).toEqual(['python3', '/p/skills/kanban/board.py', 'web-url', '--open'])
   await ui.unmount()
 })
