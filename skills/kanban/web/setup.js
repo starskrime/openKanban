@@ -177,7 +177,7 @@
     var after = $("after"); after.textContent = "";
     var installs = [];
     if (INSTALLS[cfg.framework]) installs.push(INSTALLS[cfg.framework]);
-    cfg.tools.forEach(function (t) { installs.push("Install or update " + t + "."); });
+    cfg.tools.forEach(function (t) { installs.push(t === "graphify" ? "Install or update graphify (code-only map, no model)." : "Install or update " + t + "."); });
     after.appendChild(el("p", null, "Claude continues in the terminal and shows every command it runs."));
     after.appendChild(el("h3", null, "Installs"));
     list(after, installs.length ? installs : ["Nothing to install."]);

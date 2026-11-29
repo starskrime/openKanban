@@ -706,8 +706,9 @@ def pane_data(board):
                 text = f.read()
             secs = scratchpad_sections(text)
             nxt, step = secs.get("Next action", ""), secs.get("Step", "")
-            if "Steps" in secs and load_config(board.root).get("steps") is not False:
-                expected = steps_expected(steps_framework(load_config(board.root)), card.field("Size"))
+            cfg = load_config(board.root)
+            if "Steps" in secs and cfg.get("steps") is not False:
+                expected = steps_expected(steps_framework(cfg), card.field("Size"))
                 nstep = next((n for n, ok in zip(expected, _steps_satisfied(expected, read_steps(text))) if not ok), "")
         doing = {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
                  "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
