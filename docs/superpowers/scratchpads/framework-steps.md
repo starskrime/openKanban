@@ -19,13 +19,13 @@ none yet
 4 Spec and plan (superpowers:brainstorming, builder check, superpowers:writing-plans)
 
 ## Done
-none
+- spec — docs/superpowers/specs/2026-11-28-framework-steps-design.md — why: superpowers:brainstorming (questions opted out) + builder check (8 questions settled as calls in §12b).
 
 ## In flight
 none
 
 ## Next action
-Research role: superpowers:brainstorming (questions opted out) → docs/superpowers/specs/2026-11-28-framework-steps-design.md; then builder check; then superpowers:writing-plans.
+Research role: superpowers:writing-plans → docs/superpowers/plans/2026-11-28-framework-steps.md.
 
 ## Decisions
 - my call: this card is run strictly by flows/superpowers.md: every brief names the Superpowers skill to invoke; only the tests role runs tests; lead invokes receiving-code-review, verification-before-completion, finishing-a-development-branch itself — why: the user's bug is exactly that the process was not used.
