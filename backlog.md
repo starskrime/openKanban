@@ -3,12 +3,12 @@
 Board: running
 
 ## Doing
+- **Web board still shows claude-kanban** (asked 2026-11-28) — user: "kanban web still shows claude-kanban.". Size: small. Phase: isolate. Scratchpad: `docs/superpowers/scratchpads/web-project-name.md`.
+  Prompt: The web board header shows claude-kanban, not openKanban. The project name comes from os.path.basename(root) in board.py, so it shows the folder name; derive it from the git remote's repo name (origin URL, minus any .git suffix) and fall back to the folder name when there is no remote. No folder rename; works for any user's project. Done when, with this folder still named claude-kanban and origin pointing at starskrime/openKanban, the header reads openKanban, and a repo with no remote shows its folder name.
 
 
 ## Backlog
 
-- **Web board still shows claude-kanban** (asked 2026-11-28) — user: "kanban web still shows claude-kanban.". Size: ?. Phase: intake.
-  Prompt: The web board header shows claude-kanban, not openKanban. The project name comes from os.path.basename(root) in board.py, so it shows the folder name; derive it from the git remote's repo name (origin URL, minus any .git suffix) and fall back to the folder name when there is no remote. No folder rename; works for any user's project. Done when, with this folder still named claude-kanban and origin pointing at starskrime/openKanban, the header reads openKanban, and a repo with no remote shows its folder name.
 - **we need to make sure if user select** (asked 2026-11-28) — user: "we need to make sure if user select other framework like speckit or bmad the board will adopt to that steps. also we need to make graphify by default and superpowers by default". Size: ?. Phase: intake.
   Prompt: With speckit or bmad selected, make the board follow that framework's own steps (Phase values on cards, the web board's step names, the card details modal, gate and flow checks), and make superpowers and graphify the defaults in setup.md, the setup page and the board.py DEFAULTS. Leave a saved project choice alone. Turn graphify on by default only where it is installed or installable, code-only. Handle a framework switch on a card already in progress. Done when a speckit card and a bmad card show their own steps on the web board, and a fresh setup shows both defaults.
 - **i do not see QA and ready for** (asked 2026-11-28) — user: "i do not see QA and ready for review columns in kanban board where already existing agents will pick and work". Size: ?. Phase: intake.
