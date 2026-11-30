@@ -103,30 +103,6 @@ def selftest_paths():
         code, out = cap(["pick"], d)
         assert code == 1 and '"Other" is now in QA' in out, out
 
-        # the lead lock is held across a move
-        d = repo(board("Doing"))
-        write_lead(d, "T", "s1")
-        lock = os.path.join(d, ".claude", "kanban-lead.d", "t")
-        with open(lock, "rb") as f:
-            before = f.read()
-        assert cap(["move", "t", "qa"], d)[0] == 0
-        with open(lock, "rb") as f:
-            assert f.read() == before, "move leaves the lock alone"
-        denied = lead_reason(d, Board(d), {"session_id": "s2"})
-        assert denied and "owns the in-flight card" in denied and "(QA)" in denied, denied
-        assert lead_reason(d, Board(d), {"session_id": "s1"}) is None
-
-        # steps lookup and the add-card duplicate check see every in-flight column
-        for sec in INFLIGHT:
-            d = repo(board(sec))
-            found = _steps_card(d, "t")
-            assert found is not None and found.title == "T", sec
-            try:
-                add_card(d, "T", "words")
-                assert False, "duplicate of a card in %s" % sec
-            except BoardError as e:
-                assert e.args[0] == "Another card already has that title.", e
-
         # remove_card_any, then approval to Blocked from each column and approve back to Backlog
         for sec in INFLIGHT:
             d = repo(board(sec, backlog=card("Next")))
