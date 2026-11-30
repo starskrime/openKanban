@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- **Fix board.py tokens** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: small. Phase: build. Branch: `fix/tokens`. Scratchpad: `docs/superpowers/scratchpads/tokens.md`. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
-  Prompt: Fix board.py tokens so you can see per-model cost per card
-  Accept: board.py tokens finds a session started with /kanban:kanban (this repo's real transcripts); it prints per-model tokens for the lead and the agents; with --card it prints the cost of each card's agents per model
 
 ## Backlog
 
@@ -40,6 +37,7 @@ Board: running
 
 ## Shipped
 
+- **Fix board.py tokens** — v0.33.2 (2026-11-29): `board.py tokens` works again (it now finds /kanban:kanban sessions) and shows the lead's average context per turn; `tokens --card` shows what each card's agents cost, per model, and counts any agent that ran on another model than requested. Story: `docs/superpowers/cards/tokens.md`.
 - **Idea: Definition of Ready and Definition of Done checklists** — v0.33.1 (2026-11-29; v0.33.0 went out without its code): a card is not built until it is sized and has its Done-when criteria, and it is not shipped until its tests ran, every criterion has a proof and its release notes are written; both checklists can be trimmed on the Configuration page. Story: `docs/superpowers/cards/ready-done.md`.
 - **Idea: Acceptance criteria on every card** — v0.32.0 (2026-11-29): every card carries 1-3 "Done when" criteria, written at sizing and editable on the web board; the review checks the work against them and the ship evidence lists one proof per criterion. Story: `docs/superpowers/cards/accept-criteria.md`.
 - **the modal window which opens on clikc does** — v0.31.0 (2026-11-29): the card window has tabs on top (Overview, Tasks, Decisions, Evidence and Release, Timeline), each with its own information; empty tabs are hidden, the chosen tab stays while the window refreshes, and it works with the keyboard and on a phone. Story: `docs/superpowers/cards/card-tabs.md`.

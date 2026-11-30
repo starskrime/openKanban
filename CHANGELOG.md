@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.33.2] - 2026-11-29
+
+### Fixed
+- `board.py tokens` found no session when the board was started as `/kanban:kanban` (the plugin form); it now matches it. It also prints the lead's average cached context per turn, and `board.py tokens --card` lists each card's agents, their tokens per model and their share, plus a count of agents that ran on another model than the one requested.
+
 ## [0.33.1] - 2026-11-29
 
 ### Fixed
