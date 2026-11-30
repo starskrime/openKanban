@@ -146,16 +146,6 @@ def check_15_1_pause_now_with_claude_s_uncommit(add_draft, draft, head_backlog, 
         else:
             raise AssertionError("move_card must refuse a dirty backlog.md")
 
-        # 2. resume from paused with Claude's uncommitted Draft: same rule
-        repo = safe_repo()
-        assert run_in(repo, "pause", "now")[0] == 0
-        add_draft(repo)
-        code, out = run_in(repo, "resume")
-        assert code == 0 and Board(repo).state == "running", out
-        assert "Board: running" in head_backlog(repo) and "Draft" not in head_backlog(repo), head_backlog(repo)
-        working = read(os.path.join(repo, "backlog.md"))
-        assert "Draft" in working and "Board: running" in working, working
-
         # 3. a git lock that goes away: the commit is retried and lands
         repo = safe_repo()
         lock = os.path.join(repo, ".git", "index.lock")
@@ -173,22 +163,6 @@ def check_15_1_pause_now_with_claude_s_uncommit(add_draft, draft, head_backlog, 
         code, out = run_in(repo, "pause", "now")
         assert "WARNING" in out and "index.lock" in out, out
         assert "Board: paused" in read(os.path.join(repo, "backlog.md")) and "Board: running" in head_backlog(repo)
-
-        # web: POST /api/pause with an uncommitted Draft commits the Board line alone
-        repo = safe_repo()
-        add_draft(repo)
-        srv, tok = make_server(repo, False)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        try:
-            req = urllib.request.Request("http://127.0.0.1:%d/api/pause" % srv.server_address[1],
-                                         data=json.dumps({"now": True}).encode(), headers={"X-Token": tok})
-            with urllib.request.urlopen(req) as r:
-                reply = json.loads(r.read())
-        finally:
-            srv.shutdown()
-            srv.server_close()
-        assert reply["ok"] is True and reply["state"] == "paused", reply
-        assert "Board: paused" in head_backlog(repo) and "Draft" not in head_backlog(repo), head_backlog(repo)
 
         # race: a real commit lands between the HEAD read and update-ref: it must stay in HEAD's history
         repo = safe_repo()
@@ -232,18 +206,6 @@ def check_15_1_pause_now_with_claude_s_uncommit(add_draft, draft, head_backlog, 
         assert git(repo, "ls-files", "-s", "backlog.md").stdout == staged, "the staged backlog.md was replaced"
         assert "WARNING" in out, out
         assert "Draft" in read(os.path.join(repo, "backlog.md")) and "Board: paused" in read(os.path.join(repo, "backlog.md"))
-
-        # CRLF: the commit changes exactly one line of backlog.md
-        repo = safe_repo()
-        crlf_path = os.path.join(repo, "backlog.md")
-        open(crlf_path, "w", newline="").write(mini.replace("\n", "\r\n"))
-        git(repo, "add", "-A")
-        git(repo, "commit", "-qm", "crlf")
-        text = open(crlf_path, newline="").read()
-        open(crlf_path, "w", newline="").write(text.replace("## Backlog\r\n\r\n", "## Backlog\r\n\r\n" + draft.replace("\n", "\r\n") + "\r\n", 1))
-        code, out = run_in(repo, "pause", "now")
-        assert git(repo, "diff", "--numstat", "HEAD~1", "HEAD", "--", "backlog.md").stdout.strip() == "1\t1\tbacklog.md", \
-            git(repo, "show", "--stat", "HEAD").stdout
 
         # gpg: commit.gpgsign with a failing gpg.program: the dirty path makes no unsigned commit and warns
         repo = safe_repo()

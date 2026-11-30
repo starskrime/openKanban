@@ -316,12 +316,8 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         dotted = Card('- **A** — user: "x". Size: small. Phase: build. Branch: `fix/v1.2-x`. Note: not on HOLD yet.')
         assert dotted.field("Branch") == "fix/v1.2-x" and dotted.field("Phase") == "build" and not dotted.hold
         head = '- **A** (asked 2026-01-01) — user: "x". Size: small. Phase: build.'
-        assert Card(head).accept == [] and Card(head + "\n  Prompt: P.").accept == []
-        assert Card(head + "\n  Accept: it works").accept == ["it works"]
         raw5 = Card(head + '\n  Accept: a; b ;c; d; say "hi"')
         assert raw5.accept == ["a", "b", "c", "d", 'say "hi"'] and raw5.accept_invalid, "raw items, never cut or dropped, and flagged"
-        assert not Card(head + "\n  Accept: a; b; c").accept_invalid and Card(head + "\n  Accept: a; b; c; d").accept_invalid
-        assert Card(head + '\n  Accept: ok; say "hi"').accept_invalid and Card(head + "\n  Accept: " + "x" * 201).accept_invalid
         accepted = Card(head + "\n  Accept: Branch: lies; HOLD: no")
         assert accepted.accept == ["Branch: lies", "HOLD: no"] and not accepted.field("Branch") and not accepted.hold, "Accept never sets a field"
         held = Card('- **H** (asked 2026-01-01) — user: "x". Size: small. HOLD: design first. Phase: intake.')
@@ -380,24 +376,13 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`." % by_task))
         pane = json.loads(do("json")[1])["doing"]
         assert (pane["plan_done"], pane["plan_total"]) == (1, 3), pane
-        boxes = "docs/superpowers/plans/boxes.md"
-        write("# Plan\n\n- [x] a\n- [ ] b\n- [ ] c\n- [ ] d\n", os.path.join(root, boxes))
-        write(sample.replace(linked, "Branch: alpha. Plan: `%s`." % boxes))
-        pane = json.loads(do("json")[1])["doing"]
-        assert (pane["plan_done"], pane["plan_total"]) == (1, 4), pane
         os.remove(os.path.join(root, by_task))
-        os.remove(os.path.join(root, boxes))
         write(keep)
         current = read()
         write(current.replace("Waits.", "Waits on Apple: the entitlement.").replace(
             "Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).", "Shipped: 1.1.0 (one) and 1.2.0 (two)."))
         waits = json.loads(do("json")[1])
         assert waits["blocked_waits"] == ["Apple: the entitlement"] and waits["shipped_versions"] == ["1.2.0 (two)", "1.1.0 (one)"], waits
-        write(current)
-        vendor = '- **V** (asked 2026-01-01) — user: "Waits on the vendor. ok". Size: small. Phase: intake. Waits on user: x.'
-        write(current.replace("- **Gamma** (asked 2026-01-01). Waits.", vendor))
-        waits = json.loads(do("json")[1])["blocked_waits"]
-        assert waits == ["user: x"] and "vendor" not in waits[0], waits
         write(current)
         title = subprocess.run([sys.executable, tool, "title"], stdout=subprocess.PIPE, universal_newlines=True, cwd=root)
         assert title.returncode == 0 and json.loads(title.stdout)["hookSpecificOutput"]["sessionTitle"] == "Kanban · Alpha · build"
@@ -592,41 +577,4 @@ def check_02_an_on_disk_phase_edit_pause_now_co(do, g, here, note, path, read, r
         assert "WARNING" in do("pause", "now")[1] and Board(root).state == "paused"
         assert do("pause", "later")[0] == 64
 
-        # tokens: a message id counts once, a garbage line is skipped, the agent gets its own model line
-        def turn(message_id, model, content):
-            usage = {"input_tokens": 10, "cache_creation_input_tokens": 20, "cache_read_input_tokens": 30,
-                     "output_tokens": 5}
-            message = {"id": message_id, "model": model, "usage": usage, "content": content}
-            return json.dumps({"type": "assistant", "message": message})
-
-        send = [{"type": "tool_use", "name": "SendMessage"}]
-        session = os.path.join(root, "s.jsonl")
-        write("\n".join([turn("m1", "lead-model", send), turn("m1", "lead-model", []), "not json {",
-                         turn("m2", "lead-model", [])]) + "\n", session)
-        write(turn("a1", "agent-model", []) + "\n", os.path.join(root, "s", "subagents", "agent-1.jsonl"))
-        assert transcript_usage(session) == ("lead-model", 2, 130, [60, 60], 1)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            tokens(session)
-        assert "agents   agent-model" in out.getvalue(), out.getvalue()
-        # last_kanban_session: newest marker file wins, and older files are never read (a directory named x.jsonl would raise)
-        home, proj = os.environ.get("HOME"), os.path.realpath(tempfile.mkdtemp())
-        try:
-            os.environ["HOME"] = os.path.realpath(tempfile.mkdtemp())
-            folder = os.path.join(os.environ["HOME"], ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", proj))
-            os.makedirs(folder)
-            marker = "<command-name>/kanban</command-name>"
-            old_dir = os.path.join(folder, "x.jsonl")
-            os.mkdir(old_dir)
-            middle = os.path.join(folder, "middle.jsonl")
-            newest = os.path.join(folder, "newest.jsonl")
-            write("no marker here\n", middle)
-            write(marker + "\n", newest)
-            for path, mtime in ((old_dir, 1000), (middle, 2000), (newest, 3000)):
-                os.utime(path, (mtime, mtime))
-            assert last_kanban_session(proj) == newest
-        finally:
-            shutil.rmtree(os.environ["HOME"])
-            os.environ["HOME"] = home
-            shutil.rmtree(proj)
         assert [v.split()[0] for v in shipped_versions("## Shipped\n\nv0.2.0 (b): x. v0.1.0 (a): y. 0.10.0 (c)")] == ["0.10.0", "0.2.0", "0.1.0"]

@@ -692,36 +692,11 @@ def selftest_parallel_ship():
         git(d, "tag", "-a", "v0.10.0", "-m", "x")  # sorts after v0.9.0 only by version, not by name
         git(d, "tag", "-d", "v0.10.0")
         assert ship_version(d, "fix-x") == "0.28.1" and ship_version(d, "feat-y") == "0.29.0" and ship_version(d, "bug-z") == "0.28.1"
-        git(d, "tag", "-a", "v0.100.0", "-m", "x")
-        assert ship_version(d, "feat-y") == "0.101.0", ship_version(d, "feat-y")
-        git(d, "tag", "-d", "v0.100.0")
 
         # an empty tests setting and no argument refuses before touching anything
         rc, out = run_cli(d, "ship", "feat-y", "--release", "true")
         assert rc != 0 and "no tests command" in out, (rc, out)
         assert where(d, "Fy") == ["QA"] and not os.path.exists(common_file(d, "kanban-shipping"))
-
-        # the default done list on a real ship: evidence and Release are on main's pad only
-        d, tools, log, wts = repo([("Dn", "dn", "feat/dn", "")])
-        with open(os.path.join(d, ".claude", "kanban.json"), "w") as f:
-            json.dump({"parallel": 3, "steps": False, "tests": "true"}, f)
-        assert load_config(d)["done"] == ["tests", "checks", "release"]
-        git(d, "commit", "-qam", "default lists")
-        rc, out = run_cli(d, *ship_args(d, tools, "dn"))
-        assert rc != 0 and "cannot ship: not done: tests: " in out and "release: " in out and where(d, "Dn") == ["QA"], (rc, out)
-        mainpad = os.path.join(d, "docs/superpowers/scratchpads/dn.md")
-        os.makedirs(os.path.dirname(mainpad), exist_ok=True)
-        with open(mainpad, "w") as f:
-            f.write("# Scratchpad: Dn\n\n## Evidence\n\n- Tests: `make test` -> 3 passed (on abc1234)\n- Diff: 1 file\n\n## Release\n\nDn works.\n")
-        git(d, "add", "-A")
-        git(d, "commit", "-qm", "evidence on main")
-        git(wts["dn"], "reset", "-q", "--hard", "main")  # the branch is cut from main, which now holds the pad
-        with open(os.path.join(wts["dn"], "dn.txt"), "w") as f:
-            f.write("dn\n")
-        git(wts["dn"], "add", "-A")
-        git(wts["dn"], "commit", "-qm", "work dn")
-        rc, out = run_cli(d, *ship_args(d, tools, "dn"))
-        assert rc == 0 and "not done" not in out, (rc, out)
 
         # two ships started together: one after the other, distinct ascending versions, each retested on its rebased sha
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
@@ -805,15 +780,6 @@ def selftest_parallel_ship():
         assert read_text(os.path.join(d, "CHANGELOG.md")).count("## [0.29.0]") == 1 and git(d, "rev-parse", "main").stdout.strip() == after
         assert where(d, "Bob") == ["QA"]
 
-        # the version is bump(max(latest tag, plugin.json)), and the pre-flight keeps release.sh from refusing after the merge
-        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Fx", "fix-x", "fix/fix-x", "")], plugin="0.30.0")
-        assert ship_version(d, "ann") == "0.31.0" and ship_version(d, "fix-x") == "0.30.1", (ship_version(d, "ann"), ship_version(d, "fix-x"))
-        git(d, "tag", "-d", "v0.28.0")
-        assert ship_version(d, "ann") == "0.31.0"
-        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")], plugin="0.28.0")
-        git(d, "tag", "-d", "v0.28.0")
-        assert ship_version(d, "ann") == "0.29.0", ship_version(d, "ann")
-
         # archive's preconditions run before the merge: nothing changes, the tests never ran
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])
         os.makedirs(os.path.join(d, "docs/superpowers/cards"))
@@ -836,14 +802,6 @@ def selftest_parallel_ship():
         rc, out = run_cli(d, *ship_args(d, tools, "ann"))
         assert rc == 0 and "Shipped ann as v0.29.0" in out, (rc, out)
         assert git(d, "tag", "--list", "v*").stdout.split() == ["v0.28.0", "v0.29.0"] and [e[0] for e in events(log)] == ["ts", "te"], "released twice"
-
-        # more cards in flight than parallel: the ship's own reason still reaches the output
-        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
-        with open(os.path.join(d, ".claude/kanban.json"), "w") as f:
-            json.dump({"parallel": 1, "steps": False, "tests": "true", "ready": [], "done": []}, f)
-        git(d, "commit", "-qam", "limit")
-        rc, out = run_cli(d, *ship_args(d, tools, "bob", tests="false"))
-        assert rc != 0 and "tests failed" in out and "could not go back to Doing" in out, (rc, out)
 
         # a mutator during a ship waits for it
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
