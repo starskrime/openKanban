@@ -4,11 +4,11 @@ Board: running
 
 ## Doing
 
+## Ready for review
+
 - **when ticket has multiple tasks it should create** (asked 2026-11-28) — user: "when ticket has multiple tasks it should create them in ticket and mark them accordingly during the process". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/card-task-checklist.md`.
   Prompt: A card whose work splits into tasks shows them as a checklist on the card: plan tasks for projects, build steps for small cards; each task is pending, in progress or done, ticked by the lead as it finishes; the tile shows n of m and the modal lists the tasks. The repo stays the source of truth (scratchpad or card), updated only by board.py, never hand-edited; cards without tasks are unchanged. Done when finishing one task on a multi-task card changes the tile and the modal from the repo file alone.
   Accept: a card with a task checklist shows it in the card window and n of m on the tile; ticking one task in the scratchpad file alone changes both; a card without a checklist shows no count.
-
-## Ready for review
 
 ## QA
 
