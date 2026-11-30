@@ -16,7 +16,7 @@ feat/run-n-cards
 none
 
 ## Step
-6 Build
+7 Review
 
 ## Steps
 none
@@ -38,17 +38,17 @@ Steps:
 ## Done
 - [x] Size + Accept + plan (card lead)
 - [x] Isolate
-- [ ] Build: budget in board.py + resume --cards + pick (implementer)
-- [ ] Build: per-card Start (web.py, board.js) + SKILL.md route (implementer)
+- [x] Build: budget in board.py + resume --cards + pick (implementer) — e4a2ffa
+- [x] Build: per-card Start (web.py, board.js) + SKILL.md route (implementer) — e4a2ffa
 - [ ] Review (one, risk trigger)
 - [ ] QA: targeted selftest groups
 - [ ] Ship
 
 ## In flight
-implementer (sonnet): whole ## Plan in the worktree, TDD, groups board/web/parallel.
+reviewer (sonnet review role): whole branch vs Accept.
 
 ## Next action
-Build: implementer (sonnet) on the whole ## Plan.
+Review: one sonnet review of feat/run-n-cards; then rebase, move qa, selftest board web parallel locks.
 
 ## Decisions
 - my call (run lead): user typed this in chat, not via /kanban backlog add; carded verbatim and started since the board was idle and the user asked for the feature.
@@ -58,10 +58,11 @@ Build: implementer (sonnet) on the whole ## Plan.
 - my call: per-card Start refuses HOLD cards (release first) and cards waiting on After — why: pick would skip them and run a different card.
 
 ## Open findings
-none
+- implementer: board.js Start button test is a source-text check only (no browser run).
+- implementer: a slug-started card whose scratchpad says blocked is still skipped by pick (as any card).
 
 ## Tests
-none yet
+implementer on e4a2ffa: selftest board, web, parallel each "selftest passed (<group>)". New test: selftest_parallel_run_n (tests/test_parallel.py).
 
 ## External state
 none
