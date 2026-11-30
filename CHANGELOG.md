@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.39.0] - 2026-11-29
+
+### Added
+- Cards can wait on another card: put `After: <slug>` (or ``After: `<title>` ``) after `Size:` and `board.py pick` skips the card until that card is in Shipped, printing what it waits on.
+
 ## [0.38.1] - 2026-11-29
 
 ### Fixed
