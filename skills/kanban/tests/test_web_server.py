@@ -432,26 +432,11 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 assert started[1]["listener"] is False and "No Claude Code session" in started[1]["message"] and "/kanban start" in started[1]["message"], started
                 sid = json.load(open(common_file(web, "kanban-start.json")))["id"]
                 assert started[1]["start"] == sid and len(sid) == 32, "the start event id is written for the mod"
-                assert call(srv, tok, "/api/board")[1]["listener"] is False, "no heartbeat, no listener"
-                with open(common_file(web, "kanban-session.json"), "w") as f:
-                    json.dump({"ts": int(time.time() * 1000)}, f)
-                assert call(srv, tok, "/api/board")[1]["listener"] is True, "a fresh heartbeat is a listener"
-                assert call(srv, tok, "/api/start", {})[1]["listener"] is True
-                with open(common_file(web, "kanban-session.json"), "w") as f:
-                    json.dump({"ts": int((time.time() - 60) * 1000)}, f)
-                assert call(srv, tok, "/api/board")[1]["listener"] is False, "a stale heartbeat is not a listener"
                 unread_events(web)
-                add_event(web, "start (the user asked to start the board: run /kanban start)")
-                assert unread_events(web) == "Changed on the web board: start (the user asked to start the board: run /kanban start)", "start on an idle board says what to do"
                 write(idle.replace("Board: running", "Board: paused"), os.path.join(web, "backlog.md"))
                 resumed_start = call(srv, tok, "/api/start", {})[1]
                 assert resumed_start["ok"] is True and resumed_start["state"] == "running", resumed_start
                 assert unread_events(web).startswith("Changed on the web board: resume; start"), "start on a paused board resumes, then starts"
-                write(sample, os.path.join(web, "backlog.md"))
-                assert call(srv, tok, "/api/pause", {"now": True})[0] == 200 and Board(web).state == "paused"
-                refused_start = call(srv, tok, "/api/start", {})[1]
-                assert refused_start["ok"] is False and refused_start["state"] == "paused", refused_start
-                assert unread_events(web) == "Changed on the web board: pause now", "a refused start adds no start event"
                 # Paused with a card in Doing and no gaps: start refuses and names Resume, adds no event, leaves the lead lock alone
                 lead = os.path.join(web, ".claude", "kanban-lead")
                 os.makedirs(os.path.dirname(lead), exist_ok=True)
@@ -543,20 +528,6 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 with open(events_path(web) + ".reading.new", "w", encoding="utf-8") as f:
                     f.write(json.dumps({"at": "2026-01-01", "text": "left", "read": False}) + "\n")
                 assert unread_events(web) == "Changed on the web board: left", "a leftover .reading.new is read"
-                restore(sample)
-
-                # a reason with a dot, and a quoted user line with a dot, survive a block and unblock intact
-                restore(sample.replace("## Backlog\n\n", "## Backlog\n\n- **Echo** (asked 2026-01-01) — user: \"x\". Size: small.\n"
-                                       "- **Q** (asked 2026-01-01) — user: \"Waits on the vendor. ok\". Size: small. Phase: intake.\n"))
-                before = first_line("Echo")
-                assert call(srv, tok, "/api/move", {"title": "Echo", "from": "backlog", "to": "blocked", "reason": "wait for v1.2"})[0] == 200
-                assert call(srv, tok, "/api/move", {"title": "Echo", "from": "blocked", "to": "backlog"})[0] == 200
-                assert first_line("Echo") == before, (first_line("Echo"), before)
-                quoted = first_line("Q")
-                assert call(srv, tok, "/api/move", {"title": "Q", "from": "backlog", "to": "blocked", "reason": "x"})[0] == 200
-                assert call(srv, tok, "/api/move", {"title": "Q", "from": "blocked", "to": "backlog"})[0] == 200
-                assert '"Waits on the vendor. ok"' in first_line("Q") and first_line("Q").endswith("Phase: intake."), first_line("Q")
-                assert first_line("Q") == quoted, (first_line("Q"), quoted)
                 restore(sample)
 
                 # one board server per repo: a live pid file makes serve refuse

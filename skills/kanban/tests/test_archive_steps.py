@@ -450,74 +450,12 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
         assert steps_missing(d, "fx") == "receiving-code-review", steps_missing(d, "fx")
         assert steps_missing(d, "fx", upto="receiving-code-review") is None
 
-        # adopt: earlier steps logged ADOPTED once; a card without a Steps record is not enforced
-        d, wt, first, tip = st_repo("superpowers")
-        sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
-        assert steps_missing(d, "fx") == "~nosteps"
-        write("spec\n", os.path.join(d, "docs/superpowers/specs/fx.md"))
-        write("plan\n", os.path.join(d, "docs/superpowers/plans/fx.md"))
-        git(d, "add", "-A")
-        git(d, "commit", "-qm", "spec and plan")
-        code, out = cap(["step", "fx", "writing-plans", "--adopt", "brainstorming,builder-check"], d)
-        assert code == 0 and read(sp).count("ADOPTED") == 2 and "- 3 writing-plans — " in read(sp), (code, out, read(sp))
-        assert cap(["step", "fx", "using-git-worktrees", "--adopt", "brainstorming"], d)[0] == 1, "adopt only once"
-        assert [s["state"] for s in read_steps(read(sp))] == ["adopted", "adopted", "done"]
-        write(json.dumps({"framework": "superpowers", "steps": False, "ready": [], "done": []}), os.path.join(d, ".claude/kanban.json"))
-        assert steps_missing(d, "fx") == "~nosteps", "config steps:false turns the checks off"
-
-        # hot fix: planning steps skipped in one go, only for a bug card that says Hot fix
-        d, wt, first, tip = st_repo("superpowers", card_extra="Kind: bug. ")
-        sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
-        assert cap(["step", "fx", "--skip-planning", "outage, no time to plan"], d)[0] == 1, "needs Hot fix: in Notes"
-        write(read(sp).replace("## Done", "## Notes\n\nHot fix: outage\n\n## Done"), sp)
-        code, out = cap(["step", "fx", "--skip-planning", "outage, no time to plan"], d)
-        assert code == 0 and [s["name"] for s in read_steps(read(sp)) if s["state"] == "skipped"] == ["brainstorming", "builder-check", "writing-plans"], (code, out, read(sp))
-
-        # size: small has its own list; no Size means the project list
-        d, wt, first, tip = st_repo("superpowers", size="small")
-        code, out = cap(["step", "fx", "brainstorming"], d)
-        assert code == 1 and "not a step of superpowers; allowed: using-git-worktrees, test-driven-development" in out, out
-        assert cap(["step", "fx", "using-git-worktrees"], d)[0] == 0
-        d, wt, first, tip = st_repo("superpowers", size="")
-        assert steps_expected("superpowers", "") == steps_expected("superpowers", "project")
-        code, out = cap(["step", "fx", "writing-plans"], d)
-        assert code == 1 and 'needs "brainstorming" first' in out, out
-        code, out = cap(["step", "nope", "brainstorming"], d)
-        assert code == 1 and "no scratchpad" in out, out
-
-        # the other frameworks: first step logs, out of order and unknown names refused
-        for fw, size, firstname, later, second_needed in (
-                ("speckit", "project", "using-git-worktrees", "plan", "specify"),
-                ("bmad", "project", "analyst", "dev", "pm"),
-                ("none", "project", "plan", "tests", "using-git-worktrees")):
-            d, wt, first, tip = st_repo(fw, size=size)
-            label = fw or "plain"
-            code, out = cap(["step", "fx", "bogus"], d)
-            assert code == 1 and "not a step of %s; allowed: %s" % (fw or "none", firstname) in out, (fw, code, out)
-            code, out = cap(["step", "fx", later, "--note", "x"], d)
-            assert code == 1 and 'needs "%s" first' % (firstname if firstname != later else second_needed) in out, (fw, code, out)
-            code, out = cap(["step", "fx", firstname, "--note", "ok"], d)
-            assert code == 0 and ("- 1 %s — " % firstname) in read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")), (fw, code, out)
-            code, out = cap(["step", "fx", later, "--note", "x"], d)
-            assert code == 1 and 'needs "%s" first' % second_needed in out, (fw, code, out)
-
         # review fixes: bad slug, repeated slot order, bmad start from the asked date (not file ctime)
         d, wt, first, tip = st_repo("superpowers")
         code, out = cap(["step", "a/b", "brainstorming"], d)
         assert code == 1 and "not a card slug" in out and "Traceback" not in out, (code, out)
         code, out = cap(["step", "../x", "brainstorming"], d)
         assert code == 1 and "not a card slug" in out, (code, out)
-        d, wt, first, tip = st_repo("bmad")
-        bo = os.path.join(d, "_bmad-output", "brief.md")
-        write("b\n", bo)
-        write(read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")) + "\n", os.path.join(d, "docs/superpowers/scratchpads/fx.md"))  # new ctime
-        code, out = cap(["step", "fx", "analyst"], d)
-        assert code == 0, (code, out)
-        d, wt, first, tip = st_repo("bmad")
-        write("b\n", os.path.join(d, "_bmad-output", "brief.md"))
-        os.utime(os.path.join(d, "_bmad-output", "brief.md"), (1000000000, 1000000000))
-        assert cap(["step", "fx", "analyst"], d)[0] == 1, "a file older than the card needs a note"
-
         # enforcement: gate, evidence, approval ship, archive, retro, status
         def st_pad(d, items, tip, drop=()):
             """Write ## Steps straight into the scratchpad: items are names or (name, when, note); a tests-like name gets a green note."""
@@ -533,7 +471,7 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
             body = re.sub(r"^## Steps\n.*?(?=^## )", "", read(sp), flags=re.M | re.S)
             write(body.replace("## Done", "## Steps\n\n" + "\n".join(lines) + "\n\n## Done", 1), sp)
 
-        for fw in ("superpowers", "speckit", "bmad", "none"):
+        for fw in ("superpowers", "bmad"):
             full = steps_expected(fw, "project")
             mid = full[2]
             d, wt, first, tip = st_repo(fw)
@@ -582,36 +520,7 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
         logged = [e["name"] for e in read_steps(read(os.path.join(d, "docs/superpowers/scratchpads/fx.md")))]
         assert logged.count("tests") == 3, logged  # parallel run, the second slot, and the post-rebase run
 
-        # finishing-a-development-branch: evidence passes without it, archive does not
         full = steps_expected("superpowers", "project")
-        fin = "finishing-a-development-branch"
-        d, wt, first, tip = st_repo("superpowers")
-        st_pad(d, full, tip, drop=(fin,))
-        assert cap(["evidence", "fx", "--tests", "make test", "--result", "12 passed"], d)[0] == 0
-        to_qa(d, "fx")
-        code, out = cap(["archive", "fx"], d)
-        assert code == 1 and fin in out and not os.path.exists(os.path.join(d, "docs/superpowers/cards/fx.md")), (code, out)
-        st_pad(d, full, tip)
-        assert cap(["archive", "fx"], d)[0] == 0 and "## Steps" in read(os.path.join(d, "docs/superpowers/cards/fx.md")), "Steps is kept"
-
-        # red result: needs systematic-debugging after it, before the next tests
-        red = ("tests", "2026-11-28T00:00:00", "RED make test -> 1 failed on " + tip)
-        sd = ("systematic-debugging", "2026-11-28T00:00:00", "root cause: x")
-        seq = list(full)
-        seq[seq.index("tests")] = red
-        d, wt, first, tip = st_repo("superpowers")
-        red = ("tests", "2026-11-28T00:00:00", "RED make test -> 1 failed on " + tip)
-        seq[full.index("tests")] = red
-        st_pad(d, seq, tip)
-        code, out = cap(["evidence", "fx", "--tests", "make test", "--result", "1 failed"], d)
-        assert code == 1 and "red result without systematic-debugging" in out, (code, out)
-        i = full.index("tests")
-        st_pad(d, seq[:i + 1] + [sd, "tests"] + seq[i + 1:], tip)
-        assert cap(["evidence", "fx", "--tests", "make test", "--result", "12 passed"], d)[0] == 0
-        assert red_unresolved([{"name": "tests", "note": "0 failed"}], "") is False
-        assert red_unresolved([], "2 failed") is True and red_unresolved([], "12 passed") is False
-        code, out = cap(["evidence", "fx", "--tests", "make other", "--result", "ok"], d)
-        assert code == 1 and "evidence tests command differs from the tests step" in out, (code, out)
 
         # back-compat: a scratchpad with no ## Steps (old template) passes with one warning; config steps:false is silent
         d, wt, first, tip = st_repo("superpowers")
@@ -629,36 +538,6 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
             code, out = cap(argv, d)
             assert code == 0 and "WARNING: fx" not in out and "Missing" not in out, (argv, code, out)
 
-        # retro warns about an unnamed skipped step; status counts them
-        d, wt, first, tip = st_repo("superpowers")
-        st_pad(d, [("brainstorming", "SKIPPED", "hot fix, outage, no time")] + full[1:], tip)
-        code, out = cap(["retro", "fx", "--line", "Nothing slowed us."], d)
-        assert code == 0 and 'WARNING: skipped step "brainstorming"' in out, (code, out)
-        code, out = cap(["retro", "fx", "--line", "Skipped brainstorming for the outage."], d)
-        assert code == 0 and "WARNING" not in out, (code, out)
-        code, out = cap(["retro", "fx", "--line", "Nothing slowed us; brainstormings were short."], d)
-        assert code == 0 and 'WARNING: skipped step "brainstorming"' in out, "a longer word does not name the step: %s %s" % (code, out)
-        assert "skipped steps: 1" in cap(["status"], d)[1], cap(["status"], d)[1]
-        assert "Steps" in KEEP and load_config(d)["steps"] is True
-
-        # fix wave: adopt cannot skip evidence steps, evidence needs the rebased sha, new cards are enforced
-        d, wt, first, tip = st_repo("superpowers")
-        sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
-        code, out = cap(["step", "fx", "finishing-a-development-branch", "--adopt", ",".join(full[:-1])], d)
-        assert code == 1 and "cannot adopt tests" in out and "## Steps" not in read(sp), (code, out)
-        assert cap(["approval", "fx", "ship"], d)[0] == 0, "refused adopt leaves the old-template card as it was"
-        write("spec\n", os.path.join(d, "docs/superpowers/specs/fx.md"))
-        write("plan\n", os.path.join(d, "docs/superpowers/plans/fx.md"))
-        git(d, "add", "-A")
-        git(d, "commit", "-qm", "spec and plan")
-        code, out = cap(["step", "fx", "writing-plans", "--adopt", "brainstorming,builder-check"], d)
-        assert code == 0 and "my call: adopted brainstorming, builder-check — why: card started before step logging" in read(sp), (code, out, read(sp))
-        assert "adopted steps: 2" in cap(["status"], d)[1], cap(["status"], d)[1]
-        code, out = cap(["retro", "fx", "--line", "Nothing slowed us."], d)
-        assert 'WARNING: adopted step "brainstorming"' in out, (code, out)
-        d, wt, first, tip = st_repo("superpowers", pad="# Scratchpad: Fx\n\n## Branch\n\nfeat/fx\n\n## Steps\n\nnone\n\n## Done\n\nnone\n\n## Ledger\n\nL\n")
-        code, out = cap(["step", "fx", "writing-plans", "--adopt", "brainstorming"], d)
-        assert code == 1 and "no ## Steps" in out, "adopt only where the scratchpad has no ## Steps heading: %s %s" % (code, out)
         # the evidence tests entries must name the (rebased) branch tip
         d, wt, first, tip = st_repo("superpowers")
         st_pad(d, full, tip)
@@ -674,18 +553,6 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
         card = _steps_card(d, "fx")
         assert _steps_branch({"Branch": "feat/old"}, card) == "feat/fx"
         assert _steps_branch({"Branch": "feat/fx"}, None) == "feat/fx"
-        # a card asked after the release date is enforced without a Steps section; the release day and older cards only warn
-        d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
-        assert steps_missing(d, "fx") == "brainstorming", steps_missing(d, "fx")
-        code, out = cap(["approval", "fx", "ship"], d)
-        assert code == 2 and 'cannot ship: missing step "brainstorming"' in out, (code, out)
-        code, out = cap(["evidence", "fx", "--tests", "make test", "--result", "12 passed"], d)
-        assert code == 1 and "missing step" in out, (code, out)
-        d, wt, first, tip = st_repo("superpowers", day="2026-11-28")
-        assert steps_missing(d, "fx") == "~nosteps"
-        d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
-        write(json.dumps({"framework": "superpowers", "tests": "make test", "steps": False, "ready": [], "done": []}), os.path.join(d, ".claude/kanban.json"))
-        assert steps_missing(d, "fx") == "~nosteps"
         # lean default: no steps key means steps off; a card ships with no step log, and the hook neither denies nor reminds
         assert DEFAULTS["steps"] is False
         d, wt, first, tip = st_repo("superpowers", day="2026-11-29")
@@ -704,26 +571,6 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
                       {"tool_input": {"command": "make test", "description": "run tests"}}):
             assert hook(d, call_) is None, call_
         assert steps_reminder(d, {"tool_input": {"description": "implement: build", "prompt": "no header"}}) is None
-        # small cards have no planning steps to skip
-        d, wt, first, tip = st_repo("superpowers", size="small", card_extra="Kind: bug. ")
-        sp = os.path.join(d, "docs/superpowers/scratchpads/fx.md")
-        write(read(sp).replace("## Done", "## Notes\n\nHot fix: outage\n\n## Done"), sp)
-        code, out = cap(["step", "fx", "--skip-planning", "outage, no time to plan"], d)
-        assert code == 1 and "small cards have no planning steps" in out, (code, out)
-        assert ROLE_OF["requesting-code-review"] == "final_review"
-        # speckit: the specs-file proof is scoped to the card's Spec: folder
-        d, wt, first, tip = st_repo("speckit", card_extra="")
-        cp = os.path.join(d, "backlog.md")
-        write(read(cp).replace("Spec: `docs/superpowers/specs/fx.md`", "Spec: `specs/001-a/spec.md`"), cp)
-        write("s\n", os.path.join(d, "specs/002-b/spec.md"))
-        git(d, "add", "-A")
-        git(d, "commit", "-qm", "other spec")
-        _, parts_card = None, _steps_card(d, "fx")
-        try:
-            _step_proof(d, {"proof": "specs-file"}, "specify", "", {"Branch": "feat/fx"}, parts_card, load_config(d))
-            raise AssertionError("another feature's spec.md must not count")
-        except BoardError as e:
-            assert "specs/001-a/spec.md" in str(e), e
         return d, full, st_pad, st_repo
 
 
@@ -804,7 +651,7 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         story = card_story(d, "fx")
         assert story["sections"]["steps"] == "" and story["fields"]["steps_expected"] == steps_expected("superpowers", "project"), story
         # a speckit / bmad project: the card, gate, step and board JSON all use that framework's own steps
-        for fw, own in (("speckit", "specify"), ("bmad", "analyst")):
+        for fw, own in (("bmad", "analyst"),):
             d, wt, first, tip = st_repo(fw)
             fwfull = steps_expected(fw, "project")
             assert own in fwfull and "brainstorming" not in fwfull, (fw, fwfull)

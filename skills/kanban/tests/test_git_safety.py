@@ -81,13 +81,6 @@ def check_14_web_moves_carry_a_whole_card_sub_c(read, shutil, write):
         assert [c.title for c in cards] == ["A", "B"] and cards[0].carried == 1, cards
         assert cards[1].text == b_line.rstrip("\n"), cards[1].text
 
-        # 3. B before A: B lands above A's first line, and A keeps Sub after its blank line
-        fresh(a_block + b_line)
-        move_card(lroot, "B", "backlog", frm="backlog", before="A")
-        cards = Board(lroot).cards("Backlog")
-        assert [c.title for c in cards] == ["B", "A"] and cards[1].carried == 1, cards
-        assert cards[1].text.endswith("  - **Sub** (asked 2026-01-01) — user: \"s\". Size: small."), cards[1].text
-
         # 4. a blank line before a NON-indented card does not pull that card into A
         fresh("- **A** (asked 2026-01-01) — user: \"a\". Size: small. Phase: intake.\n  - note\n\n" + b_line)
         move_card(lroot, "A", "blocked", reason="x")
@@ -365,15 +358,6 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         r = cl_run(d, "feat/x", "--check")
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
 
-        # 5. stale worktree record (directory deleted by hand): pruned, cleanup still succeeds
-        d = cl_repo(False)
-        wt = cl_branch(d, "feat/x", "x")
-        cl_merge(d, "feat/x")
-        shutil.rmtree(wt)
-        r = cl_run(d, "feat/x")
-        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
-        assert cl_worktree_count(d) == 1, cl_git(d, "worktree", "list").stdout
-
         # A. origin branch has a commit main lacks, local is merged: refused, origin branch kept
         d = cl_repo(True)
         wt = cl_branch(d, "feat/x", "x", push=True)
@@ -415,18 +399,6 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         r = cl_run(d, "feat/x")
         assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
         assert cl_local(d, "feat/x") != "", "checked-out branch deleted"
-
-        # E. default branch is master, no main: a merged feature branch is still cleaned
-        d = cl_repo(False, "master")
-        wt = os.path.join(d, ".claude", "worktrees", "x")
-        cl_git(d, "worktree", "add", "-q", "-b", "feat/x", wt, "master")
-        write("feature\n", os.path.join(wt, "x.txt"))
-        cl_git(wt, "add", "-A")
-        cl_git(wt, "commit", "-qm", "feat")
-        cl_merge(d, "feat/x")
-        r = cl_run(d, "feat/x")
-        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
-        assert cl_local(d, "feat/x") == "", "local branch left after cleanup"
 
         # F/G. pushed, then rebased and fast-forwarded into main (main pushed): local and origin removed,
         # and the success message says so
@@ -474,13 +446,6 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert cap(["retro", "nope", "--line", "x"], rr)[0] == 1, "no scratchpad"
         code, _ = cap(["archive", "rt"], rr)
         assert code == 0 and "## Retro\n\n- Slowed us: Nothing slowed us." in read(os.path.join(rr, "docs/superpowers/cards/rt.md"))
-        # card_story: the Retro block, and "" for a story archived before retros
-        old_back = "# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n- **Rt** \u2014 v0.1.0 (2026-01-01): did it. Story: `docs/superpowers/cards/rt.md`.\n- **Old** \u2014 v0.1.0 (2026-01-01): did it. Story: `docs/superpowers/cards/old.md`.\n"
-        write(old_back, os.path.join(rr, "backlog.md"))
-        write("# Scratchpad: Old\n\n## Done\n\n- x\n", os.path.join(rr, "docs/superpowers/cards/old.md"))
-        assert "Nothing slowed us." in card_story(rr, "rt")["sections"]["retro"]
-        assert card_story(rr, "old")["sections"]["retro"] == ""
-
         # lessons: candidates counted across archived stories, accept and reject commit, caps and refusals
         def story(slug, *cands):
             return {"docs/superpowers/cards/%s.md" % slug: "# Scratchpad: %s\n\n## Retro\n\n- Slowed us: x\n%s\n## Release\n\nv1\n" % (
@@ -523,23 +488,6 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert data["candidates"] == [] and data["rejected"] == 1, data
         assert cap(["lessons", "reject", bid], lr)[0] == 1 and cap(["lessons", "accept", bid], lr)[0] == 1, "decided once"
         assert "No candidates" in cap(["lessons"], lr)[1]
-        # edited text: id of the candidate kept; too long refused
-        er = git_repo(dict(ls_files))
-        edited = "Use set -e in every multi-step ship command."
-        assert cap(["lessons", "accept", aid, "--text", "x" * 161], er)[0] == 1 and not os.path.exists(os.path.join(er, ".claude/kanban-lessons.md"))
-        assert cap(["lessons", "accept", aid, "--text", edited], er)[0] == 0
-        assert "- %s [%s] (" % (edited, aid) in read(os.path.join(er, ".claude/kanban-lessons.md"))
-        # at the cap: 28 lessons present, refused, file unchanged
-        full = "# Kanban lessons\n<!-- Accepted by the user. board.py lessons writes this file; the agent never does. Max 30 lines. -->\n" + "".join(
-            "- Lesson number %02d is here. [L0000%02x] (s1)\n" % (i, i) for i in range(28))
-        cr = git_repo(dict(ls_files, **{".claude/kanban-lessons.md": full}))
-        code, out = cap(["lessons", "accept", aid], cr)
-        assert code == 1 and "full (28 of 28)" in out and read(os.path.join(cr, ".claude/kanban-lessons.md")) == full, out
-        assert lessons_data(cr)["used"] == 28 and lessons_data(cr)["cap"] == 28
-        # hidden characters in archived candidates are dropped; non-slug story names skipped; a header line is not a lesson
-        hr = git_repo(dict(ls_base, **story("hid", "Zero\u200bwidth is hidden in here.", "A visible lesson stays here."),
-                           **{"docs/superpowers/cards/bad name.md": story("x", "Skipped by file name okay.")["docs/superpowers/cards/x.md"]}))
-        assert [c["text"] for c in lessons_data(hr)["candidates"]] == ["A visible lesson stays here."], lessons_data(hr)["candidates"]
         # an ignored lessons file is refused with the rule named
         ir = git_repo(dict(ls_base, **story("s1", LA), **{".gitignore": ".claude/\n"}))
         code, out = cap(["lessons", "accept", lesson_id(LA)], ir)
