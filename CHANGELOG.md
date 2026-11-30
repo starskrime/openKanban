@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.38.1] - 2026-11-29
+
+### Fixed
+- Fixed: a card tile's task total, done count and Step task number no longer disagree. When the scratchpad's Done checklist lists plan tasks as `Task <n> ...`, the board takes all three from those lines (the Step's `task k of N` is rewritten to match); SKILL.md tells the lead to write plan tasks that way.
+
 ## [0.38.0] - 2026-11-29
 
 ### Added
