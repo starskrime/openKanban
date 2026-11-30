@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- ~~**Hide the ponytail board from the chat**~~ (asked 2026-11-28) — user: "hide ponytail board from chat". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/hide-ponytail-band.md`.
-  Prompt: Hide the ponytail band (ponytail v5.3.3 draws a row above the chat prompt with level, model, cost, turns, tests and a Board button, from its hooks/band/register.tsx) from the area above the chat prompt for this user, and nothing else. Do not edit the ponytail plugin's files. Prefer a ponytail setting (its userConfig options) if one turns the band off; else a small user-level mod with an AbovePromptList ui.render hook that leaves out only the ponytail row. Do not ship this inside openKanban (it would hide ponytail for every openKanban user). Keep openKanban's own band and the /kanban-board toggle. Check: in a fresh session only the kanban band shows above the prompt, and ponytail stays installed and working.
-  Accept: ~/.claude/.ponytail-band holds off (ponytail's own /ponytail band off switch), so its AbovePrompt handler draws nothing and passes the slot on; no ponytail plugin file and no openKanban repo file is changed; ponytail stays installed and its level hooks still run
 
 ## Backlog
 
@@ -30,6 +27,7 @@ Board: running
 
 ## Shipped
 
+- **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
 - **One session per card** — v0.38.0 (2026-11-29): the lead runs each card in a fresh card-lead subagent on the orchestrator model and keeps only its short report, so its own context stays small across a long run. Story: `docs/superpowers/cards/one-session-per-card.md`.
 - **Selftest in named groups** — v0.37.0 (2026-11-29): `board.py selftest <group>` runs one test group in seconds (`selftest list` names them), implementers and QA run only the groups a change touches, and the full suite runs once, at release. Story: `docs/superpowers/cards/selftest-groups.md`.
 - **Prune the selftest** — v0.36.0 (2026-11-29): the selftest drops duplicate, variant, doc-wording and trivial checks (1,356 to 1,093 asserts, about 107 s) while every command, the hook and the safety checks keep a test; all four flows now say QA runs targeted tests only and the full suite runs once, at release. Story: `docs/superpowers/cards/prune-selftest.md`.
