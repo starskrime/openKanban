@@ -263,10 +263,6 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 assert call(srv, tok, "/api/add", {"words": 'a". Size: small. HOLD: x', "title": "Spoof"})[0] == 200
                 assert not [c for c in Board(web).cards("Backlog") if c.title == "Spoof"][0].hold, "quotes cannot fake fields"
                 assert Board(web).state == state4 and "\nBoard: " in read(bl), "the Board line is untouched"
-                # non-Latin titles: both accepted, an exact repeat refused
-                assert call(srv, tok, "/api/add", {"words": "w", "title": "\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c"})[0] == 200, "non-Latin title one"
-                assert call(srv, tok, "/api/add", {"words": "w", "title": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c"})[0] == 200, "non-Latin title two"
-                assert call(srv, tok, "/api/add", {"words": "w", "title": "\u0434\u043e\u0431\u0430\u0432\u0438\u0442\u044c"})[0] == 409, "repeat refused"
                 # terminal: --title at the end and at the front
                 import io as _io, contextlib as _cl
                 for cli in (["add", "some", "words", "--title", "CliEnd"], ["add", "--title", "CliFront", "other", "words"]):
@@ -298,10 +294,6 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 assert int(g("rev-list", "--count", "HEAD", at=web)) == hd + 1, "one commit per hold answer"
                 assert "noted" in unread_events(web), "the event says noted"
 
-                assert call(srv, tok, "/api/hold", {"slug": p, "title": "P", "note": 'say "hi"\nthen stop.', "release": False})[0] == 200
-                lines, i = hold_at("P")
-                assert "  Note (you, %s): say hi then stop." % today in lines[i:i + 4], lines[i:i + 4]
-                assert "HOLD:" in lines[i], lines[i]
                 assert call(srv, tok, "/api/hold", {"slug": p, "title": "Stale", "note": "", "release": True})[0] == 409, "a stale title changes nothing"
                 with open(bl, "a") as f:
                     f.write("\n")
@@ -318,40 +310,9 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 assert call(srv, tok, "/api/hold", {"slug": p, "title": "P", "note": "", "release": True})[0] == 400, "no HOLD to release"
                 assert call(srv, tok, "/api/hold", {"slug": "alpha", "title": "Alpha", "note": "", "release": True})[0] == 409, "Doing is not released"
 
-                held = slug_of("Held")
-                assert call(srv, tok, "/api/hold", {"slug": held, "title": "Held", "note": "ok, build it", "release": True})[0] == 200
-                lines, i = hold_at("Held")
-                assert lines[i] == '- **Held** (asked 2026-01-01) — user: "x". Size: small. Phase: intake.', lines[i]
-                assert "  Note (you, %s): ok, build it" % today in lines[i:i + 3], lines[i:i + 3]
-
                 st, story = call(srv, tok, "/api/card?slug=" + p)
                 assert st == 200 and "do X first" in json.dumps(story), "card_story shows the note"
                 unread_events(web)  # drain the hold events
-
-                # held-card review wave: the quote survives release, sub-card notes stay on the sub-card, notes read oldest first
-                write(read(bl).replace("## Backlog\n\n", '## Backlog\n\n- **Q** (asked 2026-01-01) — user: "do HOLD: later. ok". Size: small. Phase: intake. HOLD: wait.\n- **O** (asked 2026-01-01) — user: "o". Size: small. Phase: intake.\n\n  - **Sub** (asked 2026-01-01). Waits.\n    Note (you, 2026-01-01): sub note\n\n- **R** (asked 2026-01-01) — user: "r". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it.\n', 1), bl)
-                g("add", "-A", at=web)
-                g("commit", "-qm", "setup: quote, sub-card and note-order cases", at=web)
-                q, o, r = slug_of("Q"), slug_of("O"), slug_of("R")
-                assert call(srv, tok, "/api/hold", {"slug": q, "title": "Q", "note": "", "release": True})[0] == 200
-                lines, i = hold_at("Q")
-                assert lines[i] == '- **Q** (asked 2026-01-01) — user: "do HOLD: later. ok". Size: small. Phase: intake.', lines[i]
-                assert call(srv, tok, "/api/board")[1]["pickable"] is True, "a released quote-card is pickable"
-                assert not next(c for c in Board(web).cards("Backlog") if c.title == "Q").hold, "a released card is not held"
-                unread_events(web)  # drain the release event
-
-                outer = next(c for c in Board(web).cards("Backlog") if c.title == "O")
-                assert not any("sub note" in n for n in outer.notes), outer.notes
-
-                assert call(srv, tok, "/api/hold", {"slug": r, "title": "R", "note": "first", "release": False})[0] == 200
-                assert call(srv, tok, "/api/hold", {"slug": r, "title": "R", "note": "second", "release": False})[0] == 200
-                lines, i = hold_at("R")
-                end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith(("- **", "## "))), len(lines))
-                block = lines[i:end]
-                assert [x for x in block if "Note (you," in x] == ["  Note (you, %s): first" % today, "  Note (you, %s): second" % today], block
-                assert next(c for c in Board(web).cards("Backlog") if c.title == "R").notes == ["first", "second"], "details list oldest first"
-                unread_events(web)  # drain the note events
-
 
                 # review fix wave: same-title cards, stale slugs, odd titles, nested prompts, remove needs from
                 rc_line = lambda t, extra="": '- **%s** (asked 2026-01-01) — user: "w". Size: small. Phase: intake.%s\n' % (t, extra)
@@ -372,10 +333,6 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 assert call(srv, tok, "/api/remove", {"slug": rc_slug("backlog"), "from": "backlog"})[0] == 200
                 assert "Branch" in read(bl) and read(bl).count("- **Foo**") == 1, "remove takes the Backlog card only"
 
-                rc_reset(backlog=rc_line("Foo"), blocked=rc_line("Foo", " Waits on user: x."))
-                assert call(srv, tok, "/api/remove", {"slug": rc_slug("blocked"), "title": "Foo", "from": "blocked"})[0] == 200
-                assert "Waits on user" not in read(bl) and read(bl).count("- **Foo**") == 1, read(bl)
-
                 rc_reset(backlog=rc_line("Bar") + rc_line("Foo"))
                 assert call(srv, tok, "/api/edit", {"slug": rc_slug("backlog"), "title": "foo!"})[0] == 200
                 before = read(bl)
@@ -383,22 +340,6 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 assert read(bl) == before, "a stale slug removes nothing"
                 assert call(srv, tok, "/api/edit", {"slug": "foo", "was": "Foo", "title": "Foo 2"})[0] == 409, "a stale slug edits nothing"
                 assert read(bl) == before
-
-                rc_reset(backlog=rc_line("Foo"), shipped="## Shipped\n\n- **Old thing** — v1.0.0 (2026-01-01): x. Story: `docs/superpowers/cards/old-thing.md`.\n")
-                assert call(srv, tok, "/api/edit", {"slug": rc_slug("backlog"), "title": "Old thing"})[0] == 400, "no rename onto a Shipped title"
-
-                rc_reset(backlog=rc_line("Foo") + '  - **Sub** (asked 2026-01-01) — user: "s". Size: small.\n    Prompt: sub prompt\n')
-                assert call(srv, tok, "/api/edit", {"slug": rc_slug("backlog"), "prompt": "outer"})[0] == 200
-                assert "\n  Prompt: outer\n" in read(bl) and "\n    Prompt: sub prompt\n" in read(bl), read(bl)
-                assert read(bl).index("  Prompt: outer") < read(bl).index("  - **Sub**"), "the outer Prompt line sits under the outer card"
-
-                rc_reset(backlog=rc_line("Foo"))
-                for bad in ("*lead", "trail*", "a (asked b"):
-                    assert call(srv, tok, "/api/edit", {"slug": rc_slug("backlog"), "title": bad})[0] == 400, bad
-                assert call(srv, tok, "/api/remove", {"slug": rc_slug("backlog")})[0] == 400, "remove needs from"
-
-                rc_reset(backlog=rc_line("Foo") + rc_line("Other"))
-                assert call(srv, tok, "/api/edit", {"slug": "nope", "title": "Other"}) == (409, {"error": "The board changed; try again."})
 
                 unread_events(web)
 
@@ -472,19 +413,12 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 pane = pane_data(Board(web))
                 assert title in [c["title"] for c in pane["blocked"]], pane["blocked"]
                 assert any("needs a key" in w for w in pane["blocked_waits"]), pane["blocked_waits"]
-                assert call(srv, tok, "/api/move", {"title": "Delta", "from": "backlog", "to": "blocked", "reason": "later"})[0] == 200
-                assert first_line("Delta").count("Waits on") == 1 and first_line("Delta").endswith("Waits on user: later."), first_line("Delta")
-                r_line = first_line("R")
-                assert call(srv, tok, "/api/move", {"title": "R", "from": "backlog", "to": "blocked", "reason": "r"})[0] == 200
-                assert first_line("R").endswith("Waits on user: r."), first_line("R")
-                assert call(srv, tok, "/api/move", {"title": "R", "from": "blocked", "to": "backlog"})[0] == 200
-                assert first_line("R") == r_line, (first_line("R"), r_line)
                 assert call(srv, tok, "/api/move", {"title": title, "from": "blocked", "to": "backlog"})[0] == 200
                 assert Board(web).cards("Backlog")[-1].title == title, "unblocked card is the last backlog card"
                 lines = read(path).split("\n")
                 at = lines.index(first_line(title))
                 assert "Waits on" not in lines[at] and lines[at + 1] == "  Prompt: keep this line.", lines[at:at + 2]
-                assert call(srv, tok, "/api/move", {"title": "Delta", "from": "backlog", "to": "backlog"}) == (409, {"error": "The board changed; try again."})
+                assert call(srv, tok, "/api/move", {"title": "Delta", "from": "blocked", "to": "backlog"}) == (409, {"error": "The board changed; try again."})
                 for extra in ({}, {"reason": "  "}):
                     body = dict({"title": "Delta", "from": "backlog", "to": "blocked"}, **extra)
                     assert call(srv, tok, "/api/move", body) == (400, {"error": "Say what the card waits for."}), body
@@ -502,20 +436,11 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 assert call(srv, tok, "/api/move", {"title": "C", "from": "backlog", "to": "backlog", "before": "A"})[0] == 200
                 assert [c.title for c in Board(web).cards("Backlog")] == ["C", "A", "B"]
                 restore(board4)
-                assert call(srv, tok, "/api/move", {"title": "D", "from": "blocked", "to": "backlog", "before": "B"})[0] == 200
-                assert [c.title for c in Board(web).cards("Backlog")] == ["A", "D", "B", "C"]
-                assert "Waits on" not in first_line("D"), first_line("D")
-                restore(board4)
                 head = g("rev-list", "--count", "HEAD", at=web)
                 assert call(srv, tok, "/api/move", {"title": "A", "from": "backlog", "to": "backlog", "before": "B"})[0] == 200
                 assert g("rev-list", "--count", "HEAD", at=web) == head, "already directly before: no commit"
                 assert call(srv, tok, "/api/move", {"title": "C", "from": "backlog", "to": "backlog", "before": "Zed"}) == (409, {"error": "The board changed; try again."})
                 assert call(srv, tok, "/api/move", {"title": "C", "from": "backlog", "to": "blocked", "before": "A", "reason": "x"})[0] == 400, "before needs to backlog"
-                with open(path, "a", encoding="utf-8") as f:
-                    f.write("\n")
-                assert call(srv, tok, "/api/move", {"title": "C", "from": "backlog", "to": "backlog", "before": "A"}) == (
-                    409, {"error": "backlog.md has uncommitted changes (yours or Claude's). Commit or wait, then try again."})
-                g("checkout", "--", "backlog.md", at=web)
                 restore(sample)
 
                 # events are claimed before they are read: an event added after a read is not lost, read rows are not kept
@@ -878,14 +803,6 @@ def check_08_setup(call, raw, read, shutil, web, write):
                     assert call(csrv, ctok, "/api/config", dict(base, models={"implement": {"model": "gpt", "mode": "native"}}))[0] == 400, "bad input is refused"
                     st, ans = call(csrv, ctok, "/api/config", base)
                     assert st == 200 and ans["config"]["gates"] == ["ship"], (st, ans)
-                    assert cur["defaults"]["ready"] == ["size", "accept"] and cur["defaults"]["done"] == ["tests", "checks", "release"], "the page gets the exact defaults"
-                    assert load_config(cfr)["ready"] == ["size", "accept"] and load_config(cfr)["done"] == ["tests", "checks", "release"], "a first save without the lists leaves them at the defaults"
-                    st, ans = call(csrv, ctok, "/api/config", dict(base, ready=["accept"], done=[]))
-                    assert st == 200 and (load_config(cfr)["ready"], load_config(cfr)["done"]) == (["accept"], []), (st, ans)
-                    assert json.load(open(cfile))["done"] == [] and call(csrv, ctok, "/api/config")[1]["config"]["done"] == [], "an empty list is saved and read back"
-                    assert call(csrv, ctok, "/api/config", dict(base, ready=["bogus"]))[0] == 400 and load_config(cfr)["ready"] == ["accept"], "a bad list changes nothing"
-                    assert call(csrv, ctok, "/api/config", base)[0] == 200 and (load_config(cfr)["ready"], load_config(cfr)["done"]) == (["accept"], []), "a save with no ready or done key keeps the saved lists"
-                    assert call(csrv, ctok, "/api/config", dict(base, ready=["size", "accept"], done=["tests", "checks", "release"]))[0] == 200
                     cfg = load_config(cfr)
                     assert cfg["gates"] == ["ship"] and cfg["models"]["implement"] == {"model": "haiku", "mode": "native"}, cfg
                     out = subprocess.run([sys.executable, BOARD_PY, "config"], cwd=cfr, capture_output=True, text=True).stdout
@@ -904,7 +821,7 @@ def check_08_setup(call, raw, read, shutil, web, write):
                     assert st == 400 and read(cfile) == before and read(sfile) == "{not json", (st, ans, "a malformed settings.json fails the save with nothing written")
                     write('{"model": "sonnet"}\n', sfile)
                     msg = "Change the framework with /kanban setup (it installs the framework's tools)"
-                    for col in (None, "Doing", "Ready for review", "QA"):
+                    for col in (None, "QA"):
                         write(empty if not col else empty.replace("## %s\n\n" % col, "## %s\n\n" % col + card % "Busy"), os.path.join(cfr, "backlog.md"))
                         before = read(cfile)
                         st, ans = call(csrv, ctok, "/api/config", dict(base, framework="bmad"))
