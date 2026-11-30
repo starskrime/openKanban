@@ -16,7 +16,7 @@ from kanban.base import BoardError, MAX_PARALLEL, SKELETON, common_file, git
 from kanban.cards import hold_card
 from kanban.config import DEFAULTS, check_setup, load_config
 from kanban.flow import pick
-from kanban.hooks import drop_lead, lead_reason, read_leads, write_lead
+from kanban.hooks import drop_lead, hook, lead_reason, read_leads, write_lead
 from kanban.model import BOARD_LOCK_WAIT, Board, SHIP_LOCK_WAIT, _BOARD_LOCKS, board_lock, ship_lock, shipping_title, write_shipping
 from kanban.ship import archive
 from kanban.steps import _steps_lock
@@ -315,5 +315,32 @@ def selftest_parallel_lock_order():
         with board_lock(d):
             pass  # the failed attempts left no rank behind
         assert not getattr(_BOARD_LOCKS, "ranks", None), _BOARD_LOCKS.ranks
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def selftest_lead_agent_calls():
+    """A card lead's subagent calls carry the lead's session_id plus an agent_id; the owner passes, another session is refused."""
+    d = os.path.realpath(tempfile.mkdtemp())
+    try:
+        pads = os.path.join(d, "docs", "superpowers", "scratchpads")
+        os.makedirs(pads)
+        cards = "".join('- **Card %s** (asked 2026-01-01) \u2014 user: "x". Size: small. Scratchpad: `docs/superpowers/scratchpads/card-%s.md`.\n\n' % (t, t.lower()) for t in "AB")
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# Project\n\nBoard: running\n\n## Doing\n\n" + cards + "## Backlog\n\n## Shipped\n\n")
+        for t in "ab":
+            with open(os.path.join(pads, "card-%s.md" % t), "w", encoding="utf-8") as f:
+                f.write("# Scratchpad: Card %s\n" % t.upper())
+        write_lead(d, "Card A", "s1")
+        write_lead(d, "Card B", "s2")
+        wt = os.path.join(d, ".claude", "worktrees", "card-a")
+        calls = [{"tool_input": {"description": "card:card-a: implement the thing", "prompt": "x"}},
+                 {"cwd": wt, "tool_input": {"command": "git push", "description": "card:card-a: push"}}]
+        for call in calls:
+            owner = dict(call, session_id="s1", agent_id="ag1")
+            assert hook(d, owner) is None, ("the owner's agent_id call passes", call)
+            out = hook(d, dict(call, session_id="s2", agent_id="ag1"))
+            assert out and out["hookSpecificOutput"].get("permissionDecision") == "deny" \
+                and "Another session owns" in out["hookSpecificOutput"]["permissionDecisionReason"], (out, call)
     finally:
         shutil.rmtree(d, ignore_errors=True)
