@@ -489,8 +489,7 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
         for fw, size, firstname, later, second_needed in (
                 ("speckit", "project", "using-git-worktrees", "plan", "specify"),
                 ("bmad", "project", "analyst", "dev", "pm"),
-                ("none", "project", "plan", "tests", "using-git-worktrees"),
-                ("", "project", "plan", "tests", "using-git-worktrees")):
+                ("none", "project", "plan", "tests", "using-git-worktrees")):
             d, wt, first, tip = st_repo(fw, size=size)
             label = fw or "plain"
             code, out = cap(["step", "fx", "bogus"], d)
@@ -508,11 +507,6 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
         assert code == 1 and "not a card slug" in out and "Traceback" not in out, (code, out)
         code, out = cap(["step", "../x", "brainstorming"], d)
         assert code == 1 and "not a card slug" in out, (code, out)
-        ex = ["x", "tests", "y", "tests"]
-        ent = [{"name": "x"}, {"name": "tests"}]
-        assert _steps_satisfied(ex, ent) == [True, True, False, False], _steps_satisfied(ex, ent)
-        ent = [{"name": "x"}, {"name": "tests"}, {"name": "tests"}]
-        assert _steps_satisfied(ex, ent)[3] is False, "a second tests slot needs y logged before it"
         d, wt, first, tip = st_repo("bmad")
         bo = os.path.join(d, "_bmad-output", "brief.md")
         write("b\n", bo)

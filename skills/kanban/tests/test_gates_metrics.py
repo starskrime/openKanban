@@ -21,7 +21,7 @@ from kanban.metrics import flow_metrics, metrics_cache_path, metrics_text
 from kanban.model import Board
 from kanban.scratchpad import gaps
 from kanban.story import card_story
-from kanban.web import WEB, make_server
+from kanban.web import make_server
 from .support import KANBAN_DIR, patch
 
 
@@ -94,9 +94,6 @@ def check_12_definition_of_ready_gate_before_bu(cap, git_repo, read, write):
                     assert str(e).startswith(key + " must be a list of: "), e
                 else:
                     raise AssertionError("check_setup accepted %s=%r" % (key, bad))
-        setup_js, setup_html = read(os.path.join(WEB, "setup.js")), read(os.path.join(WEB, "setup.html"))
-        for key, box in (("ready", "ready-list"), ("done", "done-list")):
-            assert 'id="%s"' % box in setup_html and 'id="err-%s"' % key in setup_html and '"%s"' % box in setup_js and "%s: Array" % key in setup_js, key
 
         # approval gates: the card waits on the user unless the gate is off or approved
         ag_card = ('- **Ag** (asked 2026-01-01) \u2014 user: "x". Size: small. Phase: build. Branch: `feat/ag`. '

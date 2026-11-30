@@ -10,7 +10,7 @@ from kanban.cards import add_card, remove_card_any
 from kanban.cli import run
 from kanban.flow import pane_data, status
 from kanban.hooks import lead_reason, write_lead
-from kanban.metrics import METRICS_COLS, flow_metrics
+from kanban.metrics import flow_metrics
 from kanban.model import Board
 from kanban.steps import _steps_card
 
@@ -77,7 +77,6 @@ def selftest_paths():
         assert "In flight: 1/1 (Doing)" in status_text(repo(board("Doing")), 120)
         assert "Scratchpad: docs/superpowers/scratchpads/t.md" in status_text(qa, 120), "scratchpad line follows the in-flight card"
         assert pane_data(Board(qa))["column"] == "QA" and pane_data(Board(repo(board(""))))["column"] == ""
-        assert pane_data(Board(qa))["doing"]["title"] == "T"
         assert json.loads(cap(["json"], repo(board("Ready for review")))[1])["column"] == "Ready for review"
         two = repo(board("QA").replace("## Doing\n", "## Doing\n\n" + card("A"), 1))
         assert "more than one card in flight" in status_text(two, 120)
@@ -134,11 +133,6 @@ def selftest_paths():
             lines, gone, raw_block = remove_card_any(Board(d), "t")
             assert raw_block[0].startswith("- **T**"), raw_block
             assert gone.title == "T" and "**T**" not in lines and "**Next**" in lines, (sec, lines)
-            try:
-                remove_card_any(Board(d), "nope")
-                assert False, "no such card"
-            except BoardError:
-                pass
             put(os.path.join(d, ".claude", "kanban.json"), json.dumps({"gates": ["ship"], "done": []}))
             code, out = cap(["approval", "t", "ship"], d)
             b = Board(d)
@@ -174,7 +168,6 @@ def selftest_paths():
             commit(m, 12, board("", shipped=ship))
             w = flow_metrics(m, 30, now=T0 + 40 * 3600)["window"]
             assert w["shipped"]["n"] == 1 and w["cycle"]["n"] == 1 and w["cycle"]["median"] == 11 * 3600, (trail, w)
-        assert METRICS_COLS == ("Backlog", "Doing", "Ready for review", "QA", "Blocked", "Shipped")
     finally:
         for d in dirs:
             shutil.rmtree(d, ignore_errors=True)

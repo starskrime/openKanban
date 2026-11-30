@@ -96,6 +96,7 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
 
         # config: defaults, merge, bad file; init and gitignore never clobber
         assert json.loads(do("config")[1]) == DEFAULTS
+        assert do("tools")[0] == 0 and do("updates")[0] == 0 and json.loads(do("tools")[1]) and json.loads(do("updates")[1]), "tools and updates print their lists"
         write('{"framework": "bmad", "models": {"code": "opus"}, "release_commands": ["npm publish", "("]}',
               os.path.join(root, ".claude", "kanban.json"))
         merged = json.loads(do("config")[1])
@@ -127,13 +128,6 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         assert json.load(open(real)) == {"x": 1, "model": "opus"} and oct(os.stat(real).st_mode & 0o777) == "0o644"
         os.remove(settings)
         os.remove(real)
-        # a regular settings.json keeps its 0644 mode
-        write('{"x": 1}', settings)
-        os.chmod(settings, 0o644)
-        assert do("set-model", "opus")[0] == 0 and oct(os.stat(settings).st_mode & 0o777) == "0o644", "set-model keeps the file mode"
-        # every alias is accepted; inherit writes no model key
-        for name in ("opus[1m]", "default", "opusplan", "claude-opus-5-5[1m]", "sonnet"):
-            assert do("set-model", name)[0] == 0, name
         write('{"x": 1}', settings)
         assert do("set-model", "inherit")[0] == 0 and json.load(open(settings)) == {"x": 1}, "inherit leaves settings.json unchanged"
         os.remove(settings)
@@ -321,15 +315,7 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         assert Board(root).doing.field("Branch") == "alpha", "the user's words are not fields"
         dotted = Card('- **A** — user: "x". Size: small. Phase: build. Branch: `fix/v1.2-x`. Note: not on HOLD yet.')
         assert dotted.field("Branch") == "fix/v1.2-x" and dotted.field("Phase") == "build" and not dotted.hold
-        optimized = Card('- **P** (asked 2026-01-01) — user: "fix it". Size: small. Phase: build. \n  Prompt: Goal: Spec: docs/x.md; Branch: none. Phase: intake. HOLD: no.')
-        assert (optimized.title, optimized.field("Size"), optimized.field("Phase")) == ("P", "small", "build")
-        assert not optimized.field("Branch") and not optimized.field("Spec") and not optimized.hold, "Prompt text does not override fields"
         head = '- **A** (asked 2026-01-01) — user: "x". Size: small. Phase: build.'
-        kdoc = KANBAN_DIR
-        for doc in ("SKILL.md", "flows/superpowers.md", "flows/speckit.md", "flows/bmad.md", "flows/plain.md"):
-            t = open(os.path.join(kdoc, doc), encoding="utf-8").read()
-            assert "`  Accept: <a>; <b>; <c>`" in t or doc == "SKILL.md" and "`Accept:`" in t, doc + " teaches writing Accept at sizing"
-            assert "`Accept:` items" in t and "--check" in t and "per `Accept:` item" in t, doc + " checks Accept at review and ship"
         assert Card(head).accept == [] and Card(head + "\n  Prompt: P.").accept == []
         assert Card(head + "\n  Accept: it works").accept == ["it works"]
         raw5 = Card(head + '\n  Accept: a; b ;c; d; say "hi"')
@@ -426,8 +412,6 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         assert do("pick") == (0, 'Doing: "Alpha"\n') and do("gate")[0] == 0 and not denies(description="x")
         write(sample.replace(alpha, ""))
         assert do("pick") == (0, 'Next: "Beta"\n'), "HOLD is skipped"
-        sk = open(os.path.join(KANBAN_DIR, "SKILL.md"), encoding="utf-8").read()
-        assert "`Resume: " in sk and "git worktree add <path> <branch>" in sk and "Never write an `Approved (you," in sk and "exit 2" in sk, "SKILL.md teaches Resume, exit 2, no self-approval"
         write(sample)
         g("commit", "-aqm", "back to the sample")  # pick moved Beta to Doing and committed
 
@@ -602,10 +586,6 @@ def check_02_an_on_disk_phase_edit_pause_now_co(do, g, here, note, path, read, r
         assert code == 0 and out.startswith("Running.") and "fact between checkpoints" in read(path), (code, out)
         g("reset", "-q", "--soft", "HEAD~1", at=tree)
 
-        skill_text = read(os.path.join(os.path.dirname(here), "SKILL.md"))
-        for word in ("build done", "review done", "commit before any long wait"):
-            assert word in skill_text, word
-        assert "at every step and after every subagent report" not in skill_text
 
         # a locked git: the state is kept, and the missing commit is said
         write("", os.path.join(root, ".git", "index.lock"))

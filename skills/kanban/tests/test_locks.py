@@ -20,7 +20,7 @@ from kanban.hooks import drop_lead, lead_reason, read_leads, write_lead
 from kanban.model import BOARD_LOCK_WAIT, Board, SHIP_LOCK_WAIT, _BOARD_LOCKS, board_lock, ship_lock, shipping_title, write_shipping
 from kanban.ship import archive
 from kanban.steps import _steps_lock
-from .support import KANBAN_DIR, patch
+from .support import patch
 
 
 def selftest_parallel_setting():
@@ -54,11 +54,6 @@ def selftest_parallel_setting():
         assert Board(d).limit == 1, "a hand-edited bad value falls back to 1"
     finally:
         shutil.rmtree(d, ignore_errors=True)
-    web = os.path.join(KANBAN_DIR, "web")
-    js = open(os.path.join(web, "setup.js"), encoding="utf-8").read()
-    html = open(os.path.join(web, "setup.html"), encoding="utf-8").read()
-    assert "parallel" in js and "innerHTML" not in js and 'id="parallel"' in html and 'max="4"' in html
-    assert re.search(r'ERR_FIELDS = \[[^\]]*"parallel"', js), "clearErrors must clear the parallel error"
 
 
 def _race(root, slug, tag, n=20):

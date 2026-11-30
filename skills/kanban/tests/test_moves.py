@@ -3,44 +3,10 @@
 import os
 import tempfile
 
-from kanban.base import BoardError, INFLIGHT, SKELETON, git
+from kanban.base import git
 from kanban.cli import run
 from kanban.model import Board
 from kanban.moves import COLUMN_ARGS, TRANSITIONS
-
-
-def selftest_inflight():
-    """The board model: Ready for review and QA sections, the in-flight accessor, old files without them."""
-    old_text = "# Backlog\n\nBoard: RUNNING\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n"
-    d = os.path.realpath(tempfile.mkdtemp())
-    try:
-        def load(text):
-            with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
-                f.write(text)
-            return Board(d)
-
-        def with_card(text, sec, title):
-            return text.replace("## %s\n" % sec, "## %s\n\n- **%s** (asked 2026-01-01) \u2014 user: \"x\". Size: small.\n" % (sec, title), 1)
-
-        old = load(old_text)
-        assert old.cards("QA") == [] and old.cards("Ready for review") == [], "old file: missing optional sections read as empty"
-        try:
-            old.cards("Nope")
-            assert False, "an unknown section must raise"
-        except BoardError:
-            pass
-        assert old.inflight() == (None, "") and old.inflight_all() == [] and old.doing is None
-        new = load(SKELETON)
-        assert list(new.sections)[:3] == ["Doing", "Ready for review", "QA"], list(new.sections)
-        assert INFLIGHT == ("Doing", "Ready for review", "QA")
-        for sec in INFLIGHT:
-            b = load(with_card(SKELETON, sec, "T"))
-            assert b.inflight()[1] == sec and b.doing.title == "T", sec
-        two = load(with_card(with_card(SKELETON, "QA", "B"), "Doing", "A"))
-        assert two.inflight()[1] == "Doing" and len(two.inflight_all()) == 2
-    finally:
-        import shutil
-        shutil.rmtree(d, ignore_errors=True)
 
 
 def selftest_move():

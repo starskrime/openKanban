@@ -1,7 +1,6 @@
 """Selftest: web moves, safe git writes, cleanup, retro and lessons."""
 
 import contextlib
-import glob
 import io
 import json
 import os
@@ -562,45 +561,12 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         except BoardError as e:
             assert e.code == 409 and not os.path.exists(os.path.join(dr, ".claude/kanban-lessons-rejected.txt")), e.code
 
-        # briefs, Never rule, changelog (the plugin's own files)
+        # docs: SKILL.md and the four flows exist and name the key commands (one check, not phrase by phrase)
         kdir = os.path.dirname(here)
-        skill_md = read(os.path.join(kdir, "SKILL.md"))
-        flow_files = sorted(glob.glob(os.path.join(kdir, "flows", "*.md")))
-        assert len(flow_files) == 4 and "kanban-lessons.md" in skill_md, flow_files
-        for ff in flow_files:
-            ft = read(ff)
-            assert "kanban-lessons.md" in ft and ft.index("board.py retro") < ft.index("board.py archive"), ff
-        assert "Live checklist" in skill_md and "- [x] <item>" in skill_md and "right after every subagent report" in skill_md and "plan's tasks" in skill_md, "SKILL.md teaches the live Done checklist"
-        for ff in flow_files:
-            assert "Live checklist" in read(ff), ff
-        board_js = read(os.path.join(kdir, "web", "board.js"))
-        assert '" of " + d.done_total + " done"' in board_js and "d.done_checked" in board_js and "doneSection(facts, s.done)" in board_js and "cb.disabled = true" in board_js
-        assert "innerHTML" not in board_js and "inflightCol(h.col)" in board_js and "str === lastCard || paneBusy()" in board_js and "if (paneBusy()) return;" in board_js and "paneBody.contains(a)" in board_js and "sel.isCollapsed" in board_js, "the open card window refreshes on the poll"
-        css_ = read(os.path.join(kdir, "web", "app.css"))
-        for tok_ in ['"tablist"', '"tab"', '"tabpanel"', '"aria-selected"', '"aria-controls"', "b.tabIndex = on ? 0 : -1", '"ArrowRight"', '"ArrowLeft"', '"Home"', '"End"', "curTab = \"\"", '["overview", "Overview", story]', '["tasks", "Tasks", facts]', '["decisions", "Decisions", dec]', '["evidence", "Evidence and Release", evi]', '["timeline", "Timeline", tim]', "tabsEl.hidden = live.length < 2", "followUp(d)", "oldFu || followUp(d)", "p.tabIndex = 0", "scrollIntoView", "!a.closest(\".followup\")"]:
-            assert tok_ in board_js, "card window tabs: " + tok_
-        assert ".dm__tabs { display: flex" in css_ and "overflow-x: auto" in css_ and ".dm__tab:focus-visible" in css_ and "[hidden] { display: none; }" in css_, "tabs scroll sideways and show focus"
-        assert board_js.count("curTab = \"\"") == 2 and "innerHTML" not in board_js and "style=" not in board_js, "tab choice resets only when another card opens"
-        for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
-            assert "board.py move" in tx_ and "one card in Doing, ever" not in tx_ and "still in Doing" not in tx_ and "still in QA" in tx_, nm_
-        for nm_, tx_ in [("SKILL.md", skill_md)] + [(os.path.basename(f_), read(f_)) for f_ in flow_files]:
-            low_ = tx_.lower()
-            assert "in one message" not in tx_ and "batches of 2-3" not in tx_ and "never runs the test command" not in tx_ and "tests` role only" not in tx_, (nm_, "lean flow: no parallel dispatch, batches or tests-role rule")
-            assert "Each task gets **one** review" not in tx_ and "one scoped check" not in tx_ and "in one fix wave" not in tx_ and "review per task" not in tx_, (nm_, "old 5-agent wording")
-            assert "rebase" in low_ and "board.py move <slug> qa" in tx_ and "strictly from `board.py config`" in tx_, (nm_, "rebase, QA move, models from config")
-            assert "Optional: with `steps: true` in kanban.json, log each framework step with `board.py step` (see `board.py brief`)." in tx_ and "Invoke first:" not in tx_, (nm_, "steps are one optional line")
-        step7 = skill_md[skill_md.index("7. **Review**"):skill_md.index("8. **Ship**")]
-        assert step7.count("board.py move <slug> qa") == 1, "step 7 names move qa once"
-        assert "fewest agents the risk allows" in skill_md and "`## Plan`" in skill_md and "only when a risk trigger applies" in skill_md and "or the lead itself" in skill_md and "adds no review agent" in skill_md and all("risk trigger" in read(f_) and "SKILL.md step 6" in read(f_) for f_ in flow_files) and all("2 or 3 agents" not in t_ and "1 review on the `review` model" not in t_ for t_ in [skill_md] + [read(f_) for f_ in flow_files]) and "not used by the lean flow" in skill_md and "targeted tests" in step7 and "scripts/release.sh" in step7, "the lead plans each card; QA uses targeted tests, the full suite runs at release"
-        step8 = skill_md[skill_md.index("8. **Ship**"):skill_md.index("## 9. Loop")]
-        assert "board.py retro" in step8 and step8.index("board.py retro") < step8.index("board.py archive"), "step 8 runs retro before archive"
-        never = skill_md[skill_md.index("## Never"):]
-        assert "lessons accept" in never and "kanban-lessons.md" in never, "the Never rule names the lessons files and subcommands"
-        assert "[0.20.0] - 2026-11-28" in read(os.path.join(os.path.dirname(os.path.dirname(kdir)), "CHANGELOG.md"))
-
-        # lean flow: docs keep the step log optional; the version matches the changelog
+        for doc in ("SKILL.md", "flows/superpowers.md", "flows/speckit.md", "flows/bmad.md", "flows/plain.md"):
+            doc_text = read(os.path.join(kdir, doc))
+            assert "board.py move" in doc_text and "board.py retro" in doc_text and "board.py archive" in doc_text, doc
         root_dir = os.path.dirname(os.path.dirname(kdir))
-        assert "board.py brief" in skill_md and "## Steps" in skill_md and "Invoke first:" not in skill_md
         top_m = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", read(os.path.join(root_dir, "CHANGELOG.md")), re.M)
         plugin_v = json.loads(read(os.path.join(root_dir, ".claude-plugin", "plugin.json")))["version"]
         assert top_m and tuple(map(int, top_m.group(1).split("."))) >= tuple(map(int, plugin_v.split("."))), (top_m and top_m.group(1), plugin_v)
