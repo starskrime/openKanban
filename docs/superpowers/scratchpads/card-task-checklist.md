@@ -16,7 +16,7 @@ none
 none
 
 ## Step
-3 Size done; 6 Build: verify only (nothing to build)
+8 Ship (verify-only, no release)
 
 ## Steps
 none
@@ -37,7 +37,7 @@ Small, verify-only. The verbatim ask already shipped in a5cc46e "feat: live prog
 Card lead (orchestrator model) dispatched by the run lead.
 
 ## Next action
-Lead: tick "Verify" on disk and read board.py json and card_story before and after.
+Lead: retro, archive, Shipped line, push.
 
 ## Decisions
 - my call (run lead): run this card through a card lead — why: v0.38.0 design.
@@ -49,7 +49,7 @@ Lead: tick "Verify" on disk and read board.py json and card_story before and aft
 - No "in progress" checklist state: only `[ ]` and `[x]` (board.js:1041 regex, flow.py:315). Not built, by my call above.
 
 ## Tests
-none yet
+`python3 skills/kanban/board.py selftest board` -> passed, on main at the sizing commit
 
 ## External state
 none
@@ -57,8 +57,24 @@ none
 ## Notes
 none
 
+## Evidence
+
+- Branch: none (verify-only card, nothing new built; `board.py evidence` refuses without a branch, so the lead wrote this block - my call, as hide-ponytail-band).
+- Tests: `python3 skills/kanban/board.py selftest board` -> board.py: selftest passed (board) (covers done_checked/done_total in running, pausing and paused, and 0 of 0 without boxes: tests/test_board_basics.py ~335-349).
+- Check: a card with a task checklist shows it in the card window and n of m on the tile :: on this card, `board.py json` gave done 2 of 4 and card_story's Done had 4 boxes; board.js:413 draws "n of m done" on the tile, board.js:1037-1060 and 1252 draw the boxes in the window.
+- Check: ticking one task in the scratchpad file alone changes both :: one `- [ ]` -> `- [x]` edit on disk, no commit: the tile went from 2 of 4 to 3 of 4 and the window from 2 ticked boxes to 3 (measured by reading board.py json and card_story before and after).
+- Check: a card without a checklist shows no count :: test_board_basics.py:343 asserts (0, 0) with no checklist lines; the tile shows the count only when done_total > 0 (board.js:413).
+- Drift check (research, sonnet): the prompt adds board.py-only writes and an in-progress state; the verbatim words win, so neither was built (Decisions). Nothing dropped.
+
+## Retro
+
+- Slowed us: The ask had already shipped in a5cc46e; sizing found it, so nothing was built.
+- Fix waves: 0
+- Open findings at ship: - No "in progress" checklist state: only `[ ]` and `[x]` (board.js:1041 regex, flow.py:315). Not built, by my call above.
+Lesson candidate: Before sizing, search git log and CHANGELOG for the feature: it may already have shipped.
+
 ## Release
-none
+No release: nothing changed in the plugin. The ask shipped in a5cc46e ("Live progress on the card", CHANGELOG.md:61).
 
 ## Ledger
 none
