@@ -4,6 +4,8 @@ Board: running
 
 ## Doing
 
+- **Prune the selftest** (asked 2026-11-29) — user: "no full suite will run in QA only that is step before release a version. also 1000 test cases is wrong i do no think system has that much feature to test to test cases is just a trash". Size: project. Phase: intake.
+
 ## Ready for review
 
 ## QA
@@ -11,7 +13,6 @@ Board: running
 
 ## Backlog
 
-- **Prune the selftest** (asked 2026-11-29) — user: "no full suite will run in QA only that is step before release a version. also 1000 test cases is wrong i do no think system has that much feature to test to test cases is just a trash". Size: project. Phase: intake.
 - **Selftest in named groups** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
   Prompt: Split the selftest into named groups (board.py selftest web, for example), so implementers run only their group and the full suite runs once, before ship
   Accept: implementers and the lead run only the named test groups their change touches; the full suite runs once, in scripts/release.sh before the release commit and tag, and a red run stops the release; SKILL.md and the flows say so
