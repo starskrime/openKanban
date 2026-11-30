@@ -16,7 +16,7 @@ none
 none
 
 ## Step
-6 Build (done by the lead), then 7 Review/QA
+8 Ship (archive, no release)
 
 ## Steps
 none
@@ -32,14 +32,14 @@ none
 - [x] Size + Accept + plan (card lead)
 - [x] Build: wrote `off` to ~/.claude/.ponytail-band (same as `/ponytail band off`)
 - [x] Tests: ponytail band tests on a copy, "after /ponytail band the band draws nothing" passes
-- [ ] Drift check (research agent)
+- [x] Drift check (research agent): no drift
 - [ ] Evidence, retro, archive, Shipped line
 
 ## In flight
 none
 
 ## Next action
-Run the drift check, then move review -> qa, evidence, retro, archive.
+Archive the card and add its Shipped line.
 
 ## Decisions
 - my call (run lead): run this card through a card lead (v0.38.0 design) — why: dogfood the new flow and keep the run lead's context small.
@@ -64,8 +64,22 @@ Run the drift check, then move review -> qa, evidence, retro, archive.
 - `/ponytail band [on|off]` writes/removes it: hooks/ponytail-mode-tracker.js:78-102. CLAUDE_CONFIG_DIR is unset here.
 - Test proving it: tests/band.test.tsx:290-303.
 
+## Evidence
+- Branch: none (user-level change; `board.py evidence` refuses without a branch, so the lead wrote this block — my call).
+- Tests: `claude plugin test .` on a copy of ponytail 5.3.3 -> 30 pass, 2 fail (layout tests, unrelated); "after /ponytail band the band draws nothing" pass; "another mod drawing above the prompt shows below the band" pass.
+- Check: flag holds off and ponytail's handler passes the slot on :: `cat ~/.claude/.ponytail-band` = off; register.tsx:355 returns next(e); band.test.tsx:290-303 passes.
+- Check: no ponytail plugin file and no repo file changed :: `find <plugin dir> -newer ~/.claude/.ponytail-band` lists nothing; repo `git status` clean apart from board commits.
+- Check: ponytail installed and level hooks run :: this session's SubagentStart hook still injects "PONYTAIL MODE ACTIVE"; `/ponytail band` leaves the level unchanged (ponytail-mode-tracker.js:101-102).
+- Drift check (research, sonnet): none added, none dropped.
+
+## Retro
+
+- Slowed us: board.py evidence and ship need a branch; a user-level card with no repo change had its Evidence written by hand.
+- Fix waves: 0
+- Open findings at ship: - not this card: ponytail 5.3.3 band.test.tsx has 2 layout tests failing on this machine ("the row takes bodyColumns only in the terminal…", "the details view has its line without empty rows…"); upstream ponytail, unrelated to the flag.
+
 ## Release
-none
+No version: nothing in openKanban changed. User-level: ponytail band hidden via ~/.claude/.ponytail-band = off (undo: `/ponytail band on`). 2026-11-29.
 
 ## Ledger
 none
