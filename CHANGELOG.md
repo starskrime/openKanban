@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.40.0] - 2026-11-30
+
+### Added
+- `/kanban resume <N>` (`board.py resume --cards N`) runs N cards, the ones in flight included, then the board pauses; the budget is kept on the Board line (`running (date) — cards left: N`) and pick takes one off per card it starts.
+- A Start button on each Backlog card of the web board runs only that card: it moves to the top, the board runs one card, then pauses. Cards on HOLD, waiting on an `After:` card or blocked are refused with a reason.
+- `/kanban start`, plain `resume` and the whole-board Start are unchanged.
+
 ## [0.39.0] - 2026-11-29
 
 ### Added
