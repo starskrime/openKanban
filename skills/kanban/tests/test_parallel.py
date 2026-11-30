@@ -451,6 +451,124 @@ def selftest_parallel_status():
             shutil.rmtree(x, ignore_errors=True)
 
 
+def selftest_parallel_run_n():
+    """resume --cards N: pick starts exactly N cards (in-flight ones count), then the board pauses; /api/start with a slug runs only that card."""
+    import io, contextlib, shutil, urllib.error, urllib.request
+    dirs = []
+
+    def repo(n, backlog=("A", "B", "C"), doing=(), line="running", extra=""):
+        d = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(d)
+        for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
+            git(d, *a)
+        card = lambda t: '- **%s** (asked 2026-01-01) \u2014 user: "x". Size: small.%s\n' % (t, extra if t == "H" else "")
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# P\n\nBoard: %s\n\n## Doing\n\n%s\n## Backlog\n\n%s\n## Blocked\n\n## Shipped\n" % (line, "".join(map(card, doing)), "".join(map(card, backlog))))
+        os.makedirs(os.path.join(d, ".claude"))
+        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
+            json.dump({"parallel": n, "steps": False, "ready": [], "done": []}, f)
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        return d
+
+    def cap(args, r):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = run(list(args), r)
+        return code, out.getvalue()
+
+    def titles(d, sec):
+        return [c.title for c in Board(d).cards(sec)]
+
+    def ask(d, body):
+        srv, tok = make_server(d, False)
+        threading.Thread(target=srv.serve_forever, args=(0.05,), daemon=True).start()
+        try:
+            req = urllib.request.Request("http://127.0.0.1:%d/api/start" % srv.server_address[1], data=json.dumps(body).encode(), headers={"X-Token": tok})
+            with urllib.request.urlopen(req) as r:
+                return json.loads(r.read())
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def ship(d, title):  # the card leaves Doing and lands in Shipped, as ship does
+        with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+            text = f.read()
+        text = re.sub(r"- \*\*%s\*\*[^\n]*\n" % title, "", text, count=1).replace("## Shipped\n", "## Shipped\n\n- **%s** \u2014 v1.0.0 (2026-01-01): done.\n" % title)
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    try:
+        # resume --cards 2: two picks, then the board pauses and pick refuses
+        d = repo(1)
+        assert cap(["resume", "--cards", "2"], d) == (0, "Running. Runs 2 more cards, then pauses.\n")
+        assert Board(d).state == "running" and Board(d).cards_left == 2
+        assert cap(["pick"], d) == (0, 'Next: "A"\n') and Board(d).cards_left == 1, "N=1: A took one off the budget"
+        ship(d, "A")
+        assert cap(["pick"], d) == (0, 'Next: "B"\n') and Board(d).state == "pausing", "the budget is spent: pausing after B"
+        assert titles(d, "Backlog") == ["C"]
+        ship(d, "B")
+        code, out = cap(["pick"], d)
+        assert code == 1 and out.startswith("Paused:") and Board(d).state == "paused" and titles(d, "Backlog") == ["C"], out
+        # parallel 3: both start in one pick; in-flight cards count toward N
+        d = repo(3, doing=("X",))
+        assert cap(["resume", "--cards", "2"], d)[0] == 0 and Board(d).cards_left == 1, "X counts: one more card"
+        assert cap(["pick"], d)[0] == 0 and sorted(titles(d, "Doing")) == ["A", "X"] and Board(d).state == "pausing" and titles(d, "Backlog") == ["B", "C"]
+        d = repo(3, doing=("X", "Y"))
+        assert cap(["resume", "--cards", "2"], d)[0] == 0 and Board(d).state == "pausing", "N already in flight: pausing at once"
+        assert cap(["pick"], d)[0] == 0 and sorted(titles(d, "Doing")) == ["X", "Y"]
+        # usage errors, and a paused board with a gap still refuses
+        for bad in (["0"], ["-1"], ["x"], []):
+            assert cap(["resume", "--cards"] + bad, d)[0] != 0, bad
+        d = repo(1, doing=("X",), line="paused (2026-01-01)")
+        assert cap(["resume", "--cards", "2"], d)[0] == 1 and Board(d).state == "paused", "a gap refuses; the budget is not set"
+        # plain resume and pick: no budget
+        d = repo(3)
+        assert cap(["pick"], d)[0] == 0 and Board(d).cards_left is None and Board(d).state == "running" and len(titles(d, "Doing")) == 3
+        # /api/start with a slug: runs only that card, from every board state
+        for line in ("running", "paused (2026-01-01)", 'pausing (2026-01-01) \u2014 after "Z"'):
+            d = repo(2, line=line)
+            r = ask(d, {"slug": "b"})
+            assert r["ok"] is True and r["state"] == "running", (line, r)
+            assert titles(d, "Backlog")[0] == "B" and Board(d).cards_left == 1, line
+            assert cap(["pick"], d)[0] == 0 and titles(d, "Doing") == ["B"] and Board(d).state == "pausing", line
+        d = repo(2, doing=("X",))
+        r = ask(d, {"slug": "b"})
+        assert r["ok"] is True and Board(d).cards_left == 1 and titles(d, "Backlog")[0] == "B", "idle slot at N=2: X counts, B takes the last"
+        d = repo(1, doing=("X",))
+        assert ask(d, {"slug": "b"})["ok"] is False, "at the limit"
+        # refusals: unknown slug, HOLD, After:
+        d = repo(1, backlog=("A", "H"), extra=" HOLD: later.")
+        for slug, word in (("nope", ""), ("h", "Release")):
+            r = ask(d, {"slug": slug})
+            assert r["ok"] is False and word in r["message"] and Board(d).cards_left is None and titles(d, "Backlog") == ["A", "H"], (slug, r)
+        d = repo(1, backlog=("A", "H"), extra=" After: nothing-yet.")
+        r = ask(d, {"slug": "h"})
+        assert r["ok"] is False and "nothing-yet" in r["message"] and titles(d, "Backlog") == ["A", "H"], r
+        # no slug: the whole-board Start is unchanged
+        d = repo(1)
+        assert ask(d, {})["ok"] is True and Board(d).cards_left is None and titles(d, "Backlog")[0] == "A"
+        # the page offers a card's Start only where the server would accept it
+        with open(os.path.join(KANBAN_DIR, "web", "board.js"), encoding="utf-8") as f:
+            js = f.read()
+        assert ('!c.hold && flying().length < limitN() && (data.state === "running" || !flying().length)' in js
+                and 'act(row, "/api/start", { slug: c.slug })' in js and '"Start only " + c.title' in js), "per-card Start button"
+        # the real backlog (HOLD cards, old files): resume --cards 2 never puts more than 2 in flight
+        src = os.path.dirname(os.path.dirname(KANBAN_DIR))
+        if os.path.isfile(os.path.join(src, "backlog.md")):
+            d = repo(2, backlog=())
+            shutil.copy(os.path.join(src, "backlog.md"), os.path.join(d, "backlog.md"))
+            git(d, "add", "-A")
+            git(d, "commit", "-qm", "real")
+            was = len(Board(d).inflight_all())
+            assert cap(["resume", "--cards", "2"], d)[0] in (0, 1)
+            cap(["pick"], d)
+            assert len(Board(d).inflight_all()) <= max(2, was)
+    finally:
+        for x in dirs:
+            shutil.rmtree(x, ignore_errors=True)
+
+
 def selftest_parallel_web():
     """The web board at N=1 and N=2: pane cards and limit on /api/board, /api/start follows the limit, the page maps columns."""
     import shutil, urllib.error, urllib.request

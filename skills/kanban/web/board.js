@@ -454,6 +454,10 @@
       var card = tile(c, cardHay(c), "backlog");
       chips(card, c);
       var row = el("div", "card__actions");
+      // a card's Start runs only that card; the server refuses when a card is in flight on a board that is not running
+      if (!c.hold && flying().length < limitN() && (data.state === "running" || !flying().length)) row.appendChild(button("Start", "btn--secondary", c.title + "|start", function () {
+        act(row, "/api/start", { slug: c.slug });
+      })).setAttribute("aria-label", "Start only " + c.title);
       if (i > 0) row.appendChild(button("To top", "btn--secondary", c.title + "|top", function () {
         move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
       })).setAttribute("aria-label", "Move " + c.title + " to top");

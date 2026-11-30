@@ -247,6 +247,8 @@ def run(args, root):
         pause(board, now=args[1:] == ["now"])
     elif command == "resume" and args[1:] in ([], ["--repaired"]):
         return resume(board, repaired=bool(args[1:]))
+    elif command == "resume" and len(args) == 3 and args[1] == "--cards" and args[2].isdecimal() and int(args[2]) >= 1:
+        return resume(board, repaired=False, cards=int(args[2]))
     elif command == "resume" and len(args) in (2, 3) and not args[1].startswith("-") and args[2:] in ([], ["--repaired"]):
         return resume(board, repaired=bool(args[2:]), slug=args[1])
     elif args == ["pick"]:

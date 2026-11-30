@@ -96,32 +96,48 @@ def _pause(board, now):
         print('Already pausing after "%s".' % board.last_card)
     else:
         names = [c.title for c in flight]
-        form = 'after "%s"' % names[0] if len(names) == 1 else 'after in-flight cards: "%s"' % '", "'.join(names)
-        board.set("pausing (%s) \u2014 %s" % (today, form), "board pausing")
+        _pausing(board, names)
         print('Pausing after "%s". No new card starts.' % '", "'.join(names))
 
 
-def resume(board, repaired, slug=None):
+def _pausing(board, names):
+    """Writes `pausing (today) \u2014 after "A"` (or `after in-flight cards: "A", "B"`)."""
+    form = 'after "%s"' % names[0] if len(names) == 1 else 'after in-flight cards: "%s"' % '", "'.join(names)
+    board.set("pausing (%s) \u2014 %s" % (date.today().isoformat(), form), "board pausing")
+
+
+def _budget(board, cards):
+    """Lets `cards` cards run in all, those in flight included; returns the sentence for the user."""
+    names = [c.title for c, _ in board.inflight_all()]
+    if cards > len(names):
+        board.set("running (%s) \u2014 cards left: %d" % (date.today().isoformat(), cards - len(names)), "board runs %d cards" % cards)
+        return " Runs %d more card%s, then pauses." % (cards - len(names), "" if cards - len(names) == 1 else "s")
+    _pausing(board, names)
+    return " Pauses after the cards in flight."
+
+
+def resume(board, repaired, slug=None, cards=None):
     with board_lock(board.root):
         board.__init__(board.root)
-        return _resume(board, repaired, slug)
+        return _resume(board, repaired, slug, cards)
 
 
-def _resume(board, repaired, slug=None):
+def _resume(board, repaired, slug=None, cards=None):
     flight = card_slugs(board)
     if slug is not None and slug not in [sl for _, _, sl in flight]:
         print("no card in flight with the slug %s (in flight: %s)" % (slug, ", ".join(sl for _, _, sl in flight) or "none"))
         return 1
     drop_lead(board.root, slug)
-    if board.state == "running":
+    running = board.state == "running"
+    if running and not cards:
         print("Already running.")
         return 0
-    found = gaps(board, slug)
+    found = [] if running else gaps(board, slug)
     if found and not repaired:
         print("Not resumed. Reconcile each gap with git, correct the scratchpad, then `resume --repaired`:")
         print("\n".join("- " + g for g in found))
         return 1
-    targets = [c for c, _, sl in flight if slug is None or sl == slug]
+    targets = [] if running else [c for c, _, sl in flight if slug is None or sl == slug]
     done = [c.title for c in targets]
     if board.state == "paused" and not board.paused_cards:
         left = [c.title for c, _, _ in flight if c.title not in done]
@@ -136,13 +152,22 @@ def _resume(board, repaired, slug=None):
         print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets)
               + ' Still %s: "%s".' % (kind, '", "'.join(left)))
         return 0
-    board.set("running", "board running")
-    print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets))
+    if not running:
+        board.set("running", "board running")
+    print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets)
+          + (_budget(board, cards) if cards else ""))
     return 0
 
 
 def _stale_pausing(board):
     return board.state == "pausing" and board.pausing_over()
+
+
+def waits_on(board, card):
+    """The `After:` card that has not shipped yet, or ""."""
+    dep = card.field("After")
+    shipped = shipped_entries(board.sections.get("Shipped", ""))
+    return dep if dep and not any(dep == e["slug"] or dep.lower() == e["title"].lower() for e in shipped) else ""
 
 
 def pad_blocked(board, card):
@@ -184,8 +209,8 @@ def _pick(board):
                 if why not in skipped:
                     skipped.append(why)
                 continue
-            dep = c.field("After")
-            if dep and not any(dep == e["slug"] or dep.lower() == e["title"].lower() for e in shipped_entries(board.sections.get("Shipped", ""))):
+            dep = waits_on(board, c)
+            if dep:
                 why = '"%s": waits on "%s" to ship' % (c.title, dep)
                 if why not in skipped:
                     skipped.append(why)
@@ -209,6 +234,11 @@ def _pick(board):
             raise
         board.__init__(board.root)
         picked += 1
+        if board.cards_left is not None:  # a run budget: each card started takes one off, the last one pauses the board after the cards in flight
+            if board.cards_left > 1:
+                board.set("running (%s) \u2014 cards left: %d" % (date.today().isoformat(), board.cards_left - 1), "board cards left")
+            else:
+                _pausing(board, [c.title for c, _ in board.inflight_all()])
         if first.field("Branch") or phase not in ("", "intake"):
             print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
         else:

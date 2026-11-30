@@ -349,6 +349,12 @@ class Board:
         return word
 
     @property
+    def cards_left(self):
+        """How many more cards may start (`running (date) \u2014 cards left: N`), or None for no limit."""
+        found = re.search(r"\u2014 cards left: (\d+)$", self.line)
+        return int(found.group(1)) if found else None
+
+    @property
     def since(self):
         found = re.search(r"\((\d{4}-\d\d-\d\d)\)", self.line)
         return found.group(1) if found else "?"

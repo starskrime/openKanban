@@ -1,7 +1,7 @@
 ---
 name: kanban
 description: Work the project's backlog.md Kanban board one card at a time, through to ship, with the framework the project chose (Superpowers, Spec Kit, BMAD or none). `setup` configures it; `backlog add <task>` only adds a card; `start` works the board. Also pauses, resumes and shows the board.
-argument-hint: "[setup | web | web stop | start | backlog add <task> | update | pause | pause now | resume | continue | status]"
+argument-hint: "[setup | web | web stop | start | backlog add <task> | update | pause | pause now | resume | resume <N> | continue | status]"
 disable-model-invocation: true
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py" *)
 ---
@@ -20,7 +20,7 @@ When "Changed on the web board: added "<title>"" arrives (the Add button on the 
 
 When "Changed on the web board: added follow-up "<title>" of "<shipped title>"" arrives (the Follow up section of a Shipped card's window wrote a card with `Follow-up of:` and `Kind:` fields after `Phase: intake.`, user words verbatim), treat it as `added`: run the Prompt optimizer on that card when `prompt_optimizer` is on, with the shipped story's summary (the `Follow-up of:` file's Card line, Done and Release) added to its context, then go back to where you were. Start nothing.
 
-When "Changed on the web board: start (…)" arrives and fewer cards are in flight (Doing, Ready for review, QA) than the WIP limit, go to step 2 (as `/kanban start`); otherwise ignore it.
+When "Changed on the web board: start (…)" arrives and fewer cards are in flight (Doing, Ready for review, QA) than the WIP limit, go to step 2 (as `/kanban start`); otherwise ignore it. A card's Start arrives as `start (the user pressed Start on "<title>": …)` and is handled the same way: `pick` then takes only that card, and the board pauses after it.
 
 Lines `  Note (you, <date>): …` on a card and "Changed on the web board: … released / noted …" events are the user's instructions for that card: honour them when the card is picked. A released card is only pickable, not a start.
 
@@ -40,7 +40,7 @@ The input is a command only when the whole of it, trimmed and in any case, is on
 
 | Input | Do |
 |---|---|
-| empty | Print the command list: `setup`, `update`, `web`, `web stop`, `start`, `backlog add <task>`, `pause`, `pause now`, `resume`, `continue`, `status`. Change nothing. Stop (skip step 0). |
+| empty | Print the command list: `setup`, `update`, `web`, `web stop`, `start`, `backlog add <task>`, `pause`, `pause now`, `resume`, `resume <N>`, `continue`, `status`. Change nothing. Stop (skip step 0). |
 | `status` | Print the board above verbatim in a code block. Stop. Read and change nothing (skip step 0). |
 | `pause` | `board.py pause`. If this session was already working the in-flight card, carry on with it through ship or Blocked; step 2 then pauses. If not, print `board.py status` and stop: another session may be working it. |
 | `setup` | Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/setup.md` and follow it. That file is not templated, so use these resolved values in it: board.py = `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`; flows are in `${CLAUDE_PLUGIN_ROOT}/skills/kanban/flows/`. Ask first: "Continue here, or open the setup page in your browser?" It is interactive. Stop when it is done (skip step 0). |
@@ -49,6 +49,7 @@ The input is a command only when the whole of it, trimmed and in any case, is on
 | `web stop` | `board.py serve stop`. Stop (skip step 0). |
 | `pause now` | Follow **Pause now**. |
 | `resume`, `continue` | Follow **Resume**, then step 2. |
+| `resume <N>` (N a whole number, 1 or more) | Follow **Resume**, but run `board.py resume --cards <N>` there. Then step 2: it runs N cards (cards already in flight count), then the board pauses. |
 | `start` | Step 2 onwards. On a paused board, follow **Resume** first; the reply starts with "Starting". |
 | `backlog add`, with nothing after it | Print "`/kanban backlog add <your task>`". Change nothing. Stop. |
 | `backlog add <task>` | Step 1 with the words after `backlog add`. Start nothing: no sizing, research, pick or subagents (except the `optimizer` role when `prompt_optimizer` is on), and no change to the `Board:` line. Print one line per card: board running: "Added: <title>. The running board will get to it."; board paused or pausing: "Added: <title>. `/kanban resume` to start." Then stop. If this session was already working the board, go back to exactly where it was; the new card waits its turn at the bottom. |

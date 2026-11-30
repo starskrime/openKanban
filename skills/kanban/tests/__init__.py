@@ -7,7 +7,7 @@ from .test_git_safety import check_14_web_moves_carry_a_whole_card_sub_c, check_
 from .test_groups import selftest_groups
 from .test_locks import selftest_board_lock, selftest_lead_agent_calls, selftest_parallel_claims, selftest_parallel_lock_order, selftest_parallel_setting
 from .test_moves import selftest_move
-from .test_parallel import selftest_parallel_hook, selftest_parallel_pause, selftest_parallel_pick, selftest_parallel_real_state, selftest_parallel_ship, selftest_parallel_status, selftest_parallel_web
+from .test_parallel import selftest_parallel_hook, selftest_parallel_pause, selftest_parallel_pick, selftest_parallel_real_state, selftest_parallel_run_n, selftest_parallel_ship, selftest_parallel_status, selftest_parallel_web
 from .test_paths import selftest_paths
 from .test_tokens import selftest_tokens
 from .test_web_server import check_03_web_a_real_server_on_an_ephemeral, check_04_setup, check_05_setup, check_06_the_url_file_a_board_server_writes, check_07_setup, check_08_setup
@@ -29,7 +29,7 @@ GROUPS = {
 _SIMPLE = [
     ("locks", [selftest_parallel_setting, selftest_board_lock, selftest_parallel_lock_order, selftest_parallel_claims, selftest_lead_agent_calls]),
     ("parallel", [selftest_parallel_hook, selftest_parallel_pick, selftest_parallel_status, selftest_parallel_web,
-                  selftest_parallel_ship, selftest_parallel_real_state, selftest_parallel_pause]),
+                  selftest_parallel_ship, selftest_parallel_real_state, selftest_parallel_pause, selftest_parallel_run_n]),
     ("moves", [selftest_move]),
     ("paths", [selftest_paths]),
     ("tokens", [selftest_tokens]),

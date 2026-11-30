@@ -4,6 +4,7 @@
   board.py pause               pause when the card in flight is done
   board.py pause now           pause at once
   board.py resume [--repaired] run again, after `verify`
+  board.py resume --cards N    run N cards (those in flight count), then pause
   board.py pick                the next card, or a refusal while paused
   board.py gate                exit 1 when board work must stop
   board.py hook                the gate as a PreToolUse hook (JSON on stdin)
