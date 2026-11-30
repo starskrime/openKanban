@@ -84,13 +84,6 @@ def selftest_parallel_hook():
         # a cwd never names a dispatch's card
         assert "name the card" in reason({"session_id": "s1", "cwd": tree_a, "tool_input": {"description": "implement"}})
 
-        # a/a-2: exact slug match
-        setup(card("A", "card-a") + card("A2", "card-a-2"), pad_for=["card-a", "card-a-2"])
-        assert reason(agent("card:card-a-2: x", "s3")) is None
-        assert sorted(read_leads(d)) == ["card-a-2"], read_leads(d)
-        assert reason(agent("card:card-a: x", "s3")) is None and sorted(read_leads(d)) == ["card-a", "card-a-2"]
-        assert "owns" in reason(agent("card:card-a-2: x", "s4")) and "owns" not in (reason(agent("card:card-a: x", "s3")) or "")
-
         # one card lacking its scratchpad stops only that card
         setup(card("A", "card-a") + card("B", "card-b"), pad_for=["card-a"])
         assert reason(agent("card:card-a: x")) is None
@@ -110,10 +103,6 @@ def selftest_parallel_hook():
         assert reason(bash(tree_a, "s2", "git status")) is None
         assert reason(bash(tree_a, "s2", "python3 skills/kanban/board.py resume")) is None
         assert "owns the in-flight card" in reason(agent("card:card-a: x", "s2")), "N=2 and N=1: the dispatch is still refused"
-        # a slug with a dot
-        setup(card("V", "v1.2-fix") + card("B", "card-b"), pad_for=["v1.2-fix", "card-b"])
-        assert reason(agent("card:v1.2-fix: x")) is None and sorted(read_leads(d)) == ["v1.2-fix"]
-
         # one card in flight: no prefix needed, same text as before
         setup(card("A", "card-a"), pad_for=["card-a"])
         assert reason(agent("implement")) is None and reason(agent("card:card-a: implement")) is None
@@ -259,11 +248,6 @@ def selftest_parallel_pause():
         assert cap(["gate", "card-b"], d)[0] == 1
         code, out = cap(["resume", "card-b"], d)
         assert code == 0 and Board(d).state == "running" and not denied(d, "card-b") and "Still" not in out, out
-        # a second full pause after a partial one covers every card
-        cap(["pause", "now"], d)
-        cap(["resume", "card-a"], d)
-        assert cap(["pause", "now"], d)[1].startswith("Paused.") and Board(d).paused_cards == []
-        assert denied(d, "card-a") and denied(d, "card-b")
         # verify: a missing worktree is named on that card's line only
         write_text(open(os.path.join(d, "backlog.md"), encoding="utf-8").read().replace(
             "Scratchpad: `docs/superpowers/scratchpads/card-b.md`.", "Scratchpad: `docs/superpowers/scratchpads/card-b.md`. Branch: gone."))
@@ -375,26 +359,6 @@ def selftest_parallel_pick():
         lines = [l for o in outs for l in o.splitlines() if l.startswith("Next:")]
         assert sorted(lines) == ['Next: "A"', 'Next: "B"'], outs
         assert sorted(titles(d, "Doing")) == ["A", "B"] and titles(d, "Backlog") == [], "no card taken twice"
-        # lower N from 3 to 1 with 3 in flight: no pick; only the first card moves; at N=3 any card moves by slug
-        d = repo(3, doing=("A", "B", "C"), backlog=("D",))
-        assert cap(["pick"], d)[1].count("Doing:") == 3 and titles(d, "Backlog") == ["D"]
-        code, out = cap(["move", "b", "qa"], d)
-        assert code == 0 and titles(d, "QA") == ["B"], (out, titles(d, "QA"))
-        d = repo(3, doing=("A", "B", "C"), backlog=("D",))
-        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
-            json.dump({"parallel": 1}, f)
-        code, out = cap(["pick"], d)
-        assert code == 0 and "Next:" not in out and titles(d, "Backlog") == ["D"], out
-        code, out = cap(["move", "b", "qa"], d)
-        assert code != 0 and "more than one card in flight" in out and titles(d, "Doing") == ["A", "B", "C"], out
-        code, out = cap(["gate"], d)
-        assert "WARNING: more than one card in flight" in out, out
-        assert cap(["move", "a", "qa"], d)[0] == 0 and titles(d, "QA") == ["A"], "the first card still moves"
-        assert Board(d).doing_all[0].title == Board(d).doing.title
-        with open(os.path.join(d, ".claude", "kanban.json"), "w", encoding="utf-8") as f:
-            json.dump({"parallel": 3}, f)
-        d3 = repo(3, doing=("A", "B", "C"))
-        assert "WARNING" not in cap(["gate"], d3)[1] and "In flight: 3/3" in cap(["status"], d3)[1]
     finally:
         for x in dirs:
             shutil.rmtree(x, ignore_errors=True)

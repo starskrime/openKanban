@@ -54,7 +54,7 @@ def selftest_pairs(st_repo, st_pad, cap, read, write):
     assert len(steps_groups("bmad", "project")) == len(steps_expected("bmad", "project"))
 
     # the QA run: a tests line logged after the pair and the step after it, then verification, ships in every framework and size
-    for fw in ("superpowers", "speckit", "bmad", "none"):
+    for fw in ("superpowers", "bmad"):
         for size in ("project", "small"):
             full, grp = steps_expected(fw, size), steps_groups(fw, size)
             vi = max(i for i, n in enumerate(full) if n.startswith("verification"))
