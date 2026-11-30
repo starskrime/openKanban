@@ -8,8 +8,6 @@ Board: running
 
 ## QA
 
-- ~~**Prune the selftest**~~ (asked 2026-11-29) — user: "no full suite will run in QA only that is step before release a version. also 1000 test cases is wrong i do no think system has that much feature to test to test cases is just a trash". Size: project. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/prune-selftest.md`. Branch: feat/prune-selftest.
-  Accept: every remaining selftest check guards a real behaviour, and docs/research/2026-11-29-selftest-audit.md lists each removed check with its reason; every board.py command and the hook keep at least one test and board.py selftest passes; QA runs no full suite (SKILL.md and the flows say targeted tests in QA, the full suite once in scripts/release.sh)
 
 ## Backlog
 
@@ -37,6 +35,7 @@ Board: running
 
 ## Shipped
 
+- **Prune the selftest** — v0.36.0 (2026-11-29): the selftest drops duplicate, variant, doc-wording and trivial checks (1,356 to 1,093 asserts, about 107 s) while every command, the hook and the safety checks keep a test; all four flows now say QA runs targeted tests only and the full suite runs once, at release. Story: `docs/superpowers/cards/prune-selftest.md`.
 - **board.py architectural split** — v0.35.0 (2026-11-29): board.py (9,440 lines) is now an 86-line entry point over a package of 17 modules, one per job (the largest 614 lines), and the tests live in 11 test modules; every command and the hook behave as before. Story: `docs/superpowers/cards/board-split.md`.
 - **Adaptive flow: the orchestrator plans each card** — v0.34.0 (2026-11-29): the lead writes a short plan for each card with only the steps it needs; a low-risk small card is 1 agent (or the lead itself) with no review agent, and a review, spec or plan is used only for large or risky cards; QA checks the change with targeted tests and the full suite runs once, at release. Story: `docs/superpowers/cards/adaptive-flow.md`.
 - **Fix board.py tokens** — v0.33.2 (2026-11-29): `board.py tokens` works again (it now finds /kanban:kanban sessions) and shows the lead's average context per turn; `tokens --card` shows what each card's agents cost, per model, and counts any agent that ran on another model than requested. Story: `docs/superpowers/cards/tokens.md`.
