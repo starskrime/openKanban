@@ -531,12 +531,12 @@ def selftest_parallel_real_state():
         json.dump(conf, open(cfg, "w", encoding="utf-8"))
         git(d, "add", "-A")
         git(d, "commit", "-qm", "copy")
-        # keep the copy's Backlog from being empty: top up with two plain cards when the real one is short
+        # keep the copy's Backlog from being empty: top up with plain cards when the real one is short of pickable cards
         bl = read_text(os.path.join(d, "backlog.md"))
         write_atomic(os.path.join(d, "backlog.md"), re.sub(r"(?m)^Board:.*$", "Board: running", bl, count=1))
         board = Board(d)
         assert board.limit == 1, "no parallel key means N=1"
-        for k in range(len(board.cards("Backlog")) + len(board.inflight_all()), 3):
+        for k in range(len([c for c in board.cards("Backlog") if not c.hold]) + len(board.inflight_all()), 3):  # held cards are never picked
             text = read_text(os.path.join(d, "backlog.md"))
             text = text.replace("## Backlog\n", "## Backlog\n\n- **Filler %d** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Phase: intake.\n" % k, 1)
             write_atomic(os.path.join(d, "backlog.md"), text)
