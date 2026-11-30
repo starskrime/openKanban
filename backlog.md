@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- ~~**Idea: Dependency and cross-card ordering**~~ (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/card-dependencies.md`. Branch: `feat/card-dependencies`. Idea 13 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-  Accept: pick skips a Backlog card whose After: card is not in Shipped and says why; pick takes it once that card is in Shipped (by slug or title); SKILL.md documents the After: field
-  Note (you, 2026-11-29): go
 
 ## Backlog
 
@@ -26,6 +23,8 @@ Board: running
 
 
 ## Shipped
+
+- **Idea: Dependency and cross-card ordering** — v0.39.0 (2026-11-29): a card can wait on another: `After: <slug>` (or a backticked title) keeps it out of pick until that card ships. Story: `docs/superpowers/cards/card-dependencies.md`.
 
 - **sometimes i see disreptance on ticket: like this:** — v0.38.1 (2026-11-29): a card tile's task total, done count and Step task number now agree; when the Done checklist lists plan tasks as Task <n>, all three come from those lines. Story: `docs/superpowers/cards/progress-counts-agree.md`.
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
