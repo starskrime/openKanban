@@ -8,10 +8,6 @@ Board: running
 
 ## QA
 
-- ~~**Selftest in named groups**~~ (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: small. Phase: qa. Research: `docs/research/2026-11-29-slowness-root-causes.md`. Scratchpad: `docs/superpowers/scratchpads/selftest-groups.md`. Branch: feat/selftest-groups.
-  Prompt: Split the selftest into named groups (board.py selftest web, for example), so implementers run only their group and the full suite runs once, before ship
-  Accept: implementers and the lead run only the named test groups their change touches; the full suite runs once, in scripts/release.sh before the release commit and tag, and a red run stops the release; SKILL.md and the flows say so
-  Note (you, 2026-11-29): "we need to update the ruly in the system where it needs to run full test suite only when releasing a version . so it will be action before release"
 
 ## Backlog
 
@@ -35,6 +31,7 @@ Board: running
 
 ## Shipped
 
+- **Selftest in named groups** — v0.37.0 (2026-11-29): `board.py selftest <group>` runs one test group in seconds (`selftest list` names them), implementers and QA run only the groups a change touches, and the full suite runs once, at release. Story: `docs/superpowers/cards/selftest-groups.md`.
 - **Prune the selftest** — v0.36.0 (2026-11-29): the selftest drops duplicate, variant, doc-wording and trivial checks (1,356 to 1,093 asserts, about 107 s) while every command, the hook and the safety checks keep a test; all four flows now say QA runs targeted tests only and the full suite runs once, at release. Story: `docs/superpowers/cards/prune-selftest.md`.
 - **board.py architectural split** — v0.35.0 (2026-11-29): board.py (9,440 lines) is now an 86-line entry point over a package of 17 modules, one per job (the largest 614 lines), and the tests live in 11 test modules; every command and the hook behave as before. Story: `docs/superpowers/cards/board-split.md`.
 - **Adaptive flow: the orchestrator plans each card** — v0.34.0 (2026-11-29): the lead writes a short plan for each card with only the steps it needs; a low-risk small card is 1 agent (or the lead itself) with no review agent, and a review, spec or plan is used only for large or risky cards; QA checks the change with targeted tests and the full suite runs once, at release. Story: `docs/superpowers/cards/adaptive-flow.md`.
