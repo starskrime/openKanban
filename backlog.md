@@ -6,12 +6,11 @@ Board: running
 
 ## Ready for review
 
-- ~~**Hide the ponytail board from the chat**~~ (asked 2026-11-28) — user: "hide ponytail board from chat". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/hide-ponytail-band.md`.
-  Prompt: Hide the ponytail band (ponytail v5.3.3 draws a row above the chat prompt with level, model, cost, turns, tests and a Board button, from its hooks/band/register.tsx) from the area above the chat prompt for this user, and nothing else. Do not edit the ponytail plugin's files. Prefer a ponytail setting (its userConfig options) if one turns the band off; else a small user-level mod with an AbovePromptList ui.render hook that leaves out only the ponytail row. Do not ship this inside openKanban (it would hide ponytail for every openKanban user). Keep openKanban's own band and the /kanban-board toggle. Check: in a fresh session only the kanban band shows above the prompt, and ponytail stays installed and working.
-  Accept: ~/.claude/.ponytail-band holds off (ponytail's own /ponytail band off switch), so its AbovePrompt handler draws nothing and passes the slot on; no ponytail plugin file and no openKanban repo file is changed; ponytail stays installed and its level hooks still run
-
 ## QA
 
+- ~~**Hide the ponytail board from the chat**~~ (asked 2026-11-28) — user: "hide ponytail board from chat". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/hide-ponytail-band.md`.
+  Prompt: Hide the ponytail band (ponytail v5.3.3 draws a row above the chat prompt with level, model, cost, turns, tests and a Board button, from its hooks/band/register.tsx) from the area above the chat prompt for this user, and nothing else. Do not edit the ponytail plugin's files. Prefer a ponytail setting (its userConfig options) if one turns the band off; else a small user-level mod with an AbovePromptList ui.render hook that leaves out only the ponytail row. Do not ship this inside openKanban (it would hide ponytail for every openKanban user). Keep openKanban's own band and the /kanban-board toggle. Check: in a fresh session only the kanban band shows above the prompt, and ponytail stays installed and working.
+  Accept: ~/.claude/.ponytail-band holds off (ponytail's own /ponytail band off switch), so its AbovePrompt handler draws nothing and passes the slot on; no ponytail plugin file and no openKanban repo file is changed; ponytail stays installed and its level hooks still run
 
 ## Backlog
 
