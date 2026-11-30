@@ -1,7 +1,7 @@
 # Scratchpad: Hide the ponytail board from the chat
 
 ## Card
-user (asked 2026-11-28): "hide ponytail board from chat". Size: ?.
+user (asked 2026-11-28): "hide ponytail board from chat". Size: small. No spec, no plan doc.
 
 ## Prompt
 Hide the ponytail band (ponytail v5.3.3 draws a row above the chat prompt with level, model, cost, turns, tests and a Board button, from its hooks/band/register.tsx) from the area above the chat prompt for this user, and nothing else. Do not edit the ponytail plugin's files. Prefer a ponytail setting (its userConfig options) if one turns the band off; else a small user-level mod with an AbovePromptList ui.render hook that leaves out only the ponytail row. Do not ship this inside openKanban (it would hide ponytail for every openKanban user). Keep openKanban's own band and the /kanban-board toggle. Check: in a fresh session only the kanban band shows above the prompt, and ponytail stays installed and working.
@@ -16,37 +16,53 @@ none
 none
 
 ## Step
-3 Size (card lead)
+6 Build (done by the lead), then 7 Review/QA
 
 ## Steps
 none
 
 ## Plan
-pending (card lead sizes)
+- Build: the lead, no agent: one user-level flag file, ponytail's own switch (no code).
+- Drift check: 1 research agent (sonnet, from config): prompt vs verbatim words, before ship.
+- Review: none (no code; the change is ponytail's documented switch, undone by `/ponytail band on`).
+- Tests: ponytail's own mod tests run on a copy in the session scratchpad (never in the plugin dir).
+- Ship: no branch, no version, no release (nothing changes in this repo): evidence, retro, archive, Shipped line.
 
 ## Done
-- [ ] Size + Accept + plan (card lead)
+- [x] Size + Accept + plan (card lead)
+- [x] Build: wrote `off` to ~/.claude/.ponytail-band (same as `/ponytail band off`)
+- [x] Tests: ponytail band tests on a copy, "after /ponytail band the band draws nothing" passes
+- [ ] Drift check (research agent)
+- [ ] Evidence, retro, archive, Shipped line
 
 ## In flight
-Card lead (orchestrator model) dispatched by the run lead.
+none
 
 ## Next action
-Card lead: size the card.
+Run the drift check, then move review -> qa, evidence, retro, archive.
 
 ## Decisions
 - my call (run lead): run this card through a card lead (v0.38.0 design) — why: dogfood the new flow and keep the run lead's context small.
+- my call: use ponytail's built-in hide switch (`~/.claude/.ponytail-band` = `off`, what `/ponytail band off` writes) instead of a mod — why: ponytail has no userConfig for the band, but this flag is its own documented setting; zero code, user level, reversible. A mod with an AbovePromptList hook was dropped as more code for the same result.
+- my call: "ponytail board" means the band above the prompt (it carries the Board button) — why: the Prompt says so and it is the only ponytail UI in the chat.
+- my call: no branch, version or release; archive the card with evidence — why: nothing in this repo changes, so there is nothing to release.
+- my call: not Blocked on the fresh-session look — why: ponytail reads the flag on every render (register.tsx:87-93, :355) and its own test proves the result; the user can still glance at a new session. Undo: `/ponytail band on`.
+- my call: no review agent — why: no code, no repo change; one reversible flag file.
 
 ## Open findings
-none
+- not this card: ponytail 5.3.3 band.test.tsx has 2 layout tests failing on this machine ("the row takes bodyColumns only in the terminal…", "the details view has its line without empty rows…"); upstream ponytail, unrelated to the flag.
 
 ## Tests
-none yet
+`claude plugin test .` on a copy of ponytail 5.3.3 (scratchpad pt/5.3.3): 30 pass, 2 fail (layout, unrelated); "after /ponytail band the band draws nothing" (pass), "another mod drawing above the prompt shows below the band" (pass). No repo commit (nothing changed in the repo).
 
 ## External state
-none
+~/.claude/.ponytail-band created with content `off` (2026-11-29). ponytail plugin dir untouched (no file newer than the flag). Not pushed, no release.
 
 ## Notes
-none
+- ponytail 5.3.3 userConfig: ledger, webhookUrl, webhookToken, sendNames — no band switch (.claude-plugin/plugin.json).
+- Band hide flag: hooks/band/register.tsx:86-93 reads `$CLAUDE_CONFIG_DIR or ~/.claude/.ponytail-band` == off; :355 returns next(e) so other mods (kanban band) still draw.
+- `/ponytail band [on|off]` writes/removes it: hooks/ponytail-mode-tracker.js:78-102. CLAUDE_CONFIG_DIR is unset here.
+- Test proving it: tests/band.test.tsx:290-303.
 
 ## Release
 none
