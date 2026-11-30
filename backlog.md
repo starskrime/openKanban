@@ -8,10 +8,6 @@ Board: running
 
 ## QA
 
-- ~~**sometimes i see disreptance on ticket: like this:**~~ (asked 2026-11-29) — user: "sometimes i see disreptance on ticket: like this: 8 tasks planned 8 of 14 done Step: 6 Build, task 6 of 8. first of all mutiple tasks number and all these shows differetn". Size: small. Phase: build. Branch: fix/progress-counts-agree. Scratchpad: `docs/superpowers/scratchpads/progress-counts-agree.md`.
-  Prompt: On the web board, make a card's progress numbers agree: the planned count (N tasks planned), the done count (n of m done) and the step line (Step: 6 Build, task 6 of 8) must all use the same task total and the same completed count, so a card never shows something like 8 planned, 8 of 14 done and task 6 of 8 at once; scope is only how these three figures are computed and shown on the card, with no new features and no redesign; done when a card with 8 planned tasks shows 8 as the total in all three places and the done count and current task number match the real progress.
-  Accept: a Doing tile whose Done checklist has 8 Task items shows 8 as the total in the planned count, the done count and the Step line; the done count and the Step's task number (ticked + 1, capped at 8) come from the ticked Task items, whatever the plan file or the typed Step says; SKILL.md tells the lead to write each plan task in Done as Task <n> <name>.
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -28,6 +24,7 @@ Board: running
 
 ## Shipped
 
+- **sometimes i see disreptance on ticket: like this:** — v0.38.1 (2026-11-29): a card tile's task total, done count and Step task number now agree; when the Done checklist lists plan tasks as Task <n>, all three come from those lines. Story: `docs/superpowers/cards/progress-counts-agree.md`.
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
 - **One session per card** — v0.38.0 (2026-11-29): the lead runs each card in a fresh card-lead subagent on the orchestrator model and keeps only its short report, so its own context stays small across a long run. Story: `docs/superpowers/cards/one-session-per-card.md`.
