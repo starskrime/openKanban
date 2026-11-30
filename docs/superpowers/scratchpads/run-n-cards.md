@@ -7,16 +7,16 @@ user (asked 2026-11-30): "I want ro have option to resume only N number ticket .
 Let the user limit how many cards a kanban run takes: add a per-card Start button on the web board that runs only that one card, and add a `/kanban resume <N>` command that runs N cards and then stops, instead of running until the backlog is empty or on HOLD; keep the existing `/kanban start`, `resume` and whole-board Start button behavior unchanged, and check that Start on a card runs only that card, and that `/kanban resume 2` runs exactly 2 cards and then stops.
 
 ## Branch
-none
+feat/run-n-cards
 
 ## Worktree
-none
+/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/run-n-cards
 
 ## Head
 none
 
 ## Step
-5 Isolate
+6 Build
 
 ## Steps
 none
@@ -37,7 +37,7 @@ Steps:
 
 ## Done
 - [x] Size + Accept + plan (card lead)
-- [ ] Isolate
+- [x] Isolate
 - [ ] Build: budget in board.py + resume --cards + pick (implementer)
 - [ ] Build: per-card Start (web.py, board.js) + SKILL.md route (implementer)
 - [ ] Review (one, risk trigger)
@@ -45,10 +45,10 @@ Steps:
 - [ ] Ship
 
 ## In flight
-none
+implementer (sonnet): whole ## Plan in the worktree, TDD, groups board/web/parallel.
 
 ## Next action
-Isolate: worktree .claude/worktrees/run-n-cards on feat/run-n-cards.
+Build: implementer (sonnet) on the whole ## Plan.
 
 ## Decisions
 - my call (run lead): user typed this in chat, not via /kanban backlog add; carded verbatim and started since the board was idle and the user asked for the feature.
