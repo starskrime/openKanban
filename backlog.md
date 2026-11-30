@@ -8,8 +8,6 @@ Board: running
 
 ## QA
 
-- **board.py architectural split** (asked 2026-11-29) — user: "board.py desinged wrongly. we need to do architectural split". Size: project. Phase: build. Branch: `feat/board-split`. Scratchpad: `docs/superpowers/scratchpads/board-split.md`. Research: `docs/research/2026-11-29-slowness-root-causes.md` (board.py is one 9,440-line file; agents made ~2,000 sed/grep calls to navigate it).
-  Accept: board.py stays the entry point (hooks, SKILL.md and release.sh call it unchanged) and is a thin wrapper; the code lives in modules by responsibility, none over about 1,500 lines and with no circular imports; the selftest moves into its own test modules with behaviour unchanged (full suite green at release)
 
 ## Backlog
 
@@ -38,6 +36,7 @@ Board: running
 
 ## Shipped
 
+- **board.py architectural split** — v0.35.0 (2026-11-29): board.py (9,440 lines) is now an 86-line entry point over a package of 17 modules, one per job (the largest 614 lines), and the tests live in 11 test modules; every command and the hook behave as before. Story: `docs/superpowers/cards/board-split.md`.
 - **Adaptive flow: the orchestrator plans each card** — v0.34.0 (2026-11-29): the lead writes a short plan for each card with only the steps it needs; a low-risk small card is 1 agent (or the lead itself) with no review agent, and a review, spec or plan is used only for large or risky cards; QA checks the change with targeted tests and the full suite runs once, at release. Story: `docs/superpowers/cards/adaptive-flow.md`.
 - **Fix board.py tokens** — v0.33.2 (2026-11-29): `board.py tokens` works again (it now finds /kanban:kanban sessions) and shows the lead's average context per turn; `tokens --card` shows what each card's agents cost, per model, and counts any agent that ran on another model than requested. Story: `docs/superpowers/cards/tokens.md`.
 - **Idea: Definition of Ready and Definition of Done checklists** — v0.33.1 (2026-11-29; v0.33.0 went out without its code): a card is not built until it is sized and has its Done-when criteria, and it is not shipped until its tests ran, every criterion has a proof and its release notes are written; both checklists can be trimmed on the Configuration page. Story: `docs/superpowers/cards/ready-done.md`.

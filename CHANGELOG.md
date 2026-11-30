@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.35.0] - 2026-11-29
+
+### Changed
+- board.py was one 9,440-line file; it is now an 86-line entry point (still the only command the hooks, SKILL.md and release.sh call) over the `skills/kanban/kanban/` package of 17 modules by responsibility (base, config, model and locks, scratchpad, moves, cards, steps, story, lessons, retro, flow, ship, hooks, metrics, tokens, web, cli; the largest is 614 lines, no import cycles). The selftest moved out of the code into 11 modules under `skills/kanban/tests/`. Every command's output is unchanged.
+
 ## [0.34.0] - 2026-11-29
 
 ### Changed
