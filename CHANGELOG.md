@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.37.0] - 2026-11-29
+
+### Added
+- `board.py selftest <group>` runs one named test group (board, web, archive, gates, git, locks, parallel, moves, paths, tokens, groups; several at once are fine), `board.py selftest list` names them, and an unknown group exits 2. Plain `board.py selftest` still runs everything, as release.sh does.
+- SKILL.md and the flows tell implementers and the lead in QA to run only the groups a change touches; the full suite runs once, at release.
+
 ## [0.36.0] - 2026-11-29
 
 ### Added
