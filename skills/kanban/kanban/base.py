@@ -38,7 +38,7 @@
   board.py version             the plugin version
   board.py update-check        one line if a newer release exists (once a day, silent on any error)
   board.py updates             the update commands per framework or tool, as JSON
-  board.py selftest
+  board.py selftest [group...]  the self-test: all of it, or the named groups (`selftest list` names them)
 
 The project is the main checkout of the git repository at $CLAUDE_PROJECT_DIR (else the current directory).
 """

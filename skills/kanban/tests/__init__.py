@@ -1,9 +1,10 @@
-"""The selftest of board.py, in the order it always ran: `board.py selftest` calls selftest()."""
+"""The selftest of board.py, in the order it always ran: `board.py selftest` calls selftest(), `selftest <group>` only the named groups."""
 
 from .test_archive_steps import check_09_board_data_slugs_quote_prompt_ship, check_10_setup, check_11_archive_takes_the_steps_lock_the_h
 from .test_board_basics import check_00_setup, check_01_setup, check_02_an_on_disk_phase_edit_pause_now_co
 from .test_gates_metrics import check_12_definition_of_ready_gate_before_bu, check_13_card_story_and_archive_regressions
 from .test_git_safety import check_14_web_moves_carry_a_whole_card_sub_c, check_15_1_pause_now_with_claude_s_uncommit, check_16_cleanup_branch_a_merged_feature_br, check_17_1_merged_local_branch_worktree_bra
+from .test_groups import selftest_groups
 from .test_locks import selftest_board_lock, selftest_parallel_claims, selftest_parallel_lock_order, selftest_parallel_setting
 from .test_moves import selftest_move
 from .test_parallel import selftest_parallel_hook, selftest_parallel_pause, selftest_parallel_pick, selftest_parallel_real_state, selftest_parallel_ship, selftest_parallel_status, selftest_parallel_web
@@ -12,38 +13,102 @@ from .test_tokens import selftest_tokens
 from .test_web_server import check_03_web_a_real_server_on_an_ephemeral, check_04_setup, check_05_setup, check_06_the_url_file_a_board_server_writes, check_07_setup, check_08_setup
 
 
-def selftest():
+GROUPS = {
+    "board": "the board file: init, phases, edits, pause, status",
+    "web": "the board web server and its URL file",
+    "archive": "board data, slugs, ship, and archive taking the steps lock",
+    "gates": "the definition-of-ready gate, card story and archive regressions",
+    "git": "web moves, pause-now, cleanup of merged branches and worktrees",
+    "locks": "the parallel setting, board lock, lock order and claims",
+    "parallel": "parallel hook, pick, status, web, ship, pause",
+    "moves": "card moves between phases",
+    "paths": "where the plugin finds its files and the board",
+    "tokens": "token and cost accounting",
+    "groups": "this group dispatch (selftest list, unknown group, one named group)",
+}
+_SIMPLE = [
+    ("locks", [selftest_parallel_setting, selftest_board_lock, selftest_parallel_lock_order, selftest_parallel_claims]),
+    ("parallel", [selftest_parallel_hook, selftest_parallel_pick, selftest_parallel_status, selftest_parallel_web,
+                  selftest_parallel_ship, selftest_parallel_real_state, selftest_parallel_pause]),
+    ("moves", [selftest_move]),
+    ("paths", [selftest_paths]),
+    ("tokens", [selftest_tokens]),
+    ("groups", [selftest_groups]),
+]
+
+
+def selftest(names=()):
+    """Run the named groups (all when none). An unknown name prints the list and returns 2."""
+    if names == ["list"]:
+        for k, v in GROUPS.items():
+            print("%-9s %s" % (k, v))
+        return 0
+    bad = [n for n in names if n not in GROUPS]
+    if bad:
+        print("board.py selftest: unknown group %s; groups:" % " ".join(bad))
+        selftest(["list"])
+        return 2
+    return _run(set(names) or set(GROUPS))
+
+
+def _run(want):
+    import urllib.error
+    import urllib.request
+
+    # Setup is shared: check_00 is cheap (helpers, temp root); check_01 only the groups that read its values.
     alpha, denies, do, g, here, read, root, sample, shutil, write = check_00_setup()
     try:
-        alpha, d, note, path, sample, tool_run, tree = check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write)
-        check_02_an_on_disk_phase_edit_pause_now_co(do, g, here, note, path, read, root, shutil, tree, write)
-        urllib, web = check_03_web_a_real_server_on_an_ephemeral()
-        try:
-            call, raw, srv, tok = check_04_setup(g, sample, urllib, web, write)
-            try:
-                r = check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, write)
-                cr = check_06_the_url_file_a_board_server_writes(call, here, read, shutil, tool_run, web, write)
-                try:
-                    r = check_07_setup(call, cr, read, write)
-                finally:
-                    shutil.rmtree(cr)
-            finally:
-                srv.shutdown()
-                srv.server_close()
-            check_08_setup(call, raw, read, shutil, web, write)
-        finally:
-            shutil.rmtree(web)
+        if want & {"board", "web"}:
+            alpha, d, note, path, sample, tool_run, tree = check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write)
+        if "board" in want:
+            check_02_an_on_disk_phase_edit_pause_now_co(do, g, here, note, path, read, root, shutil, tree, write)
+        if "web" in want:
+            _web(alpha, g, here, read, sample, shutil, tool_run, write)
     finally:
         shutil.rmtree(root)
-    cap, git_repo, pad_names, repos, sections, to_qa = check_09_board_data_slugs_quote_prompt_ship(shutil, write)
+    if want & {"archive", "gates", "git"}:
+        cap, git_repo, pad_names, repos, sections, to_qa = check_09_board_data_slugs_quote_prompt_ship(shutil, write)
+        try:
+            if "archive" in want:
+                d, full, st_pad, st_repo = check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write)
+                d, r = check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, write)
+            if "gates" in want:
+                d, r, urllib = check_12_definition_of_ready_gate_before_bu(cap, git_repo, read, write)
+        finally:
+            for r in repos:
+                shutil.rmtree(r)
+        if "gates" in want:
+            check_13_card_story_and_archive_regressions(cap, read, sample, shutil, write)
+        if "git" in want:
+            _git(cap, git_repo, here, read, shutil, urllib, write)
+    for name, fns in _SIMPLE:
+        if name in want:
+            for fn in fns:
+                fn()
+    print("board.py: selftest passed" + ("" if want == set(GROUPS) else " (%s)" % " ".join(sorted(want))))
+    return 0
+
+
+def _web(alpha, g, here, read, sample, shutil, tool_run, write):
+    urllib, web = check_03_web_a_real_server_on_an_ephemeral()
     try:
-        d, full, st_pad, st_repo = check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write)
-        d, r = check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, write)
-        d, r, urllib = check_12_definition_of_ready_gate_before_bu(cap, git_repo, read, write)
+        call, raw, srv, tok = check_04_setup(g, sample, urllib, web, write)
+        try:
+            r = check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, write)
+            cr = check_06_the_url_file_a_board_server_writes(call, here, read, shutil, tool_run, web, write)
+            try:
+                r = check_07_setup(call, cr, read, write)
+            finally:
+                shutil.rmtree(cr)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        check_08_setup(call, raw, read, shutil, web, write)
     finally:
-        for r in repos:
-            shutil.rmtree(r)
-    check_13_card_story_and_archive_regressions(cap, read, sample, shutil, write)
+        shutil.rmtree(web)
+
+
+def _git(cap, git_repo, here, read, shutil, urllib, write):
     add_draft, draft, head_backlog, mini, repos, run_in, safe_repo = check_14_web_moves_carry_a_whole_card_sub_c(read, shutil, write)
     try:
         repo = check_15_1_pause_now_with_claude_s_uncommit(add_draft, draft, head_backlog, mini, read, run_in, safe_repo, urllib, write)
@@ -56,19 +121,3 @@ def selftest():
     finally:
         for d in cl_dirs:
             shutil.rmtree(d, ignore_errors=True)
-    selftest_parallel_setting()
-    selftest_board_lock()
-    selftest_parallel_lock_order()
-    selftest_parallel_claims()
-    selftest_parallel_hook()
-    selftest_parallel_pick()
-    selftest_parallel_status()
-    selftest_parallel_web()
-    selftest_parallel_ship()
-    selftest_parallel_real_state()
-    selftest_parallel_pause()
-    selftest_move()
-    selftest_paths()
-    selftest_tokens()
-    print("board.py: selftest passed")
-    return 0
