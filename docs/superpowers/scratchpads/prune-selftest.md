@@ -13,7 +13,7 @@ feat/prune-selftest
 d2cf915
 
 ## Step
-7 QA
+8 Ship
 
 ## Steps
 none
@@ -31,14 +31,14 @@ none
 - [x] Pass 2: lines 5296->4442, asserts 1356->1084, selftest 98 s, green — 142588a (9 commits on branch, tests+flows+audit only)
 - [x] Review (final_review, opus): fix — 2 important (check_16 stale-worktree prune case, master fallback case), 2 minor (innerHTML XSS guard, /api/edit invalid Accept refusal)
 - [x] Fix round: 4 restored, lead checked the diff — 69a4d29, 1cd2dbb (pre-rebase shas)
-- [ ] Rebase, QA selftest run
+- [x] Rebase, QA selftest run — d2cf915 green 107 s
 - [ ] Ship
 
 ## In flight
 none
 
 ## Next action
-Run the pruned selftest once on the rebased tip, then ship.
+board.py ship prune-selftest, then push, Shipped line, cleanup.
 
 ## Decisions
 - my call: stop at pass 2 (20% asserts, 98 s) — why: the agent reports the rest is git/lock/auth/data-loss or only-coverage checks; the review checks that claim instead of a third blind pass.
@@ -51,7 +51,7 @@ Run the pruned selftest once on the rebased tip, then ship.
 none (review findings fixed)
 
 ## Tests
-none yet
+python3 skills/kanban/board.py selftest on d2cf915: board.py: selftest passed (107 s)
 
 ## External state
 none
@@ -62,8 +62,27 @@ none
 - Next card "Selftest in named groups" builds on this one; do not add groups here.
 - Lessons to paste in briefs: list every board state and test the header control in each; test the real starting state, not only a clean fixture; name the Superpowers skill in every brief; measure before promising a speed-up.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest` -> board.py: selftest passed (on d2cf915)
+- Diff: 15 files changed, 167 insertions(+), 853 deletions(-)
+- Commits: d2cf915 docs(research): audit lists the four restored checks as kept; 3200ca0 test: restore cleanup stale-worktree and master cases, the innerHTML guard and the invalid Accept edit check; 2a1f98d docs(research): selftest audit second pass, time per call and the drops; e308126 test: drop evidence, brief-lesson and hand-written Accept variants, unused imports; 71ab495 test: drop repeated claim, lock, not-a-board and takeover variants; 9693b3a test: trim parallel hook, pick and pairs variants; ed80b96 test: one happy path and one refusal per web route, drop hold, move and config permutations; daa6853 test: drop duplicate ship, token, resume and cleanup variants; +4 more
+- Open findings: none (review findings fixed)
+- Note: branch not rebased on main
+- [x] every remaining selftest check guards a real behaviour, and the audit lists each removed check with its reason — docs/research/2026-11-29-selftest-audit.md lists every drop with a reason (doc-wording, markup, duplicate, variant, trivial); final_review (opus) checked drops against safety paths, 4 gaps restored in 69a4d29
+- [x] every board.py command and the hook keep at least one test and board.py selftest passes — audit coverage table maps every cli.py command and the hook to a check; added tools/updates check; selftest passed on rebased tip d2cf915 in 107 s
+- [x] QA runs no full suite — SKILL.md:122 and flows/{superpowers,plain,speckit,bmad}.md now say targeted tests in QA, full suite once in scripts/release.sh:14 (620a994)
+
+## Retro
+
+- Slowed us: The first pruning pass cut only 3% and the second pass dropped two cleanup checks that were the only guard of their path; the review caught both.
+- Fix waves: 1
+- Open findings at ship: none (review findings fixed)
+Lesson candidate: Before dropping a check as a duplicate, name the kept check that runs the same code path; a variant with different setup is not a duplicate.
+
 ## Release
-none
+- The selftest is trimmed: duplicate, variant, doc-wording and trivial checks are gone (1,356 to 1,093 asserts, 5,296 to 4,477 lines, about 107 s); every command and the hook keep a test, and the safety checks stay. The audit is in docs/research/2026-11-29-selftest-audit.md.
+- All four flows now say QA runs targeted tests only; the full suite runs once, in scripts/release.sh before the release commit and tag.
 
 ## Ledger
 none
