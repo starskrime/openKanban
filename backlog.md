@@ -4,6 +4,8 @@ Board: running
 
 ## Doing
 
+- **Fix board.py tokens** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development" (item: 5. **Fix `board.py tokens`** so you can see per-model cost per card). Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
+
 ## Ready for review
 
 ## QA
@@ -11,7 +13,6 @@ Board: running
 
 ## Backlog
 
-- **Fix board.py tokens** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development" (item: 5. **Fix `board.py tokens`** so you can see per-model cost per card). Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
 - **Selftest in named groups** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development" (item: 3. **Split the selftest into named groups** (`board.py selftest web`, for example), so implementers run only their group and the full suite runs once, before ship). Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
 - **One session per card** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development" (item: 1. **One session per card.** The scratchpad already carries everything, so a fresh session per card cuts the lead's 455k-token turns to a small fraction). Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
