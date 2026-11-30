@@ -9,9 +9,9 @@ the checks that stayed each fail if their behaviour breaks.
 
 | | before | after |
 |---|---|---|
-| lines in `skills/kanban/tests/*.py` | 5296 | 5152 |
-| `grep -c assert` total | 1356 | 1292 |
-| selftest wall time | about 2 min | 137 s (the cuts are small asserts, not slow ship runs) |
+| lines in `skills/kanban/tests/*.py` | 5296 | 4442 (first pass 5152) |
+| `grep -c assert` total | 1356 | 1084 (first pass 1292) |
+| selftest wall time | about 2 min (137 s measured after pass 1) | 98 s |
 
 ## Drops per module
 
@@ -92,3 +92,42 @@ Git safety (never push or merge wip, worktree cleanup), locks and lead claims, p
 | version | test_parallel `selftest_parallel_ship` (versions), test_git_safety (changelog) |
 | selftest, prompt | the runner itself (`tests/__init__.py`); prompt in test_board_basics and test_web_server (`/api/edit` prompt) |
 | hook (PreToolUse) | test_board_basics, test_parallel `selftest_parallel_hook`, `selftest_parallel_real_state` |
+
+## Second pass (lead's call: variants and old-bug regressions go when one representative check covers the path)
+
+### Time per call, before the second pass (seconds, one run; top 15)
+
+| s | call | asserts |
+|---|---|---|
+| 24.8 | check_10 (steps, evidence, archive, retro, status) | 134 |
+| 13.0 | selftest_parallel_ship | 55 |
+| 12.1 | check_12 (Definition of Ready/Done, approval gates, notify, digest, metrics) | 89 |
+| 10.2 | check_01 (board basics: config, hook, lead lock, pause, verify) | 143 |
+| 8.8 | check_15 (safe writes: pause/resume commit rules) | 28 |
+| 8.4 | check_17 (cleanup branch) | 76 |
+| 8.4 | check_05 (web API) | 221 |
+| 6.2 | selftest_board_lock | 14 |
+| 5.8 | check_02 | 11 |
+| 5.5 | selftest_paths | 38 |
+| 5.0 | check_08 (setup/config page) | 47 |
+| 4.9 | check_11 | 36 |
+| 4.8 | check_13 | 19 |
+| 3.5 | selftest_parallel_web | 7 |
+| 3.1 | selftest_move | 33 |
+
+After the second pass: check_10 13.3 s, check_01 9.7 s, selftest_parallel_ship 8.6 s, check_17 8.3 s, check_12 8.2 s, check_15 7.6 s, check_05 6.9 s; total 98 s. The time is in real git repos and real processes (ship, lock waits, cleanup), which are the safety checks, so it falls less than the assert count.
+
+### Drops (all variants, none guarding a path no kept check exercises)
+
+- test_archive_steps: step table and enforcement loops cut from four frameworks to superpowers plus bmad (speckit, none: duplicate of the same engine; their step lists are still smoke-checked by the "other frameworks" loop for speckit and bmad); `adopt` block (duplicate: the evidence-rebase checks and `--skip-planning`); hot fix, size small, small-no-planning blocks (variants of the step list check); finishing-a-development-branch, red result, retro-unnamed-skipped, fix wave, asked-after-release-date blocks (variants: the enforcement loop and the back-compat/lean-default blocks cover the same ship refusals); bmad file-ctime check and speckit specs-folder proof (framework variants); evidence "no Release / Evidence last / backticks / master-only" block (variant of the first evidence block, which stays); brief pastes accepted lessons and the Agent-reminder-once block (variant of the brief block). Kept: the step engine order, the pair, evidence, rebase after the log, back-compat and lean default (real starting state), archive writes nothing on failure.
+- test_web_server: start-button listener heartbeat variants, the fake `add_event` round trip (harness), refused start on a running pause (duplicate of the paused-with-Doing refusal); Task 3 Delta and R move variants and the second dirty-file refusal in Task 4 (duplicates; the quoted-title block/unblock with Prompt kept); "reason with a dot" block (duplicate of Task 3 block and unblock); the held-card review wave (Q, O, R) and non-Latin title adds (variants; hold happy path, stale title, uncommitted refusal and release kept); review-fix-wave blocks for blocked removal, Shipped rename, nested prompts, odd titles and unknown slug (duplicates of the edit/remove validation above; same-title Doing byte-identical and stale slug kept); hand-written invalid Accept block (duplicate of the Card parsing check in test_board_basics); Config page ready/done list asserts (duplicate of `check_setup` in test_gates_metrics); framework-change refusal loop cut from four columns to two.
+- test_gates_metrics: Definition of Ready variants (every item named, trimmed list, invalid Accept), two of five done-list refusals, the release-only done check, check_setup list-order asserts, approval gate extras (unlisted gate, exit-2 errors), dependency and migration file-pattern permutations (one hit and one miss each), digest `since` variants; the reopened/follow-up metrics blocks; the whole `check_13` card_story and archive-regression block (huge prompt cap, slug past 40, timeline order: duplicate of the card modal and `/api/card` checks; archive `--from` without backlog.md: duplicate of the archive_steps `--from` failure check).
+- test_parallel: ship version tag permutations (v0.100.0), the default-done-list real ship, bump(max(tag, plugin.json)) block, "more cards than parallel" (duplicates of the version and done checks); hook slug variants (`a`/`a-2`, dotted slug); a second full pause after a partial one; lower-N-from-3-to-1 pick; pairs loops cut from four frameworks to two.
+- test_git_safety: web move case 3 (duplicate of case 2), resume with uncommitted Draft (duplicate of pause now), CRLF commit (trivial: one-line diff), web pause with uncommitted Draft (duplicate of the direct check), cleanup stale worktree record and master-default (variants of cleanup case 1), card_story Retro block (duplicate of retro block), lessons edited-text / cap / hidden-characters cases (variants; accept, reject, twice, dirty file kept).
+- test_board_basics: Accept card-parse asserts beyond raw items and "never sets a field"; plan boxes fallback; vendor-waits and title-with-no-Doing cases; tokens and last_kanban_session block (duplicate of test_tokens); the "card with scratchpad but no Board line", "a real board is a board", "Board: only a switch" loops (variants of the heading-level case); takeover loop cut from three prompts to one.
+- test_paths: lead lock held across a move (duplicate of selftest_parallel_claims), steps lookup / add-card duplicate in every column (duplicate of the web add duplicate refusal and archive_steps lookups).
+
+Unused imports left by these drops were removed. The runner is unchanged except for the earlier removal of `selftest_inflight`.
+
+### Not reached
+check_10 (still the slowest), check_01, check_15, check_17 and check_05 keep most of their asserts: each remaining block is a data-loss, git-safety, lock or auth check, or a command's only coverage. A third pass would need the lead to say which of those to give up. The 50% assert target was not met (1356 to 1084, 20%).
