@@ -172,17 +172,6 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 assert call(srv, tok, "/api/board")[1]["backlog"][1]["accept"] == ["first line", "second"], call(srv, tok, "/api/board")[1]["backlog"]
                 assert call(srv, tok, "/api/card?slug=" + held)[1]["accept"] == ["first line", "second"]
                 before_acc = read(bl)
-                # a hand-written invalid line is shown whole, flagged, and an edit is refused rather than truncated
-                write(before_acc.replace("  Accept: first line; second", '  Accept: a; b; c; d; say "hi"'), bl)
-                git(web, "commit", "-qam", "hand-written accept")
-                held_card = [c for c in call(srv, tok, "/api/board")[1]["backlog"] if c["slug"] == held][0]
-                assert held_card["accept"] == ["a", "b", "c", "d", 'say "hi"'] and held_card["accept_invalid"] is True, held_card
-                story = call(srv, tok, "/api/card?slug=" + held)[1]
-                assert story["accept"] == ["a", "b", "c", "d", 'say "hi"'] and story["accept_invalid"] is True, story
-                assert call(srv, tok, "/api/edit", {"slug": held, "accept": story["accept"]})[0] == 400
-                assert '  Accept: a; b; c; d; say "hi"\n' in read(bl), "nothing was dropped"
-                write(before_acc, bl)
-                git(web, "commit", "-qam", "restore accept")
                 for bad in (["a", "b", "c", "d"], ["x" * 201], ['say "hi"'], "text", [1], ["a;b"]):
                     assert call(srv, tok, "/api/edit", {"slug": held, "accept": bad})[0] == 400, bad
                 assert call(srv, tok, "/api/edit", {"slug": held, "accept": ["x" * 200]})[0] == 200

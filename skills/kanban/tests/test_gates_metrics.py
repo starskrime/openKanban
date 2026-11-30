@@ -20,7 +20,6 @@ from kanban.flow import pane_data
 from kanban.metrics import flow_metrics, metrics_cache_path, metrics_text
 from kanban.model import Board
 from kanban.scratchpad import gaps
-from kanban.story import card_story
 from kanban.web import make_server
 from .support import KANBAN_DIR, patch
 

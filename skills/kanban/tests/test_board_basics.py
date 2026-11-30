@@ -15,7 +15,6 @@ from kanban.config import DEFAULTS, uses_board, write_config
 from kanban.flow import hold_reason, shipped_versions
 from kanban.hooks import hook
 from kanban.model import Board, Card
-from kanban.tokens import last_kanban_session, tokens, transcript_usage
 from .support import BOARD_PY, KANBAN_DIR
 
 

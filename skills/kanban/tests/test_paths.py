@@ -5,14 +5,12 @@ import os
 import subprocess
 import tempfile
 
-from kanban.base import BoardError, INFLIGHT, git
-from kanban.cards import add_card, remove_card_any
+from kanban.base import INFLIGHT, git
+from kanban.cards import remove_card_any
 from kanban.cli import run
 from kanban.flow import pane_data, status
-from kanban.hooks import lead_reason, write_lead
 from kanban.metrics import flow_metrics
 from kanban.model import Board
-from kanban.steps import _steps_card
 
 
 def selftest_paths():

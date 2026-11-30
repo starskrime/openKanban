@@ -16,8 +16,6 @@ from kanban.cli import run
 from kanban.lessons import check_lesson_text, lesson_id, lessons_accept, lessons_data, lessons_reject
 from kanban.model import Board
 from kanban.steps import _reminded
-from kanban.story import card_story
-from kanban.web import make_server
 from .support import patch
 
 

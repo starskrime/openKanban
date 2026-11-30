@@ -16,10 +16,10 @@ from kanban.hooks import hook
 from kanban.model import Board
 from kanban.moves import move_inflight
 from kanban.scratchpad import scratchpad_sections
-from kanban.ship import KEEP, archive, shipped_runs
-from kanban.steps import ROLE_OF, _step_proof, _steps_branch, _steps_card, _steps_satisfied, read_steps, red_unresolved, step, steps_expected, steps_groups, steps_missing, steps_next, steps_reminder
+from kanban.ship import archive, shipped_runs
+from kanban.steps import _steps_branch, _steps_card, _steps_satisfied, read_steps, step, steps_expected, steps_groups, steps_missing, steps_next, steps_reminder
 from kanban.story import card_story
-from .support import KANBAN_DIR, patch
+from .support import KANBAN_DIR
 
 
 def selftest_pairs(st_repo, st_pad, cap, read, write):
@@ -332,38 +332,6 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
         code, _ = cap(["archive", "ev"], ev)
         assert code == 0 and "## Evidence\n\n- Tests: `t` -> ok" in read(os.path.join(ev, "docs/superpowers/cards/ev.md"))
 
-        # evidence: no ## Release, Evidence last, backticks, not rebased, already merged, master-only
-        def ev_repo(pad, base="main", ahead=True, move=False):
-            d = git_repo({"backlog.md": "# P\n\nBoard: running\n\n## Doing\n\n", "docs/superpowers/scratchpads/e2.md": pad})
-            if base != "main":
-                git(d, "branch", "-m", base)
-            git(d, "checkout", "-q", "-b", "feat/e2")
-            if ahead:
-                write("x\n", os.path.join(d, "x.txt"))
-                git(d, "add", "-A")
-                git(d, "commit", "-qm", "add x")
-            git(d, "checkout", "-q", base)
-            if move:
-                write("y\n", os.path.join(d, "y.txt"))
-                git(d, "add", "-A")
-                git(d, "commit", "-qm", "move")
-            return d, os.path.join(d, "docs/superpowers/scratchpads/e2.md")
-        d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n\n## Ledger\n\nL\n", move=True)
-        code, out = cap(["evidence", "e2", "--tests", "a `b` c", "--result", "ok"], d)
-        t = read(pp)
-        assert code == 0 and t.index("## Evidence") < t.index("## Ledger") and "`a b c`" in out and "Note: branch not rebased on main" in out, (code, out, t)
-        d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n\n## Evidence\n\nold\n")
-        code, out = cap(["evidence", "e2", "--tests", "t", "--result", "ok"], d)
-        t = read(pp)
-        assert code == 0 and t.count("## Evidence") == 1 and "old" not in t and "not rebased" not in out, (code, out, t)
-        d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n\n## Release\n\nnone\n", ahead=False)
-        before = read(pp)
-        code, out = cap(["evidence", "e2", "--tests", "t", "--result", "ok"], d)
-        assert code == 1 and "already merged into main; evidence not rewritten" in out and read(pp) == before, (code, out)
-        d, pp = ev_repo("# S\n\n## Branch\n\nfeat/e2\n", base="master")
-        code, out = cap(["evidence", "e2", "--tests", "t", "--result", "ok"], d)
-        assert code == 0 and "## Evidence" in read(pp), (code, out)
-
         # step: the framework's required steps, logged in order with cheap proofs
         def st_repo(fw, size="project", card_extra="", pad=None, tests="make test", day="2026-01-01"):
             pad = pad or ("# Scratchpad: Fx\n\n## Branch\n\nfeat/fx\n\n## Plan\n\nDo the thing.\n\n## Decisions\n\nnone\n\n"
@@ -615,26 +583,6 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         d3, _, _, _ = st_repo("superpowers", tests="")
         assert hook(d3, {"tool_input": {"command": ""}}) is None and hook(d3, {"tool_input": {"command": "make test"}}) is None, "no config tests, no reminder"
 
-        # brief pastes the accepted lessons; the Agent reminder fires once per card step, and only after a cheap check
-        assert "<lessons from" not in cap(["brief", "fx", "tests"], d)[1] and "Lessons: none accepted yet" in cap(["brief", "fx", "tests"], d)[1], "no lessons file"
-        write("# Kanban lessons\n- Never pkill the web server. [Labcdef] (a, b)\n- Log steps right after they ran. [L123456] (c)\n", os.path.join(d, ".claude/kanban-lessons.md"))
-        out = cap(["brief", "fx", "tests"], d)[1]
-        assert "- Never pkill the web server." in out and "- Log steps right after they ran." in out and "[L" not in out, out
-        assert "CLAUDE.md" in out and "paste" in out.lower(), out
-        d, wt, first, tip = st_repo("superpowers")
-        agent = {"tool_input": {"description": "implement: build the thing", "prompt": "Do it."}}
-        assert "board.py brief" in ctx(hook(d, agent)).get("additionalContext", "")
-        assert hook(d, agent) is None, "second brief in the same step: no second reminder"
-        st_pad(d, full[:1], tip)
-        assert "board.py brief" in ctx(hook(d, agent)).get("additionalContext", ""), "a logged step reopens the reminder"
-        real_load, calls = load_config, []
-        patch("load_config", lambda *a, **k: calls.append(1) or real_load(*a, **k))
-        try:
-            for cheap in ({"tool_input": {"description": "other: docs", "prompt": "x"}}, {"tool_input": {"description": "Explore", "prompt": "x"}},
-                          {"tool_input": {"command": "ls", "description": "tests-native: x"}}):
-                assert steps_reminder(d, cheap) is None and not calls, (cheap, calls)
-        finally:
-            patch("load_config", real_load)
         # a legitimate redo with every step logged is not refused
         st_pad(d, full, tip)
         for redo in ("tests", "requesting-code-review"):

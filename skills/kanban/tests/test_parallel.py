@@ -15,7 +15,6 @@ from datetime import date
 from kanban.base import BoardError, HEADINGS, common_file, git, read_text, write_atomic
 from kanban.cards import digest, notify_log
 from kanban.cli import run
-from kanban.config import load_config
 from kanban.flow import pane_data
 from kanban.hooks import drop_lead, hook, read_leads, write_lead
 from kanban.model import Board, shipping_title
