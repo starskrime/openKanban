@@ -16,7 +16,7 @@ feat/run-n-cards
 none
 
 ## Step
-7 Review
+7 QA
 
 ## Steps
 none
@@ -40,15 +40,15 @@ Steps:
 - [x] Isolate
 - [x] Build: budget in board.py + resume --cards + pick (implementer) — e4a2ffa
 - [x] Build: per-card Start (web.py, board.js) + SKILL.md route (implementer) — e4a2ffa
-- [ ] Review (one, risk trigger)
+- [x] Review (one, risk trigger) — fix 57e1e1b
 - [ ] QA: targeted selftest groups
 - [ ] Ship
 
 ## In flight
-reviewer (sonnet review role): whole branch vs Accept.
+none
 
 ## Next action
-Review: one sonnet review of feat/run-n-cards; then rebase, move qa, selftest board web parallel locks.
+QA: selftest board web parallel locks on the rebased tip, then ship.
 
 ## Decisions
 - my call (run lead): user typed this in chat, not via /kanban backlog add; carded verbatim and started since the board was idle and the user asked for the feature.
@@ -58,6 +58,8 @@ Review: one sonnet review of feat/run-n-cards; then rebase, move qa, selftest bo
 - my call: per-card Start refuses HOLD cards (release first) and cards waiting on After — why: pick would skip them and run a different card.
 
 ## Open findings
+- review #3 (accepted, my call): a card Start on a board with a `resume --cards 5` budget resets it to 1 — why: the user pressed run-only-this-card.
+- review #1 fixed (57e1e1b): card Start refuses a card whose scratchpad says blocked. review #2 fixed: card moved to top only after resume succeeds.
 - implementer: board.js Start button test is a source-text check only (no browser run).
 - implementer: a slug-started card whose scratchpad says blocked is still skipped by pick (as any card).
 
