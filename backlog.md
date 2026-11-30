@@ -4,11 +4,11 @@ Board: running
 
 ## Doing
 
+## Ready for review
+
 - ~~**Run only N cards**~~ (asked 2026-11-30) — user: "I want ro have option to resume only N number ticket . I can have start button ticket which will run only that ticket or i can have commnds /kanban resume 2 which means run 2 tickets only". Size: small. Phase: review. Branch: feat/run-n-cards. Scratchpad: `docs/superpowers/scratchpads/run-n-cards.md`.
   Prompt: Let the user limit how many cards a kanban run takes: add a per-card Start button on the web board that runs only that one card, and add a `/kanban resume <N>` command that runs N cards and then stops, instead of running until the backlog is empty or on HOLD; keep the existing `/kanban start`, `resume` and whole-board Start button behavior unchanged, and check that Start on a card runs only that card, and that `/kanban resume 2` runs exactly 2 cards and then stops.
   Accept: `board.py resume --cards 2` lets pick start exactly 2 cards, then the board pauses after them and pick refuses; a card's Start on the web board moves it to the top, runs only that card, then the board pauses; plain resume, start and the whole-board Start behave as before.
-
-## Ready for review
 
 ## QA
 
