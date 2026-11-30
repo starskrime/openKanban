@@ -38,6 +38,7 @@ def shipped_runs(text):
     return head, sep, lines, runs, sep2, tail
 
 
+@board_locked
 def archive(root, slug, frm=None):
     """Move a shipped card's scratchpad to docs/superpowers/cards/<slug>.md, trimmed. Prints; never commits. All or nothing."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):

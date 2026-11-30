@@ -445,6 +445,7 @@ def _section_add(head, name, lines, before=("Done", "Evidence", "Retro", "Releas
     return head.rstrip("\n") + "\n\n" + block
 
 
+@contextlib.contextmanager
 def _steps_lock(root, slug):
     """One writer at a time per scratchpad (two roles may log at once); the lock file lives in the git dir."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):

@@ -1,5 +1,6 @@
 """kanban.model: part of the split of board.py."""
 
+import contextlib
 import functools
 import os
 import re
@@ -20,6 +21,7 @@ SHIP_LOCK_WAIT = 1800.0
 LOCK_RANKS = {"ship": 0, "board": 1, "step": 2}
 
 
+@contextlib.contextmanager
 def _order_check(name):
     """Locks are taken ship -> board -> step. Taking a lower rank while a higher one is held would deadlock two
     processes, so it is refused. Same rank again is allowed (board in board, ship then board)."""
@@ -55,6 +57,7 @@ def shipping_title(path):
     return title.strip()
 
 
+@contextlib.contextmanager
 def board_lock(root, timeout=None):
     """One writer of backlog.md at a time, across processes (flock in the git dir, pid written in it); re-entrant
     per thread. Waits 60 s, or up to 1800 s while a ship holds it (printing "waiting: <title> is shipping")."""
@@ -113,6 +116,7 @@ def _board_lock_take(root, path, held, timeout):
         os.close(fd)
 
 
+@contextlib.contextmanager
 def ship_lock(root, timeout=SHIP_LOCK_WAIT, title=""):
     """One ship at a time, across processes (flock in the git dir). Records "pid<TAB>title" in kanban-shipping
     while held and removes it on exit, even on an error. Re-entrant per thread. Rank 0: taken before the board lock."""

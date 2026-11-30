@@ -77,6 +77,7 @@ def _move_block(board, src, k, target):
     return "\n".join(lines)
 
 
+@board_locked
 def move(root, slug, column):
     """Move an in-flight card to another column and commit; the file goes back to its old bytes if that fails."""
     board = Board(root)

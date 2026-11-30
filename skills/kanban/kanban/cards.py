@@ -113,6 +113,7 @@ def find_editable(root, slug, frm=None, was=None):
     return board, lines, found[nth], card_block(lines, found[nth]), hit[0], titles
 
 
+@board_locked
 def edit_card(root, slug, title=None, prompt=None, was=None, accept=None):
     """Rewrites a Backlog/Blocked card's title, Prompt and/or Accept line only; one commit."""
     require_clean(root)
@@ -165,6 +166,7 @@ def edit_card(root, slug, title=None, prompt=None, was=None, accept=None):
     add_event(root, '"%s" edited%s' % (old, " (now \"%s\")" % title if title and title != old else ""))
 
 
+@board_locked
 def add_card(root, title, words, extra="", event=None):
     """Adds a Backlog card at the bottom, in the /kanban backlog add format; one commit. `extra` is server-written fields after Phase. Returns its title."""
     words = " ".join(str(words).split())
@@ -232,6 +234,7 @@ def followup_card(root, slug, kind, words):
     raise BoardError("Too many follow-ups with this title.", 409)
 
 
+@board_locked
 def hold_card(root, slug, note="", release=False, was=None):
     """Saves a dated Note line under a held Backlog/Blocked card and/or removes its HOLD clause; one commit."""
     require_clean(root)
@@ -264,6 +267,7 @@ def board_cards(root, name):
     return board.cards(name)
 
 
+@board_locked
 def remove_card(root, slug, frm, title=None):
     """Deletes a Backlog/Blocked card's whole block; one commit."""
     if not frm:
@@ -277,6 +281,7 @@ def remove_card(root, slug, frm, title=None):
     add_event(root, '"%s" removed' % card.title)
 
 
+@board_locked
 def move_card(root, title, to, frm=None, reason=None, before=None, approved=None):
     """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
     board = Board(root)
@@ -350,6 +355,7 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
     add_event(root, "approved %s on %s" % (approved, title) if approved else '"%s" moved to %s' % (title, label))
 
 
+@board_locked
 def approve_card(root, slug, gate):
     """The user approves the gate a Blocked card waits on: Approved line, card to the top of Backlog; one commit."""
     if gate not in GATES:
@@ -488,6 +494,7 @@ def remove_card_any(board, slug):
     raise BoardError("%s is not the card in flight (Doing, Ready for review or QA)" % slug)
 
 
+@board_locked
 def _approval(root, slug, gate, why):
     if gate not in (load_config(root).get("gates") or []):
         return 0, ""
