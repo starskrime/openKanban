@@ -16,7 +16,7 @@ feat/one-session-per-card
 none
 
 ## Step
-7 QA
+8 Ship
 
 ## Steps
 none
@@ -31,7 +31,7 @@ none
 - [x] Size small + Accept + plan
 - [x] SKILL.md card-lead dispatch (lead): step 2 'Card lead' paragraph + step 9 — 74bbce0
 - [x] Hook check for card-lead calls: selftest_lead_agent_calls (locks), hooks.py unchanged — b77e51f; lead checked diff
-- [ ] QA: selftest locks groups
+- [x] QA: selftest locks groups — 5ea5d9d
 - [ ] Ship
 
 ## In flight
@@ -49,7 +49,7 @@ QA selftest locks groups on rebased tip; ship.
 - note (pre-existing, not changed): at WIP 1 Bash calls are not claim-checked (hooks.py:182); the check covers the 2-card case
 
 ## Tests
-none yet
+selftest locks groups on 5ea5d9d: board.py: selftest passed (groups locks), 8 s
 
 ## External state
 none
@@ -59,8 +59,26 @@ none
 - Research facts: Stop hook block keeps context; PreCompact can only block; -p fresh session each run.
 - Existing: a hook puts the scratchpad back after compaction; `/kanban resume` resumes from the scratchpad.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest locks groups` -> board.py: selftest passed (groups locks) (on 5ea5d9d)
+- Diff: 3 files changed, 34 insertions(+), 5 deletions(-)
+- Commits: 5ea5d9d selftest: card-lead agent_id calls follow the owner rule; fe1cb98 docs(skill): the lead runs each card in a fresh card-lead subagent
+- Open findings: - note (pre-existing, not changed): at WIP 1 Bash calls are not claim-checked (hooks.py:182); the check covers the 2-card case
+- Note: branch not rebased on main
+- [x] SKILL.md runs each picked card in a fresh card-lead subagent on the orchestrator model — SKILL.md step 2 'Card lead' paragraph (dispatch on models.orchestrator.model, description card:<slug>: lead, steps 3-8 for one card, <=10-line reply) and step 9 — 74bbce0
+- [x] the hook lets a card lead's calls through and still refuses another session, with a selftest check — selftest_lead_agent_calls in the locks group: owner session + agent_id Agent and Bash calls pass, another session is denied 'Another session owns' — b77e51f; passed on 5ea5d9d
+- [x] pause and resume work as before — hooks.py and board.py unchanged (diff main..5ea5d9d touches only SKILL.md and tests); the card lead brief tells it to stop and save per Pause now on a paused gate; resume still reads the scratchpad
+
+## Retro
+
+- Slowed us: Nothing slowed us; the design hinged on one fact (nested subagents are allowed), found by one docs lookup.
+- Fix waves: 0
+- Open findings at ship: - note (pre-existing, not changed): at WIP 1 Bash calls are not claim-checked (hooks.py:182); the check covers the 2-card case
+
 ## Release
-none
+- The lead now runs each card in a fresh card-lead subagent on the orchestrator model; the card lead works steps 3 to 8 for that card and replies in a few lines, so the lead's own context stays small across a long run.
+- A selftest check (locks group) pins that the hook lets a card lead's own calls through and still refuses another session.
 
 ## Ledger
 none
