@@ -22,19 +22,19 @@ Approval gate: run `board.py approval <slug> spec` (exit 0 passes without a proj
 
 ## 6. Build
 Before the first run, write `## Done` as the live checklist (SKILL.md "Live checklist"): the plan's tasks on a project card, build, review, tests and ship on a small one; tick it after every report.
-For a project, follow `superpowers:subagent-driven-development` with 1 implementer per plan task and no per-task review (that overrides its review loops). For a small card, 1 implementer subagent with `superpowers:test-driven-development`, within CLAUDE.md's testing rules. A small card uses 2 or 3 agents: implementer, 1 review, a fix round only if needed.
+Build as SKILL.md step 6's planning rule says: the `## Plan` names the steps, fewest agents the risk allows. Superpowers skills are a toolbox, used where they help: `superpowers:test-driven-development` for code, `superpowers:brainstorming` for an unclear ask, `superpowers:writing-plans` and `superpowers:subagent-driven-development` (1 implementer per plan task, no per-task review) for a multi-task card. A low-risk small card is 1 implementer or the lead itself.
 
-Roles come from `board.py config` `models` (see "Roles" in SKILL.md): `implement` writes code, `review` the one review of a small card, `final_review` the one whole-branch review of a project card; each runs as its `mode` says (subagent or native).
+Roles come from `board.py config` `models` (see "Roles" in SKILL.md): `implement` writes code, `review` and `final_review` a separate review only on a risk trigger; each runs as its `mode` says (subagent or native).
 
 Every brief gives the card text, the plan task, the files with line ranges, the CLAUDE.md rules that apply, and (when `graphify` is true) "Use `graphify explain` before reading code; read only the lines you need (`sed -n a,bp`), never whole files; keep shell output short." It ends: **"Reply in <=10 lines: what changed (files), test result, open issues."**
 
 Tests: each implementer runs its own tests (TDD), within CLAUDE.md's testing rules. Anything red goes to `superpowers:systematic-debugging`: fix the root cause, never patch around it.
 
-Review limits (they override superpowers' loops): no per-task review; no separate final review on a small card; at most one fix round; no scoped-check subagent, the lead checks each fix itself. Findings left go into the scratchpad's Open findings.
+Review limits (they override superpowers' loops): no per-task review; a separate review only on a risk trigger; at most one fix round; the lead checks each fix itself. Findings left go into the scratchpad's Open findings.
 
 ## 7. Review
 1. Strike the card (`~~**title**~~`), then `board.py move <slug> review` (Phase: review).
-2. `superpowers:requesting-code-review` once: small card with the `review` role, project card with the `final_review` role (whole branch). The review brief checks the branch against the card's `Accept:` items. Handle findings with `superpowers:receiving-code-review` in one fix round only if needed; the lead checks each fix itself, in its own context.
+2. Only when the plan has a separate review (a risk trigger): `superpowers:requesting-code-review` once, with the `review` role, or `final_review` for a whole branch; otherwise the lead checks the diff itself. The review brief checks the branch against the card's `Accept:` items. Handle findings with `superpowers:receiving-code-review` in one fix round only if needed; the lead checks each fix itself, in its own context.
 3. Rebase onto main, then `board.py move <slug> qa` (Phase: qa). Run the project's test command (config `tests`; empty: the command CLAUDE.md names) yourself on the rebased tip, then `superpowers:verification-before-completion`: evidence before you claim green. A finding or a red run: `board.py move <slug> doing`, Phase back to the build step. Anything red goes to `superpowers:systematic-debugging`.
 
 ## 8. Ship
