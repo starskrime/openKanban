@@ -10,10 +10,10 @@ feat/prune-selftest
 .claude/worktrees/prune-selftest
 
 ## Head
-none
+142588a
 
 ## Step
-6 Build, audit+prune agent running
+7 Review, final_review (opus) running
 
 ## Steps
 none
@@ -27,19 +27,21 @@ none
 
 ## Done
 - [x] Verify part 1: all 4 flows still ran the full test command in QA; fixed to targeted tests — 620a994
-- [ ] Audit doc: keep/drop per check
-- [ ] Prune tests per audit; selftest green
+- [x] Audit doc + pass 1: 5296->5152 lines, 1356->1292 asserts, selftest 137 s, green (2 commits on branch)
+- [x] Pass 2: lines 5296->4442, asserts 1356->1084, selftest 98 s, green — 142588a (9 commits on branch, tests+flows+audit only)
 - [ ] Review (final_review) and at most one fix round
 - [ ] Rebase, QA selftest run
 - [ ] Ship
 
 ## In flight
-Audit+prune implementer (sonnet) in the worktree: writes docs/research/2026-11-29-selftest-audit.md, deletes checks, runs selftest once.
+final_review (opus) of feat/prune-selftest vs Accept.
 
 ## Next action
-Wait for the audit+prune agent (sonnet, dispatched 2026-11-29), check its diff, then final_review.
+Wait for final_review; at most one fix round; rebase; move qa.
 
 ## Decisions
+- my call: stop at pass 2 (20% asserts, 98 s) — why: the agent reports the rest is git/lock/auth/data-loss or only-coverage checks; the review checks that claim instead of a third blind pass.
+- my call: pass 1 cut only 3%; sent back for pass 2 — variants collapse to one representative; old-bug regressions kept only for data loss, git safety, locks, token auth — why: user called ~1000 tests trash.
 - my call: no separate spec/plan docs; the research audit doc is the plan — why: the work is one deletion pass over one test package, the audit lists each change.
 - my call: the pruned selftest runs in build and once in QA — why: on a test-only change the suite itself is the targeted test; this does not break "full suite only at release" in spirit.
 - my call: target is quality, not a number — every remaining check guards a real behaviour; no fixed % cut.
