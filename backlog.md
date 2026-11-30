@@ -4,7 +4,8 @@ Board: running
 
 ## Doing
 
-- **board.py architectural split** (asked 2026-11-29) — user: "board.py desinged wrongly. we need to do architectural split". Size: project. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md` (board.py is one 9,440-line file; agents made ~2,000 sed/grep calls to navigate it).
+- **board.py architectural split** (asked 2026-11-29) — user: "board.py desinged wrongly. we need to do architectural split". Size: project. Phase: build. Branch: `feat/board-split`. Scratchpad: `docs/superpowers/scratchpads/board-split.md`. Research: `docs/research/2026-11-29-slowness-root-causes.md` (board.py is one 9,440-line file; agents made ~2,000 sed/grep calls to navigate it).
+  Accept: board.py stays the entry point (hooks, SKILL.md and release.sh call it unchanged) and is a thin wrapper; the code lives in modules by responsibility, none over about 1,500 lines and with no circular imports; the selftest moves into its own test modules with behaviour unchanged (full suite green at release)
 
 ## Ready for review
 
