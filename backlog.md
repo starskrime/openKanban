@@ -4,6 +4,9 @@ Board: running
 
 ## Doing
 
+- **Run only N cards** (asked 2026-11-30) — user: "I want ro have option to resume only N number ticket . I can have start button ticket which will run only that ticket or i can have commnds /kanban resume 2 which means run 2 tickets only". Size: ?. Phase: intake.
+  Prompt: Let the user limit how many cards a kanban run takes: add a per-card Start button on the web board that runs only that one card, and add a `/kanban resume <N>` command that runs N cards and then stops, instead of running until the backlog is empty or on HOLD; keep the existing `/kanban start`, `resume` and whole-board Start button behavior unchanged, and check that Start on a card runs only that card, and that `/kanban resume 2` runs exactly 2 cards and then stops.
+
 ## Ready for review
 
 ## QA
@@ -17,8 +20,6 @@ Board: running
 - **Idea: Release notes, version bump and rollback plan** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 8 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Requirement traceability: words to criteria to commits to tests** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 9 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Provenance and audit trail per card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 10 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-- **Run only N cards** (asked 2026-11-30) — user: "I want ro have option to resume only N number ticket . I can have start button ticket which will run only that ticket or i can have commnds /kanban resume 2 which means run 2 tickets only". Size: ?. Phase: intake.
-  Prompt: Let the user limit how many cards a kanban run takes: add a per-card Start button on the web board that runs only that one card, and add a `/kanban resume <N>` command that runs N cards and then stops, instead of running until the backlog is empty or on HOLD; keep the existing `/kanban start`, `resume` and whole-board Start button behavior unchanged, and check that Start on a card runs only that card, and that `/kanban resume 2` runs exactly 2 cards and then stops.
 
 
 ## Blocked
