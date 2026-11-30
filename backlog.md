@@ -4,6 +4,11 @@ Board: running
 
 ## Doing
 
+- **Selftest in named groups** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
+  Prompt: Split the selftest into named groups (board.py selftest web, for example), so implementers run only their group and the full suite runs once, before ship
+  Accept: implementers and the lead run only the named test groups their change touches; the full suite runs once, in scripts/release.sh before the release commit and tag, and a red run stops the release; SKILL.md and the flows say so
+  Note (you, 2026-11-29): "we need to update the ruly in the system where it needs to run full test suite only when releasing a version . so it will be action before release"
+
 ## Ready for review
 
 ## QA
@@ -11,10 +16,6 @@ Board: running
 
 ## Backlog
 
-- **Selftest in named groups** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
-  Prompt: Split the selftest into named groups (board.py selftest web, for example), so implementers run only their group and the full suite runs once, before ship
-  Accept: implementers and the lead run only the named test groups their change touches; the full suite runs once, in scripts/release.sh before the release commit and tag, and a red run stops the release; SKILL.md and the flows say so
-  Note (you, 2026-11-29): "we need to update the ruly in the system where it needs to run full test suite only when releasing a version . so it will be action before release"
 - **One session per card** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
   Prompt: One session per card. The scratchpad already carries everything, so a fresh session per card cuts the lead's 455k-token turns to a small fraction
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
