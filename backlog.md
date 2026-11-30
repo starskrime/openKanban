@@ -4,6 +4,8 @@ Board: running
 
 ## Doing
 
+- **Adaptive flow: the orchestrator plans each card** (asked 2026-11-29) — user: "orchestrator should be smart to create a steps. not eveetrhing should be followed all spec driven development and orchestrator can plan oprtimized tasks". Size: ?. Phase: intake.
+
 ## Ready for review
 
 ## QA
@@ -11,7 +13,6 @@ Board: running
 
 ## Backlog
 
-- **Adaptive flow: the orchestrator plans each card** (asked 2026-11-29) — user: "orchestrator should be smart to create a steps. not eveetrhing should be followed all spec driven development and orchestrator can plan oprtimized tasks". Size: ?. Phase: intake.
 - **board.py architectural split** (asked 2026-11-29) — user: "board.py desinged wrongly. we need to do architectural split". Size: project. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md` (board.py is one 9,440-line file; agents made ~2,000 sed/grep calls to navigate it).
 - **Prune the selftest** (asked 2026-11-29) — user: "no full suite will run in QA only that is step before release a version. also 1000 test cases is wrong i do no think system has that much feature to test to test cases is just a trash". Size: project. Phase: intake.
 - **Selftest in named groups** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
