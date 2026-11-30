@@ -10,10 +10,10 @@ feat/card-dependencies
 .claude/worktrees/card-dependencies
 
 ## Head
-d5f17f7
+c464994
 
 ## Step
-7 Review (lead checks diff; no review agent)
+8 Ship
 
 ## Steps
 none
@@ -26,14 +26,14 @@ none
 ## Done
 - [x] Size + Accept + plan (card lead)
 - [x] Build: After: filter in pick + test + SKILL.md — d5f17f7
-- [ ] Review (lead checks diff), rebase, QA tests
+- [x] Review (lead checks diff), rebase, QA tests — c464994
 - [ ] Ship
 
 ## In flight
 none
 
 ## Next action
-Review: move review, rebase, move qa, run parallel+board groups.
+board.py ship card-dependencies --tests "python3 skills/kanban/board.py selftest parallel board"
 
 ## Decisions
 - my call: core = `After: <slug or title>` card field (backticks for a title with spaces); pick skips the card until a Shipped entry has that slug or title — why: Idea 13's first bullet, smallest version.
@@ -45,7 +45,7 @@ Review: move review, rebase, move qa, run parallel+board groups.
 none
 
 ## Tests
-selftest parallel: passed (red first on the new asserts); selftest board: passed — on d5f17f7
+selftest parallel: passed (red first on the new asserts); selftest board: passed — on c464994 (rebased)
 
 ## External state
 none
@@ -54,8 +54,25 @@ none
 - pick filter: skills/kanban/kanban/flow.py _pick (next to pad_blocked); test: tests/test_parallel.py selftest_parallel_pick.
 - skipped lines now carry their own reason; the scratchpad-blocked line text is unchanged.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest parallel board` -> board.py: selftest passed (board parallel) (on c464994)
+- Diff: 3 files changed, 30 insertions(+), 5 deletions(-)
+- Commits: c464994 pick: skip a card whose After: card has not shipped
+- Open findings: none
+- Note: branch not rebased on main
+- [x] pick skips a Backlog card whose After: card is not in Shipped and says why — test_parallel selftest_parallel_pick: 'skipped "A": waits on "Some Feature" to ship' with B picked, and exit 1 when it is the only card
+- [x] pick takes it once that card is in Shipped (by slug or title) — test_parallel: After: feat-x, `Some Feature`, `some feature` each picked once a Shipped entry has that slug/title
+- [x] SKILL.md documents the After: field — skills/kanban/SKILL.md step 2 Pick names After: <slug> / After: `<title>`
+
+## Retro
+
+- Slowed us: Nothing slowed us.
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
-none
+- Cards can wait on another card: put `After: <slug>` (or ``After: `<title>` ``) after `Size:` and `board.py pick` skips the card until that card is in Shipped, printing what it waits on.
 
 ## Ledger
 none
