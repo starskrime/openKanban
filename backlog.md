@@ -8,10 +8,6 @@ Board: running
 
 ## QA
 
-- **when ticket has multiple tasks it should create** (asked 2026-11-28) — user: "when ticket has multiple tasks it should create them in ticket and mark them accordingly during the process". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/card-task-checklist.md`.
-  Prompt: A card whose work splits into tasks shows them as a checklist on the card: plan tasks for projects, build steps for small cards; each task is pending, in progress or done, ticked by the lead as it finishes; the tile shows n of m and the modal lists the tasks. The repo stays the source of truth (scratchpad or card), updated only by board.py, never hand-edited; cards without tasks are unchanged. Done when finishing one task on a multi-task card changes the tile and the modal from the repo file alone.
-  Accept: a card with a task checklist shows it in the card window and n of m on the tile; ticking one task in the scratchpad file alone changes both; a card without a checklist shows no count.
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -28,6 +24,7 @@ Board: running
 
 ## Shipped
 
+- **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
 - **One session per card** — v0.38.0 (2026-11-29): the lead runs each card in a fresh card-lead subagent on the orchestrator model and keeps only its short report, so its own context stays small across a long run. Story: `docs/superpowers/cards/one-session-per-card.md`.
 - **Selftest in named groups** — v0.37.0 (2026-11-29): `board.py selftest <group>` runs one test group in seconds (`selftest list` names them), implementers and QA run only the groups a change touches, and the full suite runs once, at release. Story: `docs/superpowers/cards/selftest-groups.md`.
