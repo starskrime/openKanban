@@ -80,7 +80,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     return alpha, denies, do, g, here, read, root, sample, shutil, write
 
 
-def check_01_setup(denies, do, g, here, read, root, sample, shutil, write):
+def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write):
         g("init", "-q", "-b", "main")
         g("config", "user.email", "t@example.com")
         g("config", "user.name", "t")
@@ -88,6 +88,7 @@ def check_01_setup(denies, do, g, here, read, root, sample, shutil, write):
         tool = os.path.join(root, ".claude", "skills", "kanban", "board.py")
         write(read(here), tool)
         shutil.copytree(os.path.join(KANBAN_DIR, "kanban"), os.path.join(os.path.dirname(tool), "kanban"), ignore=shutil.ignore_patterns("__pycache__"))
+        os.environ["PYTHONDONTWRITEBYTECODE"] = "1"  # the copied package must not grow a __pycache__ that git status would list
         write(sample)
         write(".superpowers/\n", os.path.join(root, ".gitignore"))
         g("add", "-A")

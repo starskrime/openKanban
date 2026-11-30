@@ -15,7 +15,7 @@ from .test_web_server import check_03_web_a_real_server_on_an_ephemeral, check_0
 def selftest():
     alpha, denies, do, g, here, read, root, sample, shutil, write = check_00_setup()
     try:
-        alpha, d, note, path, sample, tool_run, tree = check_01_setup(denies, do, g, here, read, root, sample, shutil, write)
+        alpha, d, note, path, sample, tool_run, tree = check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write)
         check_02_an_on_disk_phase_edit_pause_now_co(do, g, here, note, path, read, root, shutil, tree, write)
         urllib, web = check_03_web_a_real_server_on_an_ephemeral()
         try:
