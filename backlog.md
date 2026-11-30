@@ -6,12 +6,11 @@ Board: running
 
 ## Ready for review
 
+## QA
+
 - **Fix board.py tokens** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: small. Phase: build. Branch: `fix/tokens`. Scratchpad: `docs/superpowers/scratchpads/tokens.md`. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
   Prompt: Fix board.py tokens so you can see per-model cost per card
   Accept: board.py tokens finds a session started with /kanban:kanban (this repo's real transcripts); it prints per-model tokens for the lead and the agents; with --card it prints the cost of each card's agents per model
-
-## QA
-
 
 ## Backlog
 
