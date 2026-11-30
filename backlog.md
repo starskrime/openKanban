@@ -6,12 +6,11 @@ Board: running
 
 ## Ready for review
 
+## QA
+
 - ~~**One session per card**~~ (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: small. Phase: qa. Research: `docs/research/2026-11-29-slowness-root-causes.md`. Scratchpad: `docs/superpowers/scratchpads/one-session-per-card.md`. Branch: feat/one-session-per-card.
   Prompt: One session per card. The scratchpad already carries everything, so a fresh session per card cuts the lead's 455k-token turns to a small fraction
   Accept: SKILL.md runs each picked card in a fresh card-lead subagent on the orchestrator model (steps 3-8, one card, <=10-line reply); the hook lets a card lead's calls through and still refuses another session, with a selftest check; pause and resume work as before
-
-## QA
-
 
 ## Backlog
 
