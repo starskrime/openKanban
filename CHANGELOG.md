@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.0] - 2026-11-29
+
+### Added
+- The selftest is trimmed: duplicate, variant, doc-wording and trivial checks are gone (1,356 to 1,093 asserts, 5,296 to 4,477 lines, about 107 s); every command and the hook keep a test, and the safety checks stay. The audit is in docs/research/2026-11-29-selftest-audit.md.
+- All four flows now say QA runs targeted tests only; the full suite runs once, in scripts/release.sh before the release commit and tag.
+
 ## [0.35.0] - 2026-11-29
 
 ### Changed
