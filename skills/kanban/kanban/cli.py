@@ -329,6 +329,7 @@ def run(args, root):
 
 def main(args):
     if args == ["selftest"]:
+        from tests import selftest  # only this command needs the tests/ package
         return selftest()
     if args == ["version"]:
         print(version())
