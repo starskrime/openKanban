@@ -3149,6 +3149,9 @@ def run(args, root):
                             tag + (reason or "Go on." + (" The card is in %s." % column if card else ""))))
         print((changed + "\n" if changed else "") + "".join(e for _, e, _ in results) + "\n".join(m for _, _, m in results))
         return 1 if any(r for r, _, _ in results) else 0
+    elif command == "tokens" and len(args) <= 3 and "--card" in args[1:2] + args[2:3]:
+        rest = [a for a in args[1:] if a != "--card"]
+        tokens(rest[0] if rest else last_kanban_session(root), by_card=True)
     elif command == "tokens" and len(args) <= 2:
         tokens(args[1] if len(args) == 2 else last_kanban_session(root))
     elif args == ["config"]:
@@ -4462,16 +4465,33 @@ def transcript_usage(path):
     return model, calls, tokens, contexts, sends
 
 
-def tokens(path):
+def agent_card(description):
+    """The card slug in a dispatch description (`Card <slug>: ...` or `card:<slug>: ...`), else "other"."""
+    found = re.match(r"\s*card[ :]\s*([A-Za-z0-9][A-Za-z0-9_-]*)\s*:", description or "", re.I)
+    return found.group(1) if found else "other"
+
+
+def tokens(path, by_card=False):
     """The lead and its agents, per model. Agents live in <session>/subagents/."""
     def m(n):
         return "%.1fM" % (n / 1e6)
     model, calls, total, contexts, sends = transcript_usage(path)
     contexts.sort()
     median = contexts[len(contexts) // 2] if contexts else 0
-    agents = {}
-    for agent in glob.glob(os.path.join(path[:-len(".jsonl")], "subagents", "*.jsonl")):
+    agents, cards, mismatched = {}, {}, 0
+    for agent in sorted(glob.glob(os.path.join(path[:-len(".jsonl")], "subagents", "*.jsonl"))):
         a_model, _, a_tokens, _, _ = transcript_usage(agent)
+        try:
+            with open(agent[:-len(".jsonl")] + ".meta.json", encoding="utf-8") as f:
+                meta = json.load(f)
+        except (OSError, ValueError):
+            meta = {}
+        meta = meta if isinstance(meta, dict) else {}
+        asked = meta.get("model")
+        mismatched += bool(asked) and asked != "inherit" and str(asked) not in a_model
+        count, per = cards.setdefault(agent_card(meta.get("description")), [0, {}])
+        cards[agent_card(meta.get("description"))][0] = count + 1
+        per[a_model] = per.get(a_model, 0) + a_tokens
         count, spent = agents.get(a_model, (0, 0))
         agents[a_model] = (count + 1, spent + a_tokens)
     everything = total + sum(t for _, t in agents.values()) or 1
@@ -4482,6 +4502,14 @@ def tokens(path):
     for a_model, (count, spent) in sorted(agents.items(), key=lambda x: -x[1][1]):
         print("agents   %-20s %4d agents %7s  %3d%%" % (a_model, count, m(spent), 100 * spent // everything))
     print("total    %s" % m(everything))
+    print("lead average cached context per turn: %dk" % (sum(contexts) // max(len(contexts), 1) // 1000))
+    if by_card:
+        for slug, (count, per) in sorted(cards.items(), key=lambda x: -sum(x[1][1].values())):
+            spent = sum(per.values())
+            print("card %-24s %3d agents  %s  %3d%%" % (slug, count, ", ".join(
+                "%s %s" % (k, m(v)) for k, v in sorted(per.items(), key=lambda x: -x[1])), 100 * spent // everything))
+        if mismatched:
+            print("%d dispatch(es) ran on a different model than requested" % mismatched)
 
 
 def last_kanban_session(root):
@@ -4496,7 +4524,7 @@ def last_kanban_session(root):
     for _, path in sorted(files, reverse=True):
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
-                if "<command-name>/kanban</command-name>" in f.read():
+                if re.search(r"<command-name>/(?:[\w.-]+:)?kanban</command-name>", f.read()):
                     return path
         except OSError:
             pass
@@ -5937,6 +5965,67 @@ def selftest_move():
     finally:
         for d in dirs:
             shutil.rmtree(d, ignore_errors=True)
+
+
+def selftest_tokens():
+    """A /kanban:kanban session with two cards' agents and one mismatched model; the real transcripts, if any."""
+    import shutil, io
+    d = os.path.realpath(tempfile.mkdtemp())
+
+    def write(path, rows):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(json.dumps(rows) if isinstance(rows, dict) else "".join(json.dumps(r) + "\n" for r in rows))
+
+    def turn(i, model, ctx, out):
+        return {"type": "assistant", "message": {"id": "m%d" % i, "model": model, "content": [],
+                "usage": {"input_tokens": ctx, "output_tokens": out}}}
+
+    def capture(*a, **k):
+        old, sys.stdout = sys.stdout, io.StringIO()
+        try:
+            tokens(*a, **k)
+            return sys.stdout.getvalue()
+        finally:
+            sys.stdout = old
+
+    try:
+        session = os.path.join(d, "s.jsonl")
+        write(session, [{"type": "user", "message": {"content": "<command-name>/kanban:kanban</command-name>"}},
+                        turn(1, "claude-opus-5-5", 100000, 1000), turn(2, "claude-opus-5-5", 200000, 1000)])
+        sub = os.path.join(d, "s", "subagents")
+        os.makedirs(sub)
+        for name, desc, ask, model, ctx in (("a1", "Card alpha: build", "sonnet", "claude-sonnet-5-5", 400000),
+                                            ("a2", "card:beta: review", "opus", "claude-opus-5-5", 200000),
+                                            ("a3", "Card alpha: fix", "sonnet", "claude-opus-5-5", 100000)):
+            write(os.path.join(sub, name + ".jsonl"), [turn(1, model, ctx, 0)])
+            write(os.path.join(sub, name + ".meta.json"), {"description": desc, "model": ask})
+        out = capture(session, by_card=True)
+        for want in ("average cached context per turn: 150k", "1 dispatch(es) ran on a different model"):
+            assert want in out, "tokens --card missing %r in:\n%s" % (want, out)
+        assert re.search(r"card alpha\s+2 agents  claude-sonnet-5-5 0.4M, claude-opus-5-5 0.1M\s+49%", out), out
+        assert re.search(r"card beta\s+1 agents  claude-opus-5-5 0.2M\s+19%", out), out
+        assert "total    1.0M" in out, out
+        assert "card " not in capture(session)
+        # last_kanban_session reads the plugin form
+        home = os.environ.get("HOME")
+        os.environ["HOME"] = d
+        try:
+            root = os.path.join(d, "repo")
+            folder = os.path.join(d, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", root))
+            os.makedirs(folder)
+            shutil.copy(session, os.path.join(folder, "s.jsonl"))
+            assert last_kanban_session(root) == os.path.join(folder, "s.jsonl")
+        finally:
+            os.environ["HOME"] = home
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if os.path.isfile(os.path.join(here, "backlog.md")) and os.path.isdir(os.path.expanduser(
+            "~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", here))):
+        try:
+            last_kanban_session(here)
+        except BoardError as e:
+            assert "no /kanban session" not in str(e), e
 
 
 def selftest_paths():
@@ -9432,6 +9521,7 @@ Shipped: 1.9.0 (old thing) and 1.10.0 (new thing: more).
     selftest_inflight()
     selftest_move()
     selftest_paths()
+    selftest_tokens()
     print("board.py: selftest passed")
     return 0
 
