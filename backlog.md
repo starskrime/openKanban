@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **One session per card** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
+- **One session per card** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: ?. Phase: size. Research: `docs/research/2026-11-29-slowness-root-causes.md`. Scratchpad: `docs/superpowers/scratchpads/one-session-per-card.md`.
   Prompt: One session per card. The scratchpad already carries everything, so a fresh session per card cuts the lead's 455k-token turns to a small fraction
 
 ## Ready for review
