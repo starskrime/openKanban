@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Selftest in named groups** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: ?. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md`.
+- **Selftest in named groups** (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: small. Phase: build. Research: `docs/research/2026-11-29-slowness-root-causes.md`. Scratchpad: `docs/superpowers/scratchpads/selftest-groups.md`. Branch: feat/selftest-groups.
   Prompt: Split the selftest into named groups (board.py selftest web, for example), so implementers run only their group and the full suite runs once, before ship
   Accept: implementers and the lead run only the named test groups their change touches; the full suite runs once, in scripts/release.sh before the release commit and tag, and a red run stops the release; SKILL.md and the flows say so
   Note (you, 2026-11-29): "we need to update the ruly in the system where it needs to run full test suite only when releasing a version . so it will be action before release"
