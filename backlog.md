@@ -4,10 +4,10 @@ Board: running
 
 ## Doing
 
+## Ready for review
+
 - **Adaptive flow: the orchestrator plans each card** (asked 2026-11-29) — user: "orchestrator should be smart to create a steps. not eveetrhing should be followed all spec driven development and orchestrator can plan oprtimized tasks". Size: small. Phase: build. Branch: `feat/adaptive-flow`. Scratchpad: `docs/superpowers/scratchpads/adaptive-flow.md`.
   Accept: at sizing the lead writes a short per-card plan with only the steps that card needs and why; a low-risk small card can be built by 1 agent (or the lead) with no separate review, and a separate review, spec or plan is used only for large or risky cards; SKILL.md and the four flows say so and still keep the full suite at release only
-
-## Ready for review
 
 ## QA
 
