@@ -10,4 +10,4 @@ Source: this project's session transcripts (lead + 401 subagents, 13 cards). Scr
 | 4 | `board.py tokens` broken | prints "no /kanban session" for this session |
 | 6 | board.py is one 9,440-line file | ~2,000 sed/grep navigation calls; 18 M sonnet cache-write tokens |
 | 7 | Strict serial pipeline per card | 401 agents mostly one after another |
-| 8 | ~22 of 40 subagent wall hours not explained by tool or measured model time | open: needs a finer timeline |
+| 8 | A hung selftest run is not noticed: one agent waited 24.5 h on it (the only gap over 10 min in 401 agents) | explains the 22 "missing" hours; without it, subagent time is ~16 h = ~8 h model + ~10 h tools (mostly selftest) |
