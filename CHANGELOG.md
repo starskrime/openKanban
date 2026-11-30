@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.38.0] - 2026-11-29
+
+### Added
+- The lead now runs each card in a fresh card-lead subagent on the orchestrator model; the card lead works steps 3 to 8 for that card and replies in a few lines, so the lead's own context stays small across a long run.
+- A selftest check (locks group) pins that the hook lets a card lead's own calls through and still refuses another session.
+
 ## [0.37.0] - 2026-11-29
 
 ### Added
