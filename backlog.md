@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Idea: Dependency and cross-card ordering** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. Idea 13 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
+- **Idea: Dependency and cross-card ordering** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: size. Scratchpad: `docs/superpowers/scratchpads/card-dependencies.md`. Idea 13 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
   Note (you, 2026-11-29): go
 
 ## Ready for review
