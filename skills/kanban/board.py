@@ -44,7 +44,6 @@
 The project is the main checkout of the git repository at $CLAUDE_PROJECT_DIR (else the current directory).
 """
 import contextlib
-import functools
 import glob
 import hashlib
 import hmac
@@ -67,591 +66,12 @@ import urllib.error
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, urlparse
 from datetime import date, datetime, timezone
-
-HEADINGS = ["Card", "Branch", "Worktree", "Head", "Step", "Done", "In flight", "Next action",
-            "Decisions", "Open findings", "Tests", "External state", "Notes", "Ledger"]
-COLUMN = 22
-# What ships a card: blocked while paused, along with starting subagents. The config's release_commands add to it.
-_ARG = r"""(?:"[^"]*"|'[^']*'|\S+)"""
-RELEASE = (r"""\bgh\b(?:\s+-\S+(?:\s+\S+)?)*\s+pr\s+merge\b|\b(?:git|hub)(?:\s+-[Cc]\s*""" + _ARG
-           + r"""|\s+--(?:git-dir|work-tree|namespace)(?:=\S+|\s+""" + _ARG + r""")|\s+-\S+)*\s+(?:push|merge)(?![\w-])""")
-MAX_PARALLEL = 4  # most cards the board may run at once
-FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
-DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False, "prompt_optimizer": False, "parallel": 1,
-            "models": {"orchestrator": {"model": "opus"},
-                       "implement": {"model": "sonnet", "mode": "subagent"},
-                       "tests": {"model": "haiku", "mode": "subagent"},
-                       "review": {"model": "sonnet", "mode": "subagent"},
-                       "final_review": {"model": "opus", "mode": "subagent"},
-                       "research": {"model": "sonnet", "mode": "subagent"},
-                       "optimizer": {"model": "sonnet", "mode": "subagent"}},
-            "tests": "", "release": [], "release_commands": [], "gates": [],
-            "ready": ["size", "accept"], "done": ["tests", "checks", "release"],
-            "notify": {"desktop": False, "bell": False, "command": ""}}
-# Approval gates a project may switch on in kanban.json "gates"; each makes the card wait for the user.
-GATES = ("spec", "ship", "dependency", "migration")
-READY_ITEMS = ("size", "accept")  # Definition of Ready: checked by `gate` before build
-DONE_ITEMS = ("tests", "checks", "release")  # Definition of Done: checked before ship
-# Tools setup can install (setup.md now, the setup page later). "install" commands run in the terminal, in order.
-TOOLS = {
-    "graphify": {"label": "graphify (token economy: a code map the agents query)",
-                 "install": ["uv tool install --upgrade graphifyy", "GRAPHIFY_BACKEND=none graphify extract . --code-only"],
-                 "fallback": "pipx install --force graphifyy instead of uv"},
-    "ponytail": {"label": "ponytail (the laziest solution that works)",
-                 "install": ["claude plugin marketplace add DietrichGebert/ponytail",
-                             "claude plugin install ponytail@ponytail --scope project"],
-                 "after": "/reload-plugins"},
-}
-# What `/kanban update` runs per tool or framework (update.md reads this via `board.py updates`).
-# "ask" commands may rewrite files the project owns: warn and ask first.
-UPDATES = {
-    "superpowers": {"run": ["claude plugin update superpowers@claude-plugins-official -s project -y"], "after": "/reload-plugins"},
-    "speckit": {"run": ["uv tool install --force specify-cli"],
-                "ask": ["specify init --here --force --non-interactive --integration claude"]},
-    "bmad": {"run": [], "note": "v6: npx -y bmad-method@latest install (flags from --help); v7: the npx skills add commands in setup.md; use what setup detected"},
-    "graphify": {"run": ["uv tool install --upgrade graphifyy", "graphify update ."]},
-    "ponytail": {"run": ["claude plugin update ponytail@ponytail -s project -y"], "after": "/reload-plugins"},
-}
-RELEASES_URL = "https://api.github.com/repos/starskrime/openKanban/releases/latest"
-MARKER = "# openKanban"
-OLD_MARKER = "# claude-kanban"  # blocks written before the rename
-SKELETON = """# Backlog
-
-Board: RUNNING
-
-## Doing
-
-## Ready for review
-
-## QA
-
-## Backlog
-
-## Blocked
-
-## Shipped
-"""
-INFLIGHT = ("Doing", "Ready for review", "QA")  # columns where a card is being worked, in flow order
-OPTIONAL_SECTIONS = ("Ready for review", "QA")  # boards made before these columns lack them: read as empty
-
-
-def card_block(lines, start):
-    """End (exclusive) of the card at lines[start]: its indented lines, and blank lines only when an indented line follows."""
-    end = start + 1
-    while True:
-        nxt = end
-        while nxt < len(lines) and not lines[nxt].strip():
-            nxt += 1
-        if nxt < len(lines) and lines[nxt].startswith(" "):
-            end = nxt + 1
-        else:
-            return end
-
-
-class BoardError(Exception):
-    def __init__(self, message, code=400):
-        super().__init__(message)
-        self.code = code
-
-
-def git(root, *args, timeout=None):
-    try:
-        return subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              universal_newlines=True, timeout=timeout)
-    except (subprocess.TimeoutExpired, OSError):
-        return subprocess.CompletedProcess(["git"] + list(args), 1, "", "git failed or timed out")
-
-
-def project_name(root):
-    """Repo name from the origin remote's path (never its host or credentials); the folder name when none fits."""
-    url = git(root, "remote", "get-url", "origin", timeout=10).stdout.strip()
-    url = url.split("#")[0].split("?")[0]
-    if "://" in url:
-        url = url.partition("://")[2].partition("/")[2]  # drop scheme and authority (user:token@host:port)
-    elif ":" in url.split("/")[0]:
-        url = url.partition(":")[2]  # scp form git@host:o/r
-    for seg in reversed(url.split("/")):
-        seg = unquote(seg[:-4] if seg.endswith(".git") else seg)
-        if seg in ("", ".", "..") or seg.isdigit():
-            continue
-        return seg
-    return os.path.basename(root)
-
-
-def git_retry(root, *args, env=None, stdin=None):
-    """git, tried again (20 times, 0.25 s apart) while another git process holds index.lock. Bytes stdin stays bytes."""
-    raw = isinstance(stdin, bytes)
-    for n in range(20):
-        try:
-            done = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  universal_newlines=not raw, env=env, input=stdin, timeout=60)
-        except (subprocess.TimeoutExpired, OSError):
-            return subprocess.CompletedProcess(["git"], 1, "", "git failed or timed out")
-        if raw:
-            done.stdout, done.stderr = done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
-        if not done.returncode or "index.lock" not in done.stderr or n == 19:
-            return done
-        time.sleep(0.25)
-
-
-def warn(message):
-    print("WARNING: " + message)
-
-
-def write_atomic(path, text):
-    """Writes text to path through a temp file in the same directory, then os.replace."""
-    path = os.path.realpath(path)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    fd, temp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.chmod(temp, os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644)
-        os.replace(temp, path)
-    except BaseException:
-        if os.path.exists(temp):
-            os.remove(temp)
-        raise
-
-
-_BOARD_LOCKS = threading.local()
-BOARD_LOCK_WAIT = 60.0
-SHIP_LOCK_WAIT = 1800.0
-
-
-LOCK_RANKS = {"ship": 0, "board": 1, "step": 2}
-
-
-@contextlib.contextmanager
-def _order_check(name):
-    """Locks are taken ship -> board -> step. Taking a lower rank while a higher one is held would deadlock two
-    processes, so it is refused. Same rank again is allowed (board in board, ship then board)."""
-    ranks = getattr(_BOARD_LOCKS, "ranks", None)
-    if ranks is None:
-        ranks = _BOARD_LOCKS.ranks = []
-    rank = LOCK_RANKS[name]
-    if ranks and max(ranks) > rank:
-        raise BoardError("lock order: ship -> board -> step")
-    ranks.append(rank)
-    try:
-        yield
-    finally:
-        ranks.pop()
-
-
-def write_shipping(root, title):
-    """Marks a ship in progress: "pid<TAB>title" in the git dir. Waiters trust it only while that pid is alive."""
-    with open(common_file(root, "kanban-shipping"), "w", encoding="utf-8") as f:
-        f.write("%d\t%s" % (os.getpid(), " ".join(title.split())))
-
-
-def shipping_title(path):
-    """The title a live ship is landing (file at path), else ''. A missing, malformed or dead-pid file is stale."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            pid, _, title = f.read().partition("\t")
-        os.kill(int(pid), 0)
-    except PermissionError:
-        pass  # the pid exists, owned by someone else
-    except (OSError, ValueError):
-        return ""
-    return title.strip()
-
-
-@contextlib.contextmanager
-def board_lock(root, timeout=None):
-    """One writer of backlog.md at a time, across processes (flock in the git dir, pid written in it); re-entrant
-    per thread. Waits 60 s, or up to 1800 s while a ship holds it (printing "waiting: <title> is shipping")."""
-    try:
-        import fcntl
-    except ImportError:
-        yield
-        return
-    path = common_file(root, "kanban-board.lock")
-    held = getattr(_BOARD_LOCKS, "held", None)
-    if held is None:
-        held = _BOARD_LOCKS.held = {}
-    if path in held:
-        held[path][1] += 1
-        try:
-            yield
-        finally:
-            held[path][1] -= 1
-        return
-    with _order_check("board"):
-        yield from _board_lock_take(root, path, held, timeout)
-
-
-def _board_lock_take(root, path, held, timeout):
-    import fcntl
-    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
-    start, told = time.time(), False
-    ship_path = common_file(root, "kanban-shipping")  # once: not a git call per poll
-    try:
-        while True:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError:
-                pass
-            ship = shipping_title(ship_path)
-            if ship and not told:
-                print("waiting: %s is shipping" % ship)
-                told = True
-            limit = timeout if timeout is not None else (SHIP_LOCK_WAIT if ship else BOARD_LOCK_WAIT)
-            if time.time() - start >= limit:
-                try:
-                    pid = os.pread(fd, 32, 0).decode("ascii", "replace").strip() or "?"
-                except OSError:
-                    pid = "?"
-                raise BoardError("board lock busy (held by pid %s); try again" % pid, 409)
-            time.sleep(0.05)
-        os.ftruncate(fd, 0)
-        os.pwrite(fd, str(os.getpid()).encode("ascii"), 0)
-        held[path] = [fd, 1]
-        try:
-            yield
-        finally:
-            del held[path]
-    finally:
-        os.close(fd)
-
-
-@contextlib.contextmanager
-def ship_lock(root, timeout=SHIP_LOCK_WAIT, title=""):
-    """One ship at a time, across processes (flock in the git dir). Records "pid<TAB>title" in kanban-shipping
-    while held and removes it on exit, even on an error. Re-entrant per thread. Rank 0: taken before the board lock."""
-    try:
-        import fcntl
-    except ImportError:
-        yield
-        return
-    path = common_file(root, "kanban-ship.lock")
-    held = getattr(_BOARD_LOCKS, "ships", None)
-    if held is None:
-        held = _BOARD_LOCKS.ships = {}
-    if path in held:
-        held[path] += 1
-        try:
-            yield
-        finally:
-            held[path] -= 1
-        return
-    with _order_check("ship"):
-        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
-        try:
-            start = time.time()
-            while True:
-                try:
-                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except OSError:
-                    pass
-                if time.time() - start >= timeout:
-                    who = shipping_title(common_file(root, "kanban-shipping")) or "another card"
-                    raise BoardError("ship lock busy: %s is shipping; try again" % who, 409)
-                time.sleep(0.05)
-            held[path] = 1
-            try:
-                write_shipping(root, title)
-                yield
-            finally:
-                del held[path]
-                try:
-                    os.remove(common_file(root, "kanban-shipping"))
-                except OSError:
-                    pass
-        finally:
-            os.close(fd)
-
-
-def board_locked(fn):
-    """Runs fn(root, ...) under board_lock(root): its whole read, edit and commit is one step."""
-    @functools.wraps(fn)
-    def run(root, *args, **kw):
-        with board_lock(root):
-            return fn(root, *args, **kw)
-    return run
-
-
-def save_board(root, text, message, only_board_line=False):
-    """Writes backlog.md atomically, then commits it. With only_board_line, a backlog.md that differs from HEAD
-    beyond the Board line commits just the Board line; the other edits stay in the working file, uncommitted.
-    During a rebase or merge nothing is committed."""
-    path = os.path.join(root, "backlog.md")
-    fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.chmod(temp, os.stat(path).st_mode & 0o777)
-    os.replace(temp, path)
-
-    def fail(done):
-        err = (done.stderr or done.stdout).strip()
-        raise BoardError("the commit failed" + (" (git's index.lock stayed busy)" if "index.lock" in err else "") + ": " + err)
-
-    for name in ("rebase-merge", "rebase-apply", "MERGE_HEAD"):
-        where = git(root, "rev-parse", "--git-path", name).stdout.strip()
-        if where and os.path.exists(os.path.join(root, where)):
-            warn("the board line is not committed during a rebase or merge; it will be in the file")
-            return
-
-    board_re = rb"^Board: [^\r\n]*"
-    data = text.encode("utf-8")
-    new = re.search(board_re, data, re.M)
-    signed = git(root, "config", "--type=bool", "commit.gpgsign").stdout.strip() == "true"
-    for attempt in range(3):
-        h = git(root, "rev-parse", "HEAD").stdout.strip()
-        try:
-            shown = subprocess.run(["git", "-C", root, "show", h + ":backlog.md"], stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, timeout=60)
-        except (subprocess.TimeoutExpired, OSError):
-            shown = subprocess.CompletedProcess([], 1, b"", b"")
-        head = shown.stdout
-        if (not only_board_line or not h or shown.returncode or not new or not re.search(board_re, head, re.M)
-                or re.sub(board_re, b"", head, flags=re.M) == re.sub(board_re, b"", data, flags=re.M)):
-            done = git_retry(root, "commit", "-q", "-m", message, "--", "backlog.md")
-            if done.returncode:
-                fail(done)
-            return
-        committed = re.sub(board_re, lambda _: new.group(0), head, count=1, flags=re.M)
-        blob = git_retry(root, "hash-object", "-w", "--path=backlog.md", "--stdin", stdin=committed)
-        if blob.returncode:
-            fail(blob)
-        sha = blob.stdout.strip()
-        listed = git(root, "ls-tree", h, "backlog.md").stdout.split()
-        mode = listed[0] if listed else "100644"
-        old = git(root, "rev-parse", h + ":backlog.md").stdout.strip()
-        staged = git(root, "rev-parse", ":backlog.md").stdout.strip()
-        tmp = tempfile.mkdtemp()
-        try:
-            env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
-            steps = [("read-tree", h), ("update-index", "--cacheinfo", "%s,%s,backlog.md" % (mode, sha)), ("write-tree",)]
-            for step in steps:
-                done = git_retry(root, *step, env=env)
-                if done.returncode:
-                    fail(done)
-            tree = done.stdout.strip()
-            cmd = ["commit-tree", tree, "-p", h, "-m", message] + (["-S"] if signed else [])
-            done = git_retry(root, *cmd)
-            if done.returncode:
-                if signed:
-                    warn("the board line was not committed (signing failed: %s); it is in the file" % (done.stderr.strip() or "no reason given"))
-                    return
-                fail(done)
-            done = git_retry(root, "update-ref", "-m", "commit: " + message, "HEAD", done.stdout.strip(), h)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
-        if not done.returncode:
-            break
-    else:
-        warn("HEAD kept moving; the board line is not committed, it is in the file")
-        return
-    if staged != old:
-        warn("backlog.md has staged changes; the board line was committed, your staged version was left as is")
-    elif git_retry(root, "update-index", "--cacheinfo", "%s,%s,backlog.md" % (mode, sha)).returncode:
-        warn("the board line was committed, but the index could not follow; run git reset -q -- backlog.md")
-
-
-def main_checkout():
-    """The main checkout, also from inside a worktree: a worktree's own backlog.md is not the board."""
-    start = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    out = git(start, "rev-parse", "--git-common-dir")
-    if out.returncode:
-        raise BoardError("not in a git repository")
-    common = os.path.join(start, out.stdout.strip())
-    return os.path.dirname(os.path.realpath(common))
-
-
-class Card:
-    def __init__(self, line):
-        self.title = re.search(r"\*\*(.+?)\*\*", line).group(1)
-        self.text = line
-        self.carried = 0
-
-    @property
-    def fields(self):
-        """The card after the user's quoted words, which may say anything ("Branch:", "HOLD")."""
-        found = re.search(r'"\.?\s+(Size:.*)', self.text.split("\n")[0])
-        return found.group(1) if found else ""
-
-    def field(self, name):
-        found = re.search(r"\b%s: ?(?:`([^`]+)`|([^\s,;(]+))" % name, self.fields)
-        return (found.group(1) or found.group(2)).rstrip(".") if found else ""
-
-    @property
-    def hold(self):
-        return bool(re.search(r"\bHOLD:", self.fields))
-
-    @property
-    def scratchpad(self):
-        found = re.search(r"\bScratchpad: ?`?([^\s`]+\.md)", self.fields)
-        return found.group(1) if found else ""
-
-
-    @property
-    def quote(self):
-        found = re.search(r'user: "(.*)"\.?\s+Size:', self.text.split("\n")[0])
-        return found.group(1)[:600] if found else ""
-
-    @property
-    def prompt(self):
-        found = re.search(r"^\s+Prompt: ?(.*)", self.text, re.M)
-        return found.group(1).strip()[:600] if found else ""
-
-
-    @property
-    def accept(self):
-        """The `  Accept: a; b; c` line as its raw items (never truncated or filtered, never a card field)."""
-        found = re.search(r"^\s+Accept: ?(.*)", self.text, re.M)
-        return [x for x in (" ".join(i.split()) for i in (found.group(1).split(";") if found else [])) if x]
-
-    @property
-    def accept_invalid(self):
-        """True when the Accept items break the rules the edit endpoint enforces (more than 3, a quote, over 200 characters)."""
-        items = self.accept
-        return len(items) > 3 or any('"' in x or len(x) > 200 for x in items)
-
-    @property
-    def notes(self):
-        return [m.strip()[:1000] for m in re.findall(r"^  Note \(you, [\d-]+\): ?(.*)", self.text, re.M)]
-
-
-class Board:
-    def __init__(self, root):
-        self.root = root
-        self.path = os.path.join(root, "backlog.md")
-        try:
-            with open(self.path, encoding="utf-8") as f:
-                self.text = f.read()
-        except OSError as e:
-            raise BoardError("cannot read backlog.md: %s" % e)
-        self.parse()
-
-    @property
-    def limit(self):
-        """How many cards may run at once: the config's parallel, 1 when absent or not 1..MAX_PARALLEL."""
-        n = load_config(self.root).get("parallel")
-        return n if type(n) is int and 1 <= n <= MAX_PARALLEL else 1
-
-    def parse(self):
-        self.sections = {}
-        for part in re.split(r"^## ", self.text, flags=re.M)[1:]:
-            name, _, body = part.partition("\n")
-            self.sections[name.strip()] = body
-        intro = top_part(self.text)
-        found = re.search(r"^Board: (.*)$", intro, re.M)
-        self.line = found.group(1).strip() if found else ""
-
-    @property
-    def state(self):
-        word = self.line.split(" ")[0].lower()
-        if word not in ("running", "pausing", "paused"):
-            raise BoardError('backlog.md has no readable "Board:" line (found "%s")' % self.line)
-        return word
-
-    @property
-    def since(self):
-        found = re.search(r"\((\d{4}-\d\d-\d\d)\)", self.line)
-        return found.group(1) if found else "?"
-
-    @property
-    def paused_cards(self):
-        """Titles the Board line names: `after in-flight cards: "A", "B"` (or the old `after "X"`) while pausing, `cards: "B"` while paused. [] = none named."""
-        for form in (r'after in-flight cards: (".*")$', r'— cards: (".*")$'):
-            found = re.search(form, self.line)
-            if found:
-                return found.group(1)[1:-1].split('", "')
-        found = re.search(r'after "(.*)"$', self.line)
-        return [found.group(1)] if found else []
-
-    @property
-    def last_card(self):
-        return '", "'.join(self.paused_cards)
-
-    def cards(self, section):
-        if section not in self.sections:
-            if section in OPTIONAL_SECTIONS:
-                return []
-            raise BoardError('backlog.md has no "## %s" section' % section)
-        cards = []
-        lines = self.sections[section].split("\n")
-        i = 0
-        while i < len(lines):
-            if re.match(r"- (~~)?\*\*.+?\*\*", lines[i]):
-                cards.append(Card(lines[i]))
-                end = card_block(lines, i)
-                for line in lines[i + 1:end]:
-                    if line.startswith(" "):
-                        cards[-1].text += "\n" + line
-                        cards[-1].carried += bool(re.match(r"\s+- (~~)?\*\*", line))
-                i = end
-            else:
-                i += 1
-        return cards
-
-    def inflight_all(self):
-        """Every in-flight card with its column name, in flow order."""
-        return [(c, sec) for sec in INFLIGHT for c in self.cards(sec)]
-
-    def inflight(self):
-        """(first in-flight card, its column name), or (None, "") when none."""
-        found = self.inflight_all()
-        return found[0] if found else (None, "")
-
-    @property
-    def doing(self):
-        return self.inflight()[0]
-
-    @property
-    def doing_all(self):
-        """Every in-flight card, in flow order (doing is the first)."""
-        return [c for c, _ in self.inflight_all()]
-
-    def stop_reason(self, slug=None):
-        """Why board work must stop now; empty when it may go on. With a slug, a paused board that names other cards (resume <slug>) lets that card go on."""
-        if self.state == "paused":
-            held = self.paused_cards
-            mine = next((c.title for c, _, sl in card_slugs(self) if sl == slug), None) if slug else None
-            if held and mine is not None and mine not in held:
-                return ""
-            return "The board is paused (%s)." % self.since
-        if self.state == "pausing" and self.pausing_over():
-            return 'The board pauses after "%s", and that card is no longer in flight (Doing, Ready for review or QA).' % self.last_card
-        return ""
-
-    def pausing_over(self):
-        """True when none of the cards the pausing line names is in flight any more (an empty list is over at once)."""
-        return not any(c.title in self.paused_cards for c in self.doing_all)
-
-    def pad_reason(self, slug=None):
-        """Why no subagent may start yet: an in-flight card's memory is not on disk. Checks the card with that slug; None checks every card."""
-        out = []
-        for card, column, name in card_slugs(self):
-            if slug is not None and name != slug:
-                continue
-            if not (card.scratchpad and os.path.isfile(os.path.join(self.root, card.scratchpad))):
-                out.append('"%s" is in %s without a scratchpad: make it first ("Scratchpad" in SKILL.md).' % (card.title, column))
-        return " ".join(out)
-
-    def set(self, line, message):
-        """Writes the Board line in one step, then commits backlog.md alone."""
-        new = "Board: " + line
-        with board_lock(self.root):
-            self.__init__(self.root)  # read under the lock: another writer may have saved since this Board was made
-            if re.search(r"^Board: .*$", top_part(self.text), re.M):
-                text = re.sub(r"^Board: .*$", lambda _: new, self.text, count=1, flags=re.M)
-            else:
-                text = self.text.replace("\n## ", "\n%s\n\n## " % new, 1)
-            try:
-                save_board(self.root, text, "backlog.md: " + message, only_board_line=True)
-            except BoardError as e:
-                print("WARNING: backlog.md says it, but " + str(e) + ". Commit it yourself.")
-            self.__init__(self.root)
-
-
-# MARK: scratchpad
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from kanban.base import BoardError, COLUMN, HEADINGS, INFLIGHT, LEGACY, MAX_PARALLEL, SKELETON, _read_json, asked, card_block, card_slug, common_file, git, git_retry, project_name, read_text, warn, write_atomic
+from kanban.config import DEFAULTS, DONE_ITEMS, FRAMEWORKS, GATES, MODELS, MODES, READY_ITEMS, RELEASES_URL, TOOLS, UPDATES, check_setup, gitignore, init, load_config, release_match, semver, set_session_model, update_check, uses_board, version, write_config
+from kanban.model import BOARD_LOCK_WAIT, Board, Card, SHIP_LOCK_WAIT, _BOARD_LOCKS, _order_check, board_lock, board_locked, card_slugs, main_checkout, save_board, ship_lock, shipping_title, write_shipping
 
 def scratchpad_sections(text):
     """Heading → body. The ledger is a verbatim copy with headings of its own, so it comes last and is not split."""
@@ -729,8 +149,6 @@ def _card_gaps(board, card):
                 found.append("the ledger %s is not in the scratchpad word for word" % ledger)
     return found
 
-
-# MARK: commands
 
 def status(board, width=None):
     width = width or shutil.get_terminal_size((120, 24)).columns
@@ -972,25 +390,9 @@ def plan_progress(board, card):
     return 0, 0
 
 
-def asked(card):
-    found = re.search(r"\(asked (\d{4}-\d\d-\d\d)\)", card.text)
-    return found.group(1) if found else ""
-
-
 def hold_reason(card):
     found = re.search(r"\bHOLD: ?(.*?)(?:\.(?:\s|$)|$)", card.fields)
     return (found.group(1).strip() or "Held") if found else ""
-
-
-def card_slug(card, taken):
-    """The scratchpad's file stem if linked, else the title as a slug; -2, -3... on a clash. Adds it to taken."""
-    base = os.path.splitext(os.path.basename(card.scratchpad))[0] or re.sub(r"[^a-z0-9]+", "-", card.title.lower()).strip("-") or "card"
-    slug, n = base, 1
-    while slug in taken:
-        n += 1
-        slug = "%s-%d" % (base, n)
-    taken.add(slug)
-    return slug
 
 
 def brief(card, taken):
@@ -1006,9 +408,6 @@ def shipped_entries(text):
     """Structured Shipped lines: - **Title** — vX.Y.Z (date): clause. Story: `docs/superpowers/cards/<slug>.md`."""
     return [{"title": t, "version": v, "date": d, "clause": c, "slug": s} for t, v, d, c, s in re.findall(
         r"^- \*\*(.+?)\*\* — v?(\d+\.\d+\.\d+) \((\d{4}-\d\d-\d\d)\): (.*?)\.? Story: `docs/superpowers/cards/([^`/]+)\.md`\.?\s*$", text, re.M)]
-
-
-LEGACY = re.compile(r"v?(\d+\.\d+\.\d+) \(([^()]*)\):? ?(.*?)(?=\.?\s+v?\d+\.\d+\.\d+ \(|\.?\s*\Z)", re.S)
 
 
 def shipped_all(text, cap=200):
@@ -1064,175 +463,12 @@ def pane_data(board):
             "shipped_versions": shipped_versions(board.sections.get("Shipped", "").strip().split("\n\n")[0])}
 
 
-def load_config(root):
-    """The project's .claude/kanban.json over DEFAULTS (models merge key by key); unreadable means defaults."""
-    config = json.loads(json.dumps(DEFAULTS))
-    try:
-        with open(os.path.join(root, ".claude", "kanban.json"), encoding="utf-8") as f:
-            mine = json.load(f)
-    except (OSError, ValueError):
-        return config
-    if isinstance(mine, dict):
-        models = mine.pop("models", None)
-        notify = mine.pop("notify", None)
-        config.update(mine)
-        if isinstance(notify, dict):
-            config["notify"].update({k: v for k, v in notify.items() if k in config["notify"]})
-        for role, value in (models if isinstance(models, dict) else {}).items():
-            role = "implement" if role == "code" else role  # 0.1.0 wrote "code"
-            if isinstance(value, str):  # 0.1.0 wrote role -> model name
-                value = {"model": value} if role == "orchestrator" else {"model": value, "mode": "subagent"}
-            if isinstance(value, dict):
-                config["models"].setdefault(role, {}).update(value)
-    return config
-
-
-def set_session_model(root, model):
-    """Write "model" into .claude/settings.json, keeping every other key."""
-    path = os.path.join(root, ".claude", "settings.json")
-    try:
-        with open(path, encoding="utf-8") as f:
-            settings = json.load(f)
-    except FileNotFoundError:
-        settings = {}
-    except (OSError, ValueError):
-        raise BoardError(".claude/settings.json is not readable JSON; left unchanged")
-    if not isinstance(settings, dict):
-        raise BoardError(".claude/settings.json is not an object; left unchanged")
-    settings["model"] = model
-    write_atomic(path, json.dumps(settings, indent=2) + "\n")
-
-
-def release_match(root, command):
-    """True when the command ships a card: RELEASE or any release_commands pattern (each tried alone). Never raises."""
-    if re.search(RELEASE, command):
-        return True
-    try:
-        patterns = load_config(root).get("release_commands")
-        for p in patterns if isinstance(patterns, list) else []:
-            try:
-                if isinstance(p, str) and not re.search(p, "") and re.search(p, command):
-                    return True
-            except (re.error, TypeError, RecursionError):
-                pass
-    except Exception:
-        pass
-    return False
-
-
-def init(root):
-    """Returns 0 when a board exists or was made, 1 when a backlog.md that is not a board is in the way."""
-    path = os.path.join(root, "backlog.md")
-    if os.path.exists(path):
-        if uses_board(root):
-            print("backlog.md exists; left as it is.")
-            return 0
-        print("backlog.md exists but has no `Board:` line, so it is not a board. Nothing was changed.\n"
-              "Move or rename it and run init again, or add this skeleton to it by hand:\n\n" + SKELETON)
-        return 1
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(SKELETON)
-    print("Created backlog.md (Board: RUNNING; `board.py pause` is the switch).")
-    return 0
-
-
-def gitignore(root, framework, graphify):
-    """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
-    want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead", ".claude/kanban-lead.d/"] + ([".superpowers/"] if framework == "superpowers" else []) \
-        + (["graphify-out/"] if graphify else [])
-    path = os.path.join(root, ".gitignore")
-    text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-    have = {l.strip() for l in text.split("\n")}
-    add = [w for w in want if w not in have]
-    if add:
-        if text and not text.endswith("\n"):
-            text += "\n"
-        mark = MARKER if MARKER in have or OLD_MARKER not in have else OLD_MARKER
-        if mark not in have:
-            text += mark + "\n"
-            text += "\n".join(add) + "\n"
-        else:  # the block exists (under either marker): put new lines right under it
-            text = text.replace(mark + "\n", mark + "\n" + "\n".join(add) + "\n", 1)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(text)
-    print("gitignore: added %s" % ", ".join(add) if add else "gitignore: nothing to add.")
-
-
-def version():
-    here = os.path.dirname(os.path.abspath(__file__))
-    with open(os.path.join(here, "..", "..", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
-        return json.load(f)["version"]
-
-
-def semver(text):
-    """(major, minor, patch) from 'v1.2.3' or '1.2.3', else None."""
-    m = re.match(r"v?(\d+)\.(\d+)\.(\d+)", str(text).strip())
-    return tuple(int(x) for x in m.groups()) if m else None
-
-
-def update_check(url=RELEASES_URL, now=None):
-    """One line when a newer release exists, else ''. At most once per 24 h; every error is silence."""
-    if os.environ.get("KANBAN_NO_UPDATE_CHECK") == "1":
-        return ""
-    try:
-        folder = os.environ.get("CLAUDE_PLUGIN_DATA") or os.path.join(os.path.expanduser("~"), ".cache", "openKanban")
-        stamp = os.path.join(folder, "update-check")
-        now = time.time() if now is None else now
-        try:
-            if now - os.path.getmtime(stamp) < 24 * 3600:
-                return ""
-        except OSError:
-            pass
-        os.makedirs(folder, exist_ok=True)
-        with open(stamp, "w") as f:  # stamped before the request: an offline machine is not retried every session
-            f.write(str(now))
-        req = urllib.request.Request(url, headers={"User-Agent": "openKanban", "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(req, timeout=3) as r:
-            tag = json.load(r)["tag_name"]
-        have = version()
-        if semver(tag) and semver(tag) > semver(have):
-            return "kanban v%s is available (you have v%s): run /kanban update" % (".".join(map(str, semver(tag))), have)
-    except Exception:
-        pass
-    return ""
-
-
-def top_part(text):
-    """The text before the first line starting with "## " (the heading may be on line 1)."""
-    return re.split(r"^## ", text, maxsplit=1, flags=re.M)[0]
-
-
-def uses_board(root):
-    """A project is on the board only when the top of its backlog.md has a real Board: state line."""
-    try:
-        with open(os.path.join(root, "backlog.md"), encoding="utf-8") as f:
-            text = f.read()
-    except (OSError, ValueError):
-        return False
-    return bool(re.search(r"^Board: (running|pausing|paused)\b", top_part(text), re.M | re.I))
-
-
-def card_slugs(board):
-    """[(card, column, slug)] for every in-flight card, slugs from card_slug with one shared taken set (as step briefs and move do)."""
-    taken = set()
-    return [(c, col, card_slug(c, taken)) for c, col in board.inflight_all()]
-
-
 def _lead_dir(root):
     return os.path.join(root, ".claude", "kanban-lead.d")
 
 
 def _legacy_path(root):
     return os.path.join(root, ".claude", "kanban-lead")
-
-
-def _read_json(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            lead = json.load(f)
-    except (OSError, ValueError):
-        return None
-    return lead if isinstance(lead, dict) else None
 
 
 def _legacy_slug(board, legacy):
@@ -1533,7 +769,6 @@ def _move_block(board, src, k, target):
     return "\n".join(lines)
 
 
-@board_locked
 def move(root, slug, column):
     """Move an in-flight card to another column and commit; the file goes back to its old bytes if that fails."""
     board = Board(root)
@@ -1559,7 +794,6 @@ def move(root, slug, column):
     print('Moved "%s" to %s.' % (title, column))
 
 
-@board_locked
 def archive(root, slug, frm=None):
     """Move a shipped card's scratchpad to docs/superpowers/cards/<slug>.md, trimmed. Prints; never commits. All or nothing."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
@@ -1951,8 +1185,6 @@ def _evidence(root, slug, tests, result, checks):
     if len(checks) < len(accept):
         print("WARNING: the card has %d Accept items but %d --check; add one per item: %s" % (len(accept), len(checks), "; ".join(accept[len(checks):])))
 
-
-# MARK: framework steps
 
 _BOTH, _SMALL, _PROJECT = ("small", "project"), ("small",), ("project",)
 
@@ -2387,7 +1619,6 @@ def _section_add(head, name, lines, before=("Done", "Evidence", "Retro", "Releas
     return head.rstrip("\n") + "\n\n" + block
 
 
-@contextlib.contextmanager
 def _steps_lock(root, slug):
     """One writer at a time per scratchpad (two roles may log at once); the lock file lives in the git dir."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
@@ -2760,14 +1991,6 @@ def inside_docs(root, rel):
     base = os.path.realpath(os.path.join(root, "docs/superpowers"))
     path = os.path.realpath(os.path.join(root, rel))
     return path if rel and not os.path.isabs(rel) and path.startswith(base + os.sep) else ""
-
-
-def read_text(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
-    except (OSError, ValueError):
-        return ""
 
 
 def changelog_section(root, version):
@@ -3264,8 +2487,6 @@ def main(args):
         return 2
 
 
-# MARK: metrics
-
 METRICS_FEW = 5
 LIVE_COLS = {"Backlog", "Blocked"} | set(INFLIGHT)  # any column a card sits in before it ships
 METRICS_COLS = ("Backlog", "Doing", "Ready for review", "QA", "Blocked", "Shipped")
@@ -3511,10 +2732,6 @@ def metrics_command(root, args):
     return 0
 
 
-# MARK: web
-
-MODELS = ("opus", "sonnet", "haiku", "inherit")
-MODES = ("subagent", "native")
 POST_CAP = 64 * 1024
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 STATIC = {"/app.css": "text/css", "/board.js": "text/javascript", "/setup.js": "text/javascript", "/favicon.svg": "image/svg+xml"}
@@ -3528,14 +2745,6 @@ def add_event(root, text):
     os.makedirs(os.path.join(root, ".claude"), exist_ok=True)
     with open(events_path(root), "a", encoding="utf-8") as f:
         f.write(json.dumps({"at": date.today().isoformat(), "text": text, "read": False}) + "\n")
-
-
-def common_file(root, name):
-    """A file in the git common dir (shared by every worktree, never committed)."""
-    out = git(root, "rev-parse", "--git-common-dir")
-    if out.returncode:
-        raise BoardError("not in a git repository")
-    return os.path.join(os.path.realpath(os.path.join(root, out.stdout.strip())), name)
 
 
 LISTENER_FRESH = 15  # seconds: the band mod beats every 5
@@ -3622,7 +2831,6 @@ def find_editable(root, slug, frm=None, was=None):
     return board, lines, found[nth], card_block(lines, found[nth]), hit[0], titles
 
 
-@board_locked
 def edit_card(root, slug, title=None, prompt=None, was=None, accept=None):
     """Rewrites a Backlog/Blocked card's title, Prompt and/or Accept line only; one commit."""
     require_clean(root)
@@ -3675,7 +2883,6 @@ def edit_card(root, slug, title=None, prompt=None, was=None, accept=None):
     add_event(root, '"%s" edited%s' % (old, " (now \"%s\")" % title if title and title != old else ""))
 
 
-@board_locked
 def add_card(root, title, words, extra="", event=None):
     """Adds a Backlog card at the bottom, in the /kanban backlog add format; one commit. `extra` is server-written fields after Phase. Returns its title."""
     words = " ".join(str(words).split())
@@ -3743,7 +2950,6 @@ def followup_card(root, slug, kind, words):
     raise BoardError("Too many follow-ups with this title.", 409)
 
 
-@board_locked
 def hold_card(root, slug, note="", release=False, was=None):
     """Saves a dated Note line under a held Backlog/Blocked card and/or removes its HOLD clause; one commit."""
     require_clean(root)
@@ -3776,7 +2982,6 @@ def board_cards(root, name):
     return board.cards(name)
 
 
-@board_locked
 def remove_card(root, slug, frm, title=None):
     """Deletes a Backlog/Blocked card's whole block; one commit."""
     if not frm:
@@ -3790,7 +2995,6 @@ def remove_card(root, slug, frm, title=None):
     add_event(root, '"%s" removed' % card.title)
 
 
-@board_locked
 def move_card(root, title, to, frm=None, reason=None, before=None, approved=None):
     """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
     board = Board(root)
@@ -3864,7 +3068,6 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
     add_event(root, "approved %s on %s" % (approved, title) if approved else '"%s" moved to %s' % (title, label))
 
 
-@board_locked
 def approve_card(root, slug, gate):
     """The user approves the gate a Blocked card waits on: Approved line, card to the top of Backlog; one commit."""
     if gate not in GATES:
@@ -4003,7 +3206,6 @@ def remove_card_any(board, slug):
     raise BoardError("%s is not the card in flight (Doing, Ready for review or QA)" % slug)
 
 
-@board_locked
 def _approval(root, slug, gate, why):
     if gate not in (load_config(root).get("gates") or []):
         return 0, ""
@@ -4035,83 +3237,6 @@ def _approval(root, slug, gate, why):
     notify(root, "gate", doing.title, waits)
     return 1, "Blocked: %s. Waits on you: %s. Pick the next card." % (doing.title, waits)
 
-
-def check_setup(body):
-    """(config to write, tools to install), or BoardError. Every hook reads this file, so everything is checked."""
-    if not isinstance(body, dict) or body.get("framework") not in FRAMEWORKS:
-        raise BoardError("framework must be one of " + ", ".join(FRAMEWORKS))
-    models = body.get("models")
-    if not isinstance(models, dict) or set(models) - set(DEFAULTS["models"]):
-        raise BoardError("models must be an object of known roles")
-    out = {}
-    for role, v in models.items():
-        if not isinstance(v, dict) or v.get("model") not in MODELS:
-            raise BoardError("%s: model must be one of %s" % (role, ", ".join(MODELS)))
-        out[role] = {"model": v["model"]}
-        if role != "orchestrator":
-            if v.get("mode") not in MODES:
-                raise BoardError("%s: mode must be subagent or native" % role)
-            out[role]["mode"] = v["mode"]
-    tools = body.get("tools", [])
-    if not isinstance(tools, list) or any(t not in TOOLS for t in tools):
-        raise BoardError("tools must be a list of: " + ", ".join(TOOLS))
-    release = body.get("release", [])
-    if not isinstance(body.get("tests", ""), str) or not isinstance(release, list) or not all(isinstance(r, str) for r in release):
-        raise BoardError("tests must be text and release a list of text")
-    if not isinstance(body.get("prompt_optimizer", False), bool):
-        raise BoardError("prompt_optimizer must be true or false")
-    parallel = body.get("parallel", DEFAULTS["parallel"])
-    if type(parallel) is not int or not 1 <= parallel <= MAX_PARALLEL:
-        raise BoardError("parallel must be a whole number from 1 to %d" % MAX_PARALLEL)
-    gates = body.get("gates", [])
-    if not isinstance(gates, list) or any(g not in GATES for g in gates):
-        raise BoardError("gates must be a list of: " + ", ".join(GATES))
-    lists = {}
-    for key, known in (("ready", READY_ITEMS), ("done", DONE_ITEMS)):
-        if key not in body:
-            continue  # absent: the saved value stays (never reset to the defaults)
-        given = body[key]
-        if not isinstance(given, list) or any(g not in known for g in given):
-            raise BoardError("%s must be a list of: %s" % (key, ", ".join(known)))
-        lists[key] = [g for g in known if g in given]
-    notify_in = body.get("notify", DEFAULTS["notify"])
-    if (not isinstance(notify_in, dict) or set(notify_in) - set(DEFAULTS["notify"]) or not isinstance(notify_in.get("desktop", False), bool)
-            or not isinstance(notify_in.get("bell", False), bool) or not isinstance(notify_in.get("command", ""), str)):
-        raise BoardError("notify must be {desktop: true|false, bell: true|false, command: text}")
-    config = {"framework": body["framework"], "graphify": "graphify" in tools, "prompt_optimizer": body.get("prompt_optimizer", False),
-              "parallel": parallel, "models": out, "tests": body.get("tests", "").strip(), "release": [r.strip() for r in release if r.strip()],
-              "gates": [g for g in GATES if g in gates], **lists,
-              "notify": {"desktop": notify_in.get("desktop", False), "bell": notify_in.get("bell", False),
-                         "command": notify_in.get("command", "").strip()[:500]}}
-    if "release_commands" in body:
-        patterns = body["release_commands"]
-        if not isinstance(patterns, list) or not all(isinstance(p, str) for p in patterns):
-            raise BoardError("release_commands must be a list of text")
-        for p in patterns:
-            try:
-                matches_all = bool(p.strip()) and re.search(p, "")
-            except re.error:
-                raise BoardError("Not a valid pattern: " + p)
-            if not p.strip():
-                raise BoardError("Not a valid pattern: " + p)
-            if matches_all:
-                raise BoardError("This pattern matches every command: " + p)
-        config["release_commands"] = patterns
-    return config, tools
-
-
-def write_config(root, chosen):
-    """The chosen answers over the file's other keys (release_commands stays)."""
-    path = os.path.join(root, ".claude", "kanban.json")
-    try:
-        with open(path, encoding="utf-8") as f:
-            mine = json.load(f)
-        mine = mine if isinstance(mine, dict) else {}
-    except (OSError, ValueError):
-        mine = {}
-    mine.update(chosen, version=1)
-    write_atomic(path, json.dumps(mine, indent=2) + "\n")
-    return mine
 
 # graphify's own page loads vis-network from unpkg, so /graph (only) gets a looser policy
 GRAPH_CSP = ("sandbox allow-scripts; default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline'; "
@@ -4438,8 +3563,6 @@ def serve(root, args):
     return 3 if setup else 0
 
 
-# MARK: tokens
-
 def transcript_usage(path):
     """(model, calls, tokens, contexts) of one transcript; a message id counts once, as it is logged per block."""
     seen, calls, tokens, contexts, model, sends = set(), 0, 0, [], "?", 0
@@ -4533,8 +3656,6 @@ def last_kanban_session(root):
             pass
     raise BoardError("no /kanban session in %s" % folder)
 
-
-# MARK: selftest
 
 def selftest_pairs(st_repo, st_pad, cap, read, write):
     """The review/tests pair: the step engine and every reader of it accept the two members in either order."""
