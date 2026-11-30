@@ -13,10 +13,10 @@ fix/progress-counts-agree
 /Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/progress-counts-agree
 
 ## Head
-e40cc75
+9bcb62a (rebased)
 
 ## Step
-7 Review (lead checks diff; no review agent)
+7 QA
 
 ## Steps
 none
@@ -34,7 +34,7 @@ Size small (my call): 3 files + tests, no new design, no risk trigger (display o
 - [x] Drift check (research, sonnet) — on disk; Accept corrected to keep the done count
 - [x] Isolate fix/progress-counts-agree (lead) — worktree .claude/worktrees/progress-counts-agree
 - [x] Build: flow.py + SKILL.md + test (lead, TDD; red then green, lead checked diff) — e40cc75
-- [ ] QA: selftest board on rebased tip (lead)
+- [x] QA: selftest board on rebased tip (lead) — 9bcb62a passed
 - [ ] Drift re-check before ship (research)
 - [ ] Evidence, retro, ship, push, Shipped line, cleanup (lead)
 
@@ -42,7 +42,7 @@ Size small (my call): 3 files + tests, no new design, no risk trigger (display o
 none
 
 ## Next action
-Move review, rebase, move qa, selftest board.
+Drift re-check, then ship.
 
 ## Decisions
 - my call: the scratchpad `## Done` is the one source for task progress (SKILL.md calls it the live checklist the board reads); plan-file ticks stay the fallback — why: the plan file is rarely ticked (that is why the tile said 8 tasks planned with 0 done).
@@ -54,7 +54,7 @@ Move review, rebase, move qa, selftest board.
 none
 
 ## Tests
-board.py selftest board (worktree, e40cc75): board.py: selftest passed (board); red before the fix with plan 2/3, done 2/4, step task 6 of 8
+board.py selftest board (worktree, rebased 9bcb62a): board.py: selftest passed (board); red before the fix with plan 2/3, done 2/4, step task 6 of 8
 
 ## External state
 none
