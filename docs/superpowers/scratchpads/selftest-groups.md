@@ -16,7 +16,7 @@ feat/selftest-groups
 none
 
 ## Step
-6 Build
+7 QA
 
 ## Steps
 none
@@ -28,8 +28,8 @@ none
 
 ## Done
 - [x] Note "full suite only at release" — already shipped in v0.34.0/v0.36.0 (flows fixed 620a994)
-- [ ] Build: named groups + docs (implementer)
-- [ ] Lead diff check
+- [x] Build: GROUPS/selftest(names)/_run in tests/__init__.py, cli passes args, test_groups.py, SKILL.md+4 flows — 2 commits; group times board 12s web 20s archive 15s gates 10s git 15s locks 7s parallel 17s moves 3s paths 4s tokens <1s
+- [x] Lead diff check: full run calls the same 32 checks in the same order (+selftest_groups); docs ok
 - [ ] QA: targeted group runs
 - [ ] Ship
 
@@ -37,14 +37,14 @@ none
 none
 
 ## Next action
-Dispatch the implementer in the worktree.
+QA: selftest list, groups tokens+moves+groups on rebased tip; then ship.
 
 ## Decisions
 - my call: groups = test modules — why: the split already exists on disk; no new taxonomy.
 - my call: no separate review — why: no risk trigger; release.sh still calls `selftest` with no argument.
 
 ## Open findings
-none
+- minor: SKILL.md/flows say "for this plugin, board.py selftest <group>"; other projects see that example (left as is, generic rule kept)
 
 ## Tests
 none yet
