@@ -31,7 +31,7 @@ Small, verify-only. The verbatim ask already shipped in a5cc46e "feat: live prog
 - [x] Size + Accept + plan (card lead) — on disk
 - [x] Drift check (research, sonnet) — on disk
 - [x] Verify tile and window count from the scratchpad alone (lead) — on disk
-- [ ] Evidence, retro, archive, Shipped line (lead)
+- [x] Evidence, retro, archive, Shipped line (lead) — ship commit
 
 ## In flight
 Card lead (orchestrator model) dispatched by the run lead.
@@ -61,9 +61,9 @@ none
 
 - Branch: none (verify-only card, nothing new built; `board.py evidence` refuses without a branch, so the lead wrote this block - my call, as hide-ponytail-band).
 - Tests: `python3 skills/kanban/board.py selftest board` -> board.py: selftest passed (board) (covers done_checked/done_total in running, pausing and paused, and 0 of 0 without boxes: tests/test_board_basics.py ~335-349).
-- Check: a card with a task checklist shows it in the card window and n of m on the tile :: on this card, `board.py json` gave done 2 of 4 and card_story's Done had 4 boxes; board.js:413 draws "n of m done" on the tile, board.js:1037-1060 and 1252 draw the boxes in the window.
-- Check: ticking one task in the scratchpad file alone changes both :: one `- [ ]` -> `- [x]` edit on disk, no commit: the tile went from 2 of 4 to 3 of 4 and the window from 2 ticked boxes to 3 (measured by reading board.py json and card_story before and after).
-- Check: a card without a checklist shows no count :: test_board_basics.py:343 asserts (0, 0) with no checklist lines; the tile shows the count only when done_total > 0 (board.js:413).
+- [x] a card with a task checklist shows it in the card window and n of m on the tile — on this card, `board.py json` gave done 2 of 4 and card_story's Done had 4 boxes; board.js:413 draws "n of m done" on the tile, board.js:1037-1060 and 1252 draw the boxes in the window.
+- [x] ticking one task in the scratchpad file alone changes both — one `- [ ]` -> `- [x]` edit on disk, no commit: the tile went from 2 of 4 to 3 of 4 and the window from 2 ticked boxes to 3 (measured by reading board.py json and card_story before and after).
+- [x] a card without a checklist shows no count — test_board_basics.py:343 asserts (0, 0) with no checklist lines; the tile shows the count only when done_total > 0 (board.js:413).
 - Drift check (research, sonnet): the prompt adds board.py-only writes and an in-progress state; the verbatim words win, so neither was built (Decisions). Nothing dropped.
 
 ## Retro
