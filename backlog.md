@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- ~~**Run only N cards**~~ (asked 2026-11-30) — user: "I want ro have option to resume only N number ticket . I can have start button ticket which will run only that ticket or i can have commnds /kanban resume 2 which means run 2 tickets only". Size: small. Phase: qa. Branch: feat/run-n-cards. Scratchpad: `docs/superpowers/scratchpads/run-n-cards.md`.
-  Prompt: Let the user limit how many cards a kanban run takes: add a per-card Start button on the web board that runs only that one card, and add a `/kanban resume <N>` command that runs N cards and then stops, instead of running until the backlog is empty or on HOLD; keep the existing `/kanban start`, `resume` and whole-board Start button behavior unchanged, and check that Start on a card runs only that card, and that `/kanban resume 2` runs exactly 2 cards and then stops.
-  Accept: `board.py resume --cards 2` lets pick start exactly 2 cards, then the board pauses after them and pick refuses; a card's Start on the web board moves it to the top, runs only that card, then the board pauses; plain resume, start and the whole-board Start behave as before.
 
 ## Backlog
 
@@ -27,6 +24,7 @@ Board: running
 
 ## Shipped
 
+- **Run only N cards** — v0.40.0 (2026-11-30): `/kanban resume <N>` runs N cards (those in flight included) and then pauses the board, and each Backlog card on the web board has a Start button that runs only that card; plain start, resume and the whole-board Start are unchanged. Story: `docs/superpowers/cards/run-n-cards.md`.
 - **Idea: Dependency and cross-card ordering** — v0.39.0 (2026-11-29): a card can wait on another: `After: <slug>` (or a backticked title) keeps it out of pick until that card ships. Story: `docs/superpowers/cards/card-dependencies.md`.
 
 - **sometimes i see disreptance on ticket: like this:** — v0.38.1 (2026-11-29): a card tile's task total, done count and Step task number now agree; when the Done checklist lists plan tasks as Task <n>, all three come from those lines. Story: `docs/superpowers/cards/progress-counts-agree.md`.
