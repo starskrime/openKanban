@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- ~~**One session per card**~~ (asked 2026-11-29) — user: "lets impl 1,3,5 and i am till not thinking this only issues on slownes of development". Size: small. Phase: qa. Research: `docs/research/2026-11-29-slowness-root-causes.md`. Scratchpad: `docs/superpowers/scratchpads/one-session-per-card.md`. Branch: feat/one-session-per-card.
-  Prompt: One session per card. The scratchpad already carries everything, so a fresh session per card cuts the lead's 455k-token turns to a small fraction
-  Accept: SKILL.md runs each picked card in a fresh card-lead subagent on the orchestrator model (steps 3-8, one card, <=10-line reply); the hook lets a card lead's calls through and still refuses another session, with a selftest check; pause and resume work as before
 
 ## Backlog
 
@@ -32,6 +29,7 @@ Board: running
 
 ## Shipped
 
+- **One session per card** — v0.38.0 (2026-11-29): the lead runs each card in a fresh card-lead subagent on the orchestrator model and keeps only its short report, so its own context stays small across a long run. Story: `docs/superpowers/cards/one-session-per-card.md`.
 - **Selftest in named groups** — v0.37.0 (2026-11-29): `board.py selftest <group>` runs one test group in seconds (`selftest list` names them), implementers and QA run only the groups a change touches, and the full suite runs once, at release. Story: `docs/superpowers/cards/selftest-groups.md`.
 - **Prune the selftest** — v0.36.0 (2026-11-29): the selftest drops duplicate, variant, doc-wording and trivial checks (1,356 to 1,093 asserts, about 107 s) while every command, the hook and the safety checks keep a test; all four flows now say QA runs targeted tests only and the full suite runs once, at release. Story: `docs/superpowers/cards/prune-selftest.md`.
 - **board.py architectural split** — v0.35.0 (2026-11-29): board.py (9,440 lines) is now an 86-line entry point over a package of 17 modules, one per job (the largest 614 lines), and the tests live in 11 test modules; every command and the hook behave as before. Story: `docs/superpowers/cards/board-split.md`.
