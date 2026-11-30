@@ -10,10 +10,10 @@ feat/prune-selftest
 .claude/worktrees/prune-selftest
 
 ## Head
-142588a
+d2cf915
 
 ## Step
-7 Review, final_review (opus) running
+7 QA
 
 ## Steps
 none
@@ -29,15 +29,16 @@ none
 - [x] Verify part 1: all 4 flows still ran the full test command in QA; fixed to targeted tests — 620a994
 - [x] Audit doc + pass 1: 5296->5152 lines, 1356->1292 asserts, selftest 137 s, green (2 commits on branch)
 - [x] Pass 2: lines 5296->4442, asserts 1356->1084, selftest 98 s, green — 142588a (9 commits on branch, tests+flows+audit only)
-- [ ] Review (final_review) and at most one fix round
+- [x] Review (final_review, opus): fix — 2 important (check_16 stale-worktree prune case, master fallback case), 2 minor (innerHTML XSS guard, /api/edit invalid Accept refusal)
+- [x] Fix round: 4 restored, lead checked the diff — 69a4d29, 1cd2dbb (pre-rebase shas)
 - [ ] Rebase, QA selftest run
 - [ ] Ship
 
 ## In flight
-final_review (opus) of feat/prune-selftest vs Accept.
+none
 
 ## Next action
-Wait for final_review; at most one fix round; rebase; move qa.
+Run the pruned selftest once on the rebased tip, then ship.
 
 ## Decisions
 - my call: stop at pass 2 (20% asserts, 98 s) — why: the agent reports the rest is git/lock/auth/data-loss or only-coverage checks; the review checks that claim instead of a third blind pass.
@@ -47,7 +48,7 @@ Wait for final_review; at most one fix round; rebase; move qa.
 - my call: target is quality, not a number — every remaining check guards a real behaviour; no fixed % cut.
 
 ## Open findings
-none
+none (review findings fixed)
 
 ## Tests
 none yet
