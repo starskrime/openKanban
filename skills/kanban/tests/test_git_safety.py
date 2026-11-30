@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import glob
 import json
 import os
 import re
@@ -318,6 +319,15 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         r = cl_run(d, "feat/x", "--check")
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
 
+        # 5. stale worktree record (directory deleted by hand): pruned, cleanup still succeeds
+        d = cl_repo(False)
+        wt = cl_branch(d, "feat/x", "x")
+        cl_merge(d, "feat/x")
+        shutil.rmtree(wt)
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
+        assert cl_worktree_count(d) == 1, cl_git(d, "worktree", "list").stdout
+
         # A. origin branch has a commit main lacks, local is merged: refused, origin branch kept
         d = cl_repo(True)
         wt = cl_branch(d, "feat/x", "x", push=True)
@@ -359,6 +369,18 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         r = cl_run(d, "feat/x")
         assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
         assert cl_local(d, "feat/x") != "", "checked-out branch deleted"
+
+        # E. default branch is master, no main: a merged feature branch is still cleaned
+        d = cl_repo(False, "master")
+        wt = os.path.join(d, ".claude", "worktrees", "x")
+        cl_git(d, "worktree", "add", "-q", "-b", "feat/x", wt, "master")
+        write("feature\n", os.path.join(wt, "x.txt"))
+        cl_git(wt, "add", "-A")
+        cl_git(wt, "commit", "-qm", "feat")
+        cl_merge(d, "feat/x")
+        r = cl_run(d, "feat/x")
+        assert r.returncode == 0 and r.stdout.startswith("Clean:"), (r.returncode, r.stdout, r.stderr)
+        assert cl_local(d, "feat/x") == "", "local branch left after cleanup"
 
         # F/G. pushed, then rebased and fast-forwarded into main (main pushed): local and origin removed,
         # and the success message says so
@@ -475,6 +497,8 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
             doc_text = read(os.path.join(kdir, doc))
             assert "board.py move" in doc_text and "board.py retro" in doc_text and "board.py archive" in doc_text, doc
         root_dir = os.path.dirname(os.path.dirname(kdir))
+        for js_ in sorted(glob.glob(os.path.join(kdir, "web", "*.js"))):  # card titles reach the page as text only
+            assert "innerHTML" not in read(js_), js_
         top_m = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", read(os.path.join(root_dir, "CHANGELOG.md")), re.M)
         plugin_v = json.loads(read(os.path.join(root_dir, ".claude-plugin", "plugin.json")))["version"]
         assert top_m and tuple(map(int, top_m.group(1).split("."))) >= tuple(map(int, plugin_v.split("."))), (top_m and top_m.group(1), plugin_v)
