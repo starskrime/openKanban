@@ -545,6 +545,13 @@ def selftest_parallel_run_n():
         d = repo(1, backlog=("A", "H"), extra=" After: nothing-yet.")
         r = ask(d, {"slug": "h"})
         assert r["ok"] is False and "nothing-yet" in r["message"] and titles(d, "Backlog") == ["A", "H"], r
+        d = repo(1, backlog=("A", "H"), extra=" Scratchpad: `h.md`.")  # its scratchpad says blocked: pick would skip it
+        with open(os.path.join(d, "h.md"), "w", encoding="utf-8") as f:
+            f.write("# P\n\n## Step\nblocked on the user\n")
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "pad")
+        r = ask(d, {"slug": "h"})
+        assert r["ok"] is False and "blocked" in r["message"] and titles(d, "Backlog") == ["A", "H"] and Board(d).cards_left is None, r
         # no slug: the whole-board Start is unchanged
         d = repo(1)
         assert ask(d, {})["ok"] is True and Board(d).cards_left is None and titles(d, "Backlog")[0] == "A"

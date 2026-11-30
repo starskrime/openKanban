@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlparse
 from .base import BoardError, INFLIGHT, USAGE, card_slug, git, project_name
 from .cards import add_card, add_event, add_start, approve_card, board_cards, digest, edit_card, find_editable, followup_card, hold_card, listener_alive, move_card, remove_card
 from .config import DEFAULTS, FRAMEWORKS, MODELS, MODES, TOOLS, check_setup, load_config, set_session_model, write_config
-from .flow import pane_data, pause, resume, waits_on
+from .flow import pad_blocked, pane_data, pause, resume, waits_on
 from .hooks import drop_lead
 from .lessons import lessons_accept, lessons_data, lessons_reject
 from .metrics import flow_metrics
@@ -232,12 +232,14 @@ def make_server(root, setup):
                     except BoardError as e:
                         return 200, {"ok": False, "state": board.state, "message": str(e)}
                     dep = waits_on(board, card)
-                    if card.hold or dep:
-                        return 200, {"ok": False, "state": board.state, "message": "On HOLD. Release it first." if card.hold else 'Waits on "%s" to ship.' % dep}
-                    if board.cards("Backlog")[0].title != card.title:
-                        move_card(root, card.title, "backlog-top")
+                    why = ("On HOLD. Release it first." if card.hold else 'Waits on "%s" to ship.' % dep if dep
+                           else "Its scratchpad says blocked." if pad_blocked(board, card) else "")
+                    if why:  # pick would skip it and run another card
+                        return 200, {"ok": False, "state": board.state, "message": why}
                     with contextlib.redirect_stdout(io.StringIO()):
                         code = resume(Board(root), False, cards=len(held) + 1)
+                    if not code and board.cards("Backlog")[0].title != card.title:  # moved only once the board runs
+                        move_card(root, card.title, "backlog-top")
                 elif board.state == "paused":
                     with contextlib.redirect_stdout(io.StringIO()):
                         code = resume(board, False)
