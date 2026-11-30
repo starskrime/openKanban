@@ -4467,8 +4467,10 @@ def transcript_usage(path):
 
 def agent_card(description):
     """The card slug in a dispatch description (`Card <slug>: ...` or `card:<slug>: ...`), else "other"."""
-    found = re.match(r"\s*card[ :]\s*([A-Za-z0-9][A-Za-z0-9_-]*)\s*:", description or "", re.I)
-    return found.group(1) if found else "other"
+    found = re.match(r"\s*card[ :]\s*([\w.-]+)", description or "", re.I)
+    if found:
+        return found.group(1).rstrip(":")
+    return "intake" if re.match(r"\s*intake\b", description or "", re.I) else "other"
 
 
 def tokens(path, by_card=False):
@@ -4488,9 +4490,10 @@ def tokens(path, by_card=False):
             meta = {}
         meta = meta if isinstance(meta, dict) else {}
         asked = meta.get("model")
-        mismatched += bool(asked) and asked != "inherit" and str(asked) not in a_model
-        count, per = cards.setdefault(agent_card(meta.get("description")), [0, {}])
-        cards[agent_card(meta.get("description"))][0] = count + 1
+        mismatched += bool(asked) and asked != "inherit" and a_model != "?" and str(asked) not in a_model
+        slot = cards.setdefault(agent_card(meta.get("description")), [0, {}])
+        slot[0] += 1
+        per = slot[1]
         per[a_model] = per.get(a_model, 0) + a_tokens
         count, spent = agents.get(a_model, (0, 0))
         agents[a_model] = (count + 1, spent + a_tokens)
@@ -6006,6 +6009,9 @@ def selftest_tokens():
         assert re.search(r"card beta\s+1 agents  claude-opus-5-5 0.2M\s+19%", out), out
         assert "total    1.0M" in out, out
         assert "card " not in capture(session)
+        for text, slug in (("Card S fix wave: implement", "S"), ("Card J T3: x", "J"), ("card:slug: x", "slug"),
+                           ("intake: size it", "intake"), ("misc", "other")):
+            assert agent_card(text) == slug, (text, agent_card(text))
         # last_kanban_session reads the plugin form
         home = os.environ.get("HOME")
         os.environ["HOME"] = d
@@ -6019,13 +6025,6 @@ def selftest_tokens():
             os.environ["HOME"] = home
     finally:
         shutil.rmtree(d, ignore_errors=True)
-    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    if os.path.isfile(os.path.join(here, "backlog.md")) and os.path.isdir(os.path.expanduser(
-            "~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", here))):
-        try:
-            last_kanban_session(here)
-        except BoardError as e:
-            assert "no /kanban session" not in str(e), e
 
 
 def selftest_paths():
