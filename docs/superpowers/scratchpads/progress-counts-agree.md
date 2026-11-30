@@ -35,7 +35,7 @@ Size small (my call): 3 files + tests, no new design, no risk trigger (display o
 - [x] Isolate fix/progress-counts-agree (lead) — worktree .claude/worktrees/progress-counts-agree
 - [x] Build: flow.py + SKILL.md + test (lead, TDD; red then green, lead checked diff) — e40cc75
 - [x] QA: selftest board on rebased tip (lead) — 9bcb62a passed
-- [ ] Drift re-check before ship (research)
+- [x] Drift re-check before ship (research) — no drift on 9bcb62a
 - [ ] Evidence, retro, ship, push, Shipped line, cleanup (lead)
 
 ## In flight
@@ -66,8 +66,25 @@ none
 - Tests: skills/kanban/tests/test_board_basics.py:327-360 (check_01_setup), selftest group `board`.
 - The user's example: plan 8 tasks unticked (8 tasks planned), Done 8 of 14 (tasks + non-task items), Step typed task 6 of 8.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest board` -> board.py: selftest passed (board) (on 9bcb62a)
+- Diff: 3 files changed, 16 insertions(+), 2 deletions(-)
+- Commits: 9bcb62a fix: a card's task total, done count and Step task number come from the same Task lines
+- Open findings: none
+- Note: branch not rebased on main
+- [x] 8 Task items give one total in planned count, done count and Step — test_board_basics.py check_01_setup asserts plan 1/2, done 1/2, step task 2 of 2 from Task lines while plan file says 2/3 and Step typed task 6 of 8
+- [x] done count and Step task number come from ticked Task items (k+1 capped) — same test, all ticked -> plan_done 2, done_checked 2, step task 2 of 2; flow.py pane_data fields()
+- [x] SKILL.md tells the lead to write plan tasks as Task <n> <name> — skills/kanban/SKILL.md Live checklist sentence and Step template line (commit 9bcb62a)
+
+## Retro
+
+- Slowed us: The first Accept hid the n of m done line; the drift check called that a redesign and it was changed before build.
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
-none
+Fixed: a card tile's task total, done count and Step task number no longer disagree. When the scratchpad's Done checklist lists plan tasks as `Task <n> ...`, the board takes all three from those lines (the Step's `task k of N` is rewritten to match); SKILL.md tells the lead to write plan tasks that way.
 
 ## Ledger
 none
