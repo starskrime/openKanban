@@ -328,6 +328,24 @@ def selftest_parallel_pick():
             f.write(text)
         git(d, "commit", "-qam", "approved")
         assert cap(["pick"], d) == (0, 'Next: "A"\n'), "an approved card is picked despite the note"
+        # After: <slug or title> waits until that card is in Shipped
+        def after(d, title, dep, shipped=""):
+            with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+                text = f.read().replace("%s.md`." % title.lower(), "%s.md`. After: %s." % (title.lower(), dep), 1).replace("## Shipped\n", "## Shipped\n\n" + shipped, 1)
+            with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+                f.write(text)
+            git(d, "commit", "-qam", "after")
+        d = repo(1, backlog=("A", "B"))
+        after(d, "A", "`Some Feature`")
+        assert cap(["pick"], d) == (0, 'Next: "B"\nskipped "A": waits on "Some Feature" to ship\n') and titles(d, "Backlog") == ["A"]
+        d = repo(1, backlog=("A",))
+        after(d, "A", "feat-x")
+        assert cap(["pick"], d) == (1, 'skipped "A": waits on "feat-x" to ship\nNothing to pick: Backlog is empty or on HOLD.\n')
+        story = "- **Some Feature** — v1.2.0 (2026-11-28): x. Story: `docs/superpowers/cards/feat-x.md`.\n"
+        for dep in ("feat-x", "`Some Feature`", "`some feature`"):
+            d = repo(1, backlog=("A", "B"))
+            after(d, "A", dep, story)
+            assert cap(["pick"], d) == (0, 'Next: "A"\n'), dep
         # a failed commit puts backlog.md back
         d = repo(1, backlog=("A",))
         before = open(os.path.join(d, "backlog.md"), "rb").read()

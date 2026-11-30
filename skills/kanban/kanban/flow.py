@@ -180,8 +180,15 @@ def _pick(board):
             if c.hold:
                 continue
             if pad_blocked(board, c):
-                if c.title not in skipped:
-                    skipped.append(c.title)
+                why = '"%s": its scratchpad says blocked' % c.title
+                if why not in skipped:
+                    skipped.append(why)
+                continue
+            dep = c.field("After")
+            if dep and not any(dep == e["slug"] or dep.lower() == e["title"].lower() for e in shipped_entries(board.sections.get("Shipped", ""))):
+                why = '"%s": waits on "%s" to ship' % (c.title, dep)
+                if why not in skipped:
+                    skipped.append(why)
                 continue
             k = i
             break
@@ -206,8 +213,8 @@ def _pick(board):
             print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
         else:
             print('Next: "%s"' % first.title)
-    for title in skipped:
-        print('skipped "%s": its scratchpad says blocked' % title)
+    for why in skipped:
+        print("skipped " + why)
     if picked:
         return 0
     flight = board.inflight_all()
