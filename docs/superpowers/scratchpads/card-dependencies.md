@@ -4,16 +4,16 @@
 user (asked 2026-11-28): "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small (proposal's estimate). Idea 13 in docs/ideas/2026-11-28-agentic-sdlc-ideas.md. Note (you, 2026-11-29): "go" — the user released the HOLD on the web board.
 
 ## Branch
-none
+feat/card-dependencies
 
 ## Worktree
-none
+.claude/worktrees/card-dependencies
 
 ## Head
-none
+d5f17f7
 
 ## Step
-6 Build (lead builds it itself, TDD)
+7 Review (lead checks diff; no review agent)
 
 ## Steps
 none
@@ -25,15 +25,15 @@ none
 
 ## Done
 - [x] Size + Accept + plan (card lead)
-- [ ] Build: After: filter in pick + test + SKILL.md
+- [x] Build: After: filter in pick + test + SKILL.md — d5f17f7
 - [ ] Review (lead checks diff), rebase, QA tests
 - [ ] Ship
 
 ## In flight
-Card lead (opus) dispatched by the run lead.
+none
 
 ## Next action
-Build in .claude/worktrees/card-dependencies.
+Review: move review, rebase, move qa, run parallel+board groups.
 
 ## Decisions
 - my call: core = `After: <slug or title>` card field (backticks for a title with spaces); pick skips the card until a Shipped entry has that slug or title — why: Idea 13's first bullet, smallest version.
@@ -45,13 +45,14 @@ Build in .claude/worktrees/card-dependencies.
 none
 
 ## Tests
-none yet
+selftest parallel: passed (red first on the new asserts); selftest board: passed — on d5f17f7
 
 ## External state
 none
 
 ## Notes
-none
+- pick filter: skills/kanban/kanban/flow.py _pick (next to pad_blocked); test: tests/test_parallel.py selftest_parallel_pick.
+- skipped lines now carry their own reason; the scratchpad-blocked line text is unchanged.
 
 ## Release
 none
