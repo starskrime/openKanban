@@ -4,7 +4,8 @@ Board: running
 
 ## Doing
 
-- **Prune the selftest** (asked 2026-11-29) — user: "no full suite will run in QA only that is step before release a version. also 1000 test cases is wrong i do no think system has that much feature to test to test cases is just a trash". Size: project. Phase: intake.
+- **Prune the selftest** (asked 2026-11-29) — user: "no full suite will run in QA only that is step before release a version. also 1000 test cases is wrong i do no think system has that much feature to test to test cases is just a trash". Size: project. Phase: isolate. Scratchpad: `docs/superpowers/scratchpads/prune-selftest.md`. Branch: feat/prune-selftest.
+  Accept: every remaining selftest check guards a real behaviour, and docs/research/2026-11-29-selftest-audit.md lists each removed check with its reason; every board.py command and the hook keep at least one test and board.py selftest passes; QA runs no full suite (SKILL.md and the flows say targeted tests in QA, the full suite once in scripts/release.sh)
 
 ## Ready for review
 
