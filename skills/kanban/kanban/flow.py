@@ -1,0 +1,330 @@
+"""kanban.flow: part of the split of board.py."""
+
+import json
+import os
+import re
+import shutil
+import tempfile
+import textwrap
+from datetime import date
+
+from .base import BoardError, COLUMN, LEGACY, asked, card_slug, read_text
+from .config import GATES, load_config
+from .hooks import drop_lead
+from .model import board_lock, card_slugs, save_board
+from .moves import COLUMN_ARGS, _move_block
+from .scratchpad import gaps, scratchpad_sections, worktree_of
+from .steps import read_steps, steps_expected, steps_framework, steps_groups, steps_next
+
+
+def status(board, width=None):
+    width = width or shutil.get_terminal_size((120, 24)).columns
+    col = max(10, min(COLUMN, (width - 15) // 6))  # six columns and five " | " joints
+
+    def cell(card, detail=True):
+        lines = textwrap.wrap(card.title + (" HOLD" if card.hold else ""), col, subsequent_indent="  ")
+        facts = " · ".join(x for x in (card.field("Size"), card.field("Phase")) if x)
+        if detail and facts:
+            lines += textwrap.wrap(facts, col, initial_indent="  ", subsequent_indent="  ")
+        return lines + (["  +%d carried" % card.carried] if card.carried else [])
+
+    flight = board.inflight_all()
+    doing, review, qa, backlog, blocked = (board.cards(s) for s in ("Doing", "Ready for review", "QA", "Backlog", "Blocked"))
+    first = board.sections.get("Shipped", "")
+    columns = [
+        ("DOING %d" % len(doing), [l for c in doing for l in cell(c)]),
+        ("REVIEW %d" % len(review), [l for c in review for l in cell(c)]),
+        ("QA %d" % len(qa), [l for c in qa for l in cell(c)]),
+        ("BACKLOG %d" % len(backlog), [l for c in backlog for l in cell(c)]),
+        ("BLOCKED %d" % len(blocked), [l for c in blocked for l in cell(c, detail=False)]),
+        ("SHIPPED", [l for v in shipped_versions(first)[:4]
+                     for l in textwrap.wrap(re.split(r"[:;,—]", v.replace(" (", " ", 1)[:-1])[0], col, subsequent_indent="  ")]),
+    ]
+    try:
+        state = {"running": "RUNNING", "paused": "PAUSED since " + board.since,
+                 "pausing": 'PAUSING after "%s"' % board.last_card}[board.state]
+    except BoardError:
+        state = "NO BOARD LINE"
+    rule = "-+-".join("-" * col for _ in columns)
+    rows = [[name for name, _ in columns]]
+    for i in range(max(len(lines) for _, lines in columns)):
+        rows.append([lines[i] if i < len(lines) else "" for _, lines in columns])
+    out = [" | ".join(c.ljust(col) for c in row).rstrip() for row in rows]
+    out = ["Board: " + state, "", out[0], rule] + out[1:]
+    out += ["", "In flight: %d/%d%s" % (len(flight), board.limit, " (%s)" % ", ".join(sec for _, sec in flight) if flight else "")]
+    if len(flight) > board.limit:
+        out.append("WARNING: more than one card in flight")
+    for c, sec in (flight if board.limit > 1 or len(flight) > 1 else []):
+        secs = scratchpad_sections(read_text(os.path.join(board.root, c.scratchpad))) if c.scratchpad else {}
+        facts = [(k, (secs.get(h) or "").split("\n")[0].strip()) for k, h in (("worktree", "Worktree"), ("last", "Step"))]
+        out += textwrap.wrap("%s [%s]%s" % (c.title, sec, "".join("  %s: %s" % (k, v) for k, v in facts if v and v != "none")),
+                             width, initial_indent="  ", subsequent_indent="    ")
+    card = board.doing
+    if card and card.scratchpad:
+        out += ["", "Scratchpad: " + card.scratchpad]
+        steps = read_steps(read_text(os.path.join(board.root, card.scratchpad)))
+        skipped = sum(e["state"] == "skipped" for e in steps)
+        if skipped:
+            out.append("skipped steps: %d" % skipped)
+        adopted = sum(e["state"] == "adopted" for e in steps)
+        if adopted:
+            out.append("adopted steps: %d" % adopted)
+    if state.startswith("PAUS"):
+        out += ["", "/kanban resume to continue"]
+    print("\n".join(out))
+
+
+def pause(board, now):
+    with board_lock(board.root):
+        board.__init__(board.root)
+        return _pause(board, now)
+
+
+def _pause(board, now):
+    today = date.today().isoformat()
+    flight = board.doing_all
+    held = board.paused_cards
+    everything = board.line and board.state == "paused" and (not held or all(c.title in held for c in flight))
+    if everything or (board.line and board.state == "paused" and not now):
+        print("Already paused since %s." % board.since + (' Still paused: "%s".' % '", "'.join(held) if held else ""))
+    elif now or not board.doing:
+        board.set("paused (%s)" % today, "board paused")
+        drop_lead(board.root)
+        print("Paused." + ("".join(' "%s" is in %s: follow "Pause now" in SKILL.md.' % (c.title, col) for c, col in board.inflight_all())
+                           if board.doing else ""))
+    elif board.state == "pausing":
+        print('Already pausing after "%s".' % board.last_card)
+    else:
+        names = [c.title for c in flight]
+        form = 'after "%s"' % names[0] if len(names) == 1 else 'after in-flight cards: "%s"' % '", "'.join(names)
+        board.set("pausing (%s) \u2014 %s" % (today, form), "board pausing")
+        print('Pausing after "%s". No new card starts.' % '", "'.join(names))
+
+
+def resume(board, repaired, slug=None):
+    with board_lock(board.root):
+        board.__init__(board.root)
+        return _resume(board, repaired, slug)
+
+
+def _resume(board, repaired, slug=None):
+    flight = card_slugs(board)
+    if slug is not None and slug not in [sl for _, _, sl in flight]:
+        print("no card in flight with the slug %s (in flight: %s)" % (slug, ", ".join(sl for _, _, sl in flight) or "none"))
+        return 1
+    drop_lead(board.root, slug)
+    if board.state == "running":
+        print("Already running.")
+        return 0
+    found = gaps(board, slug)
+    if found and not repaired:
+        print("Not resumed. Reconcile each gap with git, correct the scratchpad, then `resume --repaired`:")
+        print("\n".join("- " + g for g in found))
+        return 1
+    targets = [c for c, _, sl in flight if slug is None or sl == slug]
+    done = [c.title for c in targets]
+    if board.state == "paused" and not board.paused_cards:
+        left = [c.title for c, _, _ in flight if c.title not in done]
+    else:
+        left = [t for t in board.paused_cards if t not in done]
+    if slug is not None and left:
+        kind = "paused" if board.state == "paused" else "pausing"
+        text = ('paused (%s) \u2014 cards: "%s"' % (board.since, '", "'.join(left)) if kind == "paused"
+                else 'pausing (%s) \u2014 after %s' % (board.since, ('"%s"' % left[0]) if len(left) == 1
+                                                       else 'in-flight cards: "%s"' % '", "'.join(left)))
+        board.set(text, "board resumed for " + slug)
+        print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets)
+              + ' Still %s: "%s".' % (kind, '", "'.join(left)))
+        return 0
+    board.set("running", "board running")
+    print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets))
+    return 0
+
+
+def _stale_pausing(board):
+    return board.state == "pausing" and board.pausing_over()
+
+
+def pad_blocked(board, card):
+    """True when the card's scratchpad `## Step` line starts with "blocked". An approved card (an `Approved (you,` line) is never skipped."""
+    if not card.scratchpad or "Approved (you," in card.text:
+        return False
+    text = read_text(os.path.join(board.root, card.scratchpad))
+    return bool(re.search(r"^## Step[ \t]*\n+[ \t]*blocked", text, re.M | re.I))
+
+
+def pick(board):
+    with board_lock(board.root):
+        board.__init__(board.root)  # decide on the file as it is now, not as it was read
+        return _pick(board)
+
+
+def _pick(board):
+    if _stale_pausing(board):
+        last = board.last_card
+        board.set("paused (%s)" % date.today().isoformat(), "board paused")
+        if board.doing:
+            print('Paused: "%s" is now in %s (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, board.inflight()[1], last))
+        else:
+            print('Paused: "%s" is done. Stop here.' % last)
+        return 1
+    reason = board.stop_reason()
+    if reason:
+        print(reason + " Stop here.")
+        return 1
+    picked, skipped = 0, []
+    while board.state == "running" and len(board.inflight_all()) < board.limit:
+        backlog = board.cards("Backlog")
+        k = -1
+        for i, c in enumerate(backlog):
+            if c.hold:
+                continue
+            if pad_blocked(board, c):
+                if c.title not in skipped:
+                    skipped.append(c.title)
+                continue
+            k = i
+            break
+        if k < 0:
+            break
+        first = backlog[k]
+        phase = first.field("Phase")
+        with open(board.path, "rb") as f:
+            original = f.read()
+        try:
+            save_board(board.root, _move_block(board, "Backlog", k, "Doing"), 'board: "%s" to Doing' % first.title)
+        except BaseException:
+            fd, temp = tempfile.mkstemp(dir=board.root, prefix=".backlog-")
+            with os.fdopen(fd, "wb") as f:
+                f.write(original)
+            os.chmod(temp, os.stat(board.path).st_mode & 0o777)
+            os.replace(temp, board.path)
+            raise
+        board.__init__(board.root)
+        picked += 1
+        if first.field("Branch") or phase not in ("", "intake"):
+            print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
+        else:
+            print('Next: "%s"' % first.title)
+    for title in skipped:
+        print('skipped "%s": its scratchpad says blocked' % title)
+    if picked:
+        return 0
+    flight = board.inflight_all()
+    if flight:
+        for card, column in flight:
+            print('%s: "%s"' % (column, card.title))
+        return 0
+    print("Nothing to pick: Backlog is empty or on HOLD.")
+    return 1
+
+
+def recall(board):
+    """Puts the card back in front of a lead whose context was compacted. The ledger is long: read it where it is."""
+    card = board.doing
+    path = os.path.join(board.root, card.scratchpad) if card and card.scratchpad else ""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        pad = f.read().partition("\n## Ledger\n")[0]
+    context = ("The Kanban board is %s. The card in %s is \"%s\"; its scratchpad (%s) is your memory of it, "
+               "over your own recollection:\n\n%s" % (board.state, board.inflight()[1], card.title, card.scratchpad, pad.strip()))
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context,
+                                             "sessionTitle": session_title(board)}}))
+
+
+def session_title(board):
+    card = board.doing
+    if card:
+        return "Kanban · %s · %s" % (card.title, card.field("Phase") or "?")
+    return "Kanban · " + ("paused" if board.state == "paused" else "idle")
+
+
+def plan_progress(board, card):
+    """(done, total) of the `### Task` sections fully ticked in the card's plan file (boxes when it has none); the card's worktree may hold a newer copy."""
+    plan = card.field("Plan").strip("`")
+    branch = card.field("Branch")
+    for base in (worktree_of(board.root, branch) if branch else "", board.root):
+        if plan and base and os.path.isfile(os.path.join(base, plan)):
+            with open(os.path.join(base, plan), encoding="utf-8") as f:
+                text = f.read()
+            tasks = re.split(r"^### Task", text, flags=re.M)[1:]
+            if tasks:
+                ticks = [re.findall(r"^\s*- \[([ xX])\]", t, re.M) for t in tasks]
+                return sum(bool(b) and " " not in b for b in ticks), len(tasks)
+            boxes = re.findall(r"^\s*- \[([ xX])\]", text, re.M)
+            return sum(b != " " for b in boxes), len(boxes)
+    return 0, 0
+
+
+def hold_reason(card):
+    found = re.search(r"\bHOLD: ?(.*?)(?:\.(?:\s|$)|$)", card.fields)
+    return (found.group(1).strip() or "Held") if found else ""
+
+
+def brief(card, taken):
+    out = {"title": card.title, "slug": card_slug(card, taken), "asked": asked(card), "phase": card.field("Phase"), "size": card.field("Size"),
+           "hold": hold_reason(card), "quote": card.quote, "prompt": card.prompt, "accept": card.accept, "accept_invalid": card.accept_invalid}
+    gate = re.search(r"Waits on you: approve (\w+)", card.fields)
+    if gate and gate.group(1) in GATES:
+        out["gate"] = gate.group(1)
+    return out
+
+
+def shipped_entries(text):
+    """Structured Shipped lines: - **Title** — vX.Y.Z (date): clause. Story: `docs/superpowers/cards/<slug>.md`."""
+    return [{"title": t, "version": v, "date": d, "clause": c, "slug": s} for t, v, d, c, s in re.findall(
+        r"^- \*\*(.+?)\*\* — v?(\d+\.\d+\.\d+) \((\d{4}-\d\d-\d\d)\): (.*?)\.? Story: `docs/superpowers/cards/([^`/]+)\.md`\.?\s*$", text, re.M)]
+
+
+def shipped_all(text, cap=200):
+    """Structured entries plus a legacy entry per prose version they do not cover, newest first."""
+    out = shipped_entries(text)
+    seen = {e["version"] for e in out}
+    prose = "\n".join(l for l in text.split("\n") if not l.startswith("- **"))
+    for m in LEGACY.finditer(prose):
+        v, d, c = m.groups()
+        if v not in seen:
+            seen.add(v)
+            d = d if re.fullmatch(r"\d{4}-\d\d-\d\d", d) else ""
+            out.append({"title": "v" + v, "version": v, "date": d, "clause": c.strip(), "slug": "v" + v.replace(".", "-"), "legacy": True})
+    return sorted(out, key=lambda e: tuple(map(int, e["version"].split("."))), reverse=True)[:cap]
+
+
+def shipped_versions(text):
+    """Versions named in the Shipped prose, newest first, max 8: ["1.2.0 (Faster sync)"]."""
+    found = {tuple(map(int, v.split("."))): "%s (%s)" % (v, w) for v, w in re.findall(r"v?(\d+\.\d+\.\d+) \(([^()]*)\)", text)}
+    return [found[k] for k in sorted(found, reverse=True)[:8]]
+
+
+def pane_data(board):
+    taken = set()
+    cfg = load_config(board.root)
+
+    def fields(card):
+        done, total = plan_progress(board, card)
+        pad = os.path.join(board.root, card.scratchpad) if card.scratchpad else ""
+        nxt = step = nstep = ""
+        ticked = listed = 0
+        if os.path.isfile(pad):
+            with open(pad, encoding="utf-8") as f:
+                text = f.read()
+            secs = scratchpad_sections(text)
+            nxt, step = secs.get("Next action", ""), secs.get("Step", "")
+            boxes = re.findall(r"^\s*- \[([ xX])\]", secs.get("Done", ""), re.M)
+            ticked, listed = sum(b != " " for b in boxes), len(boxes)
+            if "Steps" in secs and cfg.get("steps") is not False:
+                expected = steps_expected(steps_framework(cfg), card.field("Size"))
+                nstep = steps_next(expected, steps_groups(steps_framework(cfg), card.field("Size")), read_steps(text))
+        return {"title": card.title, "phase": card.field("Phase"), "size": card.field("Size"), "plan_done": done, "plan_total": total,
+                "done_checked": ticked, "done_total": listed, "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "accept": card.accept, "accept_invalid": card.accept_invalid, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
+
+    cards = [dict(fields(c), column=sec) for c, sec in board.inflight_all()]
+    doing = {k: v for k, v in cards[0].items() if k != "column"} if cards else None
+    return {"state": board.state, "doing": doing, "cards": cards, "limit": board.limit, "column": board.inflight()[1],
+            "col": next((k for k, v in COLUMN_ARGS.items() if v == board.inflight()[1]), ""),
+            "blocked": [brief(c, taken) for c in board.cards("Blocked")],
+            "backlog": [brief(c, taken) for c in board.cards("Backlog")],
+            "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.fields or c.text.split('"')[-1]) or [0, ""])[1] for c in board.cards("Blocked")],
+            "shipped": shipped_all(board.sections.get("Shipped", "")),
+            "shipped_versions": shipped_versions(board.sections.get("Shipped", "").strip().split("\n\n")[0])}

@@ -1,0 +1,102 @@
+"""kanban.moves: part of the split of board.py."""
+
+import os
+import re
+import tempfile
+
+from .base import BoardError, INFLIGHT, card_block, card_slug
+from .model import Board, board_locked, save_board
+
+
+COLUMN_ARGS = {"doing": "Doing", "review": "Ready for review", "qa": "QA"}
+TRANSITIONS = {("Doing", "Ready for review"), ("Ready for review", "QA"), ("Ready for review", "Doing"), ("QA", "Doing"), ("Doing", "QA")}
+
+
+def move_inflight(board, slug, target):
+    """backlog.md text with the in-flight card <slug> moved to the top of the target column. Raises BoardError."""
+    target = COLUMN_ARGS.get(target.lower(), target)
+    if target not in INFLIGHT:
+        raise BoardError('not a column to move to: %s (use doing, review or qa)' % target)
+    taken, found = set(), None
+    for sec in INFLIGHT + ("Backlog", "Blocked", "Shipped"):
+        for k, c in enumerate(board.cards(sec)):
+            if card_slug(c, taken) == slug and not found:
+                found = (c, sec, k)
+    if not found:
+        raise BoardError("no card with the slug %s" % slug)
+    card, src, k = found
+    flight = board.inflight_all()
+    if len(flight) > board.limit and card_slug(flight[0][0], set()) != slug:
+        raise BoardError("more than one card in flight: fix the board by hand, then move the first one")
+    if src not in INFLIGHT:
+        raise BoardError('"%s" is in %s, not in flight: only a card in Doing, Ready for review or QA moves' % (card.title, src))
+    if (src, target) not in TRANSITIONS:
+        raise BoardError('"%s" cannot go from %s to %s' % (card.title, src, target))
+    stop = board.stop_reason(slug)
+    if stop and target != "Doing":
+        raise BoardError("%s A card only moves back to Doing now." % stop)
+    return _move_block(board, src, k, target)
+
+
+def _move_block(board, src, k, target):
+    """backlog.md text with the k-th card of column src moved to the top of column target."""
+    lines = board.text.split("\n")
+
+    def header(name):
+        return next((i for i, l in enumerate(lines) if l.rstrip() == "## " + name), -1)
+
+    def section_end(i):
+        return next((j for j in range(i + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
+
+    h = header(src)
+    i, n, start = h + 1, -1, -1
+    while i < section_end(h):
+        if re.match(r"- (~~)?\*\*.+?\*\*", lines[i]):
+            n += 1
+            if n == k:
+                start = i
+                break
+            i = card_block(lines[:section_end(h)], i)
+        else:
+            i += 1
+    end = card_block(lines[:section_end(h)], start)
+    block = lines[start:end]
+    del lines[start:end]
+    if start < len(lines) and lines[start] == "" and lines[start - 1] == "":
+        del lines[start]
+    t = header(target)
+    if t < 0:
+        prev = next((header(p) for p in reversed(INFLIGHT[:INFLIGHT.index(target)]) if header(p) >= 0), -1)
+        if prev < 0:
+            raise BoardError('backlog.md has no "## Doing" section')
+        at = section_end(prev)
+        lines[at:at] = ["## " + target, ""] + block + [""]
+    else:
+        at = t + 2 if lines[t + 1:t + 2] == [""] else t + 1
+        lines[at:at] = block + ([""] if at >= len(lines) or lines[at].startswith("## ") else [])
+    return "\n".join(lines)
+
+
+def move(root, slug, column):
+    """Move an in-flight card to another column and commit; the file goes back to its old bytes if that fails."""
+    board = Board(root)
+    new = move_inflight(board, slug, column)
+    title = None
+    taken = set()
+    for sec in INFLIGHT:
+        for c in board.cards(sec):
+            if card_slug(c, taken) == slug:
+                title = c.title
+    column = COLUMN_ARGS.get(column.lower(), column)
+    with open(board.path, "rb") as f:
+        original = f.read()
+    try:
+        save_board(root, new, 'board: "%s" to %s' % (title, column))
+    except BaseException:
+        fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
+        with os.fdopen(fd, "wb") as f:
+            f.write(original)
+        os.chmod(temp, os.stat(board.path).st_mode & 0o777)
+        os.replace(temp, board.path)
+        raise
+    print('Moved "%s" to %s.' % (title, column))
