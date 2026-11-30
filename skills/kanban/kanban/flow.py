@@ -313,6 +313,12 @@ def pane_data(board):
             nxt, step = secs.get("Next action", ""), secs.get("Step", "")
             boxes = re.findall(r"^\s*- \[([ xX])\]", secs.get("Done", ""), re.M)
             ticked, listed = sum(b != " " for b in boxes), len(boxes)
+            # plan tasks in the live checklist ("- [x] Task 3 ...") are the one task count the tile shows three times
+            tasks = re.findall(r"^\s*- \[([ xX])\] Task \d+", secs.get("Done", ""), re.M)
+            if tasks:
+                done = ticked = sum(b != " " for b in tasks)
+                total = listed = len(tasks)
+                step = re.sub(r"(?i)\btask \d+ of \d+", "task %d of %d" % (min(done + 1, total), total), step)
             if "Steps" in secs and cfg.get("steps") is not False:
                 expected = steps_expected(steps_framework(cfg), card.field("Size"))
                 nstep = steps_next(expected, steps_groups(steps_framework(cfg), card.field("Size")), read_steps(text))

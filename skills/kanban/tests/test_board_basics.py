@@ -341,6 +341,14 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         pad_done("none")
         pane = json.loads(do("json")[1])["doing"]
         assert (pane["done_checked"], pane["done_total"]) == (0, 0), "no checklist lines, no count"
+        # Task items in Done are the one task count: plan total, done count and the Step's "task k of N" all follow them
+        tasks = "\n## Done\n- [x] Size + plan\n- [x] Task 1 one - abc\n- [ ] Task 2 two\n- [ ] Review\n"
+        write(re.sub(r"(?m)^## Step\n[^#]*", "", pad_text).replace("\n## Ledger\n", "\n## Step\n\n6 Build, task 6 of 8\n" + tasks + "\n## Ledger\n"), os.path.join(root, pad))
+        pane = json.loads(do("json")[1])["doing"]
+        assert (pane["plan_done"], pane["plan_total"], pane["done_checked"], pane["done_total"], pane["step"]) == (1, 2, 1, 2, "6 Build, task 2 of 2"), pane
+        write(read(os.path.join(root, pad)).replace("- [ ] Task 2", "- [x] Task 2"), os.path.join(root, pad))
+        pane = json.loads(do("json")[1])["doing"]
+        assert (pane["plan_done"], pane["done_checked"], pane["step"]) == (2, 2, "6 Build, task 2 of 2"), "all ticked: the task number stays at the total"
         pad_done("- [x] a\n- [ ] b")
         good = read()
         for word in ("pausing", "paused", "running"):  # the tile shows the card in every board state
