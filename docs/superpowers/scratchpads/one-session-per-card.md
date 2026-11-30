@@ -16,7 +16,7 @@ feat/one-session-per-card
 none
 
 ## Step
-6 Build
+7 QA
 
 ## Steps
 none
@@ -29,8 +29,8 @@ none
 ## Done
 - [x] Research (claude-code-guide)
 - [x] Size small + Accept + plan
-- [ ] SKILL.md card-lead dispatch (lead)
-- [ ] Hook check for card-lead calls (implementer)
+- [x] SKILL.md card-lead dispatch (lead): step 2 'Card lead' paragraph + step 9 — 74bbce0
+- [x] Hook check for card-lead calls: selftest_lead_agent_calls (locks), hooks.py unchanged — b77e51f; lead checked diff
 - [ ] QA: selftest locks groups
 - [ ] Ship
 
@@ -38,7 +38,7 @@ none
 none
 
 ## Next action
-Write the SKILL.md card-lead text in the worktree; dispatch the hook-check implementer.
+QA selftest locks groups on rebased tip; ship.
 
 ## Decisions
 - my call: fresh context per card = a card-lead subagent (nested Agent calls are allowed up to 3 levels: code.claude.com/docs/en/sub-agents.md) — why: no new process, no permission change, stays in the user's session and its hooks. Dropped: `claude -p` loop per card (headless -p starts in Manual permission mode and would need --permission-mode/allowedTools changes the user did not ask for; plugin slash commands in -p unverified); self-/clear or /compact (no documented way for a session to trigger either).
@@ -46,7 +46,7 @@ Write the SKILL.md card-lead text in the worktree; dispatch the hook-check imple
 - my call: no separate review — why: SKILL.md text + one test; the lead checks the diff.
 
 ## Open findings
-none
+- note (pre-existing, not changed): at WIP 1 Bash calls are not claim-checked (hooks.py:182); the check covers the 2-card case
 
 ## Tests
 none yet
