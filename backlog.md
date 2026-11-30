@@ -8,8 +8,6 @@ Board: running
 
 ## QA
 
-- **Adaptive flow: the orchestrator plans each card** (asked 2026-11-29) — user: "orchestrator should be smart to create a steps. not eveetrhing should be followed all spec driven development and orchestrator can plan oprtimized tasks". Size: small. Phase: build. Branch: `feat/adaptive-flow`. Scratchpad: `docs/superpowers/scratchpads/adaptive-flow.md`.
-  Accept: at sizing the lead writes a short per-card plan with only the steps that card needs and why; a low-risk small card can be built by 1 agent (or the lead) with no separate review, and a separate review, spec or plan is used only for large or risky cards; SKILL.md and the four flows say so and still keep the full suite at release only
 
 ## Backlog
 
@@ -39,6 +37,7 @@ Board: running
 
 ## Shipped
 
+- **Adaptive flow: the orchestrator plans each card** — v0.34.0 (2026-11-29): the lead writes a short plan for each card with only the steps it needs; a low-risk small card is 1 agent (or the lead itself) with no review agent, and a review, spec or plan is used only for large or risky cards; QA checks the change with targeted tests and the full suite runs once, at release. Story: `docs/superpowers/cards/adaptive-flow.md`.
 - **Fix board.py tokens** — v0.33.2 (2026-11-29): `board.py tokens` works again (it now finds /kanban:kanban sessions) and shows the lead's average context per turn; `tokens --card` shows what each card's agents cost, per model, and counts any agent that ran on another model than requested. Story: `docs/superpowers/cards/tokens.md`.
 - **Idea: Definition of Ready and Definition of Done checklists** — v0.33.1 (2026-11-29; v0.33.0 went out without its code): a card is not built until it is sized and has its Done-when criteria, and it is not shipped until its tests ran, every criterion has a proof and its release notes are written; both checklists can be trimmed on the Configuration page. Story: `docs/superpowers/cards/ready-done.md`.
 - **Idea: Acceptance criteria on every card** — v0.32.0 (2026-11-29): every card carries 1-3 "Done when" criteria, written at sizing and editable on the web board; the review checks the work against them and the ship evidence lists one proof per criterion. Story: `docs/superpowers/cards/accept-criteria.md`.

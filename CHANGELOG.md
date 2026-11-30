@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.34.0] - 2026-11-29
+
+### Changed
+- The lead plans each card: at sizing it writes a `## Plan` with only the steps that card needs, who does each (the lead, 1 agent, or a review agent) and why. A low-risk small card is 1 implementer or the lead itself, and the lead checks the diff; a separate review runs only on a risk trigger (shipping, security or tokens, writes to backlog.md or user files, concurrency, about 300+ changed lines, or when asked). A spec and a plan doc are for large or unclear cards only, and the framework's skills are used as tools where they help. In QA the lead checks the change with targeted tests; the full suite runs once, in release.sh.
+
 ## [0.33.2] - 2026-11-29
 
 ### Fixed
