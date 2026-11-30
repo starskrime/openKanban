@@ -33,6 +33,7 @@ Board: running
 - **when ticket has multiple tasks it should create** (asked 2026-11-28) — user: "when ticket has multiple tasks it should create them in ticket and mark them accordingly during the process". Size: ?. Phase: intake.
   Prompt: A card whose work splits into tasks shows them as a checklist on the card: plan tasks for projects, build steps for small cards; each task is pending, in progress or done, ticked by the lead as it finishes; the tile shows n of m and the modal lists the tasks. The repo stays the source of truth (scratchpad or card), updated only by board.py, never hand-edited; cards without tasks are unchanged. Done when finishing one task on a multi-task card changes the tile and the modal from the repo file alone.
 - **board.py architectural split** (asked 2026-11-29) — user: "board.py desinged wrongly. we need to do architectural split". Size: project. Phase: intake. Research: `docs/research/2026-11-29-slowness-root-causes.md` (board.py is one 9,440-line file; agents made ~2,000 sed/grep calls to navigate it).
+- **Prune the selftest** (asked 2026-11-29) — user: "no full suite will run in QA only that is step before release a version. also 1000 test cases is wrong i do no think system has that much feature to test to test cases is just a trash". Size: project. Phase: intake.
 
 
 ## Blocked
