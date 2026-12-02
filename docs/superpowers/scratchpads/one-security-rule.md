@@ -35,7 +35,7 @@ Size project: a spec delta (new 38-row map) on the skill-outline spec; the plan 
 - [x] Task 2 selftest git assertion — c272810
 - [x] Task 3 final review (final_review) — approve after 1 important + 3 minor, fixed in 4c206f3 (one round, lead)
 - [x] Task 4 drift check before ship (research) — mild, kept (my call)
-- [ ] QA selftest git, evidence, release notes, retro
+- [x] QA selftest git, evidence, release notes, retro
 - [ ] Ship
 
 ## In flight
@@ -69,8 +69,28 @@ none
 - SKILL.md 1,994 words at v0.42.0 -> 1,995 on e18550f (cuts: rule examples, Route pause/setup rows, Outline 2, intro, Lead 2); reference.md 2,108 -> 2,087.
 - The lessons hook (lessons_guard) denied a Bash heredoc that quoted the lessons file names: the code guard works; the edit ran from a script file instead.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on d43e7ab)
+- Diff: 3 files changed, 49 insertions(+), 46 deletions(-)
+- Commits: d43e7ab kanban: review fixes — rule names what a ship runs and ties the run approval to board.py ship; Card lead 2 binds Lead rules 3 to 6; 3905b59 kanban: one security rule and the factory purpose in SKILL.md; never-sentences out of the role rules and reference.md; selftest checks it
+- Open findings: - Guidance only, no code guard (out of scope, code unchanged): an agent writing `Approved (you, …)` / `board.py approve`, editing `notify`/`tests`/`release` in kanban.json, force-push, a wip push (spec rows 5, 9, 11). Follow-up idea: hook guards for these. - From v0.42.0: reference.md ~2,100 words; optional trim to command data skipped. - SKILL.md is 1,997 words, 3 under the 2,000 check: the next addition must cut words.
+- [x] SKILL.md opens with the factory purpose, one security rule, no never in SKILL.md or reference.md, selftest asserts both — test_git_safety.py asserts factory in first paragraph, count of **Security rule.** == 1, no never; red on main text first, green on the branch
+- [x] spec maps all 38 rows, no code guard changes — spec 2026-12-01-one-security-rule-design.md: Rule 5 + Code 13 + Work 20 = 38, 0 dropped; final_review checked guard names exist; diff touches only SKILL.md, reference.md, test_git_safety.py
+- [x] SKILL.md 1,500-2,000 words, roles <=20 rules, selftest git passes — wc -w 1,997; Lead 9, Card lead 18 rules (role check in selftest); board.py selftest git passed
+
+## Retro
+
+- Slowed us: SKILL.md sat 6 words under its 2,000 ceiling, so each rule change (the security rule, then the review fix) cost a word-trimming pass.
+- Fix waves: 0
+- Open findings at ship: - Guidance only, no code guard (out of scope, code unchanged): an agent writing `Approved (you, …)` / `board.py approve`, editing `notify`/`tests`/`release` in kanban.json, force-push, a wip push (spec rows 5, 9, 11). Follow-up idea: hook guards for these. - From v0.42.0: reference.md ~2,100 words; optional trim to command data skipped. - SKILL.md is 1,997 words, 3 under the 2,000 check: the next addition must cut words.
+Lesson candidate: Before fixing a word budget in a spec, measure the parts the spec keeps unchanged against it.
+
 ## Release
-none
+- SKILL.md now opens with the plugin's purpose: openKanban is a factory that drives the development process, and the roles are its stations.
+- One security rule replaces the scattered "Never" rules: nothing irreversible happens without your approval. Starting a run (start, resume, continue, or Start on the web board) approves that run's ships (the push, tag and release of `board.py ship`). Anything else irreversible goes to Blocked as "Waits on you: approve <what>."
+- The other role rules are now plain work rules. Lead goes from 15 to 9 rules; code guards in board.py and the hook are unchanged. The spec maps all 38 old safety rows to the rule, the code or a work rule.
+- The selftest (git group) checks the purpose line, that there is exactly one security rule, and that the word "never" is gone from SKILL.md and reference.md.
 
 ## Ledger
 none
