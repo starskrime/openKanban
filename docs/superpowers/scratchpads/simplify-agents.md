@@ -10,16 +10,16 @@ Size: project. Spec: `docs/superpowers/specs/2026-12-01-simplify-agents-design.m
 Check every agent role and the skill in the openKanban plugin (orchestrator, card lead, implement, review, final_review, research, optimizer, and the kanban skill with its flows) and simplify each one so it has at most 20 sentences of mandatory SDLC-specific rules plus a clear agent character, keeping only this plugin's own roles and skill and not agents or skills of other plugins, and confirm by counting that no agent exceeds 20 sentences and each has an agent character.
 
 ## Branch
-none
+feat/simplify-agents
 
 ## Worktree
-none
+/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/simplify-agents
 
 ## Head
 none
 
 ## Step
-4 Spec and plan
+6 Build, task 1 of 4
 
 ## Steps
 none
@@ -28,7 +28,7 @@ none
 Size project. Spec+plan by the lead (native, role texts written in the spec). Build: 1 implement agent (sonnet) tasks 1-4. Review: 1 final_review (opus), whole branch, checks inventory mapping + sentence counts. Tests: `board.py selftest git` (+ any group touched). Ship via board.py ship.
 
 ## Done
-- [x] Size + Accept + spec + plan (card lead)
+- [x] Size + Accept + spec + plan (card lead) — spec gate passed (gates off)
 - [ ] Task 1 Role rules in SKILL.md + selftest counting them
 - [ ] Task 2 Simplify SKILL.md around the role rules
 - [ ] Task 3 Slim the four flows to framework-specific steps
@@ -37,10 +37,10 @@ Size project. Spec+plan by the lead (native, role texts written in the spec). Bu
 - [ ] QA targeted tests + ship
 
 ## In flight
-Card lead (opus) dispatched by the run lead.
+implement agent (sonnet): tasks 1-4 in the worktree.
 
 ## Next action
-Approval gate spec, then isolate feat/simplify-agents and dispatch the implementer.
+Wait for the implementer report; check diff; then final_review.
 
 ## Decisions
 - user's answer: scope is plugin level ("It is plugin level") = this plugin's roles (orchestrator/lead, card lead, implement, review, final_review, research, optimizer) and its skill files (SKILL.md, flows, setup.md, update.md); not other plugins.
