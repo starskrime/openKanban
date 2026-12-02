@@ -519,6 +519,11 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert os.path.exists(ref_path), "skills/kanban/reference.md missing"
         ref_text = read(ref_path)
         assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
+        # one security rule: the purpose opens SKILL.md, one **Security rule.**, and no other "never" prohibition in SKILL.md or reference.md
+        skill_text = read(os.path.join(kdir, "SKILL.md"))
+        assert "factory" in skill_text.split("# /kanban\n", 1)[1].strip().split("\n\n")[0], "SKILL.md does not open with the factory purpose"
+        assert skill_text.count("**Security rule.**") == 1, skill_text.count("**Security rule.**")
+        assert not re.search(r"\bnever\b", skill_text + ref_text, re.I), re.findall(r".{0,40}\bnever\b.{0,40}", skill_text + ref_text, re.I)
         root_dir = os.path.dirname(os.path.dirname(kdir))
         for js_ in sorted(glob.glob(os.path.join(kdir, "web", "*.js"))):  # card titles reach the page as text only
             assert "innerHTML" not in read(js_), js_
