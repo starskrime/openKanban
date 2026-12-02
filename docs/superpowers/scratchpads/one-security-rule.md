@@ -13,10 +13,10 @@ feat/one-security-rule
 .claude/worktrees/one-security-rule
 
 ## Head
-e18550f (feat/one-security-rule)
+4c206f32884d3b27c1f349a2736838c7d010fe21 (feat/one-security-rule, rebased on main)
 
 ## Step
-7 Review, task 3 of 4
+8 Ship (QA)
 
 ## Steps
 none
@@ -31,10 +31,10 @@ Size project: a spec delta (new 38-row map) on the skill-outline spec; the plan 
 ## Done
 - [x] Size + Accept + spec (card lead)
 - [x] Drift check at sizing (research)
-- [x] Task 1 SKILL.md + reference.md rewrite — e18550f
-- [x] Task 2 selftest git assertion — e18550f
-- [ ] Task 3 final review (final_review)
-- [ ] Task 4 drift check before ship (research)
+- [x] Task 1 SKILL.md + reference.md rewrite — c272810
+- [x] Task 2 selftest git assertion — c272810
+- [x] Task 3 final review (final_review) — approve after 1 important + 3 minor, fixed in 4c206f3 (one round, lead)
+- [x] Task 4 drift check before ship (research) — mild, kept (my call)
 - [ ] QA selftest git, evidence, release notes, retro
 - [ ] Ship
 
@@ -42,7 +42,7 @@ Size project: a spec delta (new 38-row map) on the skill-outline spec; the plan 
 none
 
 ## Next action
-Dispatch final_review (opus) on feat/one-security-rule vs main.
+QA: evidence, Release notes, retro, commit scratchpad on main, then `board.py ship one-security-rule --tests "python3 skills/kanban/board.py selftest git"`.
 
 ## Decisions
 - "Approve once per run" = starting a run (start, resume, resume <N>, a card's or the board's Start) approves that run's push, tag and release; any other irreversible act -> Blocked "Waits on you: approve <what>".
@@ -51,12 +51,16 @@ Dispatch final_review (opus) on feat/one-security-rule vs main.
 - drift (research, sizing): the Prompt adds only guards; the Accept adds one new wish: the never-word ban and its selftest. my call: keep it — why: it is the checkable form of "Only 1 security rule" (no other prohibition left) and adds no plugin feature.
 - my call: the card lead applied Task 1 itself — why: the exact texts are in the spec; trims to fit 2,000 words (setup row says "it asks first where to continue" instead of quoting the question; the rule's run list drops `resume <N>`, covered by `resume`).
 - my call: skip the optional reference.md trim — why: not cheap without re-deciding what a lead types; the v0.42.0 open finding stays.
+- final_review (opus): approve after fixes. Fixed by the lead in 4c206f3: (important) old row 11 was not caught by the rule's words -> the rule now names "changing what a ship runs: `notify`, `tests`, `release` in kanban.json"; (minor) run approval tied to "the push, tag and release of `board.py ship`" (row 5); Card lead 2 -> "Lead rules 3 to 6" (old range left out Read little); spec row 7 reworded (`--repaired` is taken on trust). Words kept under 2,000 by trimming the intro, the web row and Card lead 17 (1,997).
+- drift (research, pre-ship): mild — adds `continue` to the run start list (it is the Route alias of resume), "publishing a secret" and "deleting data or work" (examples of irreversible); Card lead 18 keeps the generic "Waits on <who>: <action>." form. my call: keep all — why: each is an instance of the user's "nothing not reversible", no new feature.
 
 ## Open findings
-- From v0.42.0: SKILL.md has 6 words to spare under its 2,000-word check; reference.md is ~2,100 words (optional trim to command data only, run lead's offer).
+- Guidance only, no code guard (out of scope, code unchanged): an agent writing `Approved (you, …)` / `board.py approve`, editing `notify`/`tests`/`release` in kanban.json, force-push, a wip push (spec rows 5, 9, 11). Follow-up idea: hook guards for these.
+- From v0.42.0: reference.md ~2,100 words; optional trim to command data skipped.
+- SKILL.md is 1,997 words, 3 under the 2,000 check: the next addition must cut words.
 
 ## Tests
-`python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) on e18550f (red first on main's text: factory-purpose assert)
+`python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) on 4c206f3 (rebased)
 
 ## External state
 none
