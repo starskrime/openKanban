@@ -508,6 +508,8 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
             chars = re.findall(r"^Character: (.+)$", body, re.M)
             rules = re.findall(r"^(\d+)\. (.+)$", body, re.M)
             assert len(chars) == 1 and n_sent(chars[0]) == 1, (name, chars)
+            stray = [ln for ln in body.split("\n") if ln.strip() and not re.match(r"^(Character: |\d+\. )", ln)]
+            assert not stray, (name, stray)  # a wrapped line would hide extra sentences from the count
             assert 1 <= len(rules) <= 20 and [int(a) for a, _ in rules] == list(range(1, len(rules) + 1)), (name, len(rules))
             assert all(n_sent(t) == 1 for _, t in rules), (name, [t for _, t in rules if n_sent(t) != 1])
         root_dir = os.path.dirname(os.path.dirname(kdir))
