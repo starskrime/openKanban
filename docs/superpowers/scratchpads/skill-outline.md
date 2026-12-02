@@ -55,7 +55,6 @@ board.py evidence, Release, retro, then board.py ship skill-outline.
 - drift check (research, sizing): Prompt adds per-role <=20 cap, the 38-row map and the selftest checks; drops nothing. my call: keep them — why: they guard existing rules and checks (no regression), the run lead's acceptance names them, and they add no feature.
 
 ## Open findings
-- review minor left by choice: review 6/final_review 7 'never the full suite' restored; none else open.
 - drift (research, pre-ship): reference.md is ~2,100 words, so total guidance ~4,100; follow-up idea: trim reference.md to command data only.
 
 ## Tests
@@ -67,8 +66,29 @@ none
 ## Notes
 - SKILL.md at v0.41.0: 4,925 words (wc -w); now 1,994 on 0df428a; reference.md ~2,110; Role rules section at L113 (Lead 15, Card lead 18, implement 11, review 8, final_review 9, research 7, optimizer 7 rules).
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on 0df428a)
+- Diff: 5 files changed, 229 insertions(+), 218 deletions(-)
+- Commits: 0df428a kanban: review fixes — scratchpad re-read and keep-current, gate refusal actions, ref pointer for steps 3-8, follow-up optimizer context, setup/update pointers; 3abc810 kanban: cut SKILL.md to an outline around the role rules; detail in reference.md; selftest checks 1,500-2,000 words
+- Open findings: - drift (research, pre-ship): reference.md is ~2,100 words, so total guidance ~4,100; follow-up idea: trim reference.md to command data only.
+- Note: branch not rebased on main
+- [x] SKILL.md 1,500-2,000 words, Role rules main guidance, enforced rules as pointers, selftest asserts the range — wc -w 4,925 -> 1,994; test_git_safety.py word-range assert fails at 2,138 and 4,925, passes at 1,994; Role rules ~1,250 of 1,994 words
+- [x] every one of the 38 safety rules still has a place — final_review walked all 38 rows of the updated map in the spec; 2 gaps (row 15 re-read/keep-current, gate refusal actions) fixed in 0df428a
+- [x] every route-table command runnable from SKILL.md plus reference.md — final_review walked all 14 route rows and steps 3-8 incl. ship; card-lead brief byte-identical (cmp)
+
+## Retro
+
+- Slowed us: The implementer stopped at 2,481 words: the spec kept Role rules unchanged though they alone were 1,366 of a 2,000-word budget; the lead tightened them in its fix round.
+- Fix waves: 0
+- Open findings at ship: - drift (research, pre-ship): reference.md is ~2,100 words, so total guidance ~4,100; follow-up idea: trim reference.md to command data only.
+Lesson candidate: Before fixing a word budget in a spec, measure the parts the spec keeps unchanged against it.
+
 ## Release
-none
+- SKILL.md is now a short outline (4,925 -> 1,994 words): the Role rules are the main guidance, and rules board.py or the hook enforce are one-line pointers.
+- Exact commands and formats (intake card, card-lead brief, ship sequence, Pause now and Resume steps, scratchpad template) moved to the new skills/kanban/reference.md, read only when a step needs it.
+- A selftest keeps SKILL.md within 1,500-2,000 words and checks reference.md holds the scratchpad headings and the card-lead brief.
+- Role rules keep their count and numbering, with tighter wording; every safety rule still has a place (map in the spec).
 
 ## Ledger
 none
