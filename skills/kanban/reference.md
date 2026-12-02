@@ -17,7 +17,7 @@ The user's words are everything after `backlog add`, exactly as typed. Re-read `
 
 Several tasks in one input become several cards, each quoting its own part verbatim (words for all go in each). Commit only that file on main: `git commit -m "backlog.md: card — <title>" -- backlog.md`.
 
-**Prompt optimizer** (only with `prompt_optimizer: true`). After the verbatim card is committed, run the `optimizer` role on each card (subagent described `intake: optimize <title>`, which the hook lets through even when paused; none when the role is `native`, then write it yourself) with the verbatim words, the card's context and the last ~10 `user:` quotes on the board. Put the result on the card as an indented second line `  Prompt: <one line>` and commit it with the card; the verbatim quote stays the source of truth. Without the optimizer, no `Prompt:` line.
+**Prompt optimizer** (only with `prompt_optimizer: true`). After the verbatim card is committed, run the `optimizer` role on each card (subagent described `intake: optimize <title>`, which the hook lets through even when paused; none when the role is `native`, then write it yourself) with the verbatim words, the card's context and the last ~10 `user:` quotes on the board; for an `added follow-up` card (its `Follow-up of:` and `Kind:` fields after `Phase: intake.`) also the shipped story's Card line, Done and Release. Put the result on the card as an indented second line `  Prompt: <one line>` and commit it with the card; the verbatim quote stays the source of truth. Without the optimizer, no `Prompt:` line.
 
 ## 2. Pick
 `board.py pick` skips cards marked `HOLD: <why>` after `Size:` and cards with `After: <slug>` (or ``After: `<title>` ``) until that card is in `## Shipped`. Outcomes:

@@ -1,6 +1,6 @@
 # /kanban setup
 
-Interactive, per project, safe to run again. Ask with AskUserQuestion; each question has the recommended answer first. Say what you install and show the version it got. Run from the project's main checkout. `board.py` below is the command given in SKILL.md's `setup` row.
+Interactive, per project, safe to run again. Ask with AskUserQuestion; each question has the recommended answer first. Say what you install and show the version it got. Run from the project's main checkout. `board.py` below is the command given in reference.md § Route cells.
 
 0. **Where.** Ask first: "Continue here, or open the setup page in your browser?" Here: follow the steps below. Browser: run `board.py init` (step 1), then `board.py serve --setup` in the background and wait for it to exit (it prints the URL for the user; exit 3 means cancelled: stop; closing the page also ends setup after about 5 minutes, exit 3). Read its last output line, one JSON line with the chosen config (`.claude/kanban.json` is already written, plus `"tools": [...]`). Then do steps 3, 4 and 6 (set-model, gitignore) and 7 in the terminal exactly as written, from those answers, without asking again; the page never runs installers.
 

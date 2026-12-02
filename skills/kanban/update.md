@@ -1,6 +1,6 @@
 # /kanban update
 
-Updates the plugin, then this project's framework and tools. Run from the project's main checkout. `board.py` below is the command given in SKILL.md's `update` row. Show old -> new versions. If a command fails or the `claude` CLI is missing, give the user the exact command instead.
+Updates the plugin, then this project's framework and tools. Run from the project's main checkout. `board.py` below is the command given in reference.md § Route cells. Show old -> new versions. If a command fails or the `claude` CLI is missing, give the user the exact command instead.
 
 1. **Plugin.** Note the installed version and scope: `claude plugin list --json` (the entry `kanban@kanban-plugins`: `version`, `scope`). Then `claude plugin marketplace update kanban-plugins` and `claude plugin update kanban@kanban-plugins -s <scope> -y`; read the version again and print `old -> new` (or "already latest"). No `claude` CLI: tell the user to run `/plugin`, open Marketplaces, update `kanban-plugins`, then update `kanban`.
 
