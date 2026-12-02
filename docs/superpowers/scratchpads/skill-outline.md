@@ -7,16 +7,16 @@ user (2026-12-01): "Go" — approving the run lead's proposal: make the role rul
 In the plugin (not any user project), cut skills/kanban/SKILL.md from about 4,900 words to a short outline of about 1,500-2,000 words that makes the Role rules section the main guidance, and replace step-by-step prose and any rule that board.py or the hook already enforces in code with a one-line pointer to that code; keep each role at 20 sentences or fewer, lose no safety rule (the 38 mapped in docs/superpowers/specs/2026-12-01-simplify-agents-design.md must all still have a place), and confirm by running the existing selftest that counts role rules in the git group plus a check that SKILL.md is within the word range.
 
 ## Branch
-none
+feat/skill-outline
 
 ## Worktree
-none
+.claude/worktrees/skill-outline
 
 ## Head
 none
 
 ## Step
-4 Spec and plan (spec gate next)
+6 Build, tasks 1-3 (implement agent)
 
 ## Steps
 none
@@ -40,10 +40,10 @@ none
 - [ ] Ship
 
 ## In flight
-none
+implement (sonnet): tasks 1-3 in .claude/worktrees/skill-outline
 
 ## Next action
-Run `board.py approval skill-outline spec`, then isolate feat/skill-outline.
+Wait for the implement agent's report on tasks 1-3, check the diff and word count.
 
 ## Decisions
 - my call: Size project; spec delta + plan — why: run lead's instruction and a 38-row safety map to update.
