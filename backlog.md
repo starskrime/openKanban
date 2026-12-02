@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- **One security rule and the factory purpose in SKILL.md** (asked 2026-12-01) — user: "Only 1 security rule should be . Nothing not reversible should do without user approval" / "Approve once per run" / "Purpose of this plugin  to build factotry which has capability to drive development process". Size: project. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/one-security-rule.md`. Spec: `docs/superpowers/specs/2026-12-01-one-security-rule-design.md`. Branch: `feat/one-security-rule`. Follow-up of: `docs/superpowers/cards/skill-outline.md`. Kind: feature.
-  Prompt: Make the plugin's purpose a factory that drives the development process, and cut its safety rules to one rule: nothing irreversible happens without user approval. Starting a run (/kanban start, resume, resume <N>, or a card's or the whole board's Start on the web board) approves that run's ships (push, tag, release) once. Any other irreversible act (deleting user data, force-push, rewriting pushed history, publishing outside the repo, changing files outside this repo) sends the card to Blocked as Waits on you: approve <what>. Scope is plugin level only: skills/kanban/SKILL.md (state the purpose and the one rule, replacing the many Never/safety sentences in the Lead rules and the other roles, each role staying at 20 sentences or fewer), reference.md and the spec that maps the 38 safety rules; code-level guards in board.py and the hook stay as code. Add nothing beyond this. Done when SKILL.md has the purpose line and exactly one security rule, no role exceeds 20 sentences, reference.md and the spec match, and an irreversible act outside an approved run's ships lands in Blocked as Waits on you.
-  Accept: SKILL.md opens with the factory purpose and has exactly one security rule, the word never is in neither SKILL.md nor reference.md, and a git-group selftest asserts both; the spec maps all 38 rows to the rule, code (named) or a kept work rule, and no code guard changes; SKILL.md stays 1,500-2,000 words, each role has 20 rules or fewer, and `board.py selftest git` passes
 
 ## Backlog
 
@@ -27,6 +24,7 @@ Board: running
 
 ## Shipped
 
+- **One security rule and the factory purpose in SKILL.md** — v0.43.0 (2026-12-01): SKILL.md opens with the plugin's purpose (a factory that drives the development process) and has one security rule: nothing irreversible without your approval, a run's start approves that run's ships, anything else irreversible waits in Blocked. Story: `docs/superpowers/cards/one-security-rule.md`.
 - **Cut SKILL.md to a short outline around the role rules** — v0.42.0 (2026-12-01): SKILL.md is a short outline (4,925 -> 1,994 words) led by the Role rules; exact commands and formats live in skills/kanban/reference.md, and a selftest keeps SKILL.md within 1,500-2,000 words. Story: `docs/superpowers/cards/skill-outline.md`.
 - **Simplify agents and skills: 20-sentence SDLC rules and a character per agent** — v0.41.0 (2026-12-01): every agent role has a one-line character and at most 20 mandatory rules in SKILL.md, the skill and flows are a third shorter, and no safety rule was lost. Story: `docs/superpowers/cards/simplify-agents.md`.
 - **Run only N cards** — v0.40.0 (2026-11-30): `/kanban resume <N>` runs N cards (those in flight included) and then pauses the board, and each Backlog card on the web board has a Start button that runs only that card; plain start, resume and the whole-board Start are unchanged. Story: `docs/superpowers/cards/run-n-cards.md`.
