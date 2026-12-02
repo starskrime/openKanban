@@ -8,11 +8,6 @@ Board: running
 
 ## QA
 
-- **Cut SKILL.md to a short outline around the role rules** (asked 2026-12-01) — user: "Go". Size: project. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/skill-outline.md`. Spec: `docs/superpowers/specs/2026-12-01-skill-outline-design.md`. Plan: `docs/superpowers/plans/2026-12-01-skill-outline.md`. Branch: `feat/skill-outline`. Follow-up of: `docs/superpowers/cards/simplify-agents.md`. Kind: feature.
-  Prompt: In the plugin (not any user project), cut skills/kanban/SKILL.md from about 4,900 words to a short outline of about 1,500-2,000 words that makes the Role rules section the main guidance, and replace step-by-step prose and any rule that board.py or the hook already enforces in code with a one-line pointer to that code; keep each role at 20 sentences or fewer, lose no safety rule (the 38 mapped in docs/superpowers/specs/2026-12-01-simplify-agents-design.md must all still have a place), and confirm by running the existing selftest that counts role rules in the git group plus a check that SKILL.md is within the word range.
-  Accept: SKILL.md is 1,500-2,000 words (wc -w) with Role rules unchanged as the main guidance and every enforced rule as a one-line pointer, and a git-group selftest asserts the range; every one of the 38 safety rules in the simplify-agents map still has a place (updated map in the spec); every route-table command can be run from SKILL.md plus reference.md alone
-  Note (you, 2026-12-01): "Go" answers the run lead's proposal: make the role rules the main guidance and cut the step-by-step prose in SKILL.md to a short outline (about 1,500-2,000 words), turning rules that board.py or the hook already enforce into one-line pointers. Earlier: "Todays model powerfull they do not need more than 20 sentence guidance"; scope "It is plugin level".
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -28,6 +23,7 @@ Board: running
 
 ## Shipped
 
+- **Cut SKILL.md to a short outline around the role rules** — v0.42.0 (2026-12-01): SKILL.md is a short outline (4,925 -> 1,994 words) led by the Role rules; exact commands and formats live in skills/kanban/reference.md, and a selftest keeps SKILL.md within 1,500-2,000 words. Story: `docs/superpowers/cards/skill-outline.md`.
 - **Simplify agents and skills: 20-sentence SDLC rules and a character per agent** — v0.41.0 (2026-12-01): every agent role has a one-line character and at most 20 mandatory rules in SKILL.md, the skill and flows are a third shorter, and no safety rule was lost. Story: `docs/superpowers/cards/simplify-agents.md`.
 - **Run only N cards** — v0.40.0 (2026-11-30): `/kanban resume <N>` runs N cards (those in flight included) and then pauses the board, and each Backlog card on the web board has a Start button that runs only that card; plain start, resume and the whole-board Start are unchanged. Story: `docs/superpowers/cards/run-n-cards.md`.
 - **Idea: Dependency and cross-card ordering** — v0.39.0 (2026-11-29): a card can wait on another: `After: <slug>` (or a backticked title) keeps it out of pick until that card ships. Story: `docs/superpowers/cards/card-dependencies.md`.

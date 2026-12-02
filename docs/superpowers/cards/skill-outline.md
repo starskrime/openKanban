@@ -32,6 +32,7 @@ none
 - [ ] Ship
 
 ## Decisions
+- user in chat (2026-12-01), after ship had started (arrived while `board.py ship` ran): "Only 1 security rule should be . Nothing not reversible should do without user approval"; and on the run lead's question: "Approve once per run" (starting a run approves that run's ships: push, tag, release; any other irreversible act still needs explicit approval and goes to Blocked as "Waits on you: approve <what>"). my call: v0.42.0 was already merged and archived locally when it arrived, so it shipped as built (push approved by the run start); the one-security-rule rewrite of SKILL.md (replace the Never/safety prose with that rule; keep code-level guards; re-map the 38 rows as covered by the rule / enforced in code / dropped with a reason) is a follow-up card for the run lead.
 
 - my call: Size project; spec delta + plan — why: run lead's instruction and a 38-row safety map to update.
 - my call: exact commands, card-lead brief, intake format, Pause now/Resume steps and scratchpad template move to new skills/kanban/reference.md; SKILL.md keeps Route table, Outline (step numbers 0-9 kept, flows cite them), short Scratchpad/Pause now/Resume/Blocked, Role rules unchanged — why: Role rules alone are 1,366 words, so the rest must fit ~550 words; headings Pause now/Scratchpad are named by board.py/hook messages.
