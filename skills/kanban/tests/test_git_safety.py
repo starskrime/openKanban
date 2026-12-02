@@ -496,6 +496,20 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         for doc in ("SKILL.md", "flows/superpowers.md", "flows/speckit.md", "flows/bmad.md", "flows/plain.md"):
             doc_text = read(os.path.join(kdir, doc))
             assert "board.py move" in doc_text and "board.py retro" in doc_text and "board.py archive" in doc_text, doc
+        # role rules: 7 roles, one one-sentence Character line each, 1 to 20 one-sentence numbered rules
+        def n_sent(t):
+            return len(re.findall(r"[.!?](?:\s|$)", re.sub(r"`[^`]*`", "", t)))
+        rr = re.search(r"^## Role rules\n(.*?)(?=^## |\Z)", read(os.path.join(kdir, "SKILL.md")), re.M | re.S)
+        assert rr, "SKILL.md has no ## Role rules"
+        roles = re.split(r"^### ", rr.group(1), flags=re.M)[1:]
+        assert [r.split("\n")[0].strip() for r in roles] == ["Lead", "Card lead", "implement", "review", "final_review", "research", "optimizer"], [r.split("\n")[0] for r in roles]
+        for r in roles:
+            name, body = r.split("\n")[0], r.split("\n", 1)[1]
+            chars = re.findall(r"^Character: (.+)$", body, re.M)
+            rules = re.findall(r"^(\d+)\. (.+)$", body, re.M)
+            assert len(chars) == 1 and n_sent(chars[0]) == 1, (name, chars)
+            assert 1 <= len(rules) <= 20 and [int(a) for a, _ in rules] == list(range(1, len(rules) + 1)), (name, len(rules))
+            assert all(n_sent(t) == 1 for _, t in rules), (name, [t for _, t in rules if n_sent(t) != 1])
         root_dir = os.path.dirname(os.path.dirname(kdir))
         for js_ in sorted(glob.glob(os.path.join(kdir, "web", "*.js"))):  # card titles reach the page as text only
             assert "innerHTML" not in read(js_), js_
