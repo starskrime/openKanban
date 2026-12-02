@@ -19,7 +19,7 @@ feat/simplify-agents
 none
 
 ## Step
-6 Build, task 1 of 4
+7 Review
 
 ## Steps
 none
@@ -29,18 +29,18 @@ Size project. Spec+plan by the lead (native, role texts written in the spec). Bu
 
 ## Done
 - [x] Size + Accept + spec + plan (card lead) — spec gate passed (gates off)
-- [ ] Task 1 Role rules in SKILL.md + selftest counting them
-- [ ] Task 2 Simplify SKILL.md around the role rules
-- [ ] Task 3 Slim the four flows to framework-specific steps
-- [ ] Task 4 Trim setup.md and update.md
+- [x] Task 1 Role rules in SKILL.md + selftest counting them — 12647e2
+- [x] Task 2 Simplify SKILL.md around the role rules — e3bc9d1
+- [x] Task 3 Slim the four flows to framework-specific steps — a407f06
+- [x] Task 4 Trim setup.md and update.md — 691466d
 - [ ] Final review (final_review)
 - [ ] QA targeted tests + ship
 
 ## In flight
-implement agent (sonnet): tasks 1-4 in the worktree.
+final_review agent (opus): whole branch.
 
 ## Next action
-Wait for the implementer report; check diff; then final_review.
+Wait for final_review; one fix round max; rebase; move qa; selftest git.
 
 ## Decisions
 - user's answer: scope is plugin level ("It is plugin level") = this plugin's roles (orchestrator/lead, card lead, implement, review, final_review, research, optimizer) and its skill files (SKILL.md, flows, setup.md, update.md); not other plugins.
@@ -54,13 +54,14 @@ Wait for the implementer report; check diff; then final_review.
 none
 
 ## Tests
-none yet
+implementer: `board.py selftest git` passed on 691466d (TDD: failed first without ## Role rules)
 
 ## External state
 none
 
 ## Notes
 - Sizes: SKILL.md 4,628 words; flows superpowers 1,227, plain 969, speckit 1,159, bmad 1,046; setup.md 1,236; update.md 382.
+- Words SKILL.md+4 flows: 9,029 -> 5,843 (SKILL.md 4,628 -> 4,907 incl ~1,500 words of Role rules; flows 4,401 -> 936); setup 1,236 -> 1,189; update 382 -> 375.
 - No agents/ dir in the plugin; roles are defined in SKILL.md and briefs are written by the lead.
 
 ## Release
