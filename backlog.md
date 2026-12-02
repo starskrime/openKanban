@@ -6,13 +6,12 @@ Board: running
 
 ## Ready for review
 
+## QA
+
 - **Cut reference.md to data only** (asked 2026-12-01) — user: "Deal . Go for it". Size: small. Phase: review. Branch: `feat/reference-data-only`. Scratchpad: `docs/superpowers/scratchpads/reference-data-only.md`. Follow-up of: `docs/superpowers/cards/one-security-rule.md`. Kind: feature.
   Prompt: Cut skills/kanban/reference.md (about 2,090 words, read only when SKILL.md points to a ref § section) to data only, ideally under 1,000 words, at plugin level only, keeping the intake card format, the card-lead brief, the scratchpad template (17 headings), the exact route-cell texts for setup/update/backlog add, and the Blocked Waits on line, and dropping step-detail prose (Pick, steps 3-8, live checklist, Pause now, Resume details) that repeats the role rules, the flows or board.py's own refusal messages; keep SKILL.md at or under its 2,000-word check (now 1,997) with its one security rule and keep the code guards, and add a test that every ref § pointer in SKILL.md lands on an existing section of reference.md, which must pass.
   Accept: reference.md is data only and under 1,200 words (from 2,087), keeping the intake card format, the card-lead brief, the scratchpad template, the setup/update/backlog add route cells and the Blocked Waits on line; every ref § pointer in SKILL.md, flows, setup.md and update.md names an existing reference.md heading, checked by a git-group test that fails on a dangling pointer; SKILL.md stays <=2,000 words with one security rule and `board.py selftest git` passes.
   Note (you, 2026-12-01): "Deal . Go for it" answers the run lead's proposal: cut skills/kanban/reference.md (~2,090 words) to data only (intake card format, card-lead brief, scratchpad template, route-cell texts, Blocked line), probably under 1,000 words, dropping step-detail prose that repeats the role rules, flows or board.py refusals; a test checks every ref § pointer in SKILL.md lands on a section.
-
-## QA
-
 
 ## Backlog
 
