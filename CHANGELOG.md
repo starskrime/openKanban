@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.41.0] - 2026-12-01
+
+### Added
+- Every agent role (lead, card lead, implement, review, final_review, research, optimizer) now has a one-line character and at most 20 one-sentence mandatory rules, in SKILL.md `## Role rules`; briefs paste the role's section.
+- The skill is shorter: SKILL.md plus the four flows went from 9,029 to 5,843 words; the flows keep only what their framework adds and point to SKILL.md for the common steps.
+- No safety rule was dropped: each one is mapped in the spec's rule inventory.
+- A selftest counts the role rules (7 roles, one Character sentence, 1 to 20 one-sentence rules).
+
 ## [0.40.0] - 2026-11-30
 
 ### Added
