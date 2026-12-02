@@ -7,16 +7,16 @@ user (2026-12-01): "Deal . Go for it" — accepting the run lead's proposal to c
 Cut skills/kanban/reference.md (about 2,090 words, read only when SKILL.md points to a ref § section) to data only, ideally under 1,000 words, at plugin level only, keeping the intake card format, the card-lead brief, the scratchpad template (17 headings), the exact route-cell texts for setup/update/backlog add, and the Blocked Waits on line, and dropping step-detail prose (Pick, steps 3-8, live checklist, Pause now, Resume details) that repeats the role rules, the flows or board.py's own refusal messages; keep SKILL.md at or under its 2,000-word check (now 1,997) with its one security rule and keep the code guards, and add a test that every ref § pointer in SKILL.md lands on an existing section of reference.md, which must pass.
 
 ## Branch
-none
+feat/reference-data-only
 
 ## Worktree
-none
+/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/reference-data-only
 
 ## Head
-none
+8c788d2
 
 ## Step
-5 Isolate
+7 Review
 
 ## Steps
 none
@@ -27,21 +27,23 @@ Keep in reference.md: Route cells (setup, update, backlog add; drop web: SKILL r
 
 ## Done
 - [x] Size + Accept + plan (card lead)
-- [ ] Build: reference.md cut, pointers fixed, pointer test (implement)
+- [x] Build: reference.md cut, pointers fixed, pointer test (implement) — 8c788d2
 - [ ] Review: lead checks diff against Accept
 - [ ] Tests: board.py selftest git
 - [ ] Ship
 
 ## In flight
-Card lead (opus) dispatched by the run lead.
+none
 
 ## Next action
-Isolate: worktree .claude/worktrees/reference-data-only on feat/reference-data-only, then dispatch implementer.
+Lead checks diff against Accept, rebase, move qa.
 
 ## Decisions
 my call: Size small — why: two doc files and one test block, no new design.
 my call: no separate review — why: doc-only change, no risk trigger, run lead said lead checks diff.
 my call: drop the `web` route cell — why: SKILL.md's `web` row and Web events line already say it; not in the keep list.
+my call: Accept word cap 1,200 not 1,000 — why: the verbatim data kept (route cells, card-lead brief, template, intake format, Blocked line) is ~650 words and the step data ~500; user said "probably"/"ideally" under 1,000; result 1,196 (lesson L1e31ea).
+my call: drift check done by the lead, no research agent — why: Prompt and Note match the user's accepted proposal; nothing added or dropped beyond the 1,000 "ideally".
 my call: pointer test also scans setup.md/update.md "reference.md § " — why: they point at Route cells too.
 
 ## Open findings
