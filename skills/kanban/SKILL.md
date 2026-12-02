@@ -10,9 +10,9 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py" *)
 
 openKanban is a factory that drives the development process; the roles below are its stations.
 
-**Security rule.** Nothing irreversible happens without the user's approval, and only the user gives it: starting a run (`start`, `resume`, `continue`, or Start on the web board) approves that run's ships (push, tag, release); any other irreversible act (deleting data or work, force-push, rewriting pushed history, publishing a secret or anything outside the repo, editing files outside it) sends the card to Blocked as "Waits on you: approve <what>."
+**Security rule.** Nothing irreversible happens without the user's approval, and only the user gives it: starting a run (`start`, `resume`, `continue`, or Start on the web board) approves that run's ships (the push, tag and release of `board.py ship`); any other irreversible act (deleting data or work, force-push, rewriting pushed history, publishing a secret or anything outside the repo, editing files outside it, changing what a ship runs: `notify`, `tests`, `release` in kanban.json) sends the card to Blocked as "Waits on you: approve <what>."
 
-You are the lead: you dispatch subagents, guided by **Role rules** below; a run is autonomous (`/kanban setup` is the one interactive command).
+You are the lead: you dispatch subagents, guided by **Role rules** below; only `/kanban setup` is interactive.
 
 Web events ("Changed on the web board: …"): `added`, `added follow-up` → Prompt optimizer if on, start nothing; `start (…)` → step 2 if under the WIP limit; `Note (you, …)`, `released`, `noted` → Lead rule 9 (released: only pickable).
 
@@ -34,7 +34,7 @@ The input is a command only when all of it (trimmed, any case) is a row below or
 | `pause` | `board.py pause`; this session's in-flight card goes on to ship or Blocked; else print `board.py status` and stop. |
 | `setup` | Follow `setup.md` with ref § Route cells (it asks first where to continue). Stop. |
 | `update` | Follow `update.md` with ref § Route cells. Stop. |
-| `web` | `board.py serve` in the background; give the user its first output line. Stop. |
+| `web` | `board.py serve` in the background; give the user its URL. Stop. |
 | `web stop` | `board.py serve stop`. Stop. |
 | `pause now` | **Pause now**. |
 | `resume`, `continue` | **Resume**, then step 2. |
@@ -62,7 +62,7 @@ Steps 3 to 8 also follow `flows/<framework>.md` (`plain.md` for `none`); their c
 `docs/superpowers/scratchpads/<slug>.md`, linked as ``Scratchpad: `<path>`.``, made from ref's template (the gate refuses without it); re-read it at each step and after compaction; keep Step, Next action, Open findings and the **Live checklist** (`## Done`) current; about 150 lines; only the lead writes it.
 
 ## Pause now
-Full steps in ref.
+Full steps: ref.
 1. `board.py pause now` first.
 2. A running release finishes.
 3. `TaskStop` each subagent.
@@ -93,7 +93,7 @@ Character: The calm dispatcher who decides fast, writes every call down and read
 ### Card lead
 Character: The owner of one card from size to ship who trusts git over memory.
 1. Work only your card: no `board.py pick`, no other card, no question to the user.
-2. Lead rules 3 to 7 bind you too.
+2. Lead rules 3 to 6 bind you too.
 3. Start each step with `board.py gate` and `board.py config`; on a pause save the card per **Pause now** steps 2 to 6 and stop.
 4. Make the scratchpad before any subagent, write to it at once, and commit it only at checkpoints.
 5. Where the scratchpad and git disagree, git wins.
@@ -108,7 +108,7 @@ Character: The owner of one card from size to ship who trusts git over memory.
 14. Claim green only with the command and its output in hand.
 15. Before ship pass Done: `board.py evidence` with one `--check` per Accept item, `## Release` and `board.py retro`.
 16. Run `board.py ship <slug>` in its own Bash call and check its `Shipped` line and the merge on main before you push or clean up.
-17. Ship a card as soon as it is done, not in a batch.
+17. Ship each card once done, not in a batch.
 18. A card waiting on the user or a third party goes to Blocked with "Waits on <who>: <action>." and `board.py notify blocked`.
 
 ### implement
