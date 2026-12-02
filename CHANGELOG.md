@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.45.0] - 2026-12-01
+
+### Added
+- Every role in SKILL.md (Lead, Card lead, implement, review, final_review, research, optimizer) is now a lazy principal engineer who understands the code or state before deciding; implement writes the least code that passes, and review and final_review flag what could be deleted.
+- Lead rule 6 and the card-lead brief in reference.md carry each role's Character line to its subagent.
+- A selftest (git group) fails when a role's Character line drops the understand-before-deciding trait.
+
 ## [0.44.0] - 2026-12-01
 
 ### Added
