@@ -27,6 +27,7 @@ Board: running
 
 ## Shipped
 
+- **Every agent a lazy principal engineer** — v0.45.0 (2026-12-01): every role is a lazy principal engineer who understands the code before deciding and writes the least code; reviewers flag what could be deleted, each brief carries the role's Character line, and a selftest guards it. Story: `docs/superpowers/cards/lazy-principal.md`.
 - **Cut reference.md to data only** — v0.44.0 (2026-12-01): reference.md is data only (1,196 words, was 2,087), and a selftest checks every `ref §` pointer lands on a heading. Story: `docs/superpowers/cards/reference-data-only.md`.
 - **One security rule and the factory purpose in SKILL.md** — v0.43.0 (2026-12-01): SKILL.md opens with the plugin's purpose (a factory that drives the development process) and has one security rule: nothing irreversible without your approval, a run's start approves that run's ships, anything else irreversible waits in Blocked. Story: `docs/superpowers/cards/one-security-rule.md`.
 - **Cut SKILL.md to a short outline around the role rules** — v0.42.0 (2026-12-01): SKILL.md is a short outline (4,925 -> 1,994 words) led by the Role rules; exact commands and formats live in skills/kanban/reference.md, and a selftest keeps SKILL.md within 1,500-2,000 words. Story: `docs/superpowers/cards/skill-outline.md`.
