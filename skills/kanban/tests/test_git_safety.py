@@ -519,6 +519,13 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert os.path.exists(ref_path), "skills/kanban/reference.md missing"
         ref_text = read(ref_path)
         assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
+        # every `ref § X` pointer must start with a reference.md heading
+        def dangling_refs(text, heads):
+            return [m for m in re.findall(r"(?:ref|reference\.md) § (.+)", text) if not any(m.startswith(h) for h in heads)]
+        ref_heads = re.findall(r"^#+ (.+)$", ref_text, re.M)
+        ptr_text = "\n".join(read(f) for f in [os.path.join(kdir, "SKILL.md"), os.path.join(kdir, "setup.md"), os.path.join(kdir, "update.md")] + sorted(glob.glob(os.path.join(kdir, "flows", "*.md"))))
+        assert dangling_refs(ptr_text, ref_heads) == [], dangling_refs(ptr_text, ref_heads)
+        assert dangling_refs("ref § No such heading", ref_heads), "dangling pointer not flagged"
         # one security rule: the purpose opens SKILL.md, one **Security rule.**, and no other "never" prohibition in SKILL.md or reference.md
         skill_text = read(os.path.join(kdir, "SKILL.md"))
         assert "factory" in skill_text.split("# /kanban\n", 1)[1].strip().split("\n\n")[0], "SKILL.md does not open with the factory purpose"

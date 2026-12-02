@@ -22,7 +22,7 @@ The board now:
 
 !`python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py" status 2>&1 || true`
 
-`board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`; it owns the `Board:` line in `backlog.md`, the only pause switch. Exact commands and formats: `${CLAUDE_PLUGIN_ROOT}/skills/kanban/reference.md` ("ref").
+`board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`; it owns the `Board:` line in `backlog.md`, the only pause switch. Commands and formats: `${CLAUDE_PLUGIN_ROOT}/skills/kanban/reference.md` ("ref").
 
 ## Route
 The input is a command only when all of it (trimmed, any case) is a row below or it starts with `backlog add`; the first row that fits wins. A row that ends "Stop." skips step 0.
@@ -62,7 +62,7 @@ Steps 3 to 8 also follow `flows/<framework>.md` (`plain.md` for `none`); their c
 `docs/superpowers/scratchpads/<slug>.md`, linked as ``Scratchpad: `<path>`.``, made from ref's template (the gate refuses without it); re-read it at each step and after compaction; keep Step, Next action, Open findings and the **Live checklist** (`## Done`) current; about 150 lines; only the lead writes it.
 
 ## Pause now
-Full steps: ref.
+More: ref § Pause now.
 1. `board.py pause now` first.
 2. A running release finishes.
 3. `TaskStop` each subagent.
@@ -72,7 +72,7 @@ Full steps: ref.
 7. `board.py status`.
 
 ## Resume
-`board.py resume` (`--repaired` after fixing gaps from git); on a `wip(kanban)` tip `git reset --soft HEAD~1`; rerun the last test; full steps in ref.
+`board.py resume` (`--repaired` after fixing gaps from git); on a `wip(kanban)` tip `git reset --soft HEAD~1`; rerun the last test; more in ref § Resume.
 
 ## Blocked
 Card lead rule 18; the exact lines are in ref § Blocked.
