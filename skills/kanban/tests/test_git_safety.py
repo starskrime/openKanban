@@ -11,7 +11,7 @@ import sys
 import tempfile
 import threading
 
-from kanban.base import BoardError, git, git_retry
+from kanban.base import HEADINGS, BoardError, git, git_retry
 from kanban.cards import move_card
 from kanban.cli import run
 from kanban.lessons import check_lesson_text, lesson_id, lessons_accept, lessons_data, lessons_reject
@@ -512,6 +512,13 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
             assert not stray, (name, stray)  # a wrapped line would hide extra sentences from the count
             assert 1 <= len(rules) <= 20 and [int(a) for a, _ in rules] == list(range(1, len(rules) + 1)), (name, len(rules))
             assert all(n_sent(t) == 1 for _, t in rules), (name, [t for _, t in rules if n_sent(t) != 1])
+        # outline: SKILL.md stays short; reference.md holds the detail, with the scratchpad template and the card-lead brief
+        n_words = len(read(os.path.join(kdir, "SKILL.md")).split())
+        assert 1500 <= n_words <= 2000, f"SKILL.md has {n_words} words, want 1500-2000"
+        ref_path = os.path.join(kdir, "reference.md")
+        assert os.path.exists(ref_path), "skills/kanban/reference.md missing"
+        ref_text = read(ref_path)
+        assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
         root_dir = os.path.dirname(os.path.dirname(kdir))
         for js_ in sorted(glob.glob(os.path.join(kdir, "web", "*.js"))):  # card titles reach the page as text only
             assert "innerHTML" not in read(js_), js_
