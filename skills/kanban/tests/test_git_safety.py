@@ -508,6 +508,7 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
             chars = re.findall(r"^Character: (.+)$", body, re.M)
             rules = re.findall(r"^(\d+)\. (.+)$", body, re.M)
             assert len(chars) == 1 and n_sent(chars[0]) == 1, (name, chars)
+            assert re.search(r"lazy principal engineer who understands .*\bbefore\b", chars[0]), (name, chars)  # understand first, then decide
             stray = [ln for ln in body.split("\n") if ln.strip() and not re.match(r"^(Character: |\d+\. )", ln)]
             assert not stray, (name, stray)  # a wrapped line would hide extra sentences from the count
             assert 1 <= len(rules) <= 20 and [int(a) for a, _ in rules] == list(range(1, len(rules) + 1)), (name, len(rules))
@@ -518,7 +519,7 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         ref_path = os.path.join(kdir, "reference.md")
         assert os.path.exists(ref_path), "skills/kanban/reference.md missing"
         ref_text = read(ref_path)
-        assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
+        assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text and "`### Card lead` Character line" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
         # every `ref § X` pointer must start with a reference.md heading
         def dangling_refs(text, heads):
             return [m for m in re.findall(r"(?:ref|reference\.md) § (.+)", text) if not any(m.startswith(h) for h in heads)]
