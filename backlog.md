@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Simplify agents and skills: 20-sentence SDLC rules and a character per agent** (asked 2026-12-01) — user: "I want you check all agent and skills and simplify them having 20 sentence max mandatory sdlc specific rules for that agent and agent character". Size: ?. Phase: intake.
+- **Simplify agents and skills: 20-sentence SDLC rules and a character per agent** (asked 2026-12-01) — user: "I want you check all agent and skills and simplify them having 20 sentence max mandatory sdlc specific rules for that agent and agent character". Size: ?. Phase: size. Scratchpad: `docs/superpowers/scratchpads/simplify-agents.md`.
   Prompt: Check every agent role and the skill in the openKanban plugin (orchestrator, card lead, implement, review, final_review, research, optimizer, and the kanban skill with its flows) and simplify each one so it has at most 20 sentences of mandatory SDLC-specific rules plus a clear agent character, keeping only this plugin's own roles and skill and not agents or skills of other plugins, and confirm by counting that no agent exceeds 20 sentences and each has an agent character.
 
 ## Ready for review
