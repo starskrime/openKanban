@@ -4,6 +4,9 @@ Board: running
 
 ## Doing
 
+- **Every agent a lazy principal engineer** (asked 2026-12-01) — user: "I want you make sure all agents followint lazy principal engineer character which not rushing to write bunc of code but trying to understand current and then deciding". Size: ?. Phase: size. Scratchpad: `docs/superpowers/scratchpads/lazy-principal.md`. Kind: feature.
+  Prompt: In skills/kanban/SKILL.md, make every role (Lead, Card lead, implement, review, final_review, research, optimizer) act as a lazy principal engineer who first reads and understands the current code and then decides, instead of rushing to write a lot of code, by adjusting each role's Character line or an existing rule rather than adding new ones, keeping the file at or under 2,000 words and each role at one Character line plus at most 20 one-sentence rules, with the security rule untouched; done when the tests pass and every role's text says to understand the existing code before deciding what to write.
+
 ## Ready for review
 
 ## QA
@@ -16,8 +19,6 @@ Board: running
 - **Idea: Release notes, version bump and rollback plan** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 8 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Requirement traceability: words to criteria to commits to tests** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 9 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Provenance and audit trail per card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 10 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-- **Every agent a lazy principal engineer** (asked 2026-12-01) — user: "I want you make sure all agents followint lazy principal engineer character which not rushing to write bunc of code but trying to understand current and then deciding". Size: ?. Phase: size. Scratchpad: `docs/superpowers/scratchpads/lazy-principal.md`. Kind: feature.
-  Prompt: In skills/kanban/SKILL.md, make every role (Lead, Card lead, implement, review, final_review, research, optimizer) act as a lazy principal engineer who first reads and understands the current code and then decides, instead of rushing to write a lot of code, by adjusting each role's Character line or an existing rule rather than adding new ones, keeping the file at or under 2,000 words and each role at one Character line plus at most 20 one-sentence rules, with the security rule untouched; done when the tests pass and every role's text says to understand the existing code before deciding what to write.
 
 
 ## Blocked
