@@ -35,7 +35,8 @@ Size project. Spec+plan by the lead (native, role texts written in the spec). Bu
 - [x] Task 4 Trim setup.md and update.md — 691466d
 - [x] Final review (final_review) — pass; 3 minor + 2 nits; fixed in c285b4a (one round, checked by lead)
 - [x] Drift check (research) — no drift; setup/update edits are in scope ("all agent and skills"), the selftest backs "confirm by counting"
-- [ ] QA targeted tests + ship
+- [x] QA targeted tests (selftest git on c285b4a), evidence, release notes, retro
+- [ ] Ship
 
 ## In flight
 none
@@ -65,8 +66,28 @@ none
 - Words SKILL.md+4 flows: 9,029 -> 5,843 (SKILL.md 4,628 -> 4,907 incl ~1,500 words of Role rules; flows 4,401 -> 936); setup 1,236 -> 1,189; update 382 -> 375.
 - No agents/ dir in the plugin; roles are defined in SKILL.md and briefs are written by the lead.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on c285b4a)
+- Diff: 8 files changed, 185 insertions(+), 163 deletions(-)
+- Commits: c285b4a kanban: review fixes — lead checks Accept without a review, framework skill in briefs, role check rejects wrapped lines; 09e029c kanban: trim setup.md and update.md wording; 861c9b4 kanban: slim the four flows to what each framework adds; 7436d1d kanban: simplify SKILL.md around the role rules; 4e4bf90 kanban: Role rules in SKILL.md and a selftest for them
+- Open findings: none (review nit left by choice: explicit Phase: review/qa notes dropped; the general Phase rule covers them)
+- Note: branch not rebased on main
+- [x] 7 roles each have one Character line and <=20 one-sentence rules, counted by a selftest — SKILL.md ## Role rules (Lead 15, Card lead 18, implement 11, review 8, final_review 9, research 7, optimizer 7); test_git_safety.py role-rules check passes and fails on a 21-rule role, a 2-sentence rule or a wrapped line
+- [x] no safety rule dropped — final_review checked all 38 inventory rows of the spec against old SKILL.md, flows, setup.md and update.md: none dropped; its 3 minor findings fixed in c285b4a
+- [x] SKILL.md plus flows shorter and touched groups pass — wc -w 9,029 -> 5,843 (flows 4,401 -> 936); selftest git passed on c285b4a
+
+## Retro
+
+- Slowed us: Nothing slowed us.
+- Fix waves: 0
+- Open findings at ship: none (review nit left by choice: explicit Phase: review/qa notes dropped; the general Phase rule covers them)
+
 ## Release
-none
+- Every agent role (lead, card lead, implement, review, final_review, research, optimizer) now has a one-line character and at most 20 one-sentence mandatory rules, in SKILL.md `## Role rules`; briefs paste the role's section.
+- The skill is shorter: SKILL.md plus the four flows went from 9,029 to 5,843 words; the flows keep only what their framework adds and point to SKILL.md for the common steps.
+- No safety rule was dropped: each one is mapped in the spec's rule inventory.
+- A selftest counts the role rules (7 roles, one Character sentence, 1 to 20 one-sentence rules).
 
 ## Ledger
 none
