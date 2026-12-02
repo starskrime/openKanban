@@ -4,8 +4,9 @@ Board: running
 
 ## Doing
 
-- **Every agent a lazy principal engineer** (asked 2026-12-01) — user: "I want you make sure all agents followint lazy principal engineer character which not rushing to write bunc of code but trying to understand current and then deciding". Size: ?. Phase: size. Scratchpad: `docs/superpowers/scratchpads/lazy-principal.md`. Kind: feature.
+- **Every agent a lazy principal engineer** (asked 2026-12-01) — user: "I want you make sure all agents followint lazy principal engineer character which not rushing to write bunc of code but trying to understand current and then deciding". Size: small. Phase: size. Scratchpad: `docs/superpowers/scratchpads/lazy-principal.md`. Kind: feature.
   Prompt: In skills/kanban/SKILL.md, make every role (Lead, Card lead, implement, review, final_review, research, optimizer) act as a lazy principal engineer who first reads and understands the current code and then decides, instead of rushing to write a lot of code, by adjusting each role's Character line or an existing rule rather than adding new ones, keeping the file at or under 2,000 words and each role at one Character line plus at most 20 one-sentence rules, with the security rule untouched; done when the tests pass and every role's text says to understand the existing code before deciding what to write.
+  Accept: every role's Character line in SKILL.md names a lazy principal engineer who understands the current code or state before deciding, with review/final_review rules flagging what could be deleted, no role over 20 rules and the security rule untouched; the card-lead brief in reference.md and Lead rule 6 carry each role's Character line to its subagent; a git-group selftest check fails when a Character line drops the trait, SKILL.md stays <=2,000 words and `board.py selftest git` passes.
 
 ## Ready for review
 
