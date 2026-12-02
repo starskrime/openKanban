@@ -4,6 +4,10 @@ Board: running
 
 ## Doing
 
+- **Cut SKILL.md to a short outline around the role rules** (asked 2026-12-01) — user: "Go". Size: ?. Phase: intake. Follow-up of: `docs/superpowers/cards/simplify-agents.md`. Kind: feature.
+  Prompt: In the plugin (not any user project), cut skills/kanban/SKILL.md from about 4,900 words to a short outline of about 1,500-2,000 words that makes the Role rules section the main guidance, and replace step-by-step prose and any rule that board.py or the hook already enforces in code with a one-line pointer to that code; keep each role at 20 sentences or fewer, lose no safety rule (the 38 mapped in docs/superpowers/specs/2026-12-01-simplify-agents-design.md must all still have a place), and confirm by running the existing selftest that counts role rules in the git group plus a check that SKILL.md is within the word range.
+  Note (you, 2026-12-01): "Go" answers the run lead's proposal: make the role rules the main guidance and cut the step-by-step prose in SKILL.md to a short outline (about 1,500-2,000 words), turning rules that board.py or the hook already enforce into one-line pointers. Earlier: "Todays model powerfull they do not need more than 20 sentence guidance"; scope "It is plugin level".
+
 ## Ready for review
 
 ## QA
@@ -17,9 +21,6 @@ Board: running
 - **Idea: Release notes, version bump and rollback plan** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 8 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Requirement traceability: words to criteria to commits to tests** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 9 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Provenance and audit trail per card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 10 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-- **Cut SKILL.md to a short outline around the role rules** (asked 2026-12-01) — user: "Go". Size: ?. Phase: intake. Follow-up of: `docs/superpowers/cards/simplify-agents.md`. Kind: feature.
-  Prompt: In the plugin (not any user project), cut skills/kanban/SKILL.md from about 4,900 words to a short outline of about 1,500-2,000 words that makes the Role rules section the main guidance, and replace step-by-step prose and any rule that board.py or the hook already enforces in code with a one-line pointer to that code; keep each role at 20 sentences or fewer, lose no safety rule (the 38 mapped in docs/superpowers/specs/2026-12-01-simplify-agents-design.md must all still have a place), and confirm by running the existing selftest that counts role rules in the git group plus a check that SKILL.md is within the word range.
-  Note (you, 2026-12-01): "Go" answers the run lead's proposal: make the role rules the main guidance and cut the step-by-step prose in SKILL.md to a short outline (about 1,500-2,000 words), turning rules that board.py or the hook already enforce into one-line pointers. Earlier: "Todays model powerfull they do not need more than 20 sentence guidance"; scope "It is plugin level".
 
 
 ## Blocked
