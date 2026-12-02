@@ -2,6 +2,9 @@
 
 ## Card
 user (asked 2026-12-01): "I want you check all agent and skills and simplify them having 20 sentence max mandatory sdlc specific rules for that agent and agent character". Size: ?. Earlier the same day the user sent the same ask without "sentence max" and interrupted before anything was done; this is the version to build.
+user in chat (2026-12-01), on scope: "It is plugin level".
+user in chat (2026-12-01): "Todays model powerfull they do not need more than 20 sentence guidance".
+Size: project. Spec: `docs/superpowers/specs/2026-12-01-simplify-agents-design.md`. Plan: `docs/superpowers/plans/2026-12-01-simplify-agents.md`.
 
 ## Prompt
 Check every agent role and the skill in the openKanban plugin (orchestrator, card lead, implement, review, final_review, research, optimizer, and the kanban skill with its flows) and simplify each one so it has at most 20 sentences of mandatory SDLC-specific rules plus a clear agent character, keeping only this plugin's own roles and skill and not agents or skills of other plugins, and confirm by counting that no agent exceeds 20 sentences and each has an agent character.
@@ -16,25 +19,36 @@ none
 none
 
 ## Step
-3 Size (card lead)
+4 Spec and plan
 
 ## Steps
 none
 
 ## Plan
-pending (card lead sizes)
+Size project. Spec+plan by the lead (native, role texts written in the spec). Build: 1 implement agent (sonnet) tasks 1-4. Review: 1 final_review (opus), whole branch, checks inventory mapping + sentence counts. Tests: `board.py selftest git` (+ any group touched). Ship via board.py ship.
 
 ## Done
-- [ ] Size + Accept + plan (card lead)
+- [x] Size + Accept + spec + plan (card lead)
+- [ ] Task 1 Role rules in SKILL.md + selftest counting them
+- [ ] Task 2 Simplify SKILL.md around the role rules
+- [ ] Task 3 Slim the four flows to framework-specific steps
+- [ ] Task 4 Trim setup.md and update.md
+- [ ] Final review (final_review)
+- [ ] QA targeted tests + ship
 
 ## In flight
 Card lead (opus) dispatched by the run lead.
 
 ## Next action
-Card lead: inventory roles and skill files; size (expected project: spec + plan).
+Approval gate spec, then isolate feat/simplify-agents and dispatch the implementer.
 
 ## Decisions
-- my call (run lead): scope = this plugin's roles (orchestrator, card lead, implement, review, final_review, research, optimizer) and its skill files (SKILL.md, flows, setup.md, update.md); not other plugins' agents or skills — why: it is the project being worked; the user did not answer the scope question, and the card says so.
+- user's answer: scope is plugin level ("It is plugin level") = this plugin's roles (orchestrator/lead, card lead, implement, review, final_review, research, optimizer) and its skill files (SKILL.md, flows, setup.md, update.md); not other plugins.
+- user: models need no more than 20 sentences of guidance -> each role <=20 rule sentences, cut explanation the model does not need (not just reformat); rules board.py/hook enforce in code become short pointers; no safety rule lost.
+- my call: role sections live in SKILL.md `## Role rules` (one `### <role>` each: `Character:` line + numbered one-sentence rules), not a new file — why: SKILL.md is always loaded for the lead and read by every card lead, so no extra read step can be skipped; briefs paste the role's section.
+- my call: flows keep only framework-specific steps and point to SKILL.md for the common Size/Accept/gates/isolate/review/ship procedure — why: the ship and gate paragraphs are copied 4-5 times today.
+- my call: setup.md and update.md are interactive command scripts, not agent roles; trim only, keep every user-safety step (ask before specify init, never invent a notify command, never edit user settings).
+- my call: plan = 1 implement agent (sonnet) for tasks 1-3, then 1 final_review (opus) — why: risk triggers (every run's instructions, safety rules); the role texts are fixed in the spec so the implementer copies, not designs.
 
 ## Open findings
 none
