@@ -7,16 +7,16 @@ user (asked 2026-12-01): "I want you make sure all agents followint lazy princip
 In skills/kanban/SKILL.md, make every role (Lead, Card lead, implement, review, final_review, research, optimizer) act as a lazy principal engineer who first reads and understands the current code and then decides, instead of rushing to write a lot of code, by adjusting each role's Character line or an existing rule rather than adding new ones, keeping the file at or under 2,000 words and each role at one Character line plus at most 20 one-sentence rules, with the security rule untouched; done when the tests pass and every role's text says to understand the existing code before deciding what to write.
 
 ## Branch
-none
+feat/lazy-principal
 
 ## Worktree
-none
+.claude/worktrees/lazy-principal
 
 ## Head
 none
 
 ## Step
-5 Isolate
+6 Build (lead edits directly: doc wording)
 
 ## Steps
 none
@@ -48,7 +48,7 @@ Card lead: read the 7 Character lines in SKILL.md Role rules; size.
 - my call: keep step_brief code unchanged — why: Lead rule 6 already pastes the role's section, now explicitly with its Character line.
 
 ## Open findings
-none
+- Drift (research): Prompt added file scope, caps, done-test (fair readings of binding words); dropped nothing. Run-lead extras (reference.md brief, selftest check) are beyond the Prompt. my call: keep both — why: verbatim says "all agents", and a Character that never reaches a subagent is not followed; the check is a test, not guidance text.
 
 ## Tests
 none yet
