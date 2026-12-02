@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.42.0] - 2026-12-01
+
+### Added
+- SKILL.md is now a short outline (4,925 -> 1,994 words): the Role rules are the main guidance, and rules board.py or the hook enforce are one-line pointers.
+- Exact commands and formats (intake card, card-lead brief, ship sequence, Pause now and Resume steps, scratchpad template) moved to the new skills/kanban/reference.md, read only when a step needs it.
+- A selftest keeps SKILL.md within 1,500-2,000 words and checks reference.md holds the scratchpad headings and the card-lead brief.
+- Role rules keep their count and numbering, with tighter wording; every safety rule still has a place (map in the spec).
+
 ## [0.41.0] - 2026-12-01
 
 ### Added
