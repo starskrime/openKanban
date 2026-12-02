@@ -6,11 +6,11 @@ Card: `skill-outline`. Follow-up of `docs/superpowers/cards/simplify-agents.md` 
 `skills/kanban/SKILL.md` goes from 4,925 to 1,500-2,000 words (`wc -w`, front matter included). `## Role rules` stays as it is and becomes most of the file. Everything a lead must type exactly moves to a new `skills/kanban/reference.md` that the lead reads only when a step needs it. No safety rule is lost (map below).
 
 ## Design (all "my call")
-1. SKILL.md keeps, in order: front matter (unchanged), a short intro (lead, autonomy, `board.py` meaning, the `Board:` line, web events in 3 lines, the `$ARGUMENTS` and live `board.py status` lines), `## Route` (a compact table: every row of today's table, one short cell each, exact command words kept), `## Outline` (steps 0 to 9 as numbered one- or two-line items, with the step numbers 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 kept because the flows say "SKILL.md step N"), `## Scratchpad` (5 one-line rules), `## Pause now`, `## Resume`, `## Blocked` (each a few one-line steps naming the commands), then `## Role rules` unchanged except where a rule must name the new file.
+1. SKILL.md keeps, in order: front matter (unchanged), a short intro (lead, autonomy, `board.py` meaning, the `Board:` line, web events in 3 lines, the `$ARGUMENTS` and live `board.py status` lines), `## Route` (a compact table: every row of today's table, one short cell each, exact command words kept), `## Outline` (steps 0 to 9 as numbered one- or two-line items, with the step numbers 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 kept because the flows say "SKILL.md step N"), `## Scratchpad` (5 one-line rules), `## Pause now`, `## Resume`, `## Blocked` (each a few one-line steps naming the commands), then `## Role rules` last (count and numbering unchanged, wording tightened; see 5).
 2. Rules board.py or the hook enforce become pointers in this form: "`board.py <cmd>` refuses/decides …; do what it says". That covers: gate refusals (no scratchpad, paused, not in flight, other owner), Ready and Done checks, pick order/HOLD/After/`--cards` budget, the ship chain (rebase, retest, merge, version, CHANGELOG, release.sh, archive, ship lock, dirty main), evidence counting, the lessons guard, the `Board:` line.
 3. `skills/kanban/reference.md` (new; not counted in the range) holds the data a lead types: the intake card format and commit command, the Prompt optimizer brief, the pick outcomes, the card-lead brief verbatim, the step 3 to 8 command lines (Size/Accept line format, approval, isolate, move, evidence, retro, ship, Shipped line, cleanup, notify, graphify update), the Pause now / Resume steps in full, and the scratchpad template with every heading. Each section of SKILL.md that needs one says "see reference.md § <name>".
 4. Headings code and hooks name stay in SKILL.md: `Pause now` (flow.py, hooks.py messages), `Scratchpad` (model.py message), `Resume`, `Blocked`, `Role rules`, **Live checklist** (bold in Scratchpad). The words `board.py move`, `board.py retro`, `board.py archive` stay in SKILL.md (docs check).
-5. The `### Card lead` and `### Lead` rules are not reworded; one Lead rule may point to reference.md for the card-lead brief if needed, still one sentence and <=20 rules.
+5. Role rules keep their count and numbering (Lead 15, Card lead 18, implement 11, review 8, final_review 9, research 7, optimizer 7), so the map below stays valid; my call (at build): their wording and Character lines are tightened, no rule dropped — why: Role rules alone were 1,366 words, and the rest (route table, outline, Pause now) could not fit in the remaining ~630; with it SKILL.md is 1,980 words. Lead 12 now also names the skill `board.py brief` gives.
 6. New selftest assertion (group `git`, next to the role-rules check): `1500 <= len(SKILL.md.split()) <= 2000`, and reference.md exists and contains the 14 scratchpad template headings (`base.HEADINGS`) and `card:<slug>: lead`.
 7. The four flows still say "SKILL.md step N"; the outline keeps those numbers, so the flows need no change.
 8. The installed card-lead brief (in today's lead copies) says "Read SKILL.md and work steps 3 to 8 … the same gates, roles, scratchpad, checkpoints and the `### Card lead` rules": still true; the outline names reference.md for the exact commands.
@@ -31,7 +31,7 @@ Role rules are unchanged, so every row whose "After" is a role rule keeps it. On
 | 9 | Never write `Approved (you, …)` / `board.py approve` | Lead 7 |
 | 10 | Lessons only by the user | Lead 8 (code: hook denies) |
 | 11 | Never edit `notify`, `tests`, `release` | Lead 9 |
-| 12 | Models from config; native vs subagent | Lead 10; SKILL Outline Roles line |
+| 12 | Models from config; native vs subagent | Lead 10 |
 | 13 | Ship one at a time; dirty main; archive in QA | SKILL Outline 8 pointer (code: ship lock, ship, archive); Card lead 16 |
 | 14 | Full suite only at release | Card lead 13, implement 4, review 6, final_review 7 |
 | 15 | Scratchpad rules | Card lead 4, 5; SKILL `## Scratchpad` (short) + reference.md template (code: gate/hook refuse without it) |
@@ -46,7 +46,7 @@ Role rules are unchanged, so every row whose "After" is a role rule keeps it. On
 | 24 | TDD; root cause | implement 3, 5 |
 | 25 | Move only with `board.py move` | Card lead 12; SKILL Outline 7 |
 | 26 | Evidence before green | Card lead 14 |
-| 27 | Blocked: "Waits on <who>: <action>." + notify | Card lead 18; SKILL `## Blocked` |
+| 27 | Blocked: "Waits on <who>: <action>." + notify | Card lead 18; SKILL `## Blocked` pointer + reference.md § Blocked |
 | 28 | Framework questions as "my call"; Spec Kit off main checkout | Lead 1; speckit.md step 5; Card lead 9 |
 | 29 | Setup safety | setup.md (unchanged) |
 | 30 | Update safety | update.md (unchanged) |
