@@ -19,7 +19,7 @@ feat/simplify-agents
 none
 
 ## Step
-7 Review
+7 Review (QA)
 
 ## Steps
 none
@@ -33,14 +33,15 @@ Size project. Spec+plan by the lead (native, role texts written in the spec). Bu
 - [x] Task 2 Simplify SKILL.md around the role rules — e3bc9d1
 - [x] Task 3 Slim the four flows to framework-specific steps — a407f06
 - [x] Task 4 Trim setup.md and update.md — 691466d
-- [ ] Final review (final_review)
+- [x] Final review (final_review) — pass; 3 minor + 2 nits; fixed in c285b4a (one round, checked by lead)
+- [x] Drift check (research) — no drift; setup/update edits are in scope ("all agent and skills"), the selftest backs "confirm by counting"
 - [ ] QA targeted tests + ship
 
 ## In flight
-final_review agent (opus): whole branch.
+none
 
 ## Next action
-Wait for final_review; one fix round max; rebase; move qa; selftest git.
+Approvals dependency/migration/ship; evidence; release notes; retro; ship.
 
 ## Decisions
 - user's answer: scope is plugin level ("It is plugin level") = this plugin's roles (orchestrator/lead, card lead, implement, review, final_review, research, optimizer) and its skill files (SKILL.md, flows, setup.md, update.md); not other plugins.
@@ -51,10 +52,10 @@ Wait for final_review; one fix round max; rebase; move qa; selftest git.
 - my call: plan = 1 implement agent (sonnet) for tasks 1-3, then 1 final_review (opus) — why: risk triggers (every run's instructions, safety rules); the role texts are fixed in the spec so the implementer copies, not designs.
 
 ## Open findings
-none
+none (review nit left by choice: explicit Phase: review/qa notes dropped; the general Phase rule covers them)
 
 ## Tests
-implementer: `board.py selftest git` passed on 691466d (TDD: failed first without ## Role rules)
+`python3 skills/kanban/board.py selftest git` -> "board.py: selftest passed (git)" on c285b4a (rebased on main)
 
 ## External state
 none

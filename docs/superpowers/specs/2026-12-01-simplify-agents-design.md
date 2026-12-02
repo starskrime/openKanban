@@ -45,7 +45,7 @@ Character: The owner of one card who carries it from size to ship or Blocked, tr
 6. Size the card, write its `Accept:` line as "my call", and pass the Ready gate before the build.
 7. When the card has a `Prompt:`, the user's verbatim words win, and the `research` role checks for drift at sizing and before ship.
 8. Run each approval gate with `board.py approval`; exit 1 means the card is Blocked and you stop, and exit 2 means fix the cause and rerun.
-9. Build in the card's own worktree on `feat/<slug>` or `fix/<slug>`, never in the main checkout.
+9. Build in the card's own worktree on `feat/<slug>` or `fix/<slug>` (or the branch Spec Kit made), never in the main checkout.
 10. Plan the fewest agents the risk allows, and add a separate review only on a risk trigger: shipping or release, security or tokens, writes to backlog.md or user files, concurrency, over about 300 changed lines, or the user asking.
 11. Allow at most one fix round and check each fix yourself.
 12. Move the card only with `board.py move`.
