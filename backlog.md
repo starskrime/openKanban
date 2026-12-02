@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- ~~**Simplify agents and skills: 20-sentence SDLC rules and a character per agent**~~ (asked 2026-12-01) — user: "I want you check all agent and skills and simplify them having 20 sentence max mandatory sdlc specific rules for that agent and agent character". Size: project. Phase: qa. Branch: `feat/simplify-agents`. Scratchpad: `docs/superpowers/scratchpads/simplify-agents.md`. Spec: `docs/superpowers/specs/2026-12-01-simplify-agents-design.md`. Plan: `docs/superpowers/plans/2026-12-01-simplify-agents.md`.
-  Prompt: Check every agent role and the skill in the openKanban plugin (orchestrator, card lead, implement, review, final_review, research, optimizer, and the kanban skill with its flows) and simplify each one so it has at most 20 sentences of mandatory SDLC-specific rules plus a clear agent character, keeping only this plugin's own roles and skill and not agents or skills of other plugins, and confirm by counting that no agent exceeds 20 sentences and each has an agent character.
-  Accept: SKILL.md gives each of the 7 roles (lead, card lead, implement, review, final_review, research, optimizer) a one-line character and at most 20 rule sentences, and a selftest counts them; every safety rule SKILL.md and the flows enforce today maps to a place in the rewrite (spec inventory table), none dropped; SKILL.md plus flows are shorter in words and the touched selftest groups pass
 
 ## Backlog
 
@@ -27,6 +24,7 @@ Board: running
 
 ## Shipped
 
+- **Simplify agents and skills: 20-sentence SDLC rules and a character per agent** — v0.41.0 (2026-12-01): every agent role has a one-line character and at most 20 mandatory rules in SKILL.md, the skill and flows are a third shorter, and no safety rule was lost. Story: `docs/superpowers/cards/simplify-agents.md`.
 - **Run only N cards** — v0.40.0 (2026-11-30): `/kanban resume <N>` runs N cards (those in flight included) and then pauses the board, and each Backlog card on the web board has a Start button that runs only that card; plain start, resume and the whole-board Start are unchanged. Story: `docs/superpowers/cards/run-n-cards.md`.
 - **Idea: Dependency and cross-card ordering** — v0.39.0 (2026-11-29): a card can wait on another: `After: <slug>` (or a backticked title) keeps it out of pick until that card ships. Story: `docs/superpowers/cards/card-dependencies.md`.
 
