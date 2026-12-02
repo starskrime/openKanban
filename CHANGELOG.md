@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.44.0] - 2026-12-01
+
+### Added
+- reference.md is now data only: 1,196 words (was 2,087). The step-detail prose that repeated the role rules and flows is gone; the intake format, card-lead brief, route cells, Blocked line and scratchpad template stay.
+- A selftest (git group) checks that every `ref §` pointer in SKILL.md, setup.md, update.md and the flows names an existing reference.md heading.
+
 ## [0.43.0] - 2026-12-01
 
 ### Added
