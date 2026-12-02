@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.43.0] - 2026-12-01
+
+### Added
+- SKILL.md now opens with the plugin's purpose: openKanban is a factory that drives the development process, and the roles are its stations.
+- One security rule replaces the scattered "Never" rules: nothing irreversible happens without your approval. Starting a run (start, resume, continue, or Start on the web board) approves that run's ships (the push, tag and release of `board.py ship`). Anything else irreversible goes to Blocked as "Waits on you: approve <what>."
+- The other role rules are now plain work rules. Lead goes from 15 to 9 rules; code guards in board.py and the hook are unchanged. The spec maps all 38 old safety rows to the rule, the code or a work rule.
+- The selftest (git group) checks the purpose line, that there is exactly one security rule, and that the word "never" is gone from SKILL.md and reference.md.
+
 ## [0.42.0] - 2026-12-01
 
 ### Added
