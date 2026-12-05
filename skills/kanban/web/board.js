@@ -11,7 +11,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var seq = 0, applied = 0, fails = 0, timer = null, inflight = false;
   var lessonsDlg = null, lessonsAt = 0, refreshLessons = function () {};
-  var forbidden = false, offline = false, data = null, shownStr = null, latestStr = null;
+  var forbidden = false, offline = false, data = null, shownStr = null, shownPlace = null, latestStr = null;
   var project = "", toastTimer = null, forceNext = false, pendingReload = false, savedKey = null, fallback = "";
 
   function el(tag, cls, text) {
@@ -216,12 +216,15 @@
   var COL_ID = { "Doing": "doing", "Ready for review": "review", "QA": "qa" };  // pane_data's card.column -> the board's column id
   function colId(c) { return COL_ID[c.column] || "doing"; }
   function limitN() { return (data && data.limit) || 1; }
+  // Each card's title and column: what the card-actions focus hold must not freeze.
+  function placeOf(d) { return JSON.stringify([d.backlog, d.cards, d.blocked].map(function (l) { return (l || []).map(function (c) { return c.title + "|" + (c.column || ""); }); })); }
   function draw(force) {
     if (!data || forbidden || dragging) return;
     var state = offline ? "offline" : readyToStart() ? "idle" : data.state;
     var str = latestStr + "|" + (offline ? "off" : "on");
     if (!force && str === shownStr) return;
-    if (formOpen() || (focusInActions() && !forceNext)) {
+    // focus left on a card's buttons (the Start just pressed) holds the cards, but not once a card changed column
+    if (formOpen() || (focusInActions() && !forceNext && (menuOpen() || placeOf(data) === shownPlace))) {
       // header pill/title still follow state; cards wait until the form closes
       if (str === shownStr) return;
       headerOnly(state);
@@ -229,7 +232,7 @@
     }
     var key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
     key = key || savedKey; var fb = fallback;
-    shownStr = str; forceNext = false; fallback = "";
+    shownStr = str; shownPlace = placeOf(data); forceNext = false; fallback = "";
     renderAll(state);
     var again = key && document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
     if (again) savedKey = null; else if (key !== savedKey) savedKey = null;

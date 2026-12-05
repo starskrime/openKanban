@@ -857,6 +857,14 @@ def check_08_setup(call, raw, read, shutil, web, write):
                 for js in ("setup.js", "board.js"):
                     if shutil.which("node"):
                         assert subprocess.run(["node", "--check", os.path.join(WEB, js)]).returncode == 0, js
+                # focus on a card's buttons (the Start just pressed) holds the redraw only while no card changed column
+                bjs = read(os.path.join(WEB, "board.js"))
+                assert "(menuOpen() || placeOf(data) === shownPlace)" in bjs, "a column change releases the card-actions focus hold"
+                if shutil.which("node"):
+                    fn = re.search(r"function placeOf\(d\) \{.*\}", bjs).group(0)
+                    probe = fn + ";var a={backlog:[{title:'X'}],cards:[],blocked:[]},b={backlog:[],cards:[{title:'X',column:'Doing'}],blocked:[]};" \
+                        "console.log(placeOf(a)!==placeOf(b),placeOf(a)===placeOf(JSON.parse(JSON.stringify(a))),placeOf({})===placeOf({}))"
+                    assert subprocess.run(["node", "-e", probe], capture_output=True, text=True).stdout.split() == ["true"] * 3, "placeOf tells a Backlog card from the same card in Doing"
                 assert 'id="config-btn"' in read(os.path.join(WEB, "board.html")) and "/setup?token=" in read(os.path.join(WEB, "board.js")), "the Configuration button"
             finally:
                 shutil.rmtree(cfr)
