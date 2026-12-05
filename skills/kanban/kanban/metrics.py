@@ -130,6 +130,8 @@ def flow_metrics(root, days=30, now=None):
         stories[m.group(1)] = m.group(2)
     follow = set()
     fb = Board(root)
+    flying = {c.title: col for c, col in fb.inflight_all()}
+    started = {}  # an in-flight title: when it entered flight after its last ship (work item age)
     for c in [c for c, _ in fb.inflight_all()] + fb.cards("Blocked") + fb.cards("Backlog"):
         m = re.fullmatch(r"docs/superpowers/cards/([^/]+)\.md", c.field("Follow-up of").strip("` "))
         if m:
@@ -160,6 +162,8 @@ def flow_metrics(root, days=30, now=None):
             mine.append({"title": title, "ship": ship, "cycle": ship - start if start is not None else None,
                          "blocked": blocked, "reopened": again})
             prev = ship
+        if title in flying:
+            started[title] = next((t for t, cols in seq if t > prev and set(INFLIGHT) & set(cols)), None)
         if mine and followed(title):
             mine[-1]["reopened"] = True
         cards.extend(mine)
@@ -221,7 +225,14 @@ def flow_metrics(root, days=30, now=None):
             v["few"] = v["n"] < METRICS_FEW
         return out
 
-    return {"head": head, "days": days, "now": now, "window": build(now - days * 86400), "all": build(0)}
+    out = {"head": head, "days": days, "now": now, "window": build(now - days * 86400), "all": build(0), "cards": cards}
+    p85 = out["all"]["cycle"]["p85"]
+    out["sle"] = {"n": out["all"]["cycle"]["n"], "seconds": p85, "few": out["all"]["cycle"]["few"],
+                  "text": "85%% of cards ship within %s (p85 cycle time, all time)" % _span(p85) if p85 is not None else "no data"}
+    # an alert needs an SLE of 5+ cards: a smaller sample is noise
+    out["age"] = [{"title": t, "column": flying[t], "seconds": now - started[t],
+                   "over": p85 is not None and not out["sle"]["few"] and now - started[t] > p85} for t in flying if started.get(t) is not None]
+    return out
 
 
 METRIC_NAMES = (("shipped", "Shipped"), ("cycle", "Cycle time (in flight to Shipped)"), ("blocked", "Blocked time"),
@@ -236,6 +247,11 @@ def metrics_text(data):
             v = data[key][k]
             out.append("  %-30s %s (n=%d%s)" % (name, v["text"], v["n"], ", too few cards" if v["few"] else ""))
         out.append("")
+    sle = data["sle"]
+    out.append("  %-30s %s (n=%d%s)" % ("Service level expectation", sle["text"], sle["n"], ", too few cards" if sle["few"] else ""))
+    for a in data["age"]:
+        out.append("  %-30s %s: %s in %s%s" % ("Work item age", a["title"], _span(a["seconds"]), a["column"], "  ALERT: past the SLE" if a["over"] else ""))
+    out.append("")
     out.append("Derived from the git history of backlog.md and the archived stories; not a score, not used for sizing.")
     return "\n".join(out)
 
