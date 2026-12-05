@@ -8,10 +8,6 @@ Board: pausing (2026-12-05) — after "Default release for projects without one"
 
 ## QA
 
-- **Default release for projects without one** (asked 2026-12-05) — user: "yes add both to the board and run it". Size: small. Phase: ship. Branch: feat/default-release-for-projects-without-one. Scratchpad: `docs/superpowers/scratchpads/default-release-for-projects-without-one.md`.
-  Prompt: When a project has no release setting in kanban.json and no scripts/release.sh, board.py ship should not block: after the merge and CHANGELOG commit it runs the project tests, tags v<version> and pushes main and the tag to origin (all approved by the run start under the one security rule); keep the existing release paths unchanged; add a selftest with a local bare origin; found by the v0.46.0 scratch-repo trial where the card went to Blocked.
-  Accept: with no release command and no scripts/release.sh, ship runs the config tests, tags v<version> and pushes main and the tag to origin; a repo with no v* tags ships its first version; the release command and scripts/release.sh paths are unchanged.
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -27,6 +23,7 @@ Board: pausing (2026-12-05) — after "Default release for projects without one"
 
 ## Shipped
 
+- **Default release for projects without one** — v0.47.0 (2026-12-05): board.py ship no longer stops in a project with no release command and no scripts/release.sh; it runs the config tests, tags v<version> and pushes main and the tag to origin (tag only without an origin), and a first version needs no earlier tag. Story: `docs/superpowers/cards/default-release-for-projects-without-one.md`.
 - **Ship commits a new CHANGELOG.md** — v0.46.1 (2026-12-05): board.py ship now creates and commits CHANGELOG.md in a repo that has none, instead of stopping half-done after the merge. Story: `docs/superpowers/cards/ship-commits-a-new-changelog-md.md`.
 - **Roles as skills, one card agent per ticket** — v0.46.0 (2026-12-05): /kanban now dispatches one kanban:card agent per card that works the whole SDLC through role skills (card-lead, implementer, reviewer, final-reviewer, researcher) with no nested subagents and compacts by size; the optimizer and drift check run as skills at intake; one model setting. Story: `docs/superpowers/cards/roles-as-skills-one-card-agent-per-ticket.md`.
 - **Every agent a lazy principal engineer** — v0.45.0 (2026-12-01): every role is a lazy principal engineer who understands the code before deciding and writes the least code; reviewers flag what could be deleted, each brief carries the role's Character line, and a selftest guards it. Story: `docs/superpowers/cards/lazy-principal.md`.
