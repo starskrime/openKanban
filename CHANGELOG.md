@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.50.3] - 2026-12-05
+
+### Fixed
+- fix: a started run reads Running in the top right while its last card works; only pause writes Pausing; web Start resumes a spent run budget.
+
 ## [0.50.2] - 2026-12-05
 
 ### Fixed
