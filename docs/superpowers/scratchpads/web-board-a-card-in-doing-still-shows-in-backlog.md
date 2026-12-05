@@ -1,29 +1,29 @@
 # Scratchpad: Web board: a card in Doing still shows in Backlog
 
 ## Card
-user: "also found that card was in doing but web still was in backlog" Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+user: "also found that card was in doing but web still was in backlog" Asked 2026-12-05. Size: small. Spec and plan: none yet.
 
 ## Prompt
 On the web board, a card that backlog.md has in Doing still showed in the Backlog column; find why the web board shows a stale column (missed refresh, cached /api/board, the served board.js version, or the pick's move not reaching the page) and fix it at the root; done when a card moved to Doing by board.py pick shows in Doing on the open web board within one refresh, with a test for it.
 
 ## Branch
-none
+`fix/web-board-a-card-in-doing-still-shows-in-backlog`
 
 ## Worktree
-none
+`.claude/worktrees/web-board-a-card-in-doing-still-shows-in-backlog`
 
 ## Head
-none
+16a0358
 
 ## Step
-3 Size
+5 Review
 
 ## Steps
 none
 
 ## Done
-- [ ] size
-- [ ] build
+- [x] size
+- [x] build
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,16 +32,18 @@ none
 none
 
 ## Next action
-Size the card (step 3).
+Review the branch diff (`git diff main...`) with openkanban:reviewer, then final review.
 
 ## Decisions
-none
+- my call: Size small, no spec or plan — why: one function in board.js plus a test.
+- my call: root cause is board.js draw()'s card-actions focus hold, not caching — why: /api/board is no-store and rebuilt per call; after Start, focus is restored onto the same Start button while the card is still in Backlog, so later polls redraw only the header.
+- my call: release the hold when any card's column changes (placeOf signature), keep it for open forms and the Pause menu — why: smallest change that fixes the stale column without stealing focus on ordinary polls.
 
 ## Open findings
 none
 
 ## Tests
-none
+`python3 skills/kanban/board.py selftest web` — board.py: selftest passed (web). Files: skills/kanban/web/board.js, skills/kanban/tests/test_web_server.py.
 
 ## External state
 none
