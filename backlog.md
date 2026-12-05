@@ -8,10 +8,6 @@ Board: running (2026-12-05) — cards left: 1
 
 ## QA
 
-- **Ship commits a new CHANGELOG.md** (asked 2026-12-05) — user: "yes add both to the board and run it". Size: small. Phase: build. Branch: fix/ship-commits-a-new-changelog-md. Scratchpad: `docs/superpowers/scratchpads/ship-commits-a-new-changelog-md.md`.
-  Prompt: Fix board.py ship so the CHANGELOG commit works when CHANGELOG.md does not exist yet (git commit -- CHANGELOG.md fails on an untracked file; kanban/ship.py near line 335): stage it before committing; add a selftest that ships in a repo with no CHANGELOG.md; found by the v0.46.0 scratch-repo trial.
-  Accept: ship in a repo with no CHANGELOG.md succeeds and commits a new CHANGELOG.md; the new file starts with a # Changelog heading and holds the release section; selftest parallel covers it and passes.
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -29,6 +25,7 @@ Board: running (2026-12-05) — cards left: 1
 
 ## Shipped
 
+- **Ship commits a new CHANGELOG.md** — v0.46.1 (2026-12-05): board.py ship now creates and commits CHANGELOG.md in a repo that has none, instead of stopping half-done after the merge. Story: `docs/superpowers/cards/ship-commits-a-new-changelog-md.md`.
 - **Roles as skills, one card agent per ticket** — v0.46.0 (2026-12-05): /kanban now dispatches one kanban:card agent per card that works the whole SDLC through role skills (card-lead, implementer, reviewer, final-reviewer, researcher) with no nested subagents and compacts by size; the optimizer and drift check run as skills at intake; one model setting. Story: `docs/superpowers/cards/roles-as-skills-one-card-agent-per-ticket.md`.
 - **Every agent a lazy principal engineer** — v0.45.0 (2026-12-01): every role is a lazy principal engineer who understands the code before deciding and writes the least code; reviewers flag what could be deleted, each brief carries the role's Character line, and a selftest guards it. Story: `docs/superpowers/cards/lazy-principal.md`.
 - **Cut reference.md to data only** — v0.44.0 (2026-12-01): reference.md is data only (1,196 words, was 2,087), and a selftest checks every `ref §` pointer lands on a heading. Story: `docs/superpowers/cards/reference-data-only.md`.
