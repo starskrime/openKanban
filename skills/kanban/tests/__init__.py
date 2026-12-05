@@ -9,6 +9,7 @@ from .test_locks import selftest_board_lock, selftest_lead_agent_calls, selftest
 from .test_moves import selftest_move
 from .test_parallel import selftest_parallel_hook, selftest_parallel_pause, selftest_parallel_pick, selftest_parallel_real_state, selftest_parallel_run_n, selftest_parallel_ship, selftest_parallel_status, selftest_parallel_web
 from .test_paths import selftest_paths
+from .test_scrum import selftest_scrum
 from .test_tokens import selftest_tokens
 from .test_web_server import check_03_web_a_real_server_on_an_ephemeral, check_04_setup, check_05_setup, check_06_the_url_file_a_board_server_writes, check_07_setup, check_08_setup
 
@@ -24,6 +25,7 @@ GROUPS = {
     "moves": "card moves between phases",
     "paths": "where the plugin finds its files and the board",
     "tokens": "token and cost accounting",
+    "scrum": "the Goal line, run goal, run review, run retro, SLE and work item age",
     "groups": "this group dispatch (selftest list, unknown group, one named group)",
 }
 _SIMPLE = [
@@ -33,6 +35,7 @@ _SIMPLE = [
     ("moves", [selftest_move]),
     ("paths", [selftest_paths]),
     ("tokens", [selftest_tokens]),
+    ("scrum", [selftest_scrum]),
     ("groups", [selftest_groups]),
 ]
 
