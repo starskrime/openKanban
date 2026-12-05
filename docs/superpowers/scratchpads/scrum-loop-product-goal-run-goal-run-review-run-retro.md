@@ -16,7 +16,7 @@ feat/scrum-loop-product-goal-run-goal-run-review-run-retro
 none
 
 ## Step
-6 Build: Task 1
+7 Review
 
 ## Steps
 none
@@ -24,11 +24,11 @@ none
 ## Done
 - [x] spec — written
 - [x] plan — written
-- [ ] Task 1 Failing tests
-- [ ] Task 2 Goal and run goal
-- [ ] Task 3 Metrics SLE and age
-- [ ] Task 4 Run review and run retro
-- [ ] Task 5 Prose
+- [x] Task 1 Failing tests — 18fe3c7
+- [x] Task 2 Goal and run goal — 06ad8f0
+- [x] Task 3 Metrics SLE and age — e32ee00
+- [x] Task 4 Run review and run retro — 6d1a39b
+- [x] Task 5 Prose — 1451a1e
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -37,19 +37,20 @@ none
 none
 
 ## Next action
-Spec gate, then worktree, then Task 1 (failing scrum selftest).
+Review (reviewer, then final reviewer) from git diff main...
 
 ## Decisions
 - user chose (2026-12-05 research reply) Scrumban: a run is the sprint; user is Product Owner and accountable Scrum Master; skip Daily Scrum, points, velocity, burndown, calendar timeboxes.
 - my call: Size project, Accept line as written on the card — why: five features across metrics, flow, CLI and prose.
 - my call: the design's other calls are in the spec's ## My calls.
+- my call: new selftest group `scrum` (tests/test_scrum.py) — why: one fast group covers all five items.
 - drift check (researcher): Prompt matches the proposed follow-up; spec covers items 1-5 and the skips; nothing added beyond them.
 
 ## Open findings
 none
 
 ## Tests
-none
+- `python3 skills/kanban/board.py selftest scrum gates parallel groups board archive git` -> board.py: selftest passed (archive board gates git groups parallel scrum)
 
 ## External state
 none
