@@ -50,5 +50,23 @@ none
 - Blocked-move commit subjects vary (e.g. 'backlog.md: <title> blocked — ...', '... moved to Blocked (web)'), so subject matching is fragile; metrics_events (kanban/metrics.py:90) gives {title: [[ts, columns]]}.
 - v0.49.0 story count was corrected by hand (4 -> 0).
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git && python3 skills/kanban/board.py selftest scrum` -> board.py: selftest passed (scrum) (on e8e089e)
+- Diff: 2 files changed, 23 insertions(+), 1 deletion(-)
+- Commits: e8e089e retro: count Blocked waits from column entries, not commit subjects
+- Open findings: none
+- Note: branch not rebased on main
+- [x] board.py retro counts entries into the Blocked column from the card's column timeline, not commit subjects — kanban/retro.py uses metrics_events column steps since the oldest card_timeline commit
+- [x] a selftest shows a Blocked-titled card that never entered Blocked has 0 waits and one that entered Blocked twice has 2 — tests/test_git_safety.py Blocked waits check, failed first, passes in selftest git
+- [x] run-retro and metrics keep reading the same source (no subject match left) — run.py sums retro Blocked waits lines; metrics uses columns; grep finds no other subject match; this card counts 0 (old code 3)
+
+## Retro
+
+- Slowed us: Nothing slowed us; old code would have counted 3 Blocked waits for this card from its title, new code counts 0.
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
-none
+
+Retro's Blocked waits count real entries into the Blocked column, so a card with Blocked in its title no longer gets one wait per commit.
