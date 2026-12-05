@@ -536,6 +536,9 @@ def selftest_parallel_run_n():
             assert cap(["pause"], d)[0] == 0 and Board(d).state == "pausing", "only pause writes pausing: " + line
             assert cap(["resume", "--cards", "1"], d)[0] == 0 and Board(d).cards_left == 0, "resume while B works: B is the one card"
             assert cap(["pick"], d)[0] == 0 and titles(d, "Backlog") == ["A", "C"], "spent budget does not pick A: " + line
+        d = repo(2, line="running (2026-01-01) \u2014 cards left: 0")  # a spent run, nothing in flight: the header shows Start
+        r = ask(d, {})
+        assert r["ok"] is True and Board(d).state == "running" and Board(d).cards_left is None, ("Start lifts a spent budget", r)
         d = repo(2, doing=("X",))
         r = ask(d, {"slug": "b"})
         assert r["ok"] is True and Board(d).cards_left == 1 and titles(d, "Backlog")[0] == "B", "idle slot at N=2: X counts, B takes the last"

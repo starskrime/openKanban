@@ -241,7 +241,7 @@ def make_server(root, setup):
                         code = resume(Board(root), False, cards=len(held) + 1)
                     if not code and board.cards("Backlog")[0].title != card.title:  # moved only once the board runs
                         move_card(root, card.title, "backlog-top")
-                elif board.state == "paused":
+                elif board.state == "paused" or board.cards_left == 0:  # a spent budget reads running but needs a resume
                     with contextlib.redirect_stdout(io.StringIO()):
                         code = resume(board, False)
                     if not code:
