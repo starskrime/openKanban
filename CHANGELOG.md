@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.48.0] - 2026-12-05
+
+### Added
+- Product Goal: write a `Goal:` line under `Board:` in backlog.md; `board.py status` shows it, card briefs judge each card against it and the intake drift check reads it.
+- Run goal: `/kanban resume <N> <goal>` (`board.py resume --cards N --goal "<text>"`) writes a `Run goal:` line for the run; `--cards N` without a goal clears it.
+- `board.py run-review`: the run's review (Goal and Run goal, shipped this run, not shipped and why, age alerts, a proposed Backlog order); `board.py run-retro`: the run's fix waves, blocked waits and repeated lesson candidates with at most 2 improvements. Both change nothing; the Lead prints them when a run ends.
+- `board.py metrics`: a service level expectation line (p85 cycle time) and each in-flight card's age, with `ALERT: past the SLE`.
+
 ## [0.47.0] - 2026-12-05
 
 ### Added
