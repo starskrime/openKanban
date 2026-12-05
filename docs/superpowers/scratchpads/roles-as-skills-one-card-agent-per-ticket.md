@@ -1,7 +1,7 @@
 # Scratchpad: Roles as skills, one card agent per ticket
 
 ## Card
-user (asked 2026-12-05): "now we need have skill with tha same dexcibtion and loop. we are creating our own version which is openKanban. and this is all with skill no sub agent if and each phase compacting before swithing to new pahes o f sdlc. think about and create proper plan". Size: project. Spec: `docs/superpowers/specs/2026-12-05-roles-as-skills-design.md` (approved by the user in plan mode). Plan: none yet.
+user (asked 2026-12-05): "now we need have skill with tha same dexcibtion and loop. we are creating our own version which is openKanban. and this is all with skill no sub agent if and each phase compacting before swithing to new pahes o f sdlc. think about and create proper plan". Size: project. Spec: `docs/superpowers/specs/2026-12-05-roles-as-skills-design.md` (approved by the user in plan mode). Plan: `docs/superpowers/plans/2026-12-05-roles-as-skills.md`.
 
 ## Prompt
 Replace the card lead's role subagents with role skills (card-lead, implementer, reviewer, final-reviewer, researcher, optimizer), each carrying its agreed Character and 5-7 sentence description; the main session orchestrates and dispatches one kanban:card agent per ticket that works the whole SDLC through those skills with no nested subagents, compacting by size (autoCompactWindow 100000) with the scratchpad carrying state; follow the approved spec.
@@ -16,14 +16,17 @@ none
 none
 
 ## Step
-3 Size (sized project by the lead; spec approved)
+4 Spec and plan: plan written
 
 ## Steps
 none
 
 ## Done
-- [ ] plan
-- [ ] build
+- [x] plan — spec+plan checkpoint
+- [ ] Task 1 Role skills and the card agent
+- [ ] Task 2 reference.md and flows
+- [ ] Task 3 Code
+- [ ] Task 4 Tests and docs
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,10 +35,13 @@ none
 none
 
 ## Next action
-Write the plan from the spec, make the worktree, build.
+Make the worktree, build Task 1.
 
 ## Decisions
 - user decisions (chat, 2026-12-05): replace /kanban, no second system; main session orchestrates, one subagent per ticket works the whole SDLC; no nested subagents; compaction by size inside the card agent, not per phase (Claude Code cannot force a subagent to compact at a phase boundary).
+- my call: Accept line written by the card lead (three items: role skills+test; kanban:card agent def; code/config/flows drop role subagents with old kanban.json loading) — why: rule 6.
+- my call: no $.agent.register fallback — why: the engine's agent schema (Claude Code 2.1.333 binary) lists autoCompactWindow (min 100000) as an agent-file field; `claude plugin validate` passes but does not check agent fields at all (a bogus field passes too).
+- my call: build myself, no implement subagents; one final review subagent (risk trigger: >300 lines, security rule text) — why: rule 10, fewest agents.
 - my call: Scrum additions (Goal line, run goal, run review, run retro) are a separate follow-up card — why: keep this a pure restructure.
 
 ## Open findings
