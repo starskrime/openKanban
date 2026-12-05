@@ -4,7 +4,7 @@ Board: pausing (2026-12-05) — after "Roles as skills, one card agent per ticke
 
 ## Doing
 
-- **Roles as skills, one card agent per ticket** (asked 2026-12-05) — user: "now we need have skill with tha same dexcibtion and loop. we are creating our own version which is openKanban. and this is all with skill no sub agent if and each phase compacting before swithing to new pahes o f sdlc. think about and create proper plan". Size: project. Phase: intake. Spec: `docs/superpowers/specs/2026-12-05-roles-as-skills-design.md`.
+- **Roles as skills, one card agent per ticket** (asked 2026-12-05) — user: "now we need have skill with tha same dexcibtion and loop. we are creating our own version which is openKanban. and this is all with skill no sub agent if and each phase compacting before swithing to new pahes o f sdlc. think about and create proper plan". Size: project. Phase: plan. Spec: `docs/superpowers/specs/2026-12-05-roles-as-skills-design.md`. Scratchpad: `docs/superpowers/scratchpads/roles-as-skills-one-card-agent-per-ticket.md`.
   Prompt: Replace the card lead's role subagents with role skills (card-lead, implementer, reviewer, final-reviewer, researcher, optimizer), each carrying its agreed Character and 5-7 sentence description; the main session orchestrates and dispatches one kanban:card agent per ticket that works the whole SDLC through those skills with no nested subagents, compacting by size (autoCompactWindow 100000) with the scratchpad carrying state; follow the approved spec.
 
 ## Ready for review
