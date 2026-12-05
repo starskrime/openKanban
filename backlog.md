@@ -21,6 +21,7 @@ Board: running (2026-12-05) — cards left: 1
 - **Idea: Provenance and audit trail per card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 10 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Ship gaps: Branch field, Shipped entry and archive push done by board.py** (asked 2026-12-05) — user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)". Size: ?. Phase: intake.
   Prompt: Close the three manual steps every ship needed in the last run: a board.py command (or isolate step) writes the card's Branch: field so ship never needs a hand edit; board.py ship writes the card's Shipped entry (title, version, date, one-line summary from the story's Release, Story link) and removes the card from QA; the archive commit is pushed with main so main matches origin after ship; the Lead and card-lead rules drop the hand steps; done when a test ship of a card with no hand edits ends with the card in Shipped, main equal to origin, and the tag on origin.
+- **Web board: a card in Doing still shows in Backlog** (asked 2026-12-05) — user: "also found that card was in doing but web still was in backlog". Size: ?. Phase: intake.
 
 
 ## Blocked
