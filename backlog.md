@@ -10,11 +10,11 @@ Board: pausing (2026-12-05) — after in-flight cards: "Web board: a card in Doi
 
 ## Ready for review
 
+## QA
+
 - **Web board: a card in Doing still shows in Backlog** (asked 2026-12-05) — user: "also found that card was in doing but web still was in backlog". Size: small. Phase: build. Branch: `fix/web-board-a-card-in-doing-still-shows-in-backlog`. Scratchpad: `docs/superpowers/scratchpads/web-board-a-card-in-doing-still-shows-in-backlog.md`.
   Prompt: On the web board, a card that backlog.md has in Doing still showed in the Backlog column; find why the web board shows a stale column (missed refresh, cached /api/board, the served board.js version, or the pick's move not reaching the page) and fix it at the root; done when a card moved to Doing by board.py pick shows in Doing on the open web board within one refresh, with a test for it.
   Accept: a card that changes column redraws on the next poll even while focus sits on its card buttons (the Start just pressed); open forms and the open Pause menu still hold the redraw; a test checks it.
-
-## QA
 
 ## Backlog
 
