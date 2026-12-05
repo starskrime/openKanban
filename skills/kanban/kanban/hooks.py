@@ -171,6 +171,11 @@ def _advise(root, call):
 
 def hook(root, call):
     """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first."""
+    try:
+        from .watch import heartbeat  # lazy: watch imports hooks
+        heartbeat(root, call)
+    except Exception:
+        pass
     asked = call.get("tool_input") or {}
     command = asked.get("command")
     if command is not None and lessons_guard(str(command)):

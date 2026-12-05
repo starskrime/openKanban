@@ -15,7 +15,8 @@ DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False
             "models": {"orchestrator": {"model": "opus"}},  # the session and each openkanban:card agent; the other roles are skills
             "tests": "", "release": [], "release_commands": [], "gates": [],
             "ready": ["size", "accept"], "done": ["tests", "checks", "release"],
-            "notify": {"desktop": False, "bell": False, "command": ""}}
+            "notify": {"desktop": False, "bell": False, "command": ""},
+            "watch": {"idle_minutes": 10, "loop_count": 3}}
 # Approval gates a project may switch on in kanban.json "gates"; each makes the card wait for the user.
 GATES = ("spec", "ship", "dependency", "migration")
 READY_ITEMS = ("size", "accept")  # Definition of Ready: checked by `gate` before build

@@ -15,6 +15,7 @@ from .lessons import lessons_command
 from .metrics import metrics_command
 from .model import Board, card_slugs, main_checkout
 from .moves import move
+from .watch import watch_command
 from .retro import retro
 from .run import run_retro, run_review
 from .scratchpad import gaps, worktree_of
@@ -237,6 +238,8 @@ def run(args, root):
         return 0
     if command == "metrics":
         return metrics_command(root, args[1:])
+    if command == "watch":
+        return watch_command(root, args[1:])
     if args == ["run-review"]:
         return run_review(root)
     if args == ["run-retro"]:

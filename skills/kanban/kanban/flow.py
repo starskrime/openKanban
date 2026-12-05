@@ -393,6 +393,14 @@ def pane_data(board):
                 "done_checked": ticked, "done_total": listed, "asked": asked(card), "slug": card_slug(card, taken), "quote": card.quote, "prompt": card.prompt, "accept": card.accept, "accept_invalid": card.accept_invalid, "step": step.split("\n")[0].strip(), "next_action": nxt.split("\n")[0].strip(), "next_step": nstep}
 
     cards = [dict(fields(c), column=sec) for c, sec in board.inflight_all()]
+    try:
+        from .watch import watch_rows
+        seen = {r["slug"]: r for r in watch_rows(board.root, sle=False)}
+    except Exception:
+        seen = {}
+    for c in cards:
+        r = seen.get(c["slug"], {})
+        c.update(last_activity=r.get("minutes"), stuck=r.get("verdict") if r.get("verdict") in ("idle", "looping") else "")
     doing = {k: v for k, v in cards[0].items() if k != "column"} if cards else None
     return {"state": board.state, "doing": doing, "cards": cards, "limit": board.limit, "column": board.inflight()[1],
             "col": next((k for k, v in COLUMN_ARGS.items() if v == board.inflight()[1]), ""),
