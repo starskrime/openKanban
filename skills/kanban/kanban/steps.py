@@ -297,7 +297,7 @@ INVOKE = {
     "superpowers": {
         "brainstorming": "superpowers:brainstorming", "builder-check": "the kanban:reviewer skill, reading the spec cold (builder-check-prompt.md)",
         "writing-plans": "superpowers:writing-plans", "using-git-worktrees": "superpowers:using-git-worktrees",
-        "test-driven-development": "superpowers:test-driven-development", "subagent-driven-development": "superpowers:subagent-driven-development",
+        "test-driven-development": "superpowers:test-driven-development", "subagent-driven-development": "superpowers:executing-plans (inline, through the kanban:implementer skill)",
         "tests": "superpowers:test-driven-development (only to write tests); superpowers:systematic-debugging when red",
         "requesting-code-review": "superpowers:requesting-code-review", "receiving-code-review": LEAD + " (superpowers:receiving-code-review)",
         "verification-before-completion": LEAD + " (superpowers:verification-before-completion)",
@@ -339,10 +339,9 @@ def step_brief(root, slug, step_name, role=None):
     invoke = INVOKE[fw].get(step_name, "")
     lines = ["Framework: %s   Step: %s   Role: %s" % ("plain" if fw == "none" else fw, step_name, role),
              "Card slug: %s   Worktree: %s   Branch: %s" % (slug, os.path.join(root, ".claude", "worktrees", slug), card.field("Branch") or "<set when the worktree is made>"),
-             "Description prefix: start every dispatch of this card with `card:%s:` (e.g. `card:%s: implement`)." % (slug, slug),
              "Invoke first: " + invoke]
     if invoke.startswith("lead only"):
-        lines.append("(%s: do not put this step in a subagent brief.)" % step_name)
+        lines.append("(%s: the card lead runs it itself, not a role skill.)" % step_name)
     lines += ["Card: %s   Task: <plan task n of m, files with line ranges>" % (card.quote or card.title),
               "Rules: <paste the CLAUDE.md rules that apply to this task here>"]
     accepted = lessons_data(root)["accepted"]
