@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.46.0] - 2026-12-05
+
+### Added
+- One `kanban:card` agent per card: `/kanban` dispatches `agents/card.md` (no Agent, Task or Workflow tool; compacts at 100,000 tokens) and it works the whole card through role skills: `kanban:card-lead`, `kanban:implementer`, `kanban:reviewer`, `kanban:final-reviewer`, `kanban:researcher`; the prompt optimizer (`kanban:optimizer`) and drift check run in your session at intake.
+- `models` is now one model, `orchestrator`, for your session and every card agent; older per-role keys in kanban.json still load and are ignored. The setup page and `/kanban setup` ask for one model.
+- `board.py brief <slug>` prints the card agent's brief; a PreCompact hook (`board.py recall --compact-instructions`) keeps each in-flight card's Phase and scratchpad across compactions.
+- Review and final review now run for every card, as skills.
+
 ## [0.45.0] - 2026-12-01
 
 ### Added
