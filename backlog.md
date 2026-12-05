@@ -8,10 +8,6 @@ Board: pausing (2026-12-05) — after "Roles as skills, one card agent per ticke
 
 ## QA
 
-- **Roles as skills, one card agent per ticket** (asked 2026-12-05) — user: "now we need have skill with tha same dexcibtion and loop. we are creating our own version which is openKanban. and this is all with skill no sub agent if and each phase compacting before swithing to new pahes o f sdlc. think about and create proper plan". Size: project. Phase: build. Spec: `docs/superpowers/specs/2026-12-05-roles-as-skills-design.md`. Plan: `docs/superpowers/plans/2026-12-05-roles-as-skills.md`. Branch: feat/roles-as-skills-one-card-agent-per-ticket. Scratchpad: `docs/superpowers/scratchpads/roles-as-skills-one-card-agent-per-ticket.md`.
-  Prompt: Replace the card lead's role subagents with role skills (card-lead, implementer, reviewer, final-reviewer, researcher, optimizer), each carrying its agreed Character and 5-7 sentence description; the main session orchestrates and dispatches one kanban:card agent per ticket that works the whole SDLC through those skills with no nested subagents, compacting by size (autoCompactWindow 100000) with the scratchpad carrying state; follow the approved spec.
-  Accept: six role skills carry the spec's Character, description and moved rules, and the selftest checks them; /kanban dispatches one kanban:card agent per card whose definition disallows Agent, Task and Workflow and sets autoCompactWindow 100000; config, hook, brief, setup page and flows drop the role subagents while old kanban.json files still load
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -27,6 +23,7 @@ Board: pausing (2026-12-05) — after "Roles as skills, one card agent per ticke
 
 ## Shipped
 
+- **Roles as skills, one card agent per ticket** — v0.46.0 (2026-12-05): /kanban now dispatches one kanban:card agent per card that works the whole SDLC through role skills (card-lead, implementer, reviewer, final-reviewer, researcher) with no nested subagents and compacts by size; the optimizer and drift check run as skills at intake; one model setting. Story: `docs/superpowers/cards/roles-as-skills-one-card-agent-per-ticket.md`.
 - **Every agent a lazy principal engineer** — v0.45.0 (2026-12-01): every role is a lazy principal engineer who understands the code before deciding and writes the least code; reviewers flag what could be deleted, each brief carries the role's Character line, and a selftest guards it. Story: `docs/superpowers/cards/lazy-principal.md`.
 - **Cut reference.md to data only** — v0.44.0 (2026-12-01): reference.md is data only (1,196 words, was 2,087), and a selftest checks every `ref §` pointer lands on a heading. Story: `docs/superpowers/cards/reference-data-only.md`.
 - **One security rule and the factory purpose in SKILL.md** — v0.43.0 (2026-12-01): SKILL.md opens with the plugin's purpose (a factory that drives the development process) and has one security rule: nothing irreversible without your approval, a run's start approves that run's ships, anything else irreversible waits in Blocked. Story: `docs/superpowers/cards/one-security-rule.md`.
