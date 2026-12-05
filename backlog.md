@@ -17,6 +17,7 @@ Board: running
 - **Idea: Requirement traceability: words to criteria to commits to tests** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 9 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Provenance and audit trail per card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 10 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Detect stuck card agents: heartbeat, board.py watch, Lead nudges and restarts** (asked 2026-12-05) — user: "we need to have some solution to check subagents statuses for stucking". Size: ?. Phase: intake.
+- **Ship gaps: Branch field, Shipped entry and archive push done by board.py** (asked 2026-12-05) — user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)". Size: ?. Phase: intake.
 
 
 ## Blocked
