@@ -16,7 +16,7 @@ On the web board, a card that backlog.md has in Doing still showed in the Backlo
 16a0358
 
 ## Step
-5 Review
+7 QA
 
 ## Steps
 none
@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size
 - [x] build
-- [ ] review
+- [x] review
 - [ ] tests
 - [ ] ship
 
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Review the branch diff (`git diff main...`) with openkanban:reviewer, then final review.
+Rebase on main, run `selftest web`, approval ship, evidence, retro, ship.
 
 ## Decisions
 - my call: Size small, no spec or plan — why: one function in board.js plus a test.
@@ -40,7 +40,7 @@ Review the branch diff (`git diff main...`) with openkanban:reviewer, then final
 - my call: release the hold when any card's column changes (placeOf signature), keep it for open forms and the Pause menu — why: smallest change that fixes the stale column without stealing focus on ordinary polls.
 
 ## Open findings
-none
+none (review and final review: pass, no findings)
 
 ## Tests
 `python3 skills/kanban/board.py selftest web` — board.py: selftest passed (web). Files: skills/kanban/web/board.js, skills/kanban/tests/test_web_server.py.
