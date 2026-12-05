@@ -16,7 +16,7 @@ feat/rename-the-plugin-to-openkanban-and-refresh-the-readme
 97a1e7d
 
 ## Step
-7 Review
+7 QA
 
 ## Steps
 none
@@ -29,7 +29,7 @@ none
 - [x] Task 3 Migration — 97a1e7d
 - [x] Task 4 README and CHANGELOG notes — 97a1e7d
 - [x] Task 5 Verify — 97a1e7d
-- [ ] review
+- [x] review — reviewer and final reviewer passed, no fix round
 - [ ] tests
 - [ ] ship
 
@@ -37,7 +37,7 @@ none
 none
 
 ## Next action
-reviewer skill on git diff main..., then final reviewer.
+evidence, Release, retro, then board.py ship.
 
 ## Decisions
 - user chose the breaking rename (2026-12-05) after being told every existing install must reinstall.
@@ -49,7 +49,8 @@ reviewer skill on git diff main..., then final reviewer.
 - research: old install's update fails `Plugin "kanban" not found` after the rename; the 4 migration commands verified green in a throwaway HOME (CLI 2.1.333).
 
 ## Open findings
-none
+- low (not fixed): hooks.py:214 says "the kanban plugin's skills/kanban/SKILL.md"; the path is right, only the plugin's name is old wording.
+- known limit: installs at v0.49.1 or older run their old update check, which still says "run /kanban update", and that fails with `Plugin "kanban" not found`. Only the README and the release notes reach those users.
 
 ## Tests
 - red first: selftest gates/board/archive/git failed (MIGRATE import, old names) before the code.
