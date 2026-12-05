@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.49.0] - 2026-12-05
+
+### Added
+- The web board shows the Product Goal and the run goal in one line under the header (hidden when neither is set).
+- `board.py run-review` lists cards that were already Blocked before the run began under "Still blocked from before this run (N)", with their reason, instead of under Not shipped.
+- `board.py brief <slug> <step> --role` also takes the role skills' names: implementer, reviewer, final-reviewer, researcher.
+
 ## [0.48.0] - 2026-12-05
 
 ### Added
