@@ -1,6 +1,6 @@
 # Backlog
 
-Board: pausing (2026-12-05) — after "Roles as skills, one card agent per ticket"
+Board: running
 
 ## Doing
 
