@@ -10,7 +10,7 @@ import tempfile
 
 from kanban.base import git
 from kanban.cli import run
-from kanban.flow import resume
+from kanban.flow import pane_data, resume
 from kanban.metrics import flow_metrics, metrics_text
 from kanban.model import Board
 
@@ -60,16 +60,17 @@ def _scrum(d):
 
     # five cards, one hour each; the run starts between C3 and C4
     later = CARD % ("Misc chores", "") + CARD % ("Scrum review page", "")
+    old = CARD % ("Old", " Waits on you: a key.")  # Blocked before the run began
     shipped = ""
-    commit(0, {"backlog.md": board(backlog=later)})
+    commit(0, {"backlog.md": board(backlog=later, blocked=old)})
     for i in range(1, 6):
         t = "C%d" % i
         if i == 4:
-            commit(6.5, {"backlog.md": board(line="running (2026-11-01) — cards left: 2", shipped=shipped, backlog=later)}, "backlog.md: board runs 2 cards")
-        commit(2 * i - 1, {"backlog.md": board(doing=CARD % (t, ""), shipped=shipped, backlog=later)})
+            commit(6.5, {"backlog.md": board(line="running (2026-11-01) — cards left: 2", shipped=shipped, backlog=later, blocked=old)}, "backlog.md: board runs 2 cards")
+        commit(2 * i - 1, {"backlog.md": board(doing=CARD % (t, ""), shipped=shipped, backlog=later, blocked=old)})
         shipped = SHIP % (t, i, t, t.lower()) + shipped
-        commit(2 * i, {"backlog.md": board(shipped=shipped, backlog=later), "docs/superpowers/cards/%s.md" % t.lower(): RETRO if i >= 4 else "# S\n"})
-    commit(11, {"backlog.md": board(doing=CARD % ("A", " Phase: build."), blocked=CARD % ("B", " Waits on you: approve ship."), shipped=shipped, backlog=later)})
+        commit(2 * i, {"backlog.md": board(shipped=shipped, backlog=later, blocked=old), "docs/superpowers/cards/%s.md" % t.lower(): RETRO if i >= 4 else "# S\n"})
+    commit(11, {"backlog.md": board(doing=CARD % ("A", " Phase: build."), blocked=old + CARD % ("B", " Waits on you: approve ship."), shipped=shipped, backlog=later)})
 
     # Goal line: read, never written; status and brief show it
     b = Board(d)
@@ -78,6 +79,8 @@ def _scrum(d):
     assert code == 0 and "Goal: A scrum loop for the board" in out, out
     code, out = cap("brief", "a")
     assert code == 0 and "A scrum loop for the board" in out, out
+    pane = pane_data(b)
+    assert pane["goal"] == "A scrum loop for the board" and pane["run_goal"] == "", pane
 
     # metrics: SLE is the all-time p85 cycle time; A is in flight past it
     m = flow_metrics(d, 30, now=T0 + 14 * 3600)
@@ -95,6 +98,8 @@ def _scrum(d):
     assert "Run review (since 2026-11-01 06:30 UTC)" in out and "Product Goal: A scrum loop for the board" in out, out
     assert "C5 — v0.1.5: did C5" in out and "C4" in out and "C3" not in out, out
     assert "A: in Doing, Phase: build" in out and "B: Blocked, waits on you: approve ship" in out, out
+    nots, still = out.split("Not shipped:")[1].split("Age alerts:")[0].split("Still blocked from before this run (1):")
+    assert "Old" not in nots and "B: Blocked" in nots and "- Old: Blocked, waits on you: a key" in still, out
     assert "A: " in out.split("Age alerts")[1] and "past the SLE" in out, out
     proposal = out.split("Proposed Backlog order")[1]
     assert proposal.index("Scrum review page") < proposal.index("Misc chores"), out

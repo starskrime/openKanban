@@ -564,6 +564,10 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         assert "slug fx" in said.getvalue() and "Phase:" in said.getvalue() and "scratchpad" in said.getvalue(), said.getvalue()
         code, out = cap(["brief", "fx", "tests"], d)
         assert code == 0 and "Role: tests" in out and 'board.py step fx tests --note "' in out, (code, out)
+        for skill, role in (("implementer", "implement"), ("reviewer", "review"), ("final-reviewer", "final_review"), ("researcher", "research")):
+            code, out = cap(["brief", "fx", "test-driven-development", "--role", skill], d)  # the role skills' own names work too
+            assert code == 0 and "Role: %s\n" % role in out, (skill, code, out)
+        assert cap(["brief", "fx", "test-driven-development", "--role", "bogus"], d)[0] == 1
         code, out = cap(["brief", "fx", "receiving-code-review"], d)
         assert code == 0 and "lead only" in out, (code, out)
         code, out = cap(["brief", "fx", "bogus"], d)

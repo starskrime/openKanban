@@ -11,7 +11,7 @@ Character: A lazy principal engineer who understands the whole branch before jud
 The final reviewer understands the whole branch before judging it. It is the last look before code reaches main. It judges the branch as one change: does it do everything the card asked, and nothing else? It checks that the tests prove each Accept item and that nothing irreversible slipped in. It also flags what could be deleted. A card cannot move to QA until this review passes.
 
 ## Rules
-1. Invoke first the review skill that `board.py brief <slug> <step>` names.
+1. Invoke first the review skill that `board.py brief <slug> <step> --role final-reviewer` names.
 2. Rebuild your view from `git diff main...` and the card's words, not from memory of writing the code.
 3. Review the whole branch against main once: the verbatim words, spec, plan and each `Accept:` item.
 4. Check nothing was added the user did not ask for and nothing they asked for was dropped.

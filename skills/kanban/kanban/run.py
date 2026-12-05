@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from .base import git, read_text
 from .flow import shipped_entries, waits_on
 from .lessons import lessons_data
-from .metrics import _span, flow_metrics
+from .metrics import _span, flow_metrics, metrics_events
 from .model import Board
 from .scratchpad import scratchpad_sections
 
@@ -32,8 +32,19 @@ def _words(text):
     return set(re.findall(r"[a-z]{4,}", text.lower()))
 
 
+def _blocked_since(seq):
+    """When a card last entered Blocked, from its backlog_events [[time, columns], ...]; no committed entry: now (this run)."""
+    since, was = float("inf"), False
+    for t, cols in seq:
+        if "Blocked" in cols and not was:
+            since = t
+        was = "Blocked" in cols
+    return since if was else float("inf")
+
+
 def run_review(root, now=None):
     board, since, data, shipped = _run(root, now)
+    start = run_start(root)
     out = ["Run review (since %s)" % since,
            "Product Goal: " + (board.goal or "none (write a Goal: line under the Board: line in backlog.md)"),
            "Run goal: " + (board.run_goal or "none"),
@@ -41,10 +52,14 @@ def run_review(root, now=None):
     out += ["- %s — v%s: %s" % (c["title"], e["version"], e["clause"]) if e else "- " + c["title"] for c, e in shipped]
     out.append("Not shipped:")
     nots = ["- %s: in %s, Phase: %s" % (c.title, col, c.field("Phase") or "?") for c, col in board.inflight_all()]
+    events, olds = metrics_events(root)[1], []
     for c in board.cards("Blocked"):
         why = re.search(r"\bWaits ((?:on|for) .+?)(?:\. [A-Z]|\.$|\n)", c.fields)
-        nots.append("- %s: Blocked, %s" % (c.title, "waits " + why.group(1) if why else "no reason on the card"))
+        line = "- %s: Blocked, %s" % (c.title, "waits " + why.group(1) if why else "no reason on the card")
+        (olds if _blocked_since(events.get(c.title, [])) < start else nots).append(line)
     out += nots or ["- none"]
+    if olds:
+        out += ["Still blocked from before this run (%d):" % len(olds)] + olds
     out.append("Age alerts:")
     out += ["- %s: %s in flight, past the SLE (%s)" % (a["title"], _span(a["seconds"]), _span(data["sle"]["seconds"]))
             for a in data["age"] if a["over"]] or ["- none"]

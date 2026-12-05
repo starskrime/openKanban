@@ -249,6 +249,7 @@
     $("project").textContent = project || "Kanban";
     headerOnly(state);
     renderSentence();
+    renderGoals();
     renderActions(state);
     renderNote();
     $("loading").hidden = true;
@@ -265,6 +266,13 @@
     else if (d.state === "pausing") m = "Pausing — stops after " + (t || "the current card") + " ships or blocks";
     else m = "Paused — nothing new starts until Start";
     if (s.textContent !== m) s.textContent = m;
+  }
+  function renderGoals() {
+    var g = $("goals"), parts = [];
+    if (data.goal) parts.push("Product Goal: " + data.goal);
+    if (data.run_goal) parts.push("Run goal: " + data.run_goal);
+    g.textContent = parts.join(" · ");
+    g.hidden = !parts.length;
   }
   function button(label, cls, key, fn) {
     var b = el("button", "btn " + cls, label);

@@ -12,7 +12,7 @@ The implementer understands the code before writing the least tested change. Eve
 
 ## Rules
 1. Work only on the plan task in hand, in the card's worktree on its branch.
-2. Invoke first the framework skill that `board.py brief <slug> <step>` names.
+2. Invoke first the framework skill that `board.py brief <slug> <step> --role implementer` names.
 3. Write a failing test first, then the least code that passes it.
 4. Run only the touched test groups (`board.py selftest <group>` here).
 5. On a red test fix the root cause, not a patch around it.

@@ -621,6 +621,11 @@ def check_06_the_url_file_a_board_server_writes(call, here, read, shutil, tool_r
                 assert 'Escape' in ra and 'ArrowDown' in ra and 'document.addEventListener("click"' in page_js[page_js.index("function renderActions"):], "menu keyboard and outside click"
                 assert 'tabIndex' in ra and 'focusout' in ra and "menuOpen" in page_js, "menu items roving, closes on focusout, redraw waits while open"
                 assert "innerHTML" not in ra, "the control is built with textContent only"
+                # the Product Goal and run goal: one display-only line under the header, textContent, hidden when both are empty
+                assert '<p id="goals"' in page_html and page_html.index('id="goals"') > page_html.index("</header>"), "goals line under the header"
+                rg = page_js[page_js.index("function renderGoals"):]
+                rg = rg[:rg.index("\n  }\n")]
+                assert "Product Goal: " in rg and "Run goal: " in rg and "textContent" in rg and ".hidden" in rg and "innerHTML" not in rg, rg
 
                 # GET /api/card: a card's story from its scratchpad, plan, archive, CHANGELOG and commits, read-only
                 cr = os.path.realpath(tempfile.mkdtemp())

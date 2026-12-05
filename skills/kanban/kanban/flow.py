@@ -398,5 +398,6 @@ def pane_data(board):
             "blocked": [brief(c, taken) for c in board.cards("Blocked")],
             "backlog": [brief(c, taken) for c in board.cards("Backlog")],
             "blocked_waits": [(re.search(r"\bWaits (?:on|for) (.+?)(?:\. [A-Z]|\.$|\n)", c.fields or c.text.split('"')[-1]) or [0, ""])[1] for c in board.cards("Blocked")],
+            "goal": board.goal, "run_goal": board.run_goal,
             "shipped": shipped_all(board.sections.get("Shipped", "")),
             "shipped_versions": shipped_versions(board.sections.get("Shipped", "").strip().split("\n\n")[0])}

@@ -321,6 +321,7 @@ ROLE_OF = {"tests": "tests", "requesting-code-review": "final_review", "code-rev
            "brainstorming": "research", "specify": "research", "clarify": "research", "analyze": "research", "analyze-final": "research",
            "analyst": "research", "pm": "research", "architect": "research", "po": "research", "plan": "research", "builder-check": "research"}
 BRIEF_ROLES = ("implement", "tests", "review", "final_review", "research")
+ROLE_ALIASES = {"implementer": "implement", "reviewer": "review", "final-reviewer": "final_review", "researcher": "research"}  # the role skills' names
 
 
 def step_brief(root, slug, step_name, role=None):
@@ -333,9 +334,9 @@ def step_brief(root, slug, step_name, role=None):
     card = _steps_card(root, slug)
     if not card:
         raise BoardError("no card with the scratchpad %s.md" % slug)
-    role = role or ROLE_OF.get(step_name, "implement")
+    role = ROLE_ALIASES.get(role, role) or ROLE_OF.get(step_name, "implement")
     if role not in BRIEF_ROLES:
-        raise BoardError("role must be one of: %s" % ", ".join(BRIEF_ROLES))
+        raise BoardError("role must be one of: %s (or %s)" % (", ".join(BRIEF_ROLES), ", ".join(ROLE_ALIASES)))
     invoke = INVOKE[fw].get(step_name, "")
     lines = ["Framework: %s   Step: %s   Role: %s" % ("plain" if fw == "none" else fw, step_name, role),
              "Card slug: %s   Worktree: %s   Branch: %s" % (slug, os.path.join(root, ".claude", "worktrees", slug), card.field("Branch") or "<set when the worktree is made>"),
