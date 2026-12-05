@@ -13,27 +13,29 @@ feat/default-release-for-projects-without-one
 .claude/worktrees/default-release-for-projects-without-one
 
 ## Head
-2ea061c
+60ba4d2
 
 ## Step
-7 Review
+8 Ship
 
 ## Steps
 none
 
 ## Done
 - [x] build — 2ea061c
-- [ ] review
-- [ ] tests
+- [x] review — 60ba4d2 (reviewer: 1 medium, no origin remote, fixed in 60ba4d2 and tested; final reviewer: pass, no findings)
+- [x] tests — 60ba4d2: board.py selftest parallel -> selftest passed (parallel)
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-Review the branch diff (reviewer, then final reviewer).
+Evidence, Release, retro, then board.py ship.
 
 ## Decisions
+- my call: no origin remote -> tag only and print "nothing pushed" — why: a scratch repo has nowhere to push; failing there would block the card again.
+- my call: hint after a failed default release says "tag and push by hand" instead of scripts/release.sh — why: that script does not exist on this path.
 - my call: Size small, no spec — why: one branch in ship.py (the else that stop()s today) plus a selftest case and one SKILL.md line.
 - my call: the Blocked came from ship.py's stop("there is no scripts/release.sh and no --release command") after the merge, which the card agent read as needing approval; fix at that source — why: the code is what refuses.
 - my call: default release = config tests (if set) in root, `git tag -a v<version>`, `git push --atomic origin <main> refs/tags/v<version>` — why: the card's words; atomic keeps main and tag together.
@@ -53,4 +55,4 @@ none
 - v0.46.1 fixed the CHANGELOG commit for a new CHANGELOG.md; a repo with no version tags yet is not covered (first version?).
 
 ## Release
-none
+- `board.py ship` no longer stops when a project has no release command and no scripts/release.sh: it runs the config tests, tags v<version> and pushes main and the tag to origin (tag only when there is no origin).
