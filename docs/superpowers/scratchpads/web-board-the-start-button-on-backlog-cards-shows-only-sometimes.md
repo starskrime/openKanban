@@ -16,7 +16,7 @@ fix/web-board-start-on-backlog
 4466deb
 
 ## Step
-6 Review
+7 Final review
 
 ## Steps
 none
@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size
 - [x] build
-- [ ] review
+- [x] review
 - [ ] tests
 - [ ] ship
 
@@ -32,14 +32,14 @@ none
 none
 
 ## Next action
-Review the branch (reviewer, then final reviewer).
+Final review of the whole branch, then move to qa.
 
 ## Decisions
 - Rule (my call): every Backlog card not on HOLD shows Start, in every board state (running, pausing, paused) and on every poll; a HOLD card never does. The server stays the judge: a Start it cannot take now is refused with why (running at the limit: start it when the card in flight ships; otherwise use Resume). Reason: the button no longer flips with in-flight cards between polls, and no disabled buttons.
 - Size small, no spec or plan.
 
 ## Open findings
-none
+- Review (inline, no subagent tool): approve. Accept items met: board.js draws Start from !c.hold alone (board.js:466); slug refusal on a running board at the limit says when it ships, paused/pausing says Resume (web.py:226-228); selftest parallel and web pass. Minor, not fixed: at N>1 the text 'A card is in Doing, QA: start this card when it ships' leaves 'it' loose; cosmetic.
 
 ## Tests
 - selftest parallel: passed (red first on the new slug refusal text).
