@@ -210,7 +210,7 @@
     return menuOpen() || !!(a && a.closest && a.closest(".card__actions") && a.closest("main"));
   }
   // Running with nothing in Doing and a card ready: the board waits for Start, so it shows Idle, not Running.
-  function readyToStart() { return !!data && data.state === "running" && !flying().length && !!data.pickable; }
+  function readyToStart() { return !!data && data.state === "running" && !flying().length && !!data.pickable && !data.working; }
   // Every in-flight card (each carries its column id in .col); the limit is how many may run at once.
   function flying() { return (data && data.cards) || []; }
   var COL_ID = { "Doing": "doing", "Ready for review": "review", "QA": "qa" };  // pane_data's card.column -> the board's column id
@@ -288,7 +288,7 @@
     if (data.state === "running" && flying().length && room) {
       // a free slot at N>1: Pause stays, Start fills the slot
       list = [pauseMenu(box, dis), button("Start", "btn--primary", "hdr|start", function () { act(box, "/api/start", {}); })];
-    } else if (data.state === "running" && (flying().length || !data.pickable)) list = [pauseMenu(box, dis)];
+    } else if (data.state === "running" && (flying().length || !data.pickable || data.working)) list = [pauseMenu(box, dis)];
     else {
       var canStart = !flying().length && data.pickable && data.state !== "pausing";
       var startBtn = button("Start", "btn--primary", "hdr|start", function () { act(box, canStart ? "/api/start" : "/api/resume", {}); });

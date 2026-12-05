@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.50.1] - 2026-12-05
+
+### Fixed
+- Web board: while a Claude Code session works the board (intake, or between cards), the top right shows the Pause button, with Pause on next ticket and Pause now in its menu, and no longer a lone Start. The band mod's heartbeat now carries whether its main loop is mid-turn, and `/api/board` returns it as `working`.
+
 ## [0.50.0] - 2026-12-05
 
 ### Added

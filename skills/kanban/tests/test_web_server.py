@@ -21,7 +21,7 @@ from kanban.lessons import lesson_id
 from kanban.model import Board
 from kanban.story import followups_of
 from kanban.web import SETUP_IDLE, WEB, make_server, pid_file, serve, wait_setup
-from .support import BOARD_PY, patch, wait_until
+from .support import BOARD_PY, KANBAN_DIR, patch, wait_until
 
 
 def check_03_web_a_real_server_on_an_ephemeral():
@@ -393,6 +393,16 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 write(sample, os.path.join(web, "backlog.md"))
                 assert call(srv, tok, "/api/start", {}, header=False)[0] == 403, "start needs the X-Token header"
                 write(sample, os.path.join(web, "backlog.md"))
+                # working: a fresh heartbeat with busy set (a Claude Code turn runs) keeps the top right on Pause, not Start
+                beat = common_file(web, "kanban-session.json")
+                for body, want in (({"ts": time.time() * 1000, "busy": True}, True), ({"ts": time.time() * 1000, "busy": False}, False),
+                                   ({"ts": (time.time() - 60) * 1000, "busy": True}, False), ({"ts": time.time() * 1000}, False)):
+                    with open(beat, "w", encoding="utf-8") as f:
+                        json.dump(body, f)
+                    assert call(srv, tok, "/api/board")[1]["working"] is want, (body, want)
+                os.remove(beat)
+                with open(os.path.join(KANBAN_DIR, "web", "board.js"), encoding="utf-8") as f:
+                    assert "!data.working" in f.read(), "readyToStart treats a working board as not idle"
 
                 # Task 3: moves check the source column, record why a card waits, keep the Prompt line, refuse a dirty file
                 path = os.path.join(web, "backlog.md")

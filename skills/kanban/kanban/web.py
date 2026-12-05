@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from .base import BoardError, INFLIGHT, USAGE, card_slug, git, project_name
-from .cards import add_card, add_event, add_start, approve_card, board_cards, digest, edit_card, find_editable, followup_card, hold_card, listener_alive, move_card, remove_card
+from .cards import add_card, add_event, add_start, approve_card, board_cards, digest, edit_card, find_editable, followup_card, hold_card, lead_working, listener_alive, move_card, remove_card
 from .config import DEFAULTS, FRAMEWORKS, MODELS, TOOLS, check_setup, load_config, set_session_model, write_config
 from .flow import pad_blocked, pane_data, pause, resume, waits_on
 from .hooks import drop_lead
@@ -143,7 +143,7 @@ def make_server(root, setup):
                 return 200, {"ok": True, "config": saved}
             elif not post and path == "/api/board":
                 return 200, dict(pane_data(Board(root)), project=project, graph=bool(graph_page(root)),
-                                  pickable=any(not c.hold for c in Board(root).cards("Backlog")), listener=listener_alive(root))
+                                  pickable=any(not c.hold for c in Board(root).cards("Backlog")), listener=listener_alive(root), working=lead_working(root))
             elif not post and path == "/api/digest":
                 return 200, digest(root, (parse_qs(urlparse(self.path).query).get("since") or ["0"])[0])
             elif not post and path == "/api/metrics":

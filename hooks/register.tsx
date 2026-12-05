@@ -98,7 +98,7 @@ async function listen($: Api) {
     if (!data) return
     const dir = await gitDir($)
     if (!dir) return
-    await $.fs.write(`${dir}/kanban-session.json`, JSON.stringify({ ts: Date.now() }))
+    await $.fs.write(`${dir}/kanban-session.json`, JSON.stringify({ ts: Date.now(), busy }))
     const file = `${dir}/kanban-start.json`
     if (!(await $.fs.exists(file))) return
     const ev = JSON.parse(await $.fs.read(file)) as { id?: string; ts?: number; claimed?: string }

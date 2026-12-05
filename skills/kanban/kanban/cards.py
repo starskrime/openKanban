@@ -32,13 +32,24 @@ def add_event(root, text):
 LISTENER_FRESH = 15  # seconds: the band mod beats every 5
 
 
-def listener_alive(root):
-    """True when a Claude Code session with the band mod beat in the last LISTENER_FRESH seconds (kanban-session.json)."""
+def _beat(root):
+    """The band mod's heartbeat (kanban-session.json) when it beat in the last LISTENER_FRESH seconds, else None."""
     try:
         with open(common_file(root, "kanban-session.json"), encoding="utf-8") as f:
-            return abs(time.time() - float(json.load(f)["ts"]) / 1000) < LISTENER_FRESH
+            beat = json.load(f)
+        return beat if abs(time.time() - float(beat["ts"]) / 1000) < LISTENER_FRESH else None
     except Exception:
-        return False
+        return None
+
+
+def listener_alive(root):
+    """True when a Claude Code session with the band mod beat in the last LISTENER_FRESH seconds."""
+    return _beat(root) is not None
+
+
+def lead_working(root):
+    """True when that session's main loop is mid-turn (the beat's busy flag): the board is at work, not idle."""
+    return bool((_beat(root) or {}).get("busy"))
 
 
 def add_start(root):

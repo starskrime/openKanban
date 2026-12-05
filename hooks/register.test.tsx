@@ -265,6 +265,17 @@ test('a new web start event, idle board: submits once and beats the heartbeat', 
   expect(JSON.parse(writes[BEAT]!).ts).toBeGreaterThan(0)
 })
 
+test('the heartbeat carries busy while the main loop runs a turn, so the web board shows Pause, not Start', async ($, on) => {
+  const clock = mock.clock(on)
+  const { writes } = stubStart(on, {})
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  await clock.advance(5000); await clock.settle()
+  expect(JSON.parse(writes[BEAT]!).busy).toBe(false)
+  await $.turn.start({ turnId: 't1' })
+  await clock.advance(5000); await clock.settle()
+  expect(JSON.parse(writes[BEAT]!).busy).toBe(true)
+})
+
 test('the same start event is never submitted twice', async ($, on) => {
   const clock = mock.clock(on)
   const { writes, submits } = stubStart(on, { [START]: fresh('a2') })
