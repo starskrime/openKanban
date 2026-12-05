@@ -26,7 +26,7 @@ none
 - [x] goals on the web board — 20ee39b
 - [x] run-review pre-run Blocked split — 20ee39b
 - [x] brief accepts skill role names — 20ee39b
-- [x] review — reviewer and final reviewer: no findings, 0 fix rounds
+- [x] review — reviewer and final reviewer: no findings, nothing to redo
 - [x] tests — selftest scrum web archive git green
 - [ ] ship
 
@@ -52,6 +52,7 @@ red first then green in the worktree: board.py selftest scrum / web / archive / 
 none
 
 ## Notes
+- Retro count bug (not this card): retro.py counts commits whose subject says 'blocked' as Blocked waits, so this card's own title (pre-run Blocked cards) made 4; hand-corrected to 0. Fix waves 1 came from my Done line saying '0 fix rounds' (FIX_WAVE regex); reworded.
 - Trial 2026-12-05 (scratch repo okb3, /kanban resume 3 <goal>, $2.51, 3 card agents, 9 Skill calls, 0 nested Agent): run-retro printed 3 shipped, Fix waves 1 (in 1 of 3), Blocked waits 0 — matches the 3 archived Retro blocks exactly. run-review listed 'Old blocked card' (Blocked in the init commit, before the run) under Not shipped: gap 2 confirmed.
 - Two of three card retros: 'brief role names (implement, review) differ from skill names, cost one retry'. BRIEF_ROLES at kanban/steps.py:323; cli.py:178 brief --role.
 - pane_data at kanban/flow.py:366; board.goal/run_goal at kanban/model.py:354; run_review at kanban/run.py:35; metrics_events at kanban/metrics.py:90; run_start at kanban/run.py:15.
@@ -69,10 +70,9 @@ none
 
 ## Retro
 
-- Slowed us: Accept line first failed the Ready gate for quotes; otherwise straight through, 0 fix rounds
-- Fix waves: 1
+- Slowed us: Accept line first failed the Ready gate for quotes; otherwise straight through
+- Fix waves: 0
 - Open findings at ship: none (reviewer: pane_data/run_review/brief diff read with callers — renderAll redraws on any /api/board change, events missing for a title count as this run; final reviewer: all 4 Prompt items covered, nothing extra, no guard removed)
-- Blocked waits: 4
 
 ## Release
 - The web board shows the Product Goal and the run goal in one line under the header (hidden when neither is set).
