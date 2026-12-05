@@ -109,10 +109,10 @@ def _pausing(board, names):
 def _budget(board, cards):
     """Lets `cards` cards run in all, those in flight included; returns the sentence for the user."""
     names = [c.title for c, _ in board.inflight_all()]
-    if cards > len(names):
-        board.set("running (%s) \u2014 cards left: %d" % (date.today().isoformat(), cards - len(names)), "board runs %d cards" % cards)
-        return " Runs %d more card%s, then pauses." % (cards - len(names), "" if cards - len(names) == 1 else "s")
-    _pausing(board, names)
+    left = max(cards - len(names), 0)
+    board.set("running (%s) \u2014 cards left: %d" % (date.today().isoformat(), left), "board runs %d cards" % cards)
+    if left:
+        return " Runs %d more card%s, then pauses." % (left, "" if left == 1 else "s")
     return " Pauses after the cards in flight."
 
 
@@ -128,7 +128,7 @@ def _resume(board, repaired, slug=None, cards=None, goal=None):
         print("no card in flight with the slug %s (in flight: %s)" % (slug, ", ".join(sl for _, _, sl in flight) or "none"))
         return 1
     drop_lead(board.root, slug)
-    running = board.state == "running"
+    running = board.state == "running" and board.cards_left != 0  # a spent budget is not a run: resume lifts it
     if running and not cards:
         print("Already running.")
         return 0
@@ -196,12 +196,16 @@ def _pick(board):
         else:
             print('Paused: "%s" is done. Stop here.' % last)
         return 1
+    if board.state == "running" and board.cards_left == 0 and not board.doing_all:
+        board.set("paused (%s)" % date.today().isoformat(), "board paused")
+        print("Paused: the run's cards are done. Stop here.")
+        return 1
     reason = board.stop_reason()
     if reason:
         print(reason + " Stop here.")
         return 1
     picked, skipped = 0, []
-    while board.state == "running" and len(board.inflight_all()) < board.limit:
+    while board.state == "running" and board.cards_left != 0 and len(board.inflight_all()) < board.limit:
         backlog = board.cards("Backlog")
         k = -1
         for i, c in enumerate(backlog):
@@ -237,11 +241,8 @@ def _pick(board):
             raise
         board.__init__(board.root)
         picked += 1
-        if board.cards_left is not None:  # a run budget: each card started takes one off, the last one pauses the board after the cards in flight
-            if board.cards_left > 1:
-                board.set("running (%s) \u2014 cards left: %d" % (date.today().isoformat(), board.cards_left - 1), "board cards left")
-            else:
-                _pausing(board, [c.title for c, _ in board.inflight_all()])
+        if board.cards_left is not None:  # a run budget: each card started takes one off; at 0 the board stays running until its cards leave flight, then pick pauses it
+            board.set("running (%s) \u2014 cards left: %d" % (date.today().isoformat(), board.cards_left - 1), "board cards left")
         if first.field("Branch") or phase not in ("", "intake"):
             print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
         else:
