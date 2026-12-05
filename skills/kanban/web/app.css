@@ -253,6 +253,7 @@ main > section { margin-bottom: var(--s5); }
 .choice__name { font-weight: 600; display: block; }
 .choice__desc { display: block; color: var(--muted); font-size: var(--t-sm); }
 .badge--ok { background: var(--ok-bg); color: var(--ok); margin-left: var(--s2); }
+.badge--warn { background: var(--warn-bg); color: var(--warn); margin-left: var(--s2); }
 .form-error { display: block; color: var(--danger); font-size: var(--t-sm); font-weight: 600; margin: var(--s1) 0 0; }
 .form-error:empty { display: none; }
 .warn-note { color: var(--warn); font-size: var(--t-sm); font-weight: 600; margin: var(--s2) 0; }

@@ -424,6 +424,11 @@
     if (d.done_total > 0) li.appendChild(el("p", "status", d.done_checked + " of " + d.done_total + " done"));
     if (d.step) { var s = el("p"); s.appendChild(el("strong", null, "Step: ")); s.appendChild(document.createTextNode(d.step)); li.appendChild(s); }
     if (d.next_action) { var n = el("p"); n.appendChild(el("strong", null, "Next action: ")); n.appendChild(document.createTextNode(d.next_action)); li.appendChild(n); }
+    if (d.last_activity != null || d.stuck) {
+      var a = el("p", "status", d.last_activity != null ? "Last activity " + d.last_activity + " min ago" : "");
+      if (d.stuck) a.appendChild(el("span", "badge badge--warn", "Stuck: " + d.stuck));
+      li.appendChild(a);
+    }
     list.appendChild(li);
   }
 
@@ -1039,7 +1044,7 @@
   function sigFor(slug) {
     if (!data) return null;
     var h = locate(slug);
-    return h ? [h.col, h.card.phase || "", h.card.plan_done || 0, h.card.done_checked || 0, h.card.done_total || 0, h.card.step || "", h.card.next_action || ""].join("|") : "gone";
+    return h ? [h.col, h.card.phase || "", h.card.plan_done || 0, h.card.done_checked || 0, h.card.done_total || 0, h.card.step || "", h.card.next_action || "", h.card.stuck || ""].join("|") : "gone";
   }
 
   function when(s) {

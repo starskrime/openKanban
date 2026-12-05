@@ -331,7 +331,7 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         write(sample.replace(linked, "Branch: alpha. Plan: `%s`. Scratchpad: `%s`." % (plan, pad)))
         pane = json.loads(do("json")[1])["doing"]
         assert pane == {"title": "Alpha", "phase": "build", "size": "project", "plan_done": 2, "plan_total": 3,
-                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "accept": ["it works."], "accept_invalid": False, "step": "", "next_action": "Write the test.", "next_step": ""}, pane
+                        "done_checked": 0, "done_total": 0, "asked": "2026-01-01", "slug": "alpha", "quote": "say Branch: lies and HOLD it", "prompt": "", "accept": ["it works."], "accept_invalid": False, "step": "", "next_action": "Write the test.", "next_step": "", "last_activity": None, "stuck": ""}, pane
         # the Done checklist: counts come from the scratchpad on disk, the page shows them as "x of y done"
         pad_done = lambda body: write(pad_text.replace("\n## Ledger\n", "\n## Next action\n\nWrite the test.\n\n## Done\n" + body + "\n\n## Ledger\n"), os.path.join(root, pad))
         pad_done("- [x] a - abc1234\n- [ ] b\n- [X] c\nplain line")
