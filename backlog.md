@@ -4,11 +4,11 @@ Board: running
 
 ## Doing
 
+## Ready for review
+
 - **Web board: the top right says Pausing while a started run works** (asked 2026-12-05) — user: "i see some problms on web ui. also i see on top right pausing but i did ask start and he did run agents to develop". Size: small. Phase: build. Branch: `fix/web-board-the-top-right-says-pausing-while-a-started-run-works`. Scratchpad: `docs/superpowers/scratchpads/web-board-the-top-right-says-pausing-while-a-started-run-works.md`.
   Accept: a run started with a card budget (web Start, /kanban start) keeps Board: running while its last card works, so the header reads Running; only `pause` writes pausing; once the budget's cards are done pick stops with "Paused:" and the board reads paused.
   Prompt: On the web board, the top-right status said Pausing even though the user started the board and agents were developing cards; find why and make the status match the real board state; done when a started run shows Running in the top right while it works, and Pausing only after the user asks to pause.
-
-## Ready for review
 
 ## QA
 
