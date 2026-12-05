@@ -12,10 +12,6 @@ Board: pausing (2026-12-05) — after in-flight cards: "Web board: a card in Doi
 
 ## QA
 
-- **Web board: a card in Doing still shows in Backlog** (asked 2026-12-05) — user: "also found that card was in doing but web still was in backlog". Size: small. Phase: build. Branch: `fix/web-board-a-card-in-doing-still-shows-in-backlog`. Scratchpad: `docs/superpowers/scratchpads/web-board-a-card-in-doing-still-shows-in-backlog.md`.
-  Prompt: On the web board, a card that backlog.md has in Doing still showed in the Backlog column; find why the web board shows a stale column (missed refresh, cached /api/board, the served board.js version, or the pick's move not reaching the page) and fix it at the root; done when a card moved to Doing by board.py pick shows in Doing on the open web board within one refresh, with a test for it.
-  Accept: a card that changes column redraws on the next poll even while focus sits on its card buttons (the Start just pressed); open forms and the open Pause menu still hold the redraw; a test checks it.
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -33,6 +29,7 @@ Board: pausing (2026-12-05) — after in-flight cards: "Web board: a card in Doi
 
 ## Shipped
 
+- **Web board: a card in Doing still shows in Backlog** — v0.50.4 (2026-12-05): a card the Lead picks moves to Doing on the next poll even when focus is still on its Start button (board.js released its focus hold only on header changes; it now releases it when any card changes column). Story: `docs/superpowers/cards/web-board-a-card-in-doing-still-shows-in-backlog.md`.
 - **Web board: the top right says Pausing while a started run works** — v0.50.3 (2026-12-05): a started run reads Running while its last budgeted card works and only Pause sets Pausing; a run whose card budget is used up stops at the next pick; web Start restarts such a run. Story: `docs/superpowers/cards/web-board-the-top-right-says-pausing-while-a-started-run-works.md`.
 - **Web board: the Start button on Backlog cards shows only sometimes** — v0.50.2 (2026-12-05): every Backlog card not on HOLD shows Start in every board state and on every poll; when the board cannot take it yet, Start says why (wait for the card in flight, or Resume). Story: `docs/superpowers/cards/web-board-the-start-button-on-backlog-cards-shows-only-sometimes.md`.
 - **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** — v0.50.1 (2026-12-05): while a Claude Code session works the board, the top right shows the Pause menu (Pause on next ticket / Pause now) instead of a lone Start; the band mod heartbeat carries busy and /api/board returns working. Story: `docs/superpowers/cards/web-board-pause-in-the-top-right-while-a-run-works-pause-and-pause-now-as-one-button-with-options.md`.
