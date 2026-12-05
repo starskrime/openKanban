@@ -8,10 +8,6 @@ Board: running
 
 ## QA
 
-- **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** (asked 2026-12-05) — user: "i see some problms on web ui. first of all i see start button on top right during active agent running but should be pause also my ask was pause and pause now shold be single button and on clikc opens options.". Size: small. Phase: intake. Branch: `fix/web-board-pause-top-right`. Scratchpad: `docs/superpowers/scratchpads/web-board-pause-in-the-top-right-while-a-run-works-pause-and-pause-now-as-one-button-with-options.md`.
-  Prompt: On the web board, while the board is running (agents working cards), the top-right control shows Pause, not Start; Pause and Pause now become one Pause button that opens a menu with both options on click; done when a running board shows the Pause button, its menu offers Pause and Pause now, and each does what board.py pause / pause now do.
-  Accept: my call: while a Claude Code session works the board (band mod heartbeat says busy) the top right shows the Pause button and no lone Start, even with nothing in Doing; the Pause button opens a menu with Pause (on next ticket) and Pause now, which post /api/pause now false / true like board.py pause / pause now; an idle running board and a paused board still show Start; selftest web passes
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -31,6 +27,7 @@ Board: running
 
 ## Shipped
 
+- **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** — v0.50.1 (2026-12-05): while a Claude Code session works the board, the top right shows the Pause menu (Pause on next ticket / Pause now) instead of a lone Start; the band mod heartbeat carries busy and /api/board returns working. Story: `docs/superpowers/cards/web-board-pause-in-the-top-right-while-a-run-works-pause-and-pause-now-as-one-button-with-options.md`.
 - **Rename the plugin to openKanban and refresh the README** — v0.50.0 (2026-12-05): the plugin is now openkanban@openkanban (breaking: old kanban@kanban-plugins installs move with four printed commands; every session and /kanban update print them while the old install remains); agent and skills are openkanban:card and openkanban:<role>, /kanban is unchanged; the README is refreshed for v0.49.x with an Upgrading section. Story: `docs/superpowers/cards/rename-the-plugin-to-openkanban-and-refresh-the-readme.md`.
 - **Retro counts Blocked waits by column, not commit subject** — v0.49.1 (2026-12-05): board.py retro counts real entries into the Blocked column, so a card with Blocked in its title no longer gets one wait per commit. Story: `docs/superpowers/cards/retro-counts-blocked-waits-by-column-not-commit-subject.md`.
 - **Scrum loop leftovers: goals on the web board, pre-run Blocked cards** — v0.49.0 (2026-12-05): the web board shows the Product Goal and run goal in one line under the header; board.py run-review lists cards Blocked before the run apart, under Still blocked from before this run, with their reason; board.py brief --role also takes the role skill names implementer, reviewer, final-reviewer, researcher. Story: `docs/superpowers/cards/scrum-loop-leftovers-goals-on-the-web-board-pre-run-blocked-cards.md`.
