@@ -1,6 +1,6 @@
 # Backlog
 
-Board: pausing (2026-12-05) — after in-flight cards: "Web board: a card in Doing still shows in Backlog", "Detect stuck card agents: heartbeat, board.py watch, Lead nudges and restarts"
+Board: paused (2026-12-05)
 
 ## Doing
 
