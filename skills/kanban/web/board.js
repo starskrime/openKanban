@@ -462,8 +462,8 @@
       var card = tile(c, cardHay(c), "backlog");
       chips(card, c);
       var row = el("div", "card__actions");
-      // a card's Start runs only that card; the server refuses when a card is in flight on a board that is not running
-      if (!c.hold && flying().length < limitN() && (data.state === "running" || !flying().length)) row.appendChild(button("Start", "btn--secondary", c.title + "|start", function () {
+      // the rule: every card not on HOLD shows Start in every board state; the server says why when it can't start it now
+      if (!c.hold) row.appendChild(button("Start", "btn--secondary", c.title + "|start", function () {
         act(row, "/api/start", { slug: c.slug });
       })).setAttribute("aria-label", "Start only " + c.title);
       if (i > 0) row.appendChild(button("To top", "btn--secondary", c.title + "|top", function () {

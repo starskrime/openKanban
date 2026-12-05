@@ -223,8 +223,9 @@ def make_server(root, setup):
                 if held and (len(held) >= board.limit or board.state != "running"):
                     # at the limit, or a paused/pausing board whose cards need Resume first
                     where = ", ".join(dict.fromkeys(sec for _, sec in held))
-                    return 200, {"ok": False, "state": board.state,
-                                 "message": "A card is in %s: use Resume to continue it." % where}
+                    # a card's Start on a running board waits for a slot; Resume would do nothing there
+                    then = "start this card when it ships" if body.get("slug") and board.state == "running" else "use Resume to continue it"
+                    return 200, {"ok": False, "state": board.state, "message": "A card is in %s: %s." % (where, then)}
                 only = str(body.get("slug") or "")
                 if only:  # a card's Start: it goes first, and the board runs only it
                     try:

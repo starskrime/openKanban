@@ -536,7 +536,11 @@ def selftest_parallel_run_n():
         r = ask(d, {"slug": "b"})
         assert r["ok"] is True and Board(d).cards_left == 1 and titles(d, "Backlog")[0] == "B", "idle slot at N=2: X counts, B takes the last"
         d = repo(1, doing=("X",))
-        assert ask(d, {"slug": "b"})["ok"] is False, "at the limit"
+        r = ask(d, {"slug": "b"})
+        assert r["ok"] is False and r["message"] == "A card is in Doing: start this card when it ships.", ("running at the limit", r)
+        d = repo(1, doing=("X",), line="paused (2026-01-01)")
+        r = ask(d, {"slug": "b"})
+        assert r["ok"] is False and r["message"] == "A card is in Doing: use Resume to continue it.", ("paused with a card in flight", r)
         # refusals: unknown slug, HOLD, After:
         d = repo(1, backlog=("A", "H"), extra=" HOLD: later.")
         for slug, word in (("nope", ""), ("h", "Release")):
@@ -555,10 +559,10 @@ def selftest_parallel_run_n():
         # no slug: the whole-board Start is unchanged
         d = repo(1)
         assert ask(d, {})["ok"] is True and Board(d).cards_left is None and titles(d, "Backlog")[0] == "A"
-        # the page offers a card's Start only where the server would accept it
+        # the rule: every Backlog card not on HOLD shows Start, whatever the board state; the server says why it can't start
         with open(os.path.join(KANBAN_DIR, "web", "board.js"), encoding="utf-8") as f:
             js = f.read()
-        assert ('!c.hold && flying().length < limitN() && (data.state === "running" || !flying().length)' in js
+        assert ('if (!c.hold) row.appendChild(button("Start"' in js
                 and 'act(row, "/api/start", { slug: c.slug })' in js and '"Start only " + c.title' in js), "per-card Start button"
         # the real backlog (HOLD cards, old files): resume --cards 2 never puts more than 2 in flight
         src = os.path.dirname(os.path.dirname(KANBAN_DIR))
