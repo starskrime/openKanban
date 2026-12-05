@@ -16,6 +16,7 @@ from .metrics import metrics_command
 from .model import Board, card_slugs, main_checkout
 from .moves import move
 from .retro import retro
+from .run import run_retro, run_review
 from .scratchpad import gaps, worktree_of
 from .ship import archive, default_branch, evidence, ship
 from .steps import ready_missing, step, step_brief, steps_gate_message
@@ -236,6 +237,10 @@ def run(args, root):
         return 0
     if command == "metrics":
         return metrics_command(root, args[1:])
+    if args == ["run-review"]:
+        return run_review(root)
+    if args == ["run-retro"]:
+        return run_retro(root)
     if command == "approve" and len(args) == 3:
         try:
             approve_card(root, args[1], args[2])

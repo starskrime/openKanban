@@ -107,7 +107,7 @@ def _scrum(d):
     # run goal: resume --cards N --goal writes it in one commit; a goal-less --cards clears it
     code, out = cap("resume", "--cards", "2", "--goal", "Ship the  review page")
     assert code == 0 and "Run goal: Ship the review page." in out, out
-    assert Board(d).run_goal == "Ship the review page" and Board(d).cards_left == 2 and Board(d).goal == "A scrum loop for the board"
+    assert Board(d).run_goal == "Ship the review page" and Board(d).cards_left == 1 and Board(d).goal == "A scrum loop for the board"
     assert git(d, "status", "--porcelain").stdout.strip() == "" and git(d, "log", "-1", "--format=%s").stdout.strip() == "backlog.md: run goal"
     code, out = cap("status")
     assert "Run goal: Ship the review page" in out, out

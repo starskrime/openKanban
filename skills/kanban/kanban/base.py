@@ -4,7 +4,7 @@
   board.py pause               pause when the card in flight is done
   board.py pause now           pause at once
   board.py resume [--repaired] run again, after `verify`
-  board.py resume --cards N    run N cards (those in flight count), then pause
+  board.py resume --cards N [--goal "<text>"]  run N cards (those in flight count), then pause; --goal writes a Run goal: line for the run (none clears it)
   board.py pick                the next card, or a refusal while paused
   board.py gate                exit 1 when board work must stop
   board.py hook                the gate as a PreToolUse hook (JSON on stdin)
@@ -30,7 +30,9 @@
   board.py lessons accept <id> [--text "<edited>"]  you accept a candidate into .claude/kanban-lessons.md (one commit); `lessons reject <id>` records it as rejected
   board.py notify <shipped|blocked|gate> "<title>" [--detail "<text>"] [--slug <slug>]  log the event; bell, desktop message or your command when kanban.json "notify" turns them on (all off by default)
   board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
-  board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size
+  board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size; the SLE (p85 cycle time) and each in-flight card's age, with an ALERT past the SLE
+  board.py run-review          the run's review: Goal and Run goal, shipped this run, not shipped and why, age alerts, a proposed Backlog order (changes nothing)
+  board.py run-retro           the run's retro: fix waves, blocked waits and repeated lesson candidates of the cards shipped this run, at most 2 improvements (changes nothing)
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
   board.py add <words> [--title T]  a new card at the bottom of Backlog, your words verbatim (what the web board's Add does)
   board.py add <words> --follow-up <slug> [--kind bug|feature]  a Backlog card asking for a fix or feature on a shipped card, linked to its story
