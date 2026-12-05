@@ -27,7 +27,7 @@ none
 - [x] run-review pre-run Blocked split — 20ee39b
 - [x] brief accepts skill role names — 20ee39b
 - [x] review — reviewer and final reviewer: no findings, 0 fix rounds
-- [ ] tests
+- [x] tests — selftest scrum web archive git green
 - [ ] ship
 
 ## In flight
@@ -56,5 +56,25 @@ none
 - Two of three card retros: 'brief role names (implement, review) differ from skill names, cost one retry'. BRIEF_ROLES at kanban/steps.py:323; cli.py:178 brief --role.
 - pane_data at kanban/flow.py:366; board.goal/run_goal at kanban/model.py:354; run_review at kanban/run.py:35; metrics_events at kanban/metrics.py:90; run_start at kanban/run.py:15.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest scrum web archive` -> board.py: selftest passed (archive scrum web) (on 20ee39b)
+- Diff: 11 files changed, 53 insertions(+), 13 deletions(-)
+- Commits: 20ee39b Goals on the web board, pre-run Blocked cards apart in run-review, brief takes role skill names
+- Open findings: none (reviewer: pane_data/run_review/brief diff read with callers — renderAll redraws on any /api/board change, events missing for a title count as this run; final reviewer: all 4 Prompt items covered, nothing extra, no guard removed)
+- Note: branch not rebased on main
+- [x] web board shows a Product Goal · Run goal line under the header, hidden when both are empty — pane_data goal/run_goal (selftest scrum); board.html #goals after </header>, renderGoals textContent + hidden (selftest web)
+- [x] run-review lists pre-run Blocked cards under Still blocked from before this run (N) with their reason, not under Not shipped — selftest scrum: Old (Blocked at hour 0, run at 6.5) under Still blocked (1) with 'waits on you: a key'; B (blocked in-run) stays in Not shipped
+- [x] brief --role accepts implementer, reviewer, final-reviewer and researcher — selftest archive: each maps to Role: implement/review/final_review/research; bogus still exits 1; run-retro unchanged, real 3-card trial 2026-12-05 matched (3 shipped, 1 fix wave in 1 of 3, 0 blocked)
+
+## Retro
+
+- Slowed us: Accept line first failed the Ready gate for quotes; otherwise straight through, 0 fix rounds
+- Fix waves: 1
+- Open findings at ship: none (reviewer: pane_data/run_review/brief diff read with callers — renderAll redraws on any /api/board change, events missing for a title count as this run; final reviewer: all 4 Prompt items covered, nothing extra, no guard removed)
+- Blocked waits: 4
+
 ## Release
-none
+- The web board shows the Product Goal and the run goal in one line under the header (hidden when neither is set).
+- `board.py run-review` lists cards that were already Blocked before the run began under "Still blocked from before this run (N)", with their reason, instead of under Not shipped.
+- `board.py brief <slug> <step> --role` also takes the role skills' names: implementer, reviewer, final-reviewer, researcher.
