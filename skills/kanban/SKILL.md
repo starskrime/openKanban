@@ -1,7 +1,7 @@
 ---
 name: kanban
 description: Work the project's backlog.md Kanban board one card at a time, through to ship, with the framework the project chose (Superpowers, Spec Kit, BMAD or none). `setup` configures it; `backlog add <task>` only adds a card; `start` works the board. Also pauses, resumes and shows the board.
-argument-hint: "[setup | web | web stop | start | backlog add <task> | update | pause | pause now | resume | resume <N> | continue | status]"
+argument-hint: "[setup | web | web stop | start | backlog add <task> | update | pause | pause now | resume | resume <N> [goal] | continue | status]"
 disable-model-invocation: true
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py" *)
 ---
@@ -38,7 +38,7 @@ The input is a command only when all of it (trimmed, any case) is a row below or
 | `web stop` | `board.py serve stop`. Stop. |
 | `pause now` | **Pause now**. |
 | `resume`, `continue` | **Resume**, then step 2. |
-| `resume <N>` (N ≥ 1) | **Resume** with `board.py resume --cards <N>`, then step 2. |
+| `resume <N>` or `resume <N> <goal>` (N ≥ 1) | **Resume** with `board.py resume --cards <N>` (with goal words: `--goal "<goal>"`), then step 2. |
 | `start` | **Resume** first on a paused board (reply starts "Starting"), then step 2. |
 | `backlog add` alone | Print "`/kanban backlog add <your task>`". Stop. |
 | `backlog add <task>` | Step 1 only, print ref § Route cells' line, then stop or go back to your work. |
@@ -54,7 +54,7 @@ The input is a command only when all of it (trimmed, any case) is a row below or
 6. **Build**: as the plan says.
 7. **Review**: `board.py move <slug> review`, rebase, `board.py move <slug> qa`; a finding or red run: `board.py move <slug> doing`.
 8. **Ship**: approvals, `board.py evidence`, `## Release`, `board.py retro`, then `board.py ship <slug>`, which rebases, retests, merges, versions, runs release.sh (none set up: runs the config tests, tags `v<version>` and pushes main and the tag to origin) and `board.py archive`, and refuses what it must.
-9. **Loop**: print shipped, next, blocked; back to step 2.
+9. **Loop**: print shipped, next, blocked; back to step 2. When pick ends the run (paused, or nothing to pick), print `board.py run-review` and `board.py run-retro` for the user: proposals only, change nothing.
 
 Steps 3 to 8 also follow `flows/<framework>.md` (`plain.md` for `none`); their commands are in ref § Steps 3 to 8.
 

@@ -16,7 +16,7 @@ The user's words are everything after `backlog add`, as typed. Re-read `backlog.
 
 Several tasks become several cards, each quoting its own part. Commit: `git commit -m "backlog.md: card — <title>" -- backlog.md`.
 
-**Prompt optimizer**: only with `prompt_optimizer: true`, after the verbatim card commit, invoke the `kanban:optimizer` skill per card in this session (it runs while paused too), then the `kanban:researcher` skill for the drift check. Inputs: the verbatim words, the card's context, the last ~10 `user:` quotes on the board; for an `added follow-up` card (`Follow-up of:` and `Kind:` after `Phase: intake.`) also the shipped story's Card line, Done and Release. Add an indented `  Prompt: <one line>` under the card and commit it with the card; the verbatim quote stays the source of truth. No optimizer, no `Prompt:` line.
+**Prompt optimizer**: only with `prompt_optimizer: true`, after the verbatim card commit, invoke the `kanban:optimizer` skill per card in this session (it runs while paused too), then the `kanban:researcher` skill for the drift check. Inputs: the verbatim words, the card's context, the board's `Goal:` line (the user's Product Goal), the last ~10 `user:` quotes on the board; for an `added follow-up` card (`Follow-up of:` and `Kind:` after `Phase: intake.`) also the shipped story's Card line, Done and Release. Add an indented `  Prompt: <one line>` under the card and commit it with the card; the verbatim quote stays the source of truth. No optimizer, no `Prompt:` line.
 
 ## Pick
 - `Doing:`, `Ready for review:`, `QA:` → resume at its `Phase` via its Branch, Spec, Plan, Scratchpad links.
@@ -28,7 +28,7 @@ Several tasks become several cards, each quoting its own part. Commit: `git comm
 Dispatch one Agent with `subagent_type: kanban:card` on the `orchestrator` model (`board.py config` `models.orchestrator.model`), description `card:<slug>: lead`, with the brief `board.py brief <slug>` prints plus the CLAUDE.md rules that apply and the accepted lessons. The agent preloads `kanban:card-lead` (its Character line, loop and rules), invokes the other role skills itself, has no Agent, Task or Workflow tool, and compacts by size. Wait for its report and read nothing else of the card. N cards: one card agent each, in one message. Report says paused: print `board.py status`, stop. Died without a report: dispatch a fresh one.
 
 ## Steps 3 to 8
-- Accept line: `  Accept: <a>; <b>; <c>` (1-3 checkable items).
+- Accept line: `  Accept: <a>; <b>; <c>` (1-3 checkable items), judged against the board's `Goal:` and `Run goal:` lines when present (`board.py brief` names them).
 - Follow-up card: read the `Follow-up of:` story first.
 - Isolate: from up-to-date main, `git worktree add -b <branch> .claude/worktrees/<slug> main`, write `Branch:` on the card.
 - Done lines: `- [x] <item> — <commit>` / `- [ ] <item>`; project cards `- [ ] Task <n> <name>` (the only lines counted for task k of N).

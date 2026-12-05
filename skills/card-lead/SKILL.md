@@ -25,7 +25,7 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 3. Start each phase with `board.py gate` and `board.py config`; on a pause save the card per **Pause now** steps 2 to 6 and stop.
 4. Make the scratchpad from ref's template if the Lead has not, write to it at once, and commit it only at checkpoints.
 5. Where the scratchpad and git disagree, git wins.
-6. Read the code the card touches, then size it, write its `Accept:` line as "my call" and pass the Ready gate.
+6. Read the code the card touches, then size it against the board's `Goal:` line, write its `Accept:` line as "my call" and pass the Ready gate.
 7. With a `Prompt:`, the verbatim words win and `kanban:researcher` checks drift at sizing and before ship.
 8. Run each gate with `board.py approval`: exit 1 means Blocked and stop, exit 2 means fix the cause and rerun.
 9. Build in the card's own worktree on `feat/<slug>` or `fix/<slug>` (or Spec Kit's branch), not in the main checkout.
