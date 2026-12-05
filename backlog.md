@@ -6,11 +6,11 @@ Board: pausing (2026-12-05) — after in-flight cards: "Web board: a card in Doi
 
 ## Ready for review
 
+## QA
+
 - **Detect stuck card agents: heartbeat, board.py watch, Lead nudges and restarts** (asked 2026-12-05) — user: "we need to have some solution to check subagents statuses for stucking". Size: project. Phase: build. Branch: `feat/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts`. Spec: `docs/superpowers/specs/2026-12-05-detect-stuck-card-agents-design.md`. Plan: `docs/superpowers/plans/2026-12-05-detect-stuck-card-agents.md`. Scratchpad: `docs/superpowers/scratchpads/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts.md`.
   Prompt: Add a stuck check for card agents: the existing PreToolUse hook (board.py hook) records per in-flight card (found by its worktree cwd) the time and a hash of each tool call in the git common dir; a new board.py watch prints per in-flight card its Phase, minutes since the last tool call, last commit and scratchpad change, and one verdict ok / idle (no tool call for 10 min, not while a command still runs) / looping (same command or same failing test 3 times in a row) / over SLE; the Lead runs board.py watch every few minutes while it waits on card agents: first stuck verdict sends the agent a nudge, second stops it and dispatches a fresh card agent from the scratchpad, third sends the card to Blocked as Waits on you: stuck in <phase>; the web board shows last activity per in-flight card and a stuck badge; the thresholds are kanban.json settings with these defaults; done when tests show each verdict, the Lead rule is in SKILL.md and reference.md, and the web board shows the badge.
   Accept: selftest group watch shows each verdict: ok, idle, looping, over SLE; SKILL.md and reference.md carry the Lead watch rule: nudge, then restart, then Blocked; the web board shows last activity and a stuck badge per in-flight card.
-
-## QA
 
 ## Backlog
 
