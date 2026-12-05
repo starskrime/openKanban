@@ -4,11 +4,11 @@ Board: running (2026-12-05) — cards left: 1
 
 ## Doing
 
+## Ready for review
+
 - **Ship commits a new CHANGELOG.md** (asked 2026-12-05) — user: "yes add both to the board and run it". Size: small. Phase: build. Branch: fix/ship-commits-a-new-changelog-md. Scratchpad: `docs/superpowers/scratchpads/ship-commits-a-new-changelog-md.md`.
   Prompt: Fix board.py ship so the CHANGELOG commit works when CHANGELOG.md does not exist yet (git commit -- CHANGELOG.md fails on an untracked file; kanban/ship.py near line 335): stage it before committing; add a selftest that ships in a repo with no CHANGELOG.md; found by the v0.46.0 scratch-repo trial.
   Accept: ship in a repo with no CHANGELOG.md succeeds and commits a new CHANGELOG.md; the new file starts with a # Changelog heading and holds the release section; selftest parallel covers it and passes.
-
-## Ready for review
 
 ## QA
 
