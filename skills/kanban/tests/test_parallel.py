@@ -740,7 +740,7 @@ def selftest_parallel_ship():
         out = p.communicate()[0]
         return p.returncode, out
 
-    def repo(cards, tests="true", plugin=None):
+    def repo(cards, tests="true", plugin=None, changelog=True):
         """cards: (title, slug, branch, kind-field). Returns (root, tools, log, {slug: worktree})."""
         d = os.path.realpath(tempfile.mkdtemp())
         tools = os.path.realpath(tempfile.mkdtemp())
@@ -750,8 +750,7 @@ def selftest_parallel_ship():
         qa = "".join('- **%s** (asked 2026-01-01) — user: "x". Size: small. Branch: %s. %sScratchpad: `docs/superpowers/scratchpads/%s.md`.\n'
                      % (t, b, k, s) for t, s, b, k in cards)
         for name, text in [("backlog.md", "# P\n\nBoard: running\n\n## Doing\n\n## QA\n\n%s\n## Backlog\n\n## Blocked\n\n## Shipped\n" % qa),
-                           ("CHANGELOG.md", "# Changelog\n\n## [0.28.0] - 2026-01-01\n\n### Added\n- old\n"),
-                           ("base.txt", "base\n")] + ([(".claude-plugin/plugin.json", json.dumps({"version": plugin}))] if plugin else []) + [(".claude/kanban.json", json.dumps({"parallel": 3, "steps": False, "tests": tests, "ready": [], "done": []}))]:
+                           ("base.txt", "base\n")] + ([("CHANGELOG.md", "# Changelog\n\n## [0.28.0] - 2026-01-01\n\n### Added\n- old\n")] if changelog else []) + ([(".claude-plugin/plugin.json", json.dumps({"version": plugin}))] if plugin else []) + [(".claude/kanban.json", json.dumps({"parallel": 3, "steps": False, "tests": tests, "ready": [], "done": []}))]:
             os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
             with open(os.path.join(d, name), "w", encoding="utf-8") as f:
                 f.write(text)
@@ -866,6 +865,14 @@ def selftest_parallel_ship():
         assert rc != 0 and "half-done" in out and "0.29.0" in out, (rc, out)
         assert os.path.exists(os.path.join(d, "ann.txt")) and "## [0.29.0]" in read_text(os.path.join(d, "CHANGELOG.md")), "main was reset"
         assert where(d, "Ann") == ["QA"] and not os.path.exists(common_file(d, "kanban-shipping"))
+
+        # no CHANGELOG.md yet: ship creates it, commits it and finishes
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")], changelog=False)
+        rc, out = run_cli(d, *ship_args(d, tools, "ann"))
+        assert rc == 0 and "Shipped ann as v0.29.0" in out, (rc, out)
+        cl = read_text(os.path.join(d, "CHANGELOG.md"))
+        assert cl.startswith("# Changelog\n\n## [0.29.0] - ") and "- Did the ann thing." in cl, cl
+        assert git(d, "ls-files", "--error-unmatch", "CHANGELOG.md").returncode == 0 and not git(d, "status", "--porcelain").stdout.strip()
 
         # fix round 1: the tested sha is what merges; a commit after the retest is refused
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])

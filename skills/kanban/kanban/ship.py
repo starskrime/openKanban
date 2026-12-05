@@ -330,9 +330,10 @@ def _ship(root, slug, tests_cmd, release_cmd):
         text = read_text(os.path.join(root, "CHANGELOG.md"))
         entry = "## [%s] - %s\n\n### %s\n%s\n\n" % (version, date.today().isoformat(), kind, "\n".join(bullets))
         at = re.search(r"^## \[", text, re.M)
-        text = text[:at.start()] + entry + text[at.start():] if at else text.rstrip("\n") + "\n\n" + entry.rstrip("\n") + "\n"
+        text = text[:at.start()] + entry + text[at.start():] if at else (text.rstrip("\n") or "# Changelog") + "\n\n" + entry.rstrip("\n") + "\n"
         write_atomic(os.path.join(root, "CHANGELOG.md"), text)
-        done = git(root, "commit", "-q", "-m", "changelog v%s (%s)" % (version, slug), "--", "CHANGELOG.md")
+        done = git(root, "add", "--", "CHANGELOG.md")  # a new CHANGELOG.md is untracked: commit's pathspec alone refuses it
+        done = done if done.returncode else git(root, "commit", "-q", "-m", "changelog v%s (%s)" % (version, slug), "--", "CHANGELOG.md")
         if done.returncode:
             stop("the CHANGELOG commit failed (%s)" % _tail(done.stdout + done.stderr))
     except OSError as e:
