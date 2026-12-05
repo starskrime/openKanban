@@ -4,8 +4,9 @@ Board: pausing (2026-12-05) — after "Default release for projects without one"
 
 ## Doing
 
-- **Default release for projects without one** (asked 2026-12-05) — user: "yes add both to the board and run it". Size: ?. Phase: size. Scratchpad: `docs/superpowers/scratchpads/default-release-for-projects-without-one.md`.
+- **Default release for projects without one** (asked 2026-12-05) — user: "yes add both to the board and run it". Size: small. Phase: size. Scratchpad: `docs/superpowers/scratchpads/default-release-for-projects-without-one.md`.
   Prompt: When a project has no release setting in kanban.json and no scripts/release.sh, board.py ship should not block: after the merge and CHANGELOG commit it runs the project tests, tags v<version> and pushes main and the tag to origin (all approved by the run start under the one security rule); keep the existing release paths unchanged; add a selftest with a local bare origin; found by the v0.46.0 scratch-repo trial where the card went to Blocked.
+  Accept: with no release command and no scripts/release.sh, ship runs the config tests, tags v<version> and pushes main and the tag to origin; a repo with no v* tags ships its first version; the release command and scripts/release.sh paths are unchanged.
 
 ## Ready for review
 
