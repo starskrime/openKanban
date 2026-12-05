@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.50.4] - 2026-12-05
+
+### Fixed
+- Web board: a card the Lead picks now moves to Doing on the next poll, even when focus is still on its Start button.
+
 ## [0.50.3] - 2026-12-05
 
 ### Fixed
