@@ -7,16 +7,16 @@ user (asked 2026-12-05): "i see this inn resdme: /plugin marketplace add starskr
 The user chose (2026-12-05) to rename the plugin to openKanban and refresh the README. (1) Rename the plugin to openkanban and the marketplace to openkanban (plugin.json, marketplace.json), so install reads /plugin marketplace add starskrime/openKanban then /plugin install openkanban@openkanban; every kanban:<agent or skill> reference becomes openkanban:<name> (agents/card.md, role skills, SKILL.md, flows, reference.md, flow.py, steps.py, config.py, base.py, tests); keep the /kanban command name (the skills/kanban folder) so users still type /kanban — my call, least breaking. (2) Migration: /kanban update and the session update check detect the old kanban@kanban-plugins install and print the exact commands to remove it and install openkanban@openkanban; README gets a short Upgrading from kanban@kanban-plugins section. (3) Refresh README.md to match v0.49.x: one card agent per ticket working the SDLC through role skills (no nested subagents, compacts at 100k), one model setting, Goal: and run goal, run-review, run-retro, SLE and work item age in metrics, the default release; drop the per-role models and subagent wording; keep it shorter than today (2,173 words). Breaking for existing installs: bump the minor version and say so in the CHANGELOG.
 
 ## Branch
-none
+feat/rename-the-plugin-to-openkanban-and-refresh-the-readme
 
 ## Worktree
-none
+.claude/worktrees/rename-the-plugin-to-openkanban-and-refresh-the-readme
 
 ## Head
-none
+97a1e7d
 
 ## Step
-4 Spec and plan
+7 Review
 
 ## Steps
 none
@@ -24,11 +24,11 @@ none
 ## Done
 - [x] spec — spec+plan commit
 - [x] plan — spec+plan commit
-- [ ] Task 1 Failing tests
-- [ ] Task 2 Rename
-- [ ] Task 3 Migration
-- [ ] Task 4 README and CHANGELOG notes
-- [ ] Task 5 Verify
+- [x] Task 1 Failing tests — 1ca4432
+- [x] Task 2 Rename — 97a1e7d
+- [x] Task 3 Migration — 97a1e7d
+- [x] Task 4 README and CHANGELOG notes — 97a1e7d
+- [x] Task 5 Verify — 97a1e7d
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -37,7 +37,7 @@ none
 none
 
 ## Next action
-spec approval gate, then isolate and Task 1.
+reviewer skill on git diff main..., then final reviewer.
 
 ## Decisions
 - user chose the breaking rename (2026-12-05) after being told every existing install must reinstall.
@@ -52,7 +52,11 @@ spec approval gate, then isolate and Task 1.
 none
 
 ## Tests
-none
+- red first: selftest gates/board/archive/git failed (MIGRATE import, old names) before the code.
+- `board.py selftest gates board archive` passed; `selftest git` passed; `selftest paths locks tokens` passed.
+- `claude plugin validate .`: Validation passed with warnings (marketplace folder note, hooks module note).
+- throwaway HOME: openkanban@openkanban installs, details lists agent `card` and 7 skills; `claude -p --plugin-dir <branch clone>` lists `openkanban:card`, `openkanban:card-lead`, ...
+- real machine `board.py update-check` prints the 4 migration commands (kanban@kanban-plugins installed, user scope).
 
 ## External state
 none
