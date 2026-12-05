@@ -1,0 +1,60 @@
+# Scratchpad: Detect stuck card agents: heartbeat, board.py watch, Lead nudges and restarts
+
+## Card
+user: "we need to have some solution to check subagents statuses for stucking" Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+
+## Prompt
+Add a stuck check for card agents: the existing PreToolUse hook (board.py hook) records per in-flight card (found by its worktree cwd) the time and a hash of each tool call in the git common dir; a new board.py watch prints per in-flight card its Phase, minutes since the last tool call, last commit and scratchpad change, and one verdict ok / idle (no tool call for 10 min, not while a command still runs) / looping (same command or same failing test 3 times in a row) / over SLE; the Lead runs board.py watch every few minutes while it waits on card agents: first stuck verdict sends the agent a nudge, second stops it and dispatches a fresh card agent from the scratchpad, third sends the card to Blocked as Waits on you: stuck in <phase>; the web board shows last activity per in-flight card and a stuck badge; the thresholds are kanban.json settings with these defaults; done when tests show each verdict, the Lead rule is in SKILL.md and reference.md, and the web board shows the badge.
+
+## Branch
+none
+
+## Worktree
+none
+
+## Head
+none
+
+## Step
+3 Size
+
+## Steps
+none
+
+## Done
+- [ ] size
+- [ ] build
+- [ ] review
+- [ ] tests
+- [ ] ship
+
+## In flight
+none
+
+## Next action
+Size the card (step 3).
+
+## Decisions
+none
+
+## Open findings
+none
+
+## Tests
+none
+
+## External state
+none
+
+## Notes
+- The user approved this design on 2026-12-05 (the Lead's proposal; the user replied add and start).
+- Existing pieces: hooks/hooks.json PreToolUse matcher Agent|Task|SendMessage|Workflow|Bash runs board.py hook (skills/kanban/kanban/hooks.py); board.py metrics has the SLE and work item age with ALERT; the band mod heartbeat (hooks/register.tsx) carries busy since v0.50.1.
+- Unverified: whether hook input identifies a subagent (agent_id) or only cwd; check while sizing.
+- The Lead's watch loop can use the Monitor tool or ScheduleWakeup; card agents are background Agent tasks, stop with TaskStop, nudge with SendMessage.
+- Separate card next: Ship gaps (Branch field, Shipped entry, archive push); not this card's scope.
+
+## Release
+none
+
+## Ledger
+none
