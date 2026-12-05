@@ -13,20 +13,20 @@ feat/scrum-loop-leftovers
 .claude/worktrees/scrum-loop-leftovers-goals-on-the-web-board-pre-run-blocked-cards
 
 ## Head
-aafea9b
+20ee39b
 
 ## Step
-7 Review
+8 Ship
 
 ## Steps
 none
 
 ## Done
 - [x] run-retro checked on a real 3-card run — scratch repo, see Notes
-- [x] goals on the web board — aafea9b
-- [x] run-review pre-run Blocked split — aafea9b
-- [x] brief accepts skill role names — aafea9b
-- [ ] review
+- [x] goals on the web board — 20ee39b
+- [x] run-review pre-run Blocked split — 20ee39b
+- [x] brief accepts skill role names — 20ee39b
+- [x] review — reviewer and final reviewer: no findings, 0 fix rounds
 - [ ] tests
 - [ ] ship
 
@@ -34,7 +34,7 @@ none
 none
 
 ## Next action
-Review the branch diff (reviewer, then final-reviewer).
+QA, evidence, Release, retro, ship.
 
 ## Decisions
 - my call: Accept = 3 items (goals line, pre-run Blocked split, brief aliases); run-retro needs no change — why: the trial matched.
@@ -43,7 +43,7 @@ Review the branch diff (reviewer, then final-reviewer).
 - user approved plan (2026-12-05): display-only goals line on the web board; pre-run Blocked cards go to a separate list with their reason, not dropped.
 
 ## Open findings
-none
+none (reviewer: pane_data/run_review/brief diff read with callers — renderAll redraws on any /api/board change, events missing for a title count as this run; final reviewer: all 4 Prompt items covered, nothing extra, no guard removed)
 
 ## Tests
 red first then green in the worktree: board.py selftest scrum / web / archive / git -> each 'board.py: selftest passed (<group>)'
