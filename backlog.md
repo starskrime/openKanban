@@ -4,14 +4,13 @@ Board: running
 
 ## Doing
 
-- **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** (asked 2026-12-05) — user: "i see some problms on web ui. first of all i see start button on top right during active agent running but should be pause also my ask was pause and pause now shold be single button and on clikc opens options.". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/web-board-pause-in-the-top-right-while-a-run-works-pause-and-pause-now-as-one-button-with-options.md`.
-  Prompt: On the web board, while the board is running (agents working cards), the top-right control shows Pause, not Start; Pause and Pause now become one Pause button that opens a menu with both options on click; done when a running board shows the Pause button, its menu offers Pause and Pause now, and each does what board.py pause / pause now do.
-  Accept: my call: while a Claude Code session works the board (band mod heartbeat says busy) the top right shows the Pause button and no lone Start, even with nothing in Doing; the Pause button opens a menu with Pause (on next ticket) and Pause now, which post /api/pause now false / true like board.py pause / pause now; an idle running board and a paused board still show Start; selftest web passes
-
 ## Ready for review
 
 ## QA
 
+- **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** (asked 2026-12-05) — user: "i see some problms on web ui. first of all i see start button on top right during active agent running but should be pause also my ask was pause and pause now shold be single button and on clikc opens options.". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/web-board-pause-in-the-top-right-while-a-run-works-pause-and-pause-now-as-one-button-with-options.md`.
+  Prompt: On the web board, while the board is running (agents working cards), the top-right control shows Pause, not Start; Pause and Pause now become one Pause button that opens a menu with both options on click; done when a running board shows the Pause button, its menu offers Pause and Pause now, and each does what board.py pause / pause now do.
+  Accept: my call: while a Claude Code session works the board (band mod heartbeat says busy) the top right shows the Pause button and no lone Start, even with nothing in Doing; the Pause button opens a menu with Pause (on next ticket) and Pause now, which post /api/pause now false / true like board.py pause / pause now; an idle running board and a paused board still show Start; selftest web passes
 
 ## Backlog
 
