@@ -261,7 +261,7 @@ def run(args, root):
         return resume(board, repaired=bool(args[1:]))
     elif command == "resume" and len(args) in (3, 5) and args[1] == "--cards" and args[2].isdecimal() and int(args[2]) >= 1 \
             and args[3:4] in ([], ["--goal"]) and (len(args) == 3 or " ".join(args[4].split())):
-        return resume(board, repaired=False, cards=int(args[2]), goal=" ".join(args[4].split()) if len(args) == 5 else None)
+        return resume(board, repaired=False, cards=int(args[2]), goal=" ".join(args[4].split()) if len(args) == 5 else "")
     elif command == "resume" and len(args) in (2, 3) and not args[1].startswith("-") and args[2:] in ([], ["--repaired"]):
         return resume(board, repaired=bool(args[2:]), slug=args[1])
     elif args == ["pick"]:

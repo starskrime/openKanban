@@ -10,6 +10,7 @@ import tempfile
 
 from kanban.base import git
 from kanban.cli import run
+from kanban.flow import resume
 from kanban.metrics import flow_metrics, metrics_text
 from kanban.model import Board
 
@@ -113,6 +114,9 @@ def _scrum(d):
     assert "Run goal: Ship the review page" in out, out
     code, out = cap("run-review")
     assert "Run goal: Ship the review page" in out and "Shipped this run (0)" in out, out
+    with contextlib.redirect_stdout(io.StringIO()):  # the web board's per-card Start passes no goal: the run goal stays
+        resume(Board(d), False, cards=1)
+    assert Board(d).run_goal == "Ship the review page"
     code, out = cap("resume", "--cards", "1")
     assert code == 0 and Board(d).run_goal == "" and "Run goal:" not in open(os.path.join(d, "backlog.md"), encoding="utf-8").read(), out
     assert cap("resume", "--cards", "1", "--goal", "")[0] == 64 and cap("resume", "--goal", "x")[0] == 64

@@ -156,7 +156,7 @@ def _resume(board, repaired, slug=None, cards=None, goal=None):
         board.set("running", "board running")
     said = "Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets) \
         + (_budget(board, cards) if cards else "")
-    if cards:  # a budget starts a new run: its goal, or none
+    if goal is not None:  # the CLI's --cards N starts a new run: its goal, or "" to clear; the web's per-card Start keeps it
         board.set_run_goal(goal)
     print(said + (" Run goal: %s." % goal if goal else ""))
     return 0
