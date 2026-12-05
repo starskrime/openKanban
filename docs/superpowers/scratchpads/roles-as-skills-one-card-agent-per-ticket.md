@@ -13,10 +13,10 @@ feat/roles-as-skills-one-card-agent-per-ticket
 .claude/worktrees/roles-as-skills-one-card-agent-per-ticket
 
 ## Head
-6922d82 (feat/roles-as-skills-one-card-agent-per-ticket)
+5aeb5ab (feat/roles-as-skills-one-card-agent-per-ticket, rebased on main)
 
 ## Step
-7 Review: final review of the branch
+8 Ship
 
 ## Steps
 none
@@ -27,7 +27,7 @@ none
 - [x] Task 2 reference.md and flows — 6922d82
 - [x] Task 3 Code — 6922d82
 - [x] Task 4 Tests and docs — 6922d82
-- [ ] review
+- [x] review — final review approve; fix round 5aeb5ab (steps.py executing-plans, brief wording)
 - [ ] tests
 - [ ] ship
 
@@ -35,7 +35,7 @@ none
 none
 
 ## Next action
-Final review subagent on the branch diff, then fix round if needed, move qa.
+Evidence, retro, ship.
 
 ## Decisions
 - user decisions (chat, 2026-12-05): replace /kanban, no second system; main session orchestrates, one subagent per ticket works the whole SDLC; no nested subagents; compaction by size inside the card agent, not per phase (Claude Code cannot force a subagent to compact at a phase boundary).
@@ -45,7 +45,8 @@ Final review subagent on the branch diff, then fix round if needed, move qa.
 - my call: Scrum additions (Goal line, run goal, run review, run retro) are a separate follow-up card — why: keep this a pure restructure.
 
 ## Open findings
-none
+- minor (kept): steps.py ROLE_OF/BRIEF_ROLES/--role and the Agent-brief reminder in steps_reminder are now dead paths; delete in a later card.
+- minor (kept): test_git_safety reads the spec file by path; moving the spec breaks the git group.
 
 ## Tests
 `board.py selftest git archive locks board parallel web paths gates` -> each "selftest passed" on 6922d82 (worktree).
@@ -63,4 +64,7 @@ none
 - This repo is the plugin source: edit here, not the plugin cache.
 
 ## Release
-none
+- One `kanban:card` agent per card: `/kanban` dispatches `agents/card.md` (no Agent, Task or Workflow tool; compacts at 100,000 tokens) and it works the whole card through role skills: `kanban:card-lead`, `kanban:implementer`, `kanban:reviewer`, `kanban:final-reviewer`, `kanban:researcher`; the prompt optimizer (`kanban:optimizer`) and drift check run in your session at intake.
+- `models` is now one model, `orchestrator`, for your session and every card agent; older per-role keys in kanban.json still load and are ignored. The setup page and `/kanban setup` ask for one model.
+- `board.py brief <slug>` prints the card agent's brief; a PreCompact hook (`board.py recall --compact-instructions`) keeps each in-flight card's Phase and scratchpad across compactions.
+- Review and final review now run for every card, as skills.
