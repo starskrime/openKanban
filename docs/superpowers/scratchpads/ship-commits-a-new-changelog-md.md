@@ -16,7 +16,7 @@ fix/ship-commits-a-new-changelog-md
 6bda5ad
 
 ## Step
-7 QA
+8 Ship
 
 ## Steps
 none
@@ -24,14 +24,14 @@ none
 ## Done
 - [x] build — 6bda5ad
 - [x] review — 6bda5ad (reviewer + final reviewer: pass, no findings)
-- [ ] tests
+- [x] tests — selftest parallel passed on 6bda5ad
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-Evidence, Release, retro, then board.py ship with --tests "python3 skills/kanban/board.py selftest parallel".
+board.py ship with --tests "python3 skills/kanban/board.py selftest parallel"; verify merge on main, push, Shipped line, cleanup.
 
 ## Decisions
 - my call: Size small, no spec/plan — why: one git add in ship.py plus one selftest block.
@@ -52,5 +52,23 @@ none
 - Changed: skills/kanban/kanban/ship.py (git add before the CHANGELOG commit; new file gets a # Changelog heading), skills/kanban/tests/test_parallel.py (repo(changelog=False) and a ship block).
 - Trial: scratch repo with no CHANGELOG.md; board.py ship stopped after merge with 'the CHANGELOG commit failed'; ship.py:335 `git commit -q -m ... -- CHANGELOG.md`.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest parallel` -> board.py: selftest passed (parallel) (on 6bda5ad)
+- Diff: 2 files changed, 13 insertions(+), 5 deletions(-)
+- Commits: 6bda5ad fix(ship): stage a new CHANGELOG.md before its commit
+- Open findings: none (review: git add only stages CHANGELOG.md since ship requires a clean main; gitignored CHANGELOG fails loudly with the half-done message; final review: all Accept items covered, nothing extra beyond the heading my call)
+- Note: branch not rebased on main
+- [x] ship in a repo with no CHANGELOG.md succeeds and commits a new CHANGELOG.md — selftest_parallel_ship no-CHANGELOG block: Shipped ann as v0.29.0, ls-files finds CHANGELOG.md, status clean
+- [x] the new file starts with a # Changelog heading and holds the release section — same block asserts startswith # Changelog then ## [0.29.0] and the Release bullet
+- [x] selftest parallel covers it and passes — red before the fix (pathspec did not match), green after: board.py: selftest passed (parallel)
+
+## Retro
+
+- Slowed us: Trial in a scratch repo found the bug; red test reproduced the exact pathspec error at once, so the fix was one git add.
+- Fix waves: 0
+- Open findings at ship: none (review: git add only stages CHANGELOG.md since ship requires a clean main; gitignored CHANGELOG fails loudly with the half-done message; final review: all Accept items covered, nothing extra beyond the heading my call)
+Lesson candidate: Ship paths that write a file must git add it before a pathspec commit, since the file may be new.
+
 ## Release
-none
+board.py ship now creates and commits CHANGELOG.md in a repo that has none, instead of stopping half-done after the merge.
