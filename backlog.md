@@ -4,7 +4,7 @@ Board: pausing (2026-12-05) — after "Retro counts Blocked waits by column, not
 
 ## Doing
 
-- **Retro counts Blocked waits by column, not commit subject** (asked 2026-12-05) — user: "go". Size: small. Phase: intake.
+- **Retro counts Blocked waits by column, not commit subject** (asked 2026-12-05) — user: "go". Size: small. Phase: size. Scratchpad: `docs/superpowers/scratchpads/retro-counts-blocked-waits-by-column-not-commit-subject.md`.
   Prompt: board.py retro (kanban/retro.py:44) counts a Blocked wait for every commit whose subject contains the word blocked, so a card with Blocked in its title (e.g. Scrum loop leftovers, v0.49.0) gets one wait per commit. Count real entries into the Blocked column instead, from the card's column timeline (metrics_events / backlog_events in kanban/metrics.py: a step where Blocked appears in its columns and was not there before). Failing selftest first: a card titled with Blocked that never entered Blocked has 0 waits, and a card that went to Blocked twice has 2. Approved by the user (go) on 2026-12-05.
 
 ## Ready for review
