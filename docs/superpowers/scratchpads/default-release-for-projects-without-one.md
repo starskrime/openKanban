@@ -7,22 +7,22 @@ user (asked 2026-12-05): "yes add both to the board and run it" (both = the two 
 When a project has no release setting in kanban.json and no scripts/release.sh, board.py ship should not block: after the merge and CHANGELOG commit it runs the project tests, tags v<version> and pushes main and the tag to origin (all approved by the run start under the one security rule); keep the existing release paths unchanged; add a selftest with a local bare origin.
 
 ## Branch
-none
+feat/default-release-for-projects-without-one
 
 ## Worktree
-none
+.claude/worktrees/default-release-for-projects-without-one
 
 ## Head
-none
+2ea061c
 
 ## Step
-5 Isolate
+7 Review
 
 ## Steps
 none
 
 ## Done
-- [ ] build
+- [x] build — 2ea061c
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -31,7 +31,7 @@ none
 none
 
 ## Next action
-Isolate: worktree .claude/worktrees/default-release-for-projects-without-one on feat/default-release-for-projects-without-one, then build test first.
+Review the branch diff (reviewer, then final reviewer).
 
 ## Decisions
 - my call: Size small, no spec — why: one branch in ship.py (the else that stop()s today) plus a selftest case and one SKILL.md line.
@@ -43,7 +43,7 @@ Isolate: worktree .claude/worktrees/default-release-for-projects-without-one on 
 none
 
 ## Tests
-none
+- red first: selftest_parallel_ship failed with "there is no scripts/release.sh and no --release command; half-done" (the trial's error); green after the fix.
 
 ## External state
 none
