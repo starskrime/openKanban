@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.49.1] - 2026-12-05
+
+### Fixed
+- Retro's Blocked waits count real entries into the Blocked column, so a card with Blocked in its title no longer gets one wait per commit.
+
 ## [0.49.0] - 2026-12-05
 
 ### Added
