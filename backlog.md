@@ -1,6 +1,6 @@
 # Backlog
 
-Board: pausing (2026-12-05) — after "Scrum loop leftovers: goals on the web board, pre-run Blocked cards"
+Board: running
 
 ## Doing
 
