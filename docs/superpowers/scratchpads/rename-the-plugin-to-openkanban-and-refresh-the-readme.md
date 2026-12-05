@@ -30,7 +30,7 @@ none
 - [x] Task 4 README and CHANGELOG notes — 97a1e7d
 - [x] Task 5 Verify — 97a1e7d
 - [x] review — reviewer and final reviewer passed, no fix round
-- [ ] tests
+- [x] tests — targeted groups green (archive board gates git locks paths)
 - [ ] ship
 
 ## In flight
@@ -67,5 +67,25 @@ none
 - The user's own machine has kanban@kanban-plugins 0.45.0 installed (user scope): the migration commands must work for that case.
 - Plugin/marketplace names must be lowercase kebab-case; the repo stays starskrime/openKanban.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git gates board archive paths locks` -> board.py: selftest passed (archive board gates git locks paths) (on 4a60186)
+- Diff: 28 files changed, 170 insertions(+), 90 deletions(-)
+- Commits: 4a60186 feat: rename the plugin to openkanban; migration commands for kanban@kanban-plugins; README refresh; 47e43e4 test: the plugin is openkanban; migration commands for kanban@kanban-plugins
+- Open findings: - low (not fixed): hooks.py:214 says "the kanban plugin's skills/kanban/SKILL.md"; the path is right, only the plugin's name is old wording. - known limit: installs at v0.49.1 or older run their old update check, which still says "run /kanban update", and that fails with `Plugin "kanban" not found`. Only the README and the release notes reach those users.
+- Note: branch not rebased on main
+- [x] validate and install as openkanban:card, no old role names — claude plugin validate . passed; throwaway HOME install of openkanban@openkanban lists agent card + 7 skills; claude -p --plugin-dir lists openkanban:card, openkanban:card-lead; git group asserts no kanban:<role> or stray kanban-plugins in shipped files
+- [x] update check and /kanban update print the migration commands — gates group: installed_plugins.json with kanban@kanban-plugins gives the 4 commands (-s project kept); real machine board.py update-check prints them; update.md step 1 lists them (git group asserts README, update.md and config.MIGRATE agree)
+- [x] README refreshed, under 2,173 words, Upgrading section, CHANGELOG breaking — README 1,552 words with ## Upgrading from kanban@kanban-plugins (git group asserts both); Release notes start with Breaking
+
+## Retro
+
+- Slowed us: Most of the work was finding every old name and proving the migration commands in a throwaway HOME; the throwaway HOME could not run a headless session because it had no login, so --plugin-dir was used for that check
+- Fix waves: 1
+- Open findings at ship: - low (not fixed): hooks.py:214 says "the kanban plugin's skills/kanban/SKILL.md"; the path is right, only the plugin's name is old wording. - known limit: installs at v0.49.1 or older run their old update check, which still says "run /kanban update", and that fails with `Plugin "kanban" not found`. Only the README and the release notes reach those users.
+Lesson candidate: Verify plugin install and rename paths in a throwaway HOME (HOME=<tmp> claude plugin ...); use --plugin-dir for anything that needs a logged-in session
+
 ## Release
-none
+- **Breaking:** the plugin is now `openkanban@openkanban` (it was `kanban@kanban-plugins`), and its agent and skills are `openkanban:card`, `openkanban:card-lead` and `openkanban:<role>`. You still type `/kanban`. An old install cannot update itself to the new name. Move to it in a terminal: `claude plugin uninstall kanban@kanban-plugins` (add `-s <scope>` if it was not installed at user scope), `claude plugin marketplace remove kanban-plugins`, `claude plugin marketplace add starskrime/openKanban`, `claude plugin install openkanban@openkanban`, then `/reload-plugins`.
+- While kanban@kanban-plugins is still installed, every session start prints those commands. `/kanban update` prints them too, and never removes the old install itself.
+- README refreshed for v0.49.x: install, upgrading, one card agent per card working through role skills, one model setting, Goal and run goal, run-review and run-retro, the SLE and work item age, and the default release.
