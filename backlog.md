@@ -4,8 +4,9 @@ Board: running
 
 ## Doing
 
-- **Web board: the Start button on Backlog cards shows only sometimes** (asked 2026-12-05) — user: "i see some problms on web ui. 2nd start button sometimes i see on backlog card sometimes no.". Size: ?. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/web-board-the-start-button-on-backlog-cards-shows-only-sometimes.md`.
+- **Web board: the Start button on Backlog cards shows only sometimes** (asked 2026-12-05) — user: "i see some problms on web ui. 2nd start button sometimes i see on backlog card sometimes no.". Size: small. Phase: build. Branch: `fix/web-board-start-on-backlog`. Scratchpad: `docs/superpowers/scratchpads/web-board-the-start-button-on-backlog-cards-shows-only-sometimes.md`.
   Prompt: On the web board, find why the Start button on a Backlog card appears for some cards or at some times and not others, and make it show consistently by one clear rule; done when the rule is stated and every Backlog card that rule covers shows Start, checked across board states (running, pausing, paused).
+  Accept: my call: the rule is stated in the scratchpad Decisions: every Backlog card not on HOLD shows Start, in every board state (running, pausing, paused) and on every poll, and a HOLD card never does; board.js draws a card's Start from that rule alone; a card Start the board cannot take now is refused with a message that says why (running at the limit: it can start when the card in flight ships; paused or pausing with a card in flight: use Resume), checked by selftest parallel
 
 ## Ready for review
 

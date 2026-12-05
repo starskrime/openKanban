@@ -1,29 +1,29 @@
 # Scratchpad: Web board: the Start button on Backlog cards shows only sometimes
 
 ## Card
-user: "i see some problms on web ui. 2nd start button sometimes i see on backlog card sometimes no." Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+user: "i see some problms on web ui. 2nd start button sometimes i see on backlog card sometimes no." Asked 2026-12-05. Size: small. Spec and plan: none (small).
 
 ## Prompt
 On the web board, find why the Start button on a Backlog card appears for some cards or at some times and not others, and make it show consistently by one clear rule; done when the rule is stated and every Backlog card that rule covers shows Start, checked across board states (running, pausing, paused).
 
 ## Branch
-none
+fix/web-board-start-on-backlog
 
 ## Worktree
-none
+.claude/worktrees/web-board-the-start-button-on-backlog-cards-shows-only-sometimes
 
 ## Head
-none
+4466deb
 
 ## Step
-3 Size
+6 Review
 
 ## Steps
 none
 
 ## Done
-- [ ] size
-- [ ] build
+- [x] size
+- [x] build
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,16 +32,19 @@ none
 none
 
 ## Next action
-Size the card (step 3).
+Review the branch (reviewer, then final reviewer).
 
 ## Decisions
-none
+- Rule (my call): every Backlog card not on HOLD shows Start, in every board state (running, pausing, paused) and on every poll; a HOLD card never does. The server stays the judge: a Start it cannot take now is refused with why (running at the limit: start it when the card in flight ships; otherwise use Resume). Reason: the button no longer flips with in-flight cards between polls, and no disabled buttons.
+- Size small, no spec or plan.
 
 ## Open findings
 none
 
 ## Tests
-none
+- selftest parallel: passed (red first on the new slug refusal text).
+- selftest web: passed.
+- node --check board.js: ok.
 
 ## External state
 none
