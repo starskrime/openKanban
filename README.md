@@ -36,7 +36,7 @@ A `start` run is fully autonomous: it never asks questions; assumptions are reco
 
 ## Config: `.claude/kanban.json`
 
-**Parallel cards.** `"parallel": N` (1 to 4, default 1; also on the setup page) is the WIP limit: `pick` fills up to N cards across Doing, Ready for review and QA, each in its own branch and worktree, with its own scratchpad, steps and lead file. The lead keeps one loop over them, tags every dispatch `card:<slug>:`, and ships one card at a time (`board.py ship <slug>` takes a lock, rebases, retests, versions, updates CHANGELOG, runs release.sh and archives). `pause` and `pause now` act on all cards; one card's failure or Blocked leaves the others running.
+**Parallel cards.** `"parallel": N` (1 to 4, default 1; also on the setup page) is the WIP limit: `pick` fills up to N cards across Doing, Ready for review and QA, each in its own branch and worktree, with its own scratchpad, steps and lead file. The lead keeps one loop over them, tags every dispatch `card:<slug>:`, and ships one card at a time (`board.py ship <slug>` takes a lock, rebases, retests, versions, updates CHANGELOG, runs release.sh or, without one, tags and pushes, and archives). `pause` and `pause now` act on all cards; one card's failure or Blocked leaves the others running.
 
 Committed with the project. No file means framework `none` and these defaults.
 

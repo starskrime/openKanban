@@ -320,7 +320,8 @@ def _ship(root, slug, tests_cmd, release_cmd):
         if git(root, "rev-parse", "-q", "--verify", "refs/tags/v" + version).returncode == 0:
             hint = "the tag v%s exists: push %s and v%s by hand" % (version, main, version)
         else:
-            hint = "fix it by hand, then run scripts/release.sh %s" % version
+            hint = "fix it by hand, then run scripts/release.sh %s" % version if release_cmd or os.path.exists(os.path.join(root, "scripts/release.sh")) \
+                else "fix it by hand, then tag v%s and push %s and the tag" % (version, main)
         raise BoardError("%s; %s. %s was not reset. %s" % (what, half, main, hint))
     try:
         pad = read_text(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug)) or pad
@@ -342,11 +343,17 @@ def _ship(root, slug, tests_cmd, release_cmd):
         ran = subprocess.run("%s %s" % (release_cmd, version), shell=True, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     elif os.path.exists(os.path.join(root, "scripts/release.sh")):
         ran = subprocess.run(["bash", "scripts/release.sh", version], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-    else:
-        stop("there is no scripts/release.sh and no --release command")
+    else:  # no release set up: the default release, approved by the run start like any ship's push and tag
+        cfg = load_config(root).get("tests")
+        ran = subprocess.run(cfg, shell=True, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True) \
+            if isinstance(cfg, str) and cfg.strip() else subprocess.CompletedProcess([], 0, "")
+        if not ran.returncode:
+            ran = git(root, "tag", "-a", "v" + version, "-m", "v" + version)
+        if not ran.returncode:
+            ran = git(root, "push", "--atomic", "origin", main, "refs/tags/v" + version)
     if ran.returncode:
         tagged = git(root, "rev-parse", "-q", "--verify", "refs/tags/v" + version).returncode == 0
-        stop("the release failed (exit %d: %s); the tag v%s %s" % (ran.returncode, _tail(ran.stdout), version, "exists" if tagged else "does not exist"))
+        stop("the release failed (exit %d: %s); the tag v%s %s" % (ran.returncode, _tail(ran.stdout + (ran.stderr or "")), version, "exists" if tagged else "does not exist"))
     _ship_archive(root, slug, version)
 
 

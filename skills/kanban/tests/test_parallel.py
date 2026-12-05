@@ -874,6 +874,23 @@ def selftest_parallel_ship():
         assert cl.startswith("# Changelog\n\n## [0.29.0] - ") and "- Did the ann thing." in cl, cl
         assert git(d, "ls-files", "--error-unmatch", "CHANGELOG.md").returncode == 0 and not git(d, "status", "--porcelain").stdout.strip()
 
+        # no release command, no scripts/release.sh, no v* tag yet: the config tests run on the CHANGELOG commit, then the first
+        # version is tagged and main and the tag are pushed to origin
+        marks = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(marks)
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")], tests="git rev-parse HEAD > %s/cfg" % marks, changelog=False)
+        git(d, "tag", "-d", "v0.28.0")
+        origin = d + "-origin.git"
+        dirs.append(origin)
+        assert git(d, "init", "-q", "--bare", origin).returncode == 0 and git(d, "remote", "add", "origin", origin).returncode == 0
+        git(d, "push", "-q", "origin", "main")
+        rc, out = run_cli(d, "ship", "ann", "--tests", "sh " + os.path.join(tools, "tests.sh"))
+        assert rc == 0 and "Shipped ann as v0.1.0" in out, (rc, out)
+        assert read_text(os.path.join(marks, "cfg")).strip() == git(d, "rev-parse", "v0.1.0^{commit}").stdout.strip(), "config tests not run on the tagged commit"
+        assert git(d, "log", "-1", "--format=%s", "v0.1.0").stdout.strip() == "changelog v0.1.0 (ann)"
+        assert git(origin, "rev-parse", "v0.1.0").stdout.strip() == git(d, "rev-parse", "v0.1.0").stdout.strip(), "tag not pushed"
+        assert git(origin, "merge-base", "--is-ancestor", "v0.1.0", "main").returncode == 0, "main not pushed"
+
         # fix round 1: the tested sha is what merges; a commit after the retest is refused
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])
         before = git(d, "rev-parse", "main").stdout.strip()
