@@ -170,7 +170,7 @@ def _advise(root, call):
 
 
 def hook(root, call):
-    """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first. Intake's optimizer says `intake:`."""
+    """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first."""
     asked = call.get("tool_input") or {}
     command = asked.get("command")
     if command is not None and lessons_guard(str(command)):
@@ -188,8 +188,6 @@ def hook(root, call):
     said = [str(asked.get(k) or "") for k in ("description", "message", "summary")]
     if any(s.strip().lower().startswith("other:") for s in said):
         return None
-    if command is None and said[0].strip().lower().startswith("intake:"):
-        return None  # the prompt optimizer at intake (an Agent call; Bash and release commands never pass here)
     board = Board(root)
     who = card_identity(root, board, call) if uses_board(root) else None
     if command is not None and who == "?":

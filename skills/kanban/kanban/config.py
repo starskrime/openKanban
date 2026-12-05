@@ -12,13 +12,7 @@ from .base import BoardError, MAX_PARALLEL, RELEASE, SKELETON, top_part, write_a
 
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
 DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False, "prompt_optimizer": False, "parallel": 1,
-            "models": {"orchestrator": {"model": "opus"},
-                       "implement": {"model": "sonnet", "mode": "subagent"},
-                       "tests": {"model": "haiku", "mode": "subagent"},
-                       "review": {"model": "sonnet", "mode": "subagent"},
-                       "final_review": {"model": "opus", "mode": "subagent"},
-                       "research": {"model": "sonnet", "mode": "subagent"},
-                       "optimizer": {"model": "sonnet", "mode": "subagent"}},
+            "models": {"orchestrator": {"model": "opus"}},  # the session and each kanban:card agent; the other roles are skills
             "tests": "", "release": [], "release_commands": [], "gates": [],
             "ready": ["size", "accept"], "done": ["tests", "checks", "release"],
             "notify": {"desktop": False, "bell": False, "command": ""}}
@@ -65,12 +59,11 @@ def load_config(root):
         config.update(mine)
         if isinstance(notify, dict):
             config["notify"].update({k: v for k, v in notify.items() if k in config["notify"]})
-        for role, value in (models if isinstance(models, dict) else {}).items():
-            role = "implement" if role == "code" else role  # 0.1.0 wrote "code"
-            if isinstance(value, str):  # 0.1.0 wrote role -> model name
-                value = {"model": value} if role == "orchestrator" else {"model": value, "mode": "subagent"}
-            if isinstance(value, dict):
-                config["models"].setdefault(role, {}).update(value)
+        value = models.get("orchestrator") if isinstance(models, dict) else None  # older role keys (implement, review, ...) are ignored
+        if isinstance(value, str):  # 0.1.0 wrote role -> model name
+            value = {"model": value}
+        if isinstance(value, dict):
+            config["models"]["orchestrator"].update({k: v for k, v in value.items() if k == "model"})
     return config
 
 
@@ -195,7 +188,6 @@ def uses_board(root):
 
 
 MODELS = ("opus", "sonnet", "haiku", "inherit")
-MODES = ("subagent", "native")
 
 
 def check_setup(body):
@@ -203,17 +195,12 @@ def check_setup(body):
     if not isinstance(body, dict) or body.get("framework") not in FRAMEWORKS:
         raise BoardError("framework must be one of " + ", ".join(FRAMEWORKS))
     models = body.get("models")
-    if not isinstance(models, dict) or set(models) - set(DEFAULTS["models"]):
-        raise BoardError("models must be an object of known roles")
-    out = {}
-    for role, v in models.items():
-        if not isinstance(v, dict) or v.get("model") not in MODELS:
-            raise BoardError("%s: model must be one of %s" % (role, ", ".join(MODELS)))
-        out[role] = {"model": v["model"]}
-        if role != "orchestrator":
-            if v.get("mode") not in MODES:
-                raise BoardError("%s: mode must be subagent or native" % role)
-            out[role]["mode"] = v["mode"]
+    if not isinstance(models, dict) or set(models) != {"orchestrator"}:
+        raise BoardError("models must be {orchestrator: {model}}: the other roles are skills in the card agent")
+    v = models["orchestrator"]
+    if not isinstance(v, dict) or v.get("model") not in MODELS:
+        raise BoardError("orchestrator: model must be one of %s" % ", ".join(MODELS))
+    out = {"orchestrator": {"model": v["model"]}}
     tools = body.get("tools", [])
     if not isinstance(tools, list) or any(t not in TOOLS for t in tools):
         raise BoardError("tools must be a list of: " + ", ".join(TOOLS))

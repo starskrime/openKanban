@@ -496,30 +496,46 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         for doc in ("SKILL.md", "flows/superpowers.md", "flows/speckit.md", "flows/bmad.md", "flows/plain.md"):
             doc_text = read(os.path.join(kdir, doc))
             assert "board.py move" in doc_text and "board.py retro" in doc_text and "board.py archive" in doc_text, doc
-        # role rules: 7 roles, one one-sentence Character line each, 1 to 20 one-sentence numbered rules
+        # role rules: the Lead in SKILL.md and six role skills, each one one-sentence Character line, 1 to 20 one-sentence numbered rules
         def n_sent(t):
             return len(re.findall(r"[.!?](?:\s|$)", re.sub(r"`[^`]*`", "", t)))
+        root_dir = os.path.dirname(os.path.dirname(kdir))
         rr = re.search(r"^## Role rules\n(.*?)(?=^## |\Z)", read(os.path.join(kdir, "SKILL.md")), re.M | re.S)
         assert rr, "SKILL.md has no ## Role rules"
-        roles = re.split(r"^### ", rr.group(1), flags=re.M)[1:]
-        assert [r.split("\n")[0].strip() for r in roles] == ["Lead", "Card lead", "implement", "review", "final_review", "research", "optimizer"], [r.split("\n")[0] for r in roles]
-        for r in roles:
-            name, body = r.split("\n")[0], r.split("\n", 1)[1]
+        roles = [(r.split("\n")[0].strip(), r.split("\n", 1)[1]) for r in re.split(r"^### ", rr.group(1), flags=re.M)[1:]]
+        assert [n for n, _ in roles] == ["Lead"], [n for n, _ in roles]
+        role_skills = ("card-lead", "implementer", "reviewer", "final-reviewer", "researcher", "optimizer")
+        spec_text = read(os.path.join(root_dir, "docs", "superpowers", "specs", "2026-12-05-roles-as-skills-design.md"))
+        for name in role_skills:
+            text = read(os.path.join(root_dir, "skills", name, "SKILL.md"))
+            front = text.split("---\n")[1]
+            assert re.search(r"^name: %s$" % name, front, re.M) and "user-invocable: false" in front, (name, front)
+            assert "## Rules\n" in text, name
+            roles.append((name, text.split("---\n", 2)[2].split("## Loop\n")[0].split("## Rules\n")[0] + text.split("## Rules\n")[1]))
+        descs = re.findall(r"^\*\*[^*]+\.\*\* (.+)$", spec_text, re.M)
+        for name, body in roles:
             chars = re.findall(r"^Character: (.+)$", body, re.M)
             rules = re.findall(r"^(\d+)\. (.+)$", body, re.M)
             assert len(chars) == 1 and n_sent(chars[0]) == 1, (name, chars)
             assert re.search(r"lazy principal engineer who understands .*\bbefore\b", chars[0]), (name, chars)  # understand first, then decide
-            stray = [ln for ln in body.split("\n") if ln.strip() and not re.match(r"^(Character: |\d+\. )", ln)]
+            assert any(d in body for d in descs), (name, "the spec's role description, verbatim")
+            after = body[body.index(rules[0][0] + ". " + rules[0][1]):] if rules else ""
+            stray = [ln for ln in after.split("\n") if ln.strip() and not re.match(r"^\d+\. ", ln)]
             assert not stray, (name, stray)  # a wrapped line would hide extra sentences from the count
             assert 1 <= len(rules) <= 20 and [int(a) for a, _ in rules] == list(range(1, len(rules) + 1)), (name, len(rules))
             assert all(n_sent(t) == 1 for _, t in rules), (name, [t for _, t in rules if n_sent(t) != 1])
-        # outline: SKILL.md stays short; reference.md holds the detail, with the scratchpad template and the card-lead brief
+        # the card agent: no nested subagents (engine-enforced), compacts by size, preloads the card-lead loop
+        card_md = read(os.path.join(root_dir, "agents", "card.md")).split("---\n")[1]
+        assert re.search(r"^disallowedTools: Agent, Task, Workflow$", card_md, re.M) and re.search(r"^autoCompactWindow: 100000$", card_md, re.M), card_md
+        assert re.search(r"^skills:\n  - kanban:card-lead$", card_md, re.M) and re.search(r"^model: \w+$", card_md, re.M), card_md
+        assert "PreCompact" in read(os.path.join(root_dir, "hooks", "hooks.json")) and "recall --compact-instructions" in read(os.path.join(root_dir, "hooks", "hooks.json"))
+        # outline: SKILL.md stays short; reference.md holds the detail, with the scratchpad template and the card-agent dispatch
         n_words = len(read(os.path.join(kdir, "SKILL.md")).split())
-        assert 1500 <= n_words <= 2000, f"SKILL.md has {n_words} words, want 1500-2000"
+        assert n_words <= 2000, f"SKILL.md has {n_words} words, want at most 2000"
         ref_path = os.path.join(kdir, "reference.md")
         assert os.path.exists(ref_path), "skills/kanban/reference.md missing"
         ref_text = read(ref_path)
-        assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text and "`### Card lead` Character line" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
+        assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text and "subagent_type: kanban:card" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
         # every `ref § X` pointer must start with a reference.md heading
         def dangling_refs(text, heads):
             return [m for m in re.findall(r"(?:ref|reference\.md) § (.+)", text) if not any(m.startswith(h) for h in heads)]
@@ -528,11 +544,10 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert dangling_refs(ptr_text, ref_heads) == [], dangling_refs(ptr_text, ref_heads)
         assert dangling_refs("ref § No such heading", ref_heads), "dangling pointer not flagged"
         # one security rule: the purpose opens SKILL.md, one **Security rule.**, and no other "never" prohibition in SKILL.md or reference.md
-        skill_text = read(os.path.join(kdir, "SKILL.md"))
+        skill_text = "\n".join(ln for ln in read(os.path.join(kdir, "SKILL.md")).split("\n") if not ln.startswith("The Lead is "))  # the user's verbatim description
         assert "factory" in skill_text.split("# /kanban\n", 1)[1].strip().split("\n\n")[0], "SKILL.md does not open with the factory purpose"
         assert skill_text.count("**Security rule.**") == 1, skill_text.count("**Security rule.**")
         assert not re.search(r"\bnever\b", skill_text + ref_text, re.I), re.findall(r".{0,40}\bnever\b.{0,40}", skill_text + ref_text, re.I)
-        root_dir = os.path.dirname(os.path.dirname(kdir))
         for js_ in sorted(glob.glob(os.path.join(kdir, "web", "*.js"))):  # card titles reach the page as text only
             assert "innerHTML" not in read(js_), js_
         top_m = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", read(os.path.join(root_dir, "CHANGELOG.md")), re.M)

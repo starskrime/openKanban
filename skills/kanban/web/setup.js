@@ -24,15 +24,8 @@
     bmad: "Install or update the BMAD Method with Node."
   };
   var ROLES = {
-    orchestrator: ["Orchestrator", "The session you talk to. A change applies from the next session."],
-    implement: ["Implementation", "Writes the code."],
-    tests: ["Tests (not used by the lean flow)", "Kept so old settings load; the lead runs the tests."],
-    review: ["Task review", "Reviews each task for spec and quality."],
-    final_review: ["Final review", "Reviews the whole branch before it ships."],
-    research: ["Research", "Research, sizing and checking the prompt against your words."],
-    optimizer: ["Prompt optimizer", "Rewrites your words as a task prompt. Used only when the optimizer is on."]
+    orchestrator: ["Orchestrator and card agents", "The session you talk to and the one agent per card that runs every role as a skill. A session change applies from the next session."]
   };
-  var MODE_LABEL = { subagent: "Subagent (fresh agent)", native: "Native (this session)" };
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -153,12 +146,6 @@
       var m = el("select"); m.id = "m-" + role; m.setAttribute("aria-label", info[0] + " model");
       opts(m, S.models, v.model, function (x) { return x; });
       row.append(left, m);
-      if (role === "orchestrator") row.appendChild(el("span", "none", "Always your session"));
-      else {
-        var d = el("select"); d.id = "d-" + role; d.setAttribute("aria-label", info[0] + " mode");
-        opts(d, S.modes, v.mode, function (x) { return MODE_LABEL[x] || x; });
-        row.appendChild(d);
-      }
       box.appendChild(row);
     });
   }
@@ -171,7 +158,6 @@
     var models = {};
     Object.keys(S.defaults.models).forEach(function (r) {
       models[r] = { model: $("m-" + r).value };
-      if (r !== "orchestrator") models[r].mode = $("d-" + r).value;
     });
     var f = document.querySelector("input[name=fw]:checked");
     return {
@@ -191,15 +177,12 @@
   function modelsSummary(cfg) {
     return "Current: " + Object.keys(cfg.models).map(function (r) {
       var m = cfg.models[r];
-      return (ROLES[r] ? ROLES[r][0].toLowerCase() : r) + " " + m.model + (m.mode === "native" ? " (native)" : "");
+      return (ROLES[r] ? ROLES[r][0].toLowerCase() : r) + " " + m.model;
     }).join(", ") + ".";
   }
   function refresh() {
     var cfg = collect();
     $("models-summary").textContent = modelsSummary(cfg);
-    var fr = cfg.models.final_review;
-    $("native-warn").textContent = fr && fr.mode === "native"
-      ? "Warning: a native final review is less independent, because the same session reviews its own work." : "";
     var after = $("after"); after.textContent = "";
     var installs = [];
     if (INSTALLS[cfg.framework]) installs.push(INSTALLS[cfg.framework]);
@@ -314,7 +297,7 @@
   }
   function savedOnBoard(cfg) {
     saving = false; busy(false); baseline = JSON.stringify(collect());
-    setStatus("Saved. The next step uses it. The orchestrator model applies from the next session (or /model now); role models from the next step. Saved to .claude/kanban.json (not committed).");
+    setStatus("Saved. The next step uses it. The orchestrator model applies from the next session (or /model now); card agents use it from the next card. Saved to .claude/kanban.json (not committed).");
   }
   function ended() { result("Setup ended", "Setup session ended. Run /kanban setup again."); }
   function cancelNow() {

@@ -16,7 +16,7 @@ from kanban.base import (  # noqa: F401  re-exported for the tools and tests tha
     _ARG, _read_json,
 )
 from kanban.config import (  # noqa: F401  re-exported for the tools and tests that use `board.<name>`
-    check_setup, DEFAULTS, DONE_ITEMS, FRAMEWORKS, GATES, gitignore, init, load_config, MARKER, MODELS, MODES,
+    check_setup, DEFAULTS, DONE_ITEMS, FRAMEWORKS, GATES, gitignore, init, load_config, MARKER, MODELS,
     OLD_MARKER, READY_ITEMS, release_match, RELEASES_URL, semver, set_session_model, TOOLS, update_check, UPDATES,
     uses_board, version, write_config,
 )

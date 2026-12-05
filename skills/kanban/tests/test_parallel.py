@@ -60,7 +60,7 @@ def selftest_parallel_hook():
         assert reason(agent("card:card-a: implement")) is None
         r = reason(agent("implement"))
         assert r and "name the card: card:" in r and "card-a" in r and "card-b" in r, r
-        assert reason(agent("other: tidy")) is None and reason(agent("intake: optimize")) is None
+        assert reason(agent("other: tidy")) is None and reason(agent("intake: optimize")), "intake: names no card"
         assert reason(agent("card:card-b: x", "s2")) is None
         assert "owns the in-flight card" in reason(agent("card:card-b: x", "s1")), "A's session under B"
         assert reason(agent("card:card-a: x", "s2")) and "Card A" in reason(agent("card:card-a: x", "s2"))

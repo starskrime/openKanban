@@ -270,6 +270,31 @@ def recall(board):
                                              "sessionTitle": session_title(board)}}))
 
 
+def compact_instructions(board):
+    """PreCompact's plain stdout: what a compaction must keep for each in-flight card."""
+    cards = card_slugs(board)
+    if not cards:
+        return
+    print("Keep for each in-flight Kanban card its title, slug, column, Phase and scratchpad path; the scratchpad is the memory of the card, "
+          "so re-read it after the compaction:")
+    for card, column, slug in cards:
+        print("- %s (slug %s, %s, Phase: %s), scratchpad %s" % (card.title, slug, column, card.field("Phase") or "?", card.scratchpad or "none"))
+
+
+def card_brief(board, slug):
+    """The brief for one kanban:card agent (reference.md § Card lead)."""
+    found = next((c for c, _, sl in card_slugs(board) if sl == slug), None)
+    if not found:
+        raise BoardError("no in-flight card with the slug %s" % slug)
+    bp = 'python3 "%s"' % os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board.py")
+    return ('You are the card agent for "%s" (slug `%s`, scratchpad `%s`). Run the `kanban:card-lead` loop for this card only, '
+            "from its Phase (%s): steps 3 to 8, invoking the role skills, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
+            "Work this card only: no `board.py pick`, no other card, no question to the user. Stop after ship, after Blocked, or when a gate "
+            "or hook says the board is paused (save the card per **Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, "
+            "version if shipped, what it waits on if Blocked, open findings."
+            % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, found.field("Phase") or "?", bp))
+
+
 def session_title(board):
     card = board.doing
     if card:

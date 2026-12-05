@@ -740,11 +740,11 @@ def check_08_setup(call, raw, read, shutil, web, write):
                 assert call(srv, tok, "/api/ping", {}) == (200, {"ok": True})
                 good = {"framework": "bmad", "tools": ["ponytail"], "prompt_optimizer": True, "tests": "make test", "release": [],
                         "release_commands": ["\\bnpm\\s+publish\\b"],
-                        "models": {"orchestrator": {"model": "opus"}, "review": {"model": "haiku", "mode": "native"}}}
+                        "models": {"orchestrator": {"model": "haiku"}}}
                 bad_fw = dict(good, framework="rails")
-                bad_model = dict(good, models={"review": {"model": "gpt", "mode": "native"}})
+                bad_model = dict(good, models={"orchestrator": {"model": "gpt"}})
                 bad_pattern = dict(good, release_commands=["("])
-                for bad in (bad_fw, bad_model):
+                for bad in (bad_fw, bad_model, dict(good, models={"orchestrator": {"model": "opus"}, "review": {"model": "haiku", "mode": "native"}})):
                     assert call(srv, tok, "/api/save", bad)[0] == 400 and not os.path.exists(os.path.join(web, ".claude", "kanban.json"))
                 assert call(srv, tok, "/api/save", bad_pattern) == (400, {"error": "Not a valid pattern: ("}), bad_pattern
                 assert check_setup(dict(good, release_commands=["(?i)npm publish"])), "a (?i) pattern is a valid setup"
@@ -758,7 +758,7 @@ def check_08_setup(call, raw, read, shutil, web, write):
                 with contextlib.redirect_stdout(io.StringIO()):
                     assert call(srv, tok, "/api/save", good)[0] == 200
                 saved = load_config(web)
-                assert saved["framework"] == "bmad" and saved["models"]["review"] == {"model": "haiku", "mode": "native"}
+                assert saved["framework"] == "bmad" and saved["models"] == {"orchestrator": {"model": "haiku"}}
                 assert saved.get("release_commands") == ["\\bnpm\\s+publish\\b"], saved.get("release_commands")
             finally:
                 srv.shutdown()
@@ -799,14 +799,14 @@ def check_08_setup(call, raw, read, shutil, web, write):
                     st, cur = call(csrv, ctok, "/api/config")
                     assert st == 200 and cur["fresh"] is False and cur["config"]["framework"] == "superpowers" and "tools" in cur and cur["defaults"], (st, cur)
                     base = {"framework": "superpowers", "tools": [], "prompt_optimizer": False, "tests": "", "release": [], "gates": ["ship"],
-                            "models": {"orchestrator": {"model": "opus"}, "implement": {"model": "haiku", "mode": "native"}}}
-                    assert call(csrv, ctok, "/api/config", dict(base, models={"implement": {"model": "gpt", "mode": "native"}}))[0] == 400, "bad input is refused"
+                            "models": {"orchestrator": {"model": "opus"}}}
+                    assert call(csrv, ctok, "/api/config", dict(base, models={"orchestrator": {"model": "opus"}, "implement": {"model": "haiku", "mode": "native"}}))[0] == 400, "a role model is refused: roles are skills"
                     st, ans = call(csrv, ctok, "/api/config", base)
                     assert st == 200 and ans["config"]["gates"] == ["ship"], (st, ans)
                     cfg = load_config(cfr)
-                    assert cfg["gates"] == ["ship"] and cfg["models"]["implement"] == {"model": "haiku", "mode": "native"}, cfg
+                    assert cfg["gates"] == ["ship"] and cfg["models"] == {"orchestrator": {"model": "opus"}}, cfg
                     out = subprocess.run([sys.executable, BOARD_PY, "config"], cwd=cfr, capture_output=True, text=True).stdout
-                    assert '"haiku"' in out and '"ship"' in out, out
+                    assert '"opus"' in out and '"ship"' in out, out
                     assert json.load(open(os.path.join(cfr, ".claude", "settings.json"))) == {"permissions": {"allow": []}, "model": "opus"}, "the orchestrator model is written to settings.json, other keys stay"
                     inherit = call(csrv, ctok, "/api/config", dict(base, models={"orchestrator": {"model": "inherit"}}))
                     assert inherit[0] == 200 and json.load(open(os.path.join(cfr, ".claude", "settings.json")))["model"] == "opus", "inherit leaves settings.json as it was"

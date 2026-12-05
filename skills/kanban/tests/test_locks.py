@@ -320,7 +320,7 @@ def selftest_parallel_lock_order():
 
 
 def selftest_lead_agent_calls():
-    """A card lead's subagent calls carry the lead's session_id plus an agent_id; the owner passes, another session is refused."""
+    """The kanban:card dispatch and the card agent's own calls carry the lead's session_id (plus an agent_id); the owner passes, another session is refused."""
     d = os.path.realpath(tempfile.mkdtemp())
     try:
         pads = os.path.join(d, "docs", "superpowers", "scratchpads")
@@ -334,7 +334,7 @@ def selftest_lead_agent_calls():
         write_lead(d, "Card A", "s1")
         write_lead(d, "Card B", "s2")
         wt = os.path.join(d, ".claude", "worktrees", "card-a")
-        calls = [{"tool_input": {"description": "card:card-a: implement the thing", "prompt": "x"}},
+        calls = [{"tool_input": {"description": "card:card-a: lead", "prompt": "x"}},
                  {"cwd": wt, "tool_input": {"command": "git push", "description": "card:card-a: push"}}]
         for call in calls:
             owner = dict(call, session_id="s1", agent_id="ag1")

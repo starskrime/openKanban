@@ -66,6 +66,7 @@ def check_12_definition_of_ready_gate_before_bu(cap, git_repo, read, write):
             for sec, body in (("Doing", "\n" + dd_head % ("small", "build", dd_accept) + "\n"), ("Ready for review", "\n"), ("QA", "\n")):  # whatever the live board holds, only the inserted card is in flight
                 real = re.sub(r"(?s)(^## %s\n).*?(?=^## )" % sec, lambda m: m.group(1) + body, real, count=1, flags=re.M)
             assert dd_head % ("small", "build", dd_accept) in real, "the real backlog has a Doing section to fill"
+            real = re.sub(r"(?m)^Board: .*$", "Board: running", real, count=1)  # the live pause switch is not part of the starting state
             d = git_repo({"backlog.md": real, "docs/superpowers/scratchpads/dd.md": "# Scratchpad: Dd\n"})
             code, out = cap(["gate"], d)
             assert code == 0 and "Go on." in out, "the real board passes ready for a sized card with Accept: " + out

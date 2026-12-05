@@ -99,10 +99,9 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         write('{"framework": "bmad", "models": {"code": "opus"}, "release_commands": ["npm publish", "("]}',
               os.path.join(root, ".claude", "kanban.json"))
         merged = json.loads(do("config")[1])
-        assert merged["framework"] == "bmad" and merged["models"]["tests"] == DEFAULTS["models"]["tests"]
-        assert merged["models"]["implement"] == {"model": "opus", "mode": "subagent"} and "code" not in merged["models"], "old string form migrates"
-        write('{"models": {"review": {"mode": "native"}}}', os.path.join(root, ".claude", "kanban.json"))
-        assert json.loads(do("config")[1])["models"]["review"] == {"model": "sonnet", "mode": "native"}, "new form merges per field"
+        assert merged["framework"] == "bmad" and merged["models"] == DEFAULTS["models"], "old role keys are ignored, the file still loads"
+        write('{"models": {"orchestrator": "haiku", "review": {"model": "sonnet", "mode": "native"}, "implement": "opus"}}', os.path.join(root, ".claude", "kanban.json"))
+        assert json.loads(do("config")[1])["models"] == {"orchestrator": {"model": "haiku"}}, "only the orchestrator is kept; its 0.1.0 string form loads"
         write('{"framework": "bmad", "models": {"code": "opus"}, "release_commands": ["npm publish", "("]}',
               os.path.join(root, ".claude", "kanban.json"))
         assert denies(command="npm publish") is False, "release_commands bite only while paused"
@@ -406,8 +405,7 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         for command in ("git status; make test", "git log --grep merge", "git commit -m 'wip(kanban): paused — push it'"):
             assert not denies(command=command), command
         assert not denies(description="Other: unrelated") and not denies(message="other: unrelated")
-        assert not denies(description="intake: optimize X"), "the optimizer runs on a paused board"
-        assert denies(command="git push", description="intake: x") and denies(description="research X"), "intake: opens nothing else"
+        assert denies(description="intake: optimize X") and denies(command="git push", description="intake: x"), "intake: is no pass: the optimizer is a skill in the session"
         write('{"release_commands": "npm publish"}', os.path.join(root, ".claude", "kanban.json"))
         assert not denies(command="ls src") and not denies(command="python3 board.py resume"), "a string release_commands is ignored"
         assert not denies(command="npm publish"), "a string release_commands adds no patterns"

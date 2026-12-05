@@ -11,7 +11,7 @@ import threading
 from kanban.base import BoardError, git
 from kanban.cli import run
 from kanban.config import DEFAULTS, load_config
-from kanban.flow import pane_data, shipped_entries
+from kanban.flow import compact_instructions, pane_data, shipped_entries
 from kanban.hooks import hook
 from kanban.model import Board
 from kanban.moves import move_inflight
@@ -556,6 +556,12 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         assert code == 0 and "Framework: superpowers" in out and "Invoke first: superpowers:test-driven-development" in out, (code, out)
         assert "Card: x   Task:" in out and "Autonomous:" in out and "Role: implement" in out, out
         assert "board.py step fx" not in out.split("Autonomous:")[0] and "When done run" not in out, "only the tests role logs a step: " + out
+        code, out = cap(["brief", "fx"], d)
+        assert code == 0 and "slug `fx`" in out and "`kanban:card-lead` loop" in out and "board.py" in out and "<=10 lines" in out, (code, out)
+        assert cap(["brief", "no-such-card"], d)[0] == 1
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            compact_instructions(Board(d))
+        assert "slug fx" in said.getvalue() and "Phase:" in said.getvalue() and "scratchpad" in said.getvalue(), said.getvalue()
         code, out = cap(["brief", "fx", "tests"], d)
         assert code == 0 and "Role: tests" in out and 'board.py step fx tests --note "' in out, (code, out)
         code, out = cap(["brief", "fx", "receiving-code-review"], d)
@@ -575,7 +581,6 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         assert "board.py brief" in ctx(r).get("additionalContext", "") and "permissionDecision" not in ctx(r), r
         assert hook(d, {"tool_input": {"description": "implement: build", "prompt": "Framework: superpowers\nInvoke first: x"}}) is None
         assert hook(d, {"tool_input": {"description": "other: docs", "prompt": "Do it."}}) is None
-        assert hook(d, {"tool_input": {"description": "intake: optimize", "prompt": "Do it."}}) is None
         r = hook(d, {"tool_input": {"command": "make test", "description": "run them"}})
         assert "tests role" in ctx(r).get("additionalContext", "") and "permissionDecision" not in ctx(r), r
         assert hook(d, {"tool_input": {"command": "make test", "description": "tests-native: the lead acts as tests"}}) is None

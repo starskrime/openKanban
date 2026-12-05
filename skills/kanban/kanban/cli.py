@@ -9,7 +9,7 @@ import sys
 from .base import BoardError, USAGE, git
 from .cards import add_card, approval, approve_card, followup_card, notify, unread_events
 from .config import FRAMEWORKS, TOOLS, UPDATES, gitignore, init, load_config, set_session_model, update_check, uses_board, version
-from .flow import pane_data, pause, pick, recall, resume, session_title, status
+from .flow import card_brief, compact_instructions, pane_data, pause, pick, recall, resume, session_title, status
 from .hooks import hook, read_leads, write_lead
 from .lessons import lessons_command
 from .metrics import metrics_command
@@ -163,6 +163,13 @@ def run(args, root):
             return 1
         try:
             print(step(root, args[1], name, opts["--note"], opts["--skip"], opts["--adopt"], opts["--skip-planning"], red))
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "brief" and len(args) == 2:
+        try:
+            print(card_brief(Board(root), args[1]))
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1
@@ -377,6 +384,15 @@ def main(args):
             if changed:
                 out["additionalContext"] = changed
             print(json.dumps({"hookSpecificOutput": out}))
+        except Exception:
+            pass
+        return 0
+    if args == ["recall", "--compact-instructions"]:
+        # PreCompact: plain stdout becomes the compaction instructions; fails open and silent like recall.
+        try:
+            root = main_checkout()
+            if uses_board(root):
+                compact_instructions(Board(root))
         except Exception:
             pass
         return 0

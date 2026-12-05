@@ -16,7 +16,7 @@ The user's words are everything after `backlog add`, as typed. Re-read `backlog.
 
 Several tasks become several cards, each quoting its own part. Commit: `git commit -m "backlog.md: card — <title>" -- backlog.md`.
 
-**Prompt optimizer**: only with `prompt_optimizer: true`, after the verbatim card commit, run the `optimizer` role per card (subagent described `intake: optimize <title>`, let through when paused; `native` → write it yourself). Inputs: the verbatim words, the card's context, the last ~10 `user:` quotes on the board; for an `added follow-up` card (`Follow-up of:` and `Kind:` after `Phase: intake.`) also the shipped story's Card line, Done and Release. Add an indented `  Prompt: <one line>` under the card and commit it with the card; the verbatim quote stays the source of truth. No optimizer, no `Prompt:` line.
+**Prompt optimizer**: only with `prompt_optimizer: true`, after the verbatim card commit, invoke the `kanban:optimizer` skill per card in this session (it runs while paused too), then the `kanban:researcher` skill for the drift check. Inputs: the verbatim words, the card's context, the last ~10 `user:` quotes on the board; for an `added follow-up` card (`Follow-up of:` and `Kind:` after `Phase: intake.`) also the shipped story's Card line, Done and Release. Add an indented `  Prompt: <one line>` under the card and commit it with the card; the verbatim quote stays the source of truth. No optimizer, no `Prompt:` line.
 
 ## Pick
 - `Doing:`, `Ready for review:`, `QA:` → resume at its `Phase` via its Branch, Spec, Plan, Scratchpad links.
@@ -25,7 +25,7 @@ Several tasks become several cards, each quoting its own part. Commit: `git comm
 - Refuses → print `board.py status`, stop.
 
 ### Card lead
-Dispatch one Agent on the `orchestrator` role's model (`board.py config` `models.orchestrator.model`), description `card:<slug>: lead`, with this brief: "You are the card lead for "<title>" (slug `<slug>`, scratchpad `<path>`). Read `${CLAUDE_PLUGIN_ROOT}/skills/kanban/SKILL.md` and work steps 3 to 8 for this card only, from its Phase, as the lead those steps describe: the same gates, roles, scratchpad, checkpoints and the `### Card lead` Character line and rules; `board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. Every dispatch description of yours starts with `card:<slug>:`. Work this card only: no `board.py pick`, no other card, no question to the user. Stop after ship, after Blocked, or when a gate or hook says the board is paused (save the card per **Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings." Wait for its report and read nothing else of the card. N cards: one card lead each, in one message. Report says paused: print `board.py status`, stop. Died without a report: dispatch a fresh one.
+Dispatch one Agent with `subagent_type: kanban:card` on the `orchestrator` model (`board.py config` `models.orchestrator.model`), description `card:<slug>: lead`, with the brief `board.py brief <slug>` prints plus the CLAUDE.md rules that apply and the accepted lessons. The agent preloads `kanban:card-lead` (its Character line, loop and rules), invokes the other role skills itself, has no Agent, Task or Workflow tool, and compacts by size. Wait for its report and read nothing else of the card. N cards: one card agent each, in one message. Report says paused: print `board.py status`, stop. Died without a report: dispatch a fresh one.
 
 ## Steps 3 to 8
 - Accept line: `  Accept: <a>; <b>; <c>` (1-3 checkable items).
@@ -42,7 +42,7 @@ Dispatch one Agent on the `orchestrator` role's model (`board.py config` `models
 
 ## Pause now
 - Acts on all cards in flight (steps 2 to 6 each).
-- A stopped subagent will not come back: note its task and progress.
+- A stopped card agent will not come back: note its phase and progress.
 - A maybe-secret file: `.git/info/exclude`, named under In flight.
 - No branch: commit the draft spec/plan on main.
 - Nothing in flight: steps 1 and 7 only.
@@ -51,7 +51,7 @@ Dispatch one Agent on the `orchestrator` role's model (`board.py config` `models
 ## Resume
 - Gaps named: fix the scratchpad from git, commit, `board.py resume --repaired`.
 - Worktree gone: re-add from the branch. Ledger gone: restore from the scratchpad.
-- Each in-flight task goes to a fresh subagent with its scratchpad part.
+- Each in-flight card goes to a fresh card agent; its scratchpad carries the state.
 - The scratchpad stays until ship.
 
 ## Blocked
@@ -85,7 +85,7 @@ Make it from this, with a `## Prompt` section after `## Card` when the card has 
 <live checklist: `- [x] <item> — <commit>` finished, `- [ ] <item>` pending>
 
 ## In flight
-<each stopped subagent: its task, its model, how far it got, the files it had touched; say if the tip is the WIP commit>
+<each stopped card agent: its phase, how far it got, the files it had touched; say if the tip is the WIP commit>
 
 ## Next action
 <exactly one line: the first thing to do on resume>

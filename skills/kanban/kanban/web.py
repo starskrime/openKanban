@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .base import BoardError, INFLIGHT, USAGE, card_slug, git, project_name
 from .cards import add_card, add_event, add_start, approve_card, board_cards, digest, edit_card, find_editable, followup_card, hold_card, listener_alive, move_card, remove_card
-from .config import DEFAULTS, FRAMEWORKS, MODELS, MODES, TOOLS, check_setup, load_config, set_session_model, write_config
+from .config import DEFAULTS, FRAMEWORKS, MODELS, TOOLS, check_setup, load_config, set_session_model, write_config
 from .flow import pad_blocked, pane_data, pause, resume, waits_on
 from .hooks import drop_lead
 from .lessons import lessons_accept, lessons_data, lessons_reject
@@ -111,7 +111,7 @@ def make_server(root, setup):
         def route(self, path, post, body):
             def setup_payload(fresh):
                 return {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
-                        "models": MODELS, "modes": MODES, "defaults": DEFAULTS,
+                        "models": MODELS, "defaults": DEFAULTS,
                         "project": project, "fresh": fresh,
                         "graphify_available": bool(shutil.which("graphify") or shutil.which("uv") or shutil.which("pipx"))}
 
