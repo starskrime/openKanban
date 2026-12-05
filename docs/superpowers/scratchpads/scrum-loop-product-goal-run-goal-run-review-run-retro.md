@@ -63,5 +63,25 @@ none
 - Existing: card retros + lessons (kanban/retro.py, lessons.py), metrics (kanban/metrics.py flow_metrics), resume --cards N (kanban/flow.py).
 - SKILL.md word cap 2,000; keep logic in board.py.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest scrum gates parallel groups board` -> board.py: selftest passed (board gates groups parallel scrum) (on 626f954)
+- Diff: 11 files changed, 297 insertions(+), 18 deletions(-)
+- Commits: 626f954 review fix: the web board's per-card Start keeps the Run goal; 8d4a789 prose: resume <N> <goal>, run review and retro at a run's end, Goal line in intake and sizing; 9c4c202 run-review and run-retro: the run's review and retro, read-only; dcc8b43 metrics: SLE line and work item age with an alert; 1467864 Goal and Run goal lines: status, brief, resume --cards N --goal; 4c70ced test: scrum selftest group (red)
+- Open findings: - R1 fixed in the review fix round (web per-card Start keeps the Run goal; test added). Was: R1 (reviewer, medium) skills/kanban/kanban/flow.py:159: `if cards: board.set_run_goal(goal)` also runs for the web board's per-card Start (web.py:240 `resume(..., cards=len(held) + 1)`), so clicking Start on one card erases the user's Run goal mid-run. Fix: clear only when the CLI asks (`--cards N` without `--goal` passes ""); None leaves the line alone. - Final review: pass; items 1-5 of the Prompt covered, skips respected, security rule and role rule counts unchanged, no guard removed. - R2 (reviewer, low, my call: keep) run-review lists every Blocked card, also ones blocked before the run: the "why" is still what the user needs.
+- Note: branch not rebased on main
+- [x] board.py metrics prints an SLE line and alerts on an in-flight card older than it — tests/test_scrum.py asserts '85% of cards ship within 1.0 h' and 'A: 3.0 h in Doing  ALERT: past the SLE' in metrics_text, and sle/age in --json
+- [x] resume --cards N --goal writes a Run goal line and status/brief show the Goal line — tests/test_scrum.py: resume --cards 2 --goal commits 'backlog.md: run goal', status shows Goal and Run goal, brief names the Goal; web per-card Start keeps it
+- [x] board.py run-review and run-retro print the run review and at most 2 retro proposals without changing any file — tests/test_scrum.py: shipped-this-run, not-shipped reasons, proposed order, Improvement count == 2, backlog.md bytes and git status unchanged
+
+## Retro
+
+- Slowed us: One review fix round: the web board's per-card Start would have cleared the Run goal; the lessons hook matches command text, so files quoting the user-only lesson command went through Write.
+- Fix waves: 1
+- Open findings at ship: - R1 fixed in the review fix round (web per-card Start keeps the Run goal; test added). Was: R1 (reviewer, medium) skills/kanban/kanban/flow.py:159: `if cards: board.set_run_goal(goal)` also runs for the web board's per-card Start (web.py:240 `resume(..., cards=len(held) + 1)`), so clicking Start on one card erases the user's Run goal mid-run. Fix: clear only when the CLI asks (`--cards N` without `--goal` passes ""); None leaves the line alone. - Final review: pass; items 1-5 of the Prompt covered, skips respected, security rule and role rule counts unchanged, no guard removed. - R2 (reviewer, low, my call: keep) run-review lists every Blocked card, also ones blocked before the run: the "why" is still what the user needs.
+
 ## Release
-none
+- Product Goal: write a `Goal:` line under `Board:` in backlog.md; `board.py status` shows it, card briefs judge each card against it and the intake drift check reads it.
+- Run goal: `/kanban resume <N> <goal>` (`board.py resume --cards N --goal "<text>"`) writes a `Run goal:` line for the run; `--cards N` without a goal clears it.
+- `board.py run-review`: the run's review (Goal and Run goal, shipped this run, not shipped and why, age alerts, a proposed Backlog order); `board.py run-retro`: the run's fix waves, blocked waits and repeated lesson candidates with at most 2 improvements. Both change nothing; the Lead prints them when a run ends.
+- `board.py metrics`: a service level expectation line (p85 cycle time) and each in-flight card's age, with `ALERT: past the SLE`.
