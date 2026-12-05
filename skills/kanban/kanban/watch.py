@@ -42,6 +42,7 @@ def heartbeat(root, call, now=None):
         asked = call.get("tool_input") or {}
         what = "%s\n%s" % (call.get("tool_name") or "", asked.get("command") or asked.get("description") or asked.get("prompt") or "")
         # shortcut: "same failing test" counts only as the same command repeated, upgrade when the PostToolUse result is recorded
+        # shortcut: a background command is not counted as running, so a long one reads idle; upgrade when its end is recorded
         until = now if asked.get("run_in_background") else now + (asked.get("timeout") or 120000) / 1000.0
         path = common_file(root, os.path.join("kanban-heartbeat", slug + ".json"))
         old = _read_json(path) or {}
