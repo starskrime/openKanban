@@ -13,17 +13,17 @@ fix/ship-commits-a-new-changelog-md
 .claude/worktrees/ship-commits-a-new-changelog-md
 
 ## Head
-5992091
+6bda5ad
 
 ## Step
-7 Review
+7 QA
 
 ## Steps
 none
 
 ## Done
-- [x] build — 5992091
-- [ ] review
+- [x] build — 6bda5ad
+- [x] review — 6bda5ad (reviewer + final reviewer: pass, no findings)
 - [ ] tests
 - [ ] ship
 
@@ -31,7 +31,7 @@ none
 none
 
 ## Next action
-Review git diff main... (reviewer, then final reviewer), then move qa.
+Evidence, Release, retro, then board.py ship with --tests "python3 skills/kanban/board.py selftest parallel".
 
 ## Decisions
 - my call: Size small, no spec/plan — why: one git add in ship.py plus one selftest block.
@@ -39,7 +39,7 @@ Review git diff main... (reviewer, then final reviewer), then move qa.
 - my call: test in group parallel (selftest_parallel_ship) — why: it holds all ship tests and the repo() helper.
 
 ## Open findings
-none
+none (review: git add only stages CHANGELOG.md since ship requires a clean main; gitignored CHANGELOG fails loudly with the half-done message; final review: all Accept items covered, nothing extra beyond the heading my call)
 
 ## Tests
 - red first: selftest parallel failed with "the CHANGELOG commit failed (error: pathspec 'CHANGELOG.md' did not match any file(s) known to git); half-done" (the trial's failure).
