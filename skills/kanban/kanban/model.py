@@ -341,6 +341,32 @@ class Board:
         found = re.search(r"^Board: (.*)$", intro, re.M)
         self.line = found.group(1).strip() if found else ""
 
+    def _intro(self, key):
+        found = re.search(r"^%s: (.*)$" % key, top_part(self.text), re.M)
+        return found.group(1).strip() if found else ""
+
+    @property
+    def goal(self):
+        """The user's `Goal:` line (the Product Goal); board.py reads it and never writes it."""
+        return self._intro("Goal")
+
+    @property
+    def run_goal(self):
+        """The `Run goal:` line `resume --cards N --goal` writes for the run."""
+        return self._intro("Run goal")
+
+    def set_run_goal(self, goal):
+        """Writes (or, with no goal, removes) the `Run goal:` line under the Board line; one commit when it changes."""
+        with board_lock(self.root):
+            self.__init__(self.root)
+            intro, rest = top_part(self.text), self.text[len(top_part(self.text)):]
+            new = re.sub(r"^Run goal: .*\n", "", intro, flags=re.M)
+            if goal:
+                new = re.sub(r"^(Board: .*\n)", lambda m: m.group(1) + "Run goal: %s\n" % goal, new, count=1, flags=re.M)
+            if new != intro:
+                save_board(self.root, new + rest, "backlog.md: run goal")
+            self.__init__(self.root)
+
     @property
     def state(self):
         word = self.line.split(" ")[0].lower()

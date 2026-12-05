@@ -50,7 +50,7 @@ def status(board, width=None):
     for i in range(max(len(lines) for _, lines in columns)):
         rows.append([lines[i] if i < len(lines) else "" for _, lines in columns])
     out = [" | ".join(c.ljust(col) for c in row).rstrip() for row in rows]
-    out = ["Board: " + state, "", out[0], rule] + out[1:]
+    out = ["Board: " + state] + ["%s: %s" % kv for kv in (("Goal", board.goal), ("Run goal", board.run_goal)) if kv[1]] + ["", out[0], rule] + out[1:]
     out += ["", "In flight: %d/%d%s" % (len(flight), board.limit, " (%s)" % ", ".join(sec for _, sec in flight) if flight else "")]
     if len(flight) > board.limit:
         out.append("WARNING: more than one card in flight")
@@ -116,13 +116,13 @@ def _budget(board, cards):
     return " Pauses after the cards in flight."
 
 
-def resume(board, repaired, slug=None, cards=None):
+def resume(board, repaired, slug=None, cards=None, goal=None):
     with board_lock(board.root):
         board.__init__(board.root)
-        return _resume(board, repaired, slug, cards)
+        return _resume(board, repaired, slug, cards, goal)
 
 
-def _resume(board, repaired, slug=None, cards=None):
+def _resume(board, repaired, slug=None, cards=None, goal=None):
     flight = card_slugs(board)
     if slug is not None and slug not in [sl for _, _, sl in flight]:
         print("no card in flight with the slug %s (in flight: %s)" % (slug, ", ".join(sl for _, _, sl in flight) or "none"))
@@ -154,8 +154,11 @@ def _resume(board, repaired, slug=None, cards=None):
         return 0
     if not running:
         board.set("running", "board running")
-    print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets)
-          + (_budget(board, cards) if cards else ""))
+    said = "Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets) \
+        + (_budget(board, cards) if cards else "")
+    if cards:  # a budget starts a new run: its goal, or none
+        board.set_run_goal(goal)
+    print(said + (" Run goal: %s." % goal if goal else ""))
     return 0
 
 
@@ -292,7 +295,8 @@ def card_brief(board, slug):
             "Work this card only: no `board.py pick`, no other card, no question to the user. Stop after ship, after Blocked, or when a gate "
             "or hook says the board is paused (save the card per **Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, "
             "version if shipped, what it waits on if Blocked, open findings."
-            % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, found.field("Phase") or "?", bp))
+            % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, found.field("Phase") or "?", bp)
+            + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1]))
 
 
 def session_title(board):
