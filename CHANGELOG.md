@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.47.0] - 2026-12-05
+
+### Added
+- `board.py ship` no longer stops when a project has no release command and no scripts/release.sh: it runs the config tests, tags v<version> and pushes main and the tag to origin (tag only when there is no origin).
+
 ## [0.46.1] - 2026-12-05
 
 ### Fixed
