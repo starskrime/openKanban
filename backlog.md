@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Web board: the Start button on Backlog cards shows only sometimes** (asked 2026-12-05) — user: "i see some problms on web ui. 2nd start button sometimes i see on backlog card sometimes no.". Size: ?. Phase: intake.
+- **Web board: the Start button on Backlog cards shows only sometimes** (asked 2026-12-05) — user: "i see some problms on web ui. 2nd start button sometimes i see on backlog card sometimes no.". Size: ?. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/web-board-the-start-button-on-backlog-cards-shows-only-sometimes.md`.
   Prompt: On the web board, find why the Start button on a Backlog card appears for some cards or at some times and not others, and make it show consistently by one clear rule; done when the rule is stated and every Backlog card that rule covers shows Start, checked across board states (running, pausing, paused).
 
 ## Ready for review
