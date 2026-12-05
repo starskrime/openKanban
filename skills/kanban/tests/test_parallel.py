@@ -890,6 +890,9 @@ def selftest_parallel_ship():
         assert git(d, "log", "-1", "--format=%s", "v0.1.0").stdout.strip() == "changelog v0.1.0 (ann)"
         assert git(origin, "rev-parse", "v0.1.0").stdout.strip() == git(d, "rev-parse", "v0.1.0").stdout.strip(), "tag not pushed"
         assert git(origin, "merge-base", "--is-ancestor", "v0.1.0", "main").returncode == 0, "main not pushed"
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])  # no origin remote: tag only
+        rc, out = run_cli(d, "ship", "ann", "--tests", "true")
+        assert rc == 0 and "nothing pushed" in out and "Shipped ann as v0.29.0" in out and "v0.29.0" in git(d, "tag", "--list").stdout, (rc, out)
 
         # fix round 1: the tested sha is what merges; a commit after the retest is refused
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])

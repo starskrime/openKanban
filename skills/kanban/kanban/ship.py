@@ -349,8 +349,10 @@ def _ship(root, slug, tests_cmd, release_cmd):
             if isinstance(cfg, str) and cfg.strip() else subprocess.CompletedProcess([], 0, "")
         if not ran.returncode:
             ran = git(root, "tag", "-a", "v" + version, "-m", "v" + version)
-        if not ran.returncode:
+        if not ran.returncode and git(root, "remote", "get-url", "origin").returncode == 0:
             ran = git(root, "push", "--atomic", "origin", main, "refs/tags/v" + version)
+        elif not ran.returncode:
+            print("No origin remote: tagged v%s, nothing pushed" % version)
     if ran.returncode:
         tagged = git(root, "rev-parse", "-q", "--verify", "refs/tags/v" + version).returncode == 0
         stop("the release failed (exit %d: %s); the tag v%s %s" % (ran.returncode, _tail(ran.stdout + (ran.stderr or "")), version, "exists" if tagged else "does not exist"))
