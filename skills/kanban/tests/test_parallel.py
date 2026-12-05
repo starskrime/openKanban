@@ -129,10 +129,10 @@ def selftest_parallel_hook():
             code = run(["gate", "nobody"], d)
         assert code == 1 and "no card in flight with the slug nobody (in flight: card-a, card-b)" in out.getvalue(), out.getvalue()
 
-        # step_brief carries slug, worktree, branch and the prefix
+        # step_brief carries slug, worktree and branch
         setup(card("A", "card-a"), pad_for=["card-a"])
         text = step_brief(d, "card-a", "plan")
-        assert "card:card-a:" in text and os.path.join(d, ".claude", "worktrees", "card-a") in text and "Branch:" in text, text
+        assert "Card slug: card-a" in text and os.path.join(d, ".claude", "worktrees", "card-a") in text and "Branch:" in text, text
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
