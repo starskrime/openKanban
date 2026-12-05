@@ -16,7 +16,7 @@ feat/scrum-loop-product-goal-run-goal-run-review-run-retro
 none
 
 ## Step
-7 Review
+7 QA
 
 ## Steps
 none
@@ -28,6 +28,7 @@ none
 - [x] Task 2 Goal and run goal — 06ad8f0
 - [x] Task 3 Metrics SLE and age — e32ee00
 - [x] Task 4 Run review and run retro — 6d1a39b
+- [x] review fix round — R1 (web Start keeps the Run goal)
 - [x] Task 5 Prose — 1451a1e
 - [ ] review
 - [ ] tests
@@ -37,7 +38,7 @@ none
 none
 
 ## Next action
-Review (reviewer, then final reviewer) from git diff main...
+QA: rebase, targeted groups, evidence, retro, ship.
 
 ## Decisions
 - user chose (2026-12-05 research reply) Scrumban: a run is the sprint; user is Product Owner and accountable Scrum Master; skip Daily Scrum, points, velocity, burndown, calendar timeboxes.
@@ -47,7 +48,9 @@ Review (reviewer, then final reviewer) from git diff main...
 - drift check (researcher): Prompt matches the proposed follow-up; spec covers items 1-5 and the skips; nothing added beyond them.
 
 ## Open findings
-none
+- R1 fixed in the review fix round (web per-card Start keeps the Run goal; test added). Was: R1 (reviewer, medium) skills/kanban/kanban/flow.py:159: `if cards: board.set_run_goal(goal)` also runs for the web board's per-card Start (web.py:240 `resume(..., cards=len(held) + 1)`), so clicking Start on one card erases the user's Run goal mid-run. Fix: clear only when the CLI asks (`--cards N` without `--goal` passes ""); None leaves the line alone.
+- Final review: pass; items 1-5 of the Prompt covered, skips respected, security rule and role rule counts unchanged, no guard removed.
+- R2 (reviewer, low, my call: keep) run-review lists every Blocked card, also ones blocked before the run: the "why" is still what the user needs.
 
 ## Tests
 - `python3 skills/kanban/board.py selftest scrum gates parallel groups board archive git` -> board.py: selftest passed (archive board gates git groups parallel scrum)
