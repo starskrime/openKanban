@@ -7,26 +7,26 @@ user (asked 2026-12-05): "now we need have skill with tha same dexcibtion and lo
 Replace the card lead's role subagents with role skills (card-lead, implementer, reviewer, final-reviewer, researcher, optimizer), each carrying its agreed Character and 5-7 sentence description; the main session orchestrates and dispatches one kanban:card agent per ticket that works the whole SDLC through those skills with no nested subagents, compacting by size (autoCompactWindow 100000) with the scratchpad carrying state; follow the approved spec.
 
 ## Branch
-none
+feat/roles-as-skills-one-card-agent-per-ticket
 
 ## Worktree
-none
+.claude/worktrees/roles-as-skills-one-card-agent-per-ticket
 
 ## Head
-none
+6922d82 (feat/roles-as-skills-one-card-agent-per-ticket)
 
 ## Step
-4 Spec and plan: plan written
+7 Review: final review of the branch
 
 ## Steps
 none
 
 ## Done
 - [x] plan — spec+plan checkpoint
-- [ ] Task 1 Role skills and the card agent
-- [ ] Task 2 reference.md and flows
-- [ ] Task 3 Code
-- [ ] Task 4 Tests and docs
+- [x] Task 1 Role skills and the card agent — 6922d82
+- [x] Task 2 reference.md and flows — 6922d82
+- [x] Task 3 Code — 6922d82
+- [x] Task 4 Tests and docs — 6922d82
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -35,7 +35,7 @@ none
 none
 
 ## Next action
-Make the worktree, build Task 1.
+Final review subagent on the branch diff, then fix round if needed, move qa.
 
 ## Decisions
 - user decisions (chat, 2026-12-05): replace /kanban, no second system; main session orchestrates, one subagent per ticket works the whole SDLC; no nested subagents; compaction by size inside the card agent, not per phase (Claude Code cannot force a subagent to compact at a phase boundary).
@@ -48,12 +48,16 @@ Make the worktree, build Task 1.
 none
 
 ## Tests
-none
+`board.py selftest git archive locks board parallel web paths gates` -> each "selftest passed" on 6922d82 (worktree).
 
 ## External state
 none
 
 ## Notes
+- `claude plugin validate .` on the branch: passed with warnings (pre-existing TS warnings in hooks/register*.tsx); lists agents: kanban:card and the six role skills.
+- autoCompactWindow verified in the engine's agent schema (2.1.333): "Token count at which this agent compacts its own conversation when it runs as a subagent", min 100000.
+- PreCompact inside a subagent: not verified; card-lead loop re-reads the scratchpad after compaction anyway.
+- test_gates_metrics copied the live Board: line (pausing after this card) so the gates group failed at release; the copy now sets Board: running.
 - Agent-file frontmatter fields (model, disallowedTools, skills, autoCompactWindow, hooks, maxTurns) per the mod API AgentSpec ("every field an agent file may carry"); autoCompactWindow in an agents/*.md file is unverified — fallback $.agent.register in hooks/register.tsx.
 - Skills cannot run /compact; PreCompact hook stdout becomes compaction instructions; SessionStart(compact) runs board.py recall.
 - This repo is the plugin source: edit here, not the plugin cache.
