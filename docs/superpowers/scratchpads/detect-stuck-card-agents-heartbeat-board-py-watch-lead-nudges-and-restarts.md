@@ -13,7 +13,7 @@ feat/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts
 .claude/worktrees/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts
 
 ## Head
-f4fc37e
+002b8a9
 
 ## Step
 5 Build
@@ -23,7 +23,7 @@ none
 
 ## Done
 - [x] size
-- [ ] build
+- [x] build
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Build: selftest web, watch, parallel; commit web badge; SKILL.md Lead watch rule + reference.md § Card lead line; build-done commit; then review.
+Review: rebase on main, reviewer on git diff main...
 
 ## Decisions
 - my calls are in the spec: attribution by cwd/command path/card: prefix; running = within timeout; looping = same command hash x loop_count; only hooked tools count.
@@ -41,7 +41,7 @@ Build: selftest web, watch, parallel; commit web badge; SKILL.md Lead watch rule
 none
 
 ## Tests
-selftest watch passed (after f4fc37e); node --check board.js passed; web and parallel not yet run.
+selftest watch, web, parallel, git passed (002b8a9); node --check board.js passed.
 
 ## External state
 none
