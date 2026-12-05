@@ -4,7 +4,7 @@ Board: running
 
 ## Doing
 
-- **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** (asked 2026-12-05) — user: "i see some problms on web ui. first of all i see start button on top right during active agent running but should be pause also my ask was pause and pause now shold be single button and on clikc opens options.". Size: ?. Phase: intake.
+- **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** (asked 2026-12-05) — user: "i see some problms on web ui. first of all i see start button on top right during active agent running but should be pause also my ask was pause and pause now shold be single button and on clikc opens options.". Size: ?. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/web-board-pause-in-the-top-right-while-a-run-works-pause-and-pause-now-as-one-button-with-options.md`.
   Prompt: On the web board, while the board is running (agents working cards), the top-right control shows Pause, not Start; Pause and Pause now become one Pause button that opens a menu with both options on click; done when a running board shows the Pause button, its menu offers Pause and Pause now, and each does what board.py pause / pause now do.
 
 ## Ready for review
