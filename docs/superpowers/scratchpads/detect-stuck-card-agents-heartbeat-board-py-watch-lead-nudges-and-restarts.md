@@ -25,14 +25,14 @@ none
 - [x] size
 - [x] build
 - [x] review
-- [ ] tests
+- [x] tests
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-QA: approval gates, evidence per done-when item, Release, retro, ship.
+Ship: rebase on main, board.py ship with the targeted tests.
 
 ## Decisions
 - my calls are in the spec: attribution by cwd/command path/card: prefix; running = within timeout; looping = same command hash x loop_count; only hooked tools count.
@@ -55,8 +55,26 @@ none
 - Done in build: watch.py, hook heartbeat, config watch defaults, cli watch, usage line, pane_data last_activity/stuck, test_watch.py (group watch, bad-config cases); web badge in board.js renderInflight and .badge--warn in app.css.
 - Pausing taken as paused (2026-12-05): the injected context said "The Kanban board is pausing. The card in Doing is <this card>; its scratchpad ... is your memory of it", which reads like the Pause now handoff; with card-lead rule 3 ("on a pause save the card") and the brief's "stop when a gate or hook says the board is paused" I saved and stopped without running `board.py gate`, which said "Go on. The card is in Doing." Fix: the pausing text should say "finish this card; start no new one".
 
+## Evidence
+
+- Tests: `selftest watch web parallel git` -> board.py: selftest passed (watch, web, parallel, git) (on 594a28d)
+- Diff: 13 files changed, 258 insertions(+), 3 deletions(-)
+- Commits: 594a28d fix(watch): name the background-command limit; 9db3bb6 docs(kanban): Lead stuck-watch rule and reference line; 3e08d2b feat(web): last activity and stuck badge per in-flight card; 0c612bb feat(watch): heartbeat in the hook, board.py watch verdicts, pane data
+- Open findings: none (review: 1 low, fixed in 594a28d; final review: pass, no findings)
+- Note: branch not rebased on main
+- [x] selftest group watch shows each verdict: ok, idle, looping, over SLE — tests/test_watch.py asserts ok, idle, looping and over SLE verdicts; selftest watch passed
+- [x] SKILL.md and reference.md carry the Lead watch rule: nudge, then restart, then Blocked — SKILL.md Lead rule 12 and reference.md § Card lead stuck-watch line; selftest git passed
+- [x] the web board shows last activity and a stuck badge per in-flight card — pane_data last_activity/stuck (test_watch, test_board_basics) and board.js renderInflight badge; selftest web passed
+
+## Retro
+
+- Slowed us: The injected 'board is pausing' context read like a pause, so the card saved and stopped once before the Lead corrected it.
+- Fix waves: 0
+- Open findings at ship: none (review: 1 low, fixed in 594a28d; final review: pass, no findings)
+Lesson candidate: The pausing context should tell a card agent to finish its card and start no new one.
+
 ## Release
-none
+- Stuck watch for card agents: the hook records each in-flight card's last tool call, `board.py watch` gives each card ok, idle, looping or over SLE (thresholds in kanban.json `watch`), the Lead nudges, restarts, then blocks a stuck card, and the web board shows last activity and a stuck badge.
 
 ## Ledger
 none
