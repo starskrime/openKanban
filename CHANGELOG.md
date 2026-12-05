@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.51.0] - 2026-12-05
+
+### Added
+- Stuck watch for card agents: the hook records each in-flight card's last tool call, `board.py watch` gives each card ok, idle, looping or over SLE (thresholds in kanban.json `watch`), the Lead nudges, restarts, then blocks a stuck card, and the web board shows last activity and a stuck badge.
+
 ## [0.50.4] - 2026-12-05
 
 ### Fixed
