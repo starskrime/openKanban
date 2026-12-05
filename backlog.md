@@ -22,6 +22,7 @@ Board: running (2026-12-05) — cards left: 1
 - **Ship gaps: Branch field, Shipped entry and archive push done by board.py** (asked 2026-12-05) — user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)". Size: ?. Phase: intake.
   Prompt: Close the three manual steps every ship needed in the last run: a board.py command (or isolate step) writes the card's Branch: field so ship never needs a hand edit; board.py ship writes the card's Shipped entry (title, version, date, one-line summary from the story's Release, Story link) and removes the card from QA; the archive commit is pushed with main so main matches origin after ship; the Lead and card-lead rules drop the hand steps; done when a test ship of a card with no hand edits ends with the card in Shipped, main equal to origin, and the tag on origin.
 - **Web board: a card in Doing still shows in Backlog** (asked 2026-12-05) — user: "also found that card was in doing but web still was in backlog". Size: ?. Phase: intake.
+  Prompt: On the web board, a card that backlog.md has in Doing still showed in the Backlog column; find why the web board shows a stale column (missed refresh, cached /api/board, the served board.js version, or the pick's move not reaching the page) and fix it at the root; done when a card moved to Doing by board.py pick shows in Doing on the open web board within one refresh, with a test for it.
 
 
 ## Blocked
