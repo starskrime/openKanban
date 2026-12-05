@@ -1,6 +1,6 @@
 # Backlog
 
-Board: pausing (2026-12-05) — after "Retro counts Blocked waits by column, not commit subject"
+Board: running
 
 ## Doing
 
