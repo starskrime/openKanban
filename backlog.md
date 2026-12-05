@@ -8,10 +8,6 @@ Board: running
 
 ## QA
 
-- **Web board: the top right says Pausing while a started run works** (asked 2026-12-05) — user: "i see some problms on web ui. also i see on top right pausing but i did ask start and he did run agents to develop". Size: small. Phase: build. Branch: `fix/web-board-the-top-right-says-pausing-while-a-started-run-works`. Scratchpad: `docs/superpowers/scratchpads/web-board-the-top-right-says-pausing-while-a-started-run-works.md`.
-  Accept: a run started with a card budget (web Start, /kanban start) keeps Board: running while its last card works, so the header reads Running; only `pause` writes pausing; once the budget's cards are done pick stops with Paused: and the board reads paused.
-  Prompt: On the web board, the top-right status said Pausing even though the user started the board and agents were developing cards; find why and make the status match the real board state; done when a started run shows Running in the top right while it works, and Pausing only after the user asks to pause.
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -27,6 +23,7 @@ Board: running
 
 ## Shipped
 
+- **Web board: the top right says Pausing while a started run works** — v0.50.3 (2026-12-05): a started run reads Running while its last budgeted card works and only Pause sets Pausing; a run whose card budget is used up stops at the next pick; web Start restarts such a run. Story: `docs/superpowers/cards/web-board-the-top-right-says-pausing-while-a-started-run-works.md`.
 - **Web board: the Start button on Backlog cards shows only sometimes** — v0.50.2 (2026-12-05): every Backlog card not on HOLD shows Start in every board state and on every poll; when the board cannot take it yet, Start says why (wait for the card in flight, or Resume). Story: `docs/superpowers/cards/web-board-the-start-button-on-backlog-cards-shows-only-sometimes.md`.
 - **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** — v0.50.1 (2026-12-05): while a Claude Code session works the board, the top right shows the Pause menu (Pause on next ticket / Pause now) instead of a lone Start; the band mod heartbeat carries busy and /api/board returns working. Story: `docs/superpowers/cards/web-board-pause-in-the-top-right-while-a-run-works-pause-and-pause-now-as-one-button-with-options.md`.
 - **Rename the plugin to openKanban and refresh the README** — v0.50.0 (2026-12-05): the plugin is now openkanban@openkanban (breaking: old kanban@kanban-plugins installs move with four printed commands; every session and /kanban update print them while the old install remains); agent and skills are openkanban:card and openkanban:<role>, /kanban is unchanged; the README is refreshed for v0.49.x with an Upgrading section. Story: `docs/superpowers/cards/rename-the-plugin-to-openkanban-and-refresh-the-readme.md`.
