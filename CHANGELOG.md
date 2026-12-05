@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.50.1] - 2026-12-05
 
 ### Fixed
+- 0.50.1 (patch). Fixed: while a Claude Code session works the board, the web board's top right shows the Pause menu (Pause on next ticket / Pause now), not a lone Start; the band mod heartbeat now carries busy and /api/board returns working.
+
+## [0.50.1] - 2026-12-05
+
+### Fixed
 - Web board: while a Claude Code session works the board (intake, or between cards), the top right shows the Pause button, with Pause on next ticket and Pause now in its menu, and no longer a lone Start. The band mod's heartbeat now carries whether its main loop is mid-turn, and `/api/board` returns it as `working`.
 
 ## [0.50.0] - 2026-12-05
