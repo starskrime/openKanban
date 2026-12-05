@@ -25,7 +25,7 @@ none
 - [x] size
 - [x] build
 - [x] review
-- [ ] tests
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -53,8 +53,24 @@ none
 - Possible causes (Lead's guesses, unverified): the page missed a poll; /api/board or board.js cached; the web board served by the installed plugin copy 0.50.0 (cache) while main has newer code; the pick commit not seen by the server's board read.
 - Another card agent (Detect stuck card agents) works in parallel in its own worktree; it touches hooks.py, SKILL.md, reference.md and may touch skills/kanban/web/board.js (stuck badge). Keep this card's diff small and rebase before ship.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest web` -> board.py: selftest passed (web) (on 0488c88)
+- Diff: 2 files changed, 14 insertions(+), 3 deletions(-)
+- Commits: 0488c88 fix(web): a card that changes column redraws even while focus sits on its buttons
+- Open findings: none (review and final review: pass, no findings)
+- [x] a card that changes column redraws on the next poll even while focus sits on its card buttons: draw() releases the hold when placeOf(data) differs; test_web_server check_08 runs placeOf in node (Backlog vs Doing differ) — checked
+- [x] open forms and the open Pause menu still hold the redraw: formOpen() || menuOpen() branches kept; test asserts the condition string — checked
+- [x] a test checks it: check_08_setup in skills/kanban/tests/test_web_server.py, red before the fix, green after — checked
+
+## Retro
+
+- Slowed us: nothing slowed us; the cause (draw() focus hold) was found by reading board.js, not by caching guesses
+- Fix waves: 0
+- Open findings at ship: none (review and final review: pass, no findings)
+
 ## Release
-none
+- Web board: a card the Lead picks now moves to Doing on the next poll, even when focus is still on its Start button.
 
 ## Ledger
 none
