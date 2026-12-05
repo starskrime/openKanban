@@ -446,6 +446,8 @@ class Board:
             if held and mine is not None and mine not in held:
                 return ""
             return "The board is paused (%s)." % self.since
+        if self.state == "running" and self.cards_left == 0 and not self.doing_all:
+            return "The run's cards are done (cards left: 0)."
         if self.state == "pausing" and self.pausing_over():
             return 'The board pauses after "%s", and that card is no longer in flight (Doing, Ready for review or QA).' % self.last_card
         return ""

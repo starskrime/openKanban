@@ -505,17 +505,18 @@ def selftest_parallel_run_n():
         assert Board(d).state == "running" and Board(d).cards_left == 2
         assert cap(["pick"], d) == (0, 'Next: "A"\n') and Board(d).cards_left == 1, "N=1: A took one off the budget"
         ship(d, "A")
-        assert cap(["pick"], d) == (0, 'Next: "B"\n') and Board(d).state == "pausing", "the budget is spent: pausing after B"
-        assert titles(d, "Backlog") == ["C"]
+        assert cap(["pick"], d) == (0, 'Next: "B"\n') and Board(d).state == "running" and Board(d).cards_left == 0, "the budget is spent: B works, the board still reads running"
+        assert cap(["pick"], d) == (0, 'Doing: "B"\n') and titles(d, "Backlog") == ["C"], "a spent budget starts nothing more"
+        assert Board(d).stop_reason() == "", "B is still in flight"
         ship(d, "B")
         code, out = cap(["pick"], d)
         assert code == 1 and out.startswith("Paused:") and Board(d).state == "paused" and titles(d, "Backlog") == ["C"], out
         # parallel 3: both start in one pick; in-flight cards count toward N
         d = repo(3, doing=("X",))
         assert cap(["resume", "--cards", "2"], d)[0] == 0 and Board(d).cards_left == 1, "X counts: one more card"
-        assert cap(["pick"], d)[0] == 0 and sorted(titles(d, "Doing")) == ["A", "X"] and Board(d).state == "pausing" and titles(d, "Backlog") == ["B", "C"]
+        assert cap(["pick"], d)[0] == 0 and sorted(titles(d, "Doing")) == ["A", "X"] and Board(d).state == "running" and Board(d).cards_left == 0 and titles(d, "Backlog") == ["B", "C"]
         d = repo(3, doing=("X", "Y"))
-        assert cap(["resume", "--cards", "2"], d)[0] == 0 and Board(d).state == "pausing", "N already in flight: pausing at once"
+        assert cap(["resume", "--cards", "2"], d)[0] == 0 and Board(d).state == "running" and Board(d).cards_left == 0, "N already in flight: no more cards start"
         assert cap(["pick"], d)[0] == 0 and sorted(titles(d, "Doing")) == ["X", "Y"]
         # usage errors, and a paused board with a gap still refuses
         for bad in (["0"], ["-1"], ["x"], []):
@@ -531,7 +532,13 @@ def selftest_parallel_run_n():
             r = ask(d, {"slug": "b"})
             assert r["ok"] is True and r["state"] == "running", (line, r)
             assert titles(d, "Backlog")[0] == "B" and Board(d).cards_left == 1, line
-            assert cap(["pick"], d)[0] == 0 and titles(d, "Doing") == ["B"] and Board(d).state == "pausing", line
+            assert cap(["pick"], d)[0] == 0 and titles(d, "Doing") == ["B"] and Board(d).state == "running" and Board(d).cards_left == 0, line
+            assert cap(["pause"], d)[0] == 0 and Board(d).state == "pausing", "only pause writes pausing: " + line
+            assert cap(["resume", "--cards", "1"], d)[0] == 0 and Board(d).cards_left == 0, "resume while B works: B is the one card"
+            assert cap(["pick"], d)[0] == 0 and titles(d, "Backlog") == ["A", "C"], "spent budget does not pick A: " + line
+        d = repo(2, line="running (2026-01-01) \u2014 cards left: 0")  # a spent run, nothing in flight: the header shows Start
+        r = ask(d, {})
+        assert r["ok"] is True and Board(d).state == "running" and Board(d).cards_left is None, ("Start lifts a spent budget", r)
         d = repo(2, doing=("X",))
         r = ask(d, {"slug": "b"})
         assert r["ok"] is True and Board(d).cards_left == 1 and titles(d, "Backlog")[0] == "B", "idle slot at N=2: X counts, B takes the last"
