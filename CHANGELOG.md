@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.50.0] - 2026-12-05
+
+### Added
+- **Breaking:** the plugin is now `openkanban@openkanban` (it was `kanban@kanban-plugins`), and its agent and skills are `openkanban:card`, `openkanban:card-lead` and `openkanban:<role>`. You still type `/kanban`. An old install cannot update itself to the new name. Move to it in a terminal: `claude plugin uninstall kanban@kanban-plugins` (add `-s <scope>` if it was not installed at user scope), `claude plugin marketplace remove kanban-plugins`, `claude plugin marketplace add starskrime/openKanban`, `claude plugin install openkanban@openkanban`, then `/reload-plugins`.
+- While kanban@kanban-plugins is still installed, every session start prints those commands. `/kanban update` prints them too, and never removes the old install itself.
+- README refreshed for v0.49.x: install, upgrading, one card agent per card working through role skills, one model setting, Goal and run goal, run-review and run-retro, the SLE and work item age, and the default release.
+
 ## [0.49.1] - 2026-12-05
 
 ### Fixed
