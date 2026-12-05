@@ -28,7 +28,7 @@ none
 - [x] Task 3 Code — 6922d82
 - [x] Task 4 Tests and docs — 6922d82
 - [x] review — final review approve; fix round 5aeb5ab (steps.py executing-plans, brief wording)
-- [ ] tests
+- [x] tests — 583b88a targeted groups passed
 - [ ] ship
 
 ## In flight
@@ -62,6 +62,24 @@ none
 - Agent-file frontmatter fields (model, disallowedTools, skills, autoCompactWindow, hooks, maxTurns) per the mod API AgentSpec ("every field an agent file may carry"); autoCompactWindow in an agents/*.md file is unverified — fallback $.agent.register in hooks/register.tsx.
 - Skills cannot run /compact; PreCompact hook stdout becomes compaction instructions; SessionStart(compact) runs board.py recall.
 - This repo is the plugin source: edit here, not the plugin cache.
+
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git archive locks board parallel web gates paths` -> board.py: selftest passed (archive board gates git locks parallel paths web) (on 583b88a)
+- Diff: 33 files changed, 329 insertions(+), 215 deletions(-)
+- Commits: 583b88a test: step brief no longer carries a dispatch prefix; 5aeb5ab steps: superpowers build step runs executing-plans inline; brief drops subagent wording; 22629dc Roles as skills: one kanban:card agent per card, role skills, orchestrator-only models
+- Open findings: - minor (kept): steps.py ROLE_OF/BRIEF_ROLES/--role and the Agent-brief reminder in steps_reminder are now dead paths; delete in a later card. - minor (kept): test_git_safety reads the spec file by path; moving the spec breaks the git group.
+- Note: branch not rebased on main
+- [x] six role skills carry the spec's Character, description and moved rules, and the selftest checks them — skills/{card-lead,implementer,reviewer,final-reviewer,researcher,optimizer}/SKILL.md; test_git_safety checks Character, verbatim spec description, 1-20 one-sentence rules (git group passes; a cut description fails it)
+- [x] /kanban dispatches one kanban:card agent per card whose definition disallows Agent, Task and Workflow and sets autoCompactWindow 100000 — agents/card.md + reference.md § Card lead subagent_type kanban:card; test_git_safety asserts the frontmatter; claude plugin validate lists agents: kanban:card; engine schema has autoCompactWindow (min 100000)
+- [x] config, hook, brief, setup page and flows drop the role subagents while old kanban.json files still load — config.py orchestrator-only models with old keys ignored (board group test), hooks.py intake: pass removed (board/parallel tests), board.py brief <slug> (archive test), setup.js/html one selector (web group), flows invoke kanban:<role> skills
+
+## Retro
+
+- Slowed us: A test copied the live Board: line, so gates would have failed in release.sh; caught before ship
+- Fix waves: 1
+- Open findings at ship: - minor (kept): steps.py ROLE_OF/BRIEF_ROLES/--role and the Agent-brief reminder in steps_reminder are now dead paths; delete in a later card. - minor (kept): test_git_safety reads the spec file by path; moving the spec breaks the git group.
+Lesson candidate: Tests that copy the live backlog.md set its Board: line to running first.
 
 ## Release
 - One `kanban:card` agent per card: `/kanban` dispatches `agents/card.md` (no Agent, Task or Workflow tool; compacts at 100,000 tokens) and it works the whole card through role skills: `kanban:card-lead`, `kanban:implementer`, `kanban:reviewer`, `kanban:final-reviewer`, `kanban:researcher`; the prompt optimizer (`kanban:optimizer`) and drift check run in your session at intake.
