@@ -8,9 +8,6 @@ Board: pausing (2026-12-05) — after "Retro counts Blocked waits by column, not
 
 ## QA
 
-- **Retro counts Blocked waits by column, not commit subject** (asked 2026-12-05) — user: "go". Size: small. Phase: qa. Branch: fix/retro-counts-blocked-waits-by-column-not-commit-subject. Scratchpad: `docs/superpowers/scratchpads/retro-counts-blocked-waits-by-column-not-commit-subject.md`.
-  Prompt: board.py retro (kanban/retro.py:44) counts a Blocked wait for every commit whose subject contains the word blocked, so a card with Blocked in its title (e.g. Scrum loop leftovers, v0.49.0) gets one wait per commit. Count real entries into the Blocked column instead, from the card's column timeline (metrics_events / backlog_events in kanban/metrics.py: a step where Blocked appears in its columns and was not there before). Failing selftest first: a card titled with Blocked that never entered Blocked has 0 waits, and a card that went to Blocked twice has 2. Approved by the user (go) on 2026-12-05.
-  Accept: board.py retro counts entries into the Blocked column from the card's column timeline, not commit subjects; a selftest shows a Blocked-titled card that never entered Blocked has 0 waits and one that entered Blocked twice has 2; run-retro and metrics keep reading the same source (no subject match left).
 
 ## Backlog
 
@@ -27,6 +24,7 @@ Board: pausing (2026-12-05) — after "Retro counts Blocked waits by column, not
 
 ## Shipped
 
+- **Retro counts Blocked waits by column, not commit subject** — v0.49.1 (2026-12-05): board.py retro counts real entries into the Blocked column, so a card with Blocked in its title no longer gets one wait per commit. Story: `docs/superpowers/cards/retro-counts-blocked-waits-by-column-not-commit-subject.md`.
 - **Scrum loop leftovers: goals on the web board, pre-run Blocked cards** — v0.49.0 (2026-12-05): the web board shows the Product Goal and run goal in one line under the header; board.py run-review lists cards Blocked before the run apart, under Still blocked from before this run, with their reason; board.py brief --role also takes the role skill names implementer, reviewer, final-reviewer, researcher. Story: `docs/superpowers/cards/scrum-loop-leftovers-goals-on-the-web-board-pre-run-blocked-cards.md`.
 - **Scrum loop: Product Goal, run goal, run review, run retro** — v0.48.0 (2026-12-05): a user-written Goal: line the card briefs and drift check judge cards against; /kanban resume <N> <goal> writes a Run goal: line; board.py run-review and run-retro print the run's review and at most 2 retro proposals without changing anything; board.py metrics shows the SLE (p85 cycle time) and each in-flight card's age with an alert past it. Story: `docs/superpowers/cards/scrum-loop-product-goal-run-goal-run-review-run-retro.md`.
 - **Default release for projects without one** — v0.47.0 (2026-12-05): board.py ship no longer stops in a project with no release command and no scripts/release.sh; it runs the config tests, tags v<version> and pushes main and the tag to origin (tag only without an origin), and a first version needs no earlier tag. Story: `docs/superpowers/cards/default-release-for-projects-without-one.md`.
