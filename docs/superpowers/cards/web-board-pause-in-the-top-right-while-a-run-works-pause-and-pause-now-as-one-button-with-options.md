@@ -1,53 +1,50 @@
 # Scratchpad: Web board: Pause in the top right while a run works; Pause and Pause now as one button with options
 
+## Card line
+
+- **Web board: Pause in the top right while a run works; Pause and Pause now as one button with options** (asked 2026-12-05) — user: "i see some problms on web ui. first of all i see start button on top right during active agent running but should be pause also my ask was pause and pause now shold be single button and on clikc opens options.". Size: small. Phase: intake. Branch: `fix/web-board-pause-top-right`. Scratchpad: `docs/superpowers/scratchpads/web-board-pause-in-the-top-right-while-a-run-works-pause-and-pause-now-as-one-button-with-options.md`.
+  Prompt: On the web board, while the board is running (agents working cards), the top-right control shows Pause, not Start; Pause and Pause now become one Pause button that opens a menu with both options on click; done when a running board shows the Pause button, its menu offers Pause and Pause now, and each does what board.py pause / pause now do.
+  Accept: my call: while a Claude Code session works the board (band mod heartbeat says busy) the top right shows the Pause button and no lone Start, even with nothing in Doing; the Pause button opens a menu with Pause (on next ticket) and Pause now, which post /api/pause now false / true like board.py pause / pause now; an idle running board and a paused board still show Start; selftest web passes
+
 ## Card
+
 user: "i see some problms on web ui. first of all i see start button on top right during active agent running but should be pause also my ask was pause and pause now shold be single button and on clikc opens options." Asked 2026-12-05. Size: small. Spec and plan: none (small).
 
 ## Prompt
+
 On the web board, while the board is running (agents working cards), the top-right control shows Pause, not Start; Pause and Pause now become one Pause button that opens a menu with both options on click; done when a running board shows the Pause button, its menu offers Pause and Pause now, and each does what board.py pause / pause now do.
 
-## Branch
-fix/web-board-pause-top-right
-
-## Worktree
-/Users/bakirtalibov/Desktop/claude-kanban/.worktrees/web-board-pause-top-right
-
-## Head
-35681eb
-
-## Step
-9 Ship
-
 ## Steps
+
 none
 
 ## Done
+
 - [x] size
 - [x] build
 - [x] review
 - [x] tests
 - [ ] ship
 
-## In flight
-none
-
-## Next action
-Final review, QA (selftest web + claude plugin test .), evidence, retro, ship.
-
 ## Decisions
+
 - The combined Pause menu (Pause on next ticket / Pause now) already exists in board.js pauseMenu. The bug: a running board with nothing in flight and a pickable Backlog counts as idle (readyToStart) and shows Start, which is what happens while the Lead does intake or between cards. Fix: the band mod heartbeat writes its busy flag; /api/board returns working (fresh heartbeat and busy); board.js treats a working board as not idle and shows the Pause menu.
 
 ## Open findings
+
 none blocking. Review (c2d39c5): approve. Minor, not fixed: busy is the mod's in-memory flag; if a main-loop turn ever ends without turn.complete the beat stays busy and the header keeps Pause, the same flag that already holds web Start submits (register.tsx L108), so no new risk.
 Final review (c2d39c5): approve, no findings. Whole diff is the heartbeat busy flag -> /api/board working -> board.js header; nothing removed, nothing extra; Pause menu (pre-existing pauseMenu) posts now false, Pause now confirms then posts now true; paused and idle running keep Start.
 
 ## Tests
+
 selftest web: passed (new /api/board working check, red first). claude plugin test .: 37 pass (new busy heartbeat test, red first). node --check board.js ok.
 
 ## External state
+
 none
 
 ## Notes
+
 Related Backlog cards (not this card's scope): "Web board: the top right says Pausing while a started run works" and "Web board: the Start button on Backlog cards shows only sometimes".
 - Pausing cause: flow._pause sets "pausing" when a card is in Doing and nothing in board.js reads a working Lead, so after the card ships the Lead stops and the board stays "pausing" until pause completes; the header then reads Pausing.
 - Card Start cause: board.js L466 shows a card Start only when flying().length < limit and (state running or nothing flying); between polls flying() flips as cards move, and while paused/pausing with a card in flight it hides.
@@ -71,7 +68,5 @@ Related Backlog cards (not this card's scope): "Web board: the top right says Pa
 - Open findings at ship: none blocking. Review (c2d39c5): approve. Minor, not fixed: busy is the mod's in-memory flag; if a main-loop turn ever ends without turn.complete the beat stays busy and the header keeps Pause, the same flag that already holds web Start submits (register.tsx L108), so no new risk. Final review (c2d39c5): approve, no findings. Whole diff is the heartbeat busy flag -> /api/board working -> board.js header; nothing removed, nothing extra; Pause menu (pre-existing pauseMenu) posts now false, Pause now confirms then posts now true; paused and idle running keep Start.
 
 ## Release
-0.50.1 (patch). Fixed: while a Claude Code session works the board, the web board's top right shows the Pause menu (Pause on next ticket / Pause now), not a lone Start; the band mod heartbeat now carries busy and /api/board returns working.
 
-## Ledger
-none
+0.50.1 (patch). Fixed: while a Claude Code session works the board, the web board's top right shows the Pause menu (Pause on next ticket / Pause now), not a lone Start; the band mod heartbeat now carries busy and /api/board returns working.
