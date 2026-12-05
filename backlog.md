@@ -6,11 +6,11 @@ Board: pausing (2026-12-05) — after "Scrum loop: Product Goal, run goal, run r
 
 ## Ready for review
 
+## QA
+
 - **Scrum loop: Product Goal, run goal, run review, run retro** (asked 2026-12-05) — user: "add the scrum follow-up card and run it". Size: project. Phase: build. Branch: feat/scrum-loop-product-goal-run-goal-run-review-run-retro. Spec: `docs/superpowers/specs/2026-12-05-scrum-loop-design.md`. Plan: `docs/superpowers/plans/2026-12-05-scrum-loop.md`. Scratchpad: `docs/superpowers/scratchpads/scrum-loop-product-goal-run-goal-run-review-run-retro.md`.
   Accept: board.py metrics prints an SLE line and alerts on an in-flight card older than it; resume --cards N --goal writes a Run goal line and status/brief show the Goal line; board.py run-review and run-retro print the run review and at most 2 retro proposals without changing any file.
   Prompt: Close the Scrum gaps from the 2026-12-05 research (user = Product Owner and accountable Scrum Master; a run = the sprint): (1) a user-written Goal: line under Board: in backlog.md, which the drift check and card lead judge cards against; (2) a run goal: /kanban resume N with an optional goal, written to the board for the run; (3) at the end of a run, a short run review for the user: shipped vs the goal, what did not ship and why, a proposed backlog reorder that changes nothing without the user; (4) a run retro that adds up the run's card retros (fix rounds, blocked time, repeated lessons) into at most 2 improvements offered as cards or lesson candidates; (5) work item age and a service level expectation line (85th percentile cycle time) in board.py metrics, with an age alert for a card in flight past it. Skip Daily Scrum, story points, velocity, burndown and calendar timeboxes. Keep the one security rule and the role skills short; logic in board.py, not prose.
-
-## QA
 
 ## Backlog
 
