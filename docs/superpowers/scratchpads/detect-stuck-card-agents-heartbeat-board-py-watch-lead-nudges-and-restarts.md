@@ -7,16 +7,16 @@ user: "we need to have some solution to check subagents statuses for stucking" A
 Add a stuck check for card agents: the existing PreToolUse hook (board.py hook) records per in-flight card (found by its worktree cwd) the time and a hash of each tool call in the git common dir; a new board.py watch prints per in-flight card its Phase, minutes since the last tool call, last commit and scratchpad change, and one verdict ok / idle (no tool call for 10 min, not while a command still runs) / looping (same command or same failing test 3 times in a row) / over SLE; the Lead runs board.py watch every few minutes while it waits on card agents: first stuck verdict sends the agent a nudge, second stops it and dispatches a fresh card agent from the scratchpad, third sends the card to Blocked as Waits on you: stuck in <phase>; the web board shows last activity per in-flight card and a stuck badge; the thresholds are kanban.json settings with these defaults; done when tests show each verdict, the Lead rule is in SKILL.md and reference.md, and the web board shows the badge.
 
 ## Branch
-none
+feat/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts
 
 ## Worktree
-none
+.claude/worktrees/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts
 
 ## Head
 none
 
 ## Step
-4 Spec and plan
+5 Build
 
 ## Steps
 none
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Commit spec+plan, approval spec, create worktree, build test first.
+Build: test_watch.py red, then watch.py, hook, config, cli, web, docs.
 
 ## Decisions
 - my calls are in the spec: attribution by cwd/command path/card: prefix; running = within timeout; looping = same command hash x loop_count; only hooked tools count.

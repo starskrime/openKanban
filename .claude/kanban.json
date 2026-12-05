@@ -5,35 +5,28 @@
   "models": {
     "orchestrator": {
       "model": "opus"
-    },
-    "implement": {
-      "model": "sonnet",
-      "mode": "subagent"
-    },
-    "tests": {
-      "model": "haiku",
-      "mode": "subagent"
-    },
-    "review": {
-      "model": "sonnet",
-      "mode": "subagent"
-    },
-    "final_review": {
-      "model": "opus",
-      "mode": "subagent"
-    },
-    "research": {
-      "model": "sonnet",
-      "mode": "subagent"
-    },
-    "optimizer": {
-      "model": "sonnet",
-      "mode": "subagent"
     }
   },
   "tests": "",
   "release": [],
   "version": 1,
   "auto_update_offered": true,
-  "steps": false
+  "steps": false,
+  "parallel": 4,
+  "gates": [],
+  "ready": [
+    "size",
+    "accept"
+  ],
+  "done": [
+    "tests",
+    "checks",
+    "release"
+  ],
+  "notify": {
+    "desktop": false,
+    "bell": false,
+    "command": ""
+  },
+  "release_commands": []
 }
