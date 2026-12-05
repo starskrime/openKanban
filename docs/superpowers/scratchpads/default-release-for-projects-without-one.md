@@ -54,5 +54,22 @@ none
 - Trial: scratch repo (no scripts/release.sh, release [] in kanban.json): the card went to Blocked 'approve a release command'.
 - v0.46.1 fixed the CHANGELOG commit for a new CHANGELOG.md; a repo with no version tags yet is not covered (first version?).
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest parallel` -> board.py: selftest passed (parallel) (on 60ba4d2)
+- Diff: 4 files changed, 35 insertions(+), 6 deletions(-)
+- Commits: 60ba4d2 ship: default release tags without pushing when there is no origin; 20cd000 ship: default release (config tests, tag, push) when no release is set up
+- Open findings: none
+- Note: branch not rebased on main
+- [x] with no release command and no scripts/release.sh, ship runs the config tests, tags v<version> and pushes main and the tag to origin — selftest_parallel_ship: config tests ran on the tagged CHANGELOG commit; v0.1.0 and main are on the bare origin
+- [x] a repo with no v* tags ships its first version — same case deletes v0.28.0 and has no CHANGELOG; ships as v0.1.0
+- [x] the release command and scripts/release.sh paths are unchanged — those branches untouched in ship.py; all existing --release cases in selftest_parallel_ship pass
+
+## Retro
+
+- Slowed us: The trial's Blocked came from ship.py's own stop() after the merge, not from SKILL text; a scratch repo may also lack an origin remote.
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 - `board.py ship` no longer stops when a project has no release command and no scripts/release.sh: it runs the config tests, tags v<version> and pushes main and the tag to origin (tag only when there is no origin).
