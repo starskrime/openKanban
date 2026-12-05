@@ -2,9 +2,11 @@
 
 import os
 import re
+from datetime import datetime
 
 from .base import BoardError, write_atomic
 from .lessons import FIX_WAVE, check_lesson_text
+from .metrics import metrics_events
 from .scratchpad import scratchpad_sections
 from .steps import _steps_lock, read_steps
 from .story import card_timeline
@@ -41,7 +43,13 @@ def _retro(root, slug, line, candidates):
     title = re.match(r"# Scratchpad: (.+)", text)
     waits = 0
     if title:
-        waits = sum(1 for t in card_timeline(root, title.group(1).strip(), rel) if re.search(r"\bblocked\b", t["subject"], re.I))
+        name = title.group(1).strip()
+        commits = card_timeline(root, name, rel)
+        if commits:  # entries into the Blocked column since the card's oldest timeline commit
+            since = datetime.fromisoformat(commits[-1]["date"].replace("Z", "+00:00")).timestamp()
+            seq = metrics_events(root)[1].get(name, [])
+            waits = sum(1 for i, (ts, cols) in enumerate(seq)
+                        if ts >= since and "Blocked" in cols and (i == 0 or "Blocked" not in seq[i - 1][1]))
     block = "## Retro\n\n- Slowed us: %s\n- Fix waves: %d\n- Open findings at ship: %s\n" % (
         line, fixes, "none" if not found or found.lower().rstrip(".") == "none" else found)
     if waits:

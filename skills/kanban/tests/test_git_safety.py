@@ -426,6 +426,20 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert lesson_id("Use set -e.") == lesson_id("use  SET -e") and lesson_id("Use set -e.") != lesson_id("Use set -u.")
         assert re.fullmatch(r"L[0-9a-f]{6}", lesson_id("Use set -e."))
         assert cap(["retro", "nope", "--line", "x"], rr)[0] == 1, "no scratchpad"
+        # Blocked waits: entries into the Blocked column, not commit subjects that say "blocked"
+        bt = "Fix Blocked moves"
+        bw = git_repo({"docs/superpowers/scratchpads/bw.md": "# Scratchpad: %s\n\n## Done\n\n- x\n\n## Release\n\nnone\n" % bt})
+        for n, col in enumerate(("Doing", "Doing", "Blocked", "Doing", "Blocked", "Blocked", "Doing")):
+            write("# P\n\nBoard: running\n\n## Doing\n\n%s\n## Blocked\n\n%s\n## Shipped\n\n" % tuple(
+                "- **%s** (asked 2026-12-05) — user: \"x\". Size: small. Step %d.\n" % (bt, n) if c == col else "" for c in ("Doing", "Blocked")),
+                os.path.join(bw, "backlog.md"))
+            git(bw, "add", "-A")
+            git(bw, "commit", "-qm", "backlog.md: %s step %d" % (bt, n))
+            if n == 1:
+                code, out = cap(["retro", "bw", "--line", "x"], bw)
+                assert code == 0 and "Blocked waits" not in out, "a Blocked title alone is no wait: " + out
+        code, out = cap(["retro", "bw", "--line", "x"], bw)
+        assert code == 0 and "- Blocked waits: 2\n" in out, out
         code, _ = cap(["archive", "rt"], rr)
         assert code == 0 and "## Retro\n\n- Slowed us: Nothing slowed us." in read(os.path.join(rr, "docs/superpowers/cards/rt.md"))
         # lessons: candidates counted across archived stories, accept and reject commit, caps and refusals
