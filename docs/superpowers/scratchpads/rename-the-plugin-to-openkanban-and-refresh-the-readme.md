@@ -1,7 +1,7 @@
 # Scratchpad: Rename the plugin to openKanban and refresh the README
 
 ## Card
-user (asked 2026-12-05): "i see this inn resdme: /plugin marketplace add starskrime/openKanban /plugin install kanban@kanban-plugins which is not up to date"; asked to choose, the user picked "Also rename to openKanban" (over refreshing the README only). Size: project. Spec: none yet. Plan: none.
+user (asked 2026-12-05): "i see this inn resdme: /plugin marketplace add starskrime/openKanban /plugin install kanban@kanban-plugins which is not up to date"; asked to choose, the user picked "Also rename to openKanban" (over refreshing the README only). Size: project. Spec: `docs/superpowers/specs/2026-12-05-rename-openkanban-design.md`. Plan: `docs/superpowers/plans/2026-12-05-rename-openkanban.md`.
 
 ## Prompt
 The user chose (2026-12-05) to rename the plugin to openKanban and refresh the README. (1) Rename the plugin to openkanban and the marketplace to openkanban (plugin.json, marketplace.json), so install reads /plugin marketplace add starskrime/openKanban then /plugin install openkanban@openkanban; every kanban:<agent or skill> reference becomes openkanban:<name> (agents/card.md, role skills, SKILL.md, flows, reference.md, flow.py, steps.py, config.py, base.py, tests); keep the /kanban command name (the skills/kanban folder) so users still type /kanban — my call, least breaking. (2) Migration: /kanban update and the session update check detect the old kanban@kanban-plugins install and print the exact commands to remove it and install openkanban@openkanban; README gets a short Upgrading from kanban@kanban-plugins section. (3) Refresh README.md to match v0.49.x: one card agent per ticket working the SDLC through role skills (no nested subagents, compacts at 100k), one model setting, Goal: and run goal, run-review, run-retro, SLE and work item age in metrics, the default release; drop the per-role models and subagent wording; keep it shorter than today (2,173 words). Breaking for existing installs: bump the minor version and say so in the CHANGELOG.
@@ -16,17 +16,19 @@ none
 none
 
 ## Step
-3 Size (project)
+4 Spec and plan
 
 ## Steps
 none
 
 ## Done
-- [ ] spec
-- [ ] plan
-- [ ] rename
-- [ ] migration path
-- [ ] README refresh
+- [x] spec — spec+plan commit
+- [x] plan — spec+plan commit
+- [ ] Task 1 Failing tests
+- [ ] Task 2 Rename
+- [ ] Task 3 Migration
+- [ ] Task 4 README and CHANGELOG notes
+- [ ] Task 5 Verify
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -35,11 +37,16 @@ none
 none
 
 ## Next action
-Write a short spec (names, migration, what stays /kanban), then the plan.
+spec approval gate, then isolate and Task 1.
 
 ## Decisions
 - user chose the breaking rename (2026-12-05) after being told every existing install must reinstall.
 - my call: the /kanban command name stays (skills/kanban folder), only plugin/marketplace/agent/skill namespaces change.
+- my call: history (CHANGELOG, docs/superpowers, Shipped lines) keeps old names — why: records what shipped.
+- my call: update check reads ~/.claude/plugins/installed_plugins.json (fast, no CLI) — why: SessionStart has a 5 s timeout.
+- my call: never run the uninstall for the user; print the commands — why: security rule.
+- drift check (researcher): Prompt adds the README refresh and rename the user chose; nothing dropped from the verbatim words (the stale install line is fixed).
+- research: old install's update fails `Plugin "kanban" not found` after the rename; the 4 migration commands verified green in a throwaway HOME (CLI 2.1.333).
 
 ## Open findings
 none
