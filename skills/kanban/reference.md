@@ -26,6 +26,7 @@ Several tasks become several cards, each quoting its own part. Commit: `git comm
 
 ### Card lead
 Dispatch one Agent with `subagent_type: openkanban:card` on the `orchestrator` model (`board.py config` `models.orchestrator.model`), description `card:<slug>: lead`, with the brief `board.py brief <slug>` prints plus the CLAUDE.md rules that apply and the accepted lessons. The agent preloads `openkanban:card-lead` (its Character line, loop and rules), invokes the other role skills itself, has no Agent, Task or Workflow tool, and compacts by size. Wait for its report and read nothing else of the card. N cards: one card agent each, in one message. Report says paused: print `board.py status`, stop. Died without a report: dispatch a fresh one.
+- Stuck watch: the hook writes each card's last tool call to `<git common dir>/kanban-heartbeat/<slug>.json`; `board.py watch` reads it as ok, idle (`watch.idle_minutes`, default 10, after the call's timeout), looping (`watch.loop_count`, default 3, identical commands) or over SLE, and the web board shows last activity and a stuck badge.
 
 ## Steps 3 to 8
 - Accept line: `  Accept: <a>; <b>; <c>` (1-3 checkable items), judged against the board's `Goal:` and `Run goal:` lines when present (`board.py brief` names them).
