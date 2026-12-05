@@ -16,7 +16,7 @@ fix/web-board-start-on-backlog
 4466deb
 
 ## Step
-7 Final review
+9 Ship
 
 ## Steps
 none
@@ -25,14 +25,14 @@ none
 - [x] size
 - [x] build
 - [x] review
-- [ ] tests
+- [x] tests
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-Final review of the whole branch, then move to qa.
+Run board.py ship, then verify the code on main.
 
 ## Decisions
 - Rule (my call): every Backlog card not on HOLD shows Start, in every board state (running, pausing, paused) and on every poll; a HOLD card never does. The server stays the judge: a Start it cannot take now is refused with why (running at the limit: start it when the card in flight ships; otherwise use Resume). Reason: the button no longer flips with in-flight cards between polls, and no disabled buttons.
@@ -40,6 +40,7 @@ Final review of the whole branch, then move to qa.
 
 ## Open findings
 - Review (inline, no subagent tool): approve. Accept items met: board.js draws Start from !c.hold alone (board.js:466); slug refusal on a running board at the limit says when it ships, paused/pausing says Resume (web.py:226-228); selftest parallel and web pass. Minor, not fixed: at N>1 the text 'A card is in Doing, QA: start this card when it ships' leaves 'it' loose; cosmetic.
+- Final review: pass. Branch = web.py, board.js, test_parallel.py only; server guard kept (web.py:223) and tested per state; no test removed. No findings above minor.
 
 ## Tests
 - selftest parallel: passed (red first on the new slug refusal text).
@@ -54,8 +55,27 @@ none
 - v0.50.1 added data.working (/api/board) and the header Pause menu; reuse it if it helps.
 - Related Backlog card, not this card's scope: "Web board: the top right says Pausing while a started run works".
 
+## Evidence
+
+- Tests: `board.py selftest parallel; board.py selftest web; node --check board.js` -> selftest passed (parallel); selftest passed (web); node --check ok (on 4466deb)
+- Diff: 3 files changed, 12 insertions(+), 7 deletions(-)
+- Commits: 4466deb web: every non-HOLD Backlog card shows Start; a refused card Start says why
+- Open findings: - Review (inline, no subagent tool): approve. Accept items met: board.js draws Start from !c.hold alone (board.js:466); slug refusal on a running board at the limit says when it ships, paused/pausing says Resume (web.py:226-228); selftest parallel and web pass. Minor, not fixed: at N>1 the text 'A card is in Doing, QA: start this card when it ships' leaves 'it' loose; cosmetic. - Final review: pass. Branch = web.py, board.js, test_parallel.py only; server guard kept (web.py:223) and tested per state; no test removed. No findings above minor.
+- Note: branch not rebased on main
+- [x] the rule is stated in the scratchpad Decisions — Decisions: every Backlog card not on HOLD shows Start in every board state and poll; HOLD never
+- [x] board.js draws a card's Start from that rule alone — board.js:466 if (!c.hold) row.appendChild(button("Start"...; test_parallel asserts that string
+- [x] a card Start the board cannot take now is refused with why — test_parallel: running at limit -> 'A card is in Doing: start this card when it ships.'; paused with card in flight -> 'use Resume to continue it.'; slug Start accepted in running, paused, pausing with nothing in flight
+- [x] checked by selftest parallel — selftest passed (parallel), plus selftest web
+
+## Retro
+
+- Slowed us: The card Start hid itself by mirroring server rules in the page; showing it by one rule and letting the server explain refusals removed the flicker.
+- Fix waves: 0
+- Open findings at ship: - Review (inline, no subagent tool): approve. Accept items met: board.js draws Start from !c.hold alone (board.js:466); slug refusal on a running board at the limit says when it ships, paused/pausing says Resume (web.py:226-228); selftest parallel and web pass. Minor, not fixed: at N>1 the text 'A card is in Doing, QA: start this card when it ships' leaves 'it' loose; cosmetic. - Final review: pass. Branch = web.py, board.js, test_parallel.py only; server guard kept (web.py:223) and tested per state; no test removed. No findings above minor.
+
 ## Release
-none
+
+0.50.2 (patch). Fixed: every Backlog card not on HOLD now shows Start in every board state (running, pausing, paused) and on every poll; when the board can't take it now, the click says why (running at the limit: start it when the card in flight ships; otherwise use Resume).
 
 ## Ledger
 none
