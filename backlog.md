@@ -4,6 +4,9 @@ Board: running
 
 ## Doing
 
+- **Web board: the top right says Pausing while a started run works** (asked 2026-12-05) — user: "i see some problms on web ui. also i see on top right pausing but i did ask start and he did run agents to develop". Size: ?. Phase: intake.
+  Prompt: On the web board, the top-right status said Pausing even though the user started the board and agents were developing cards; find why and make the status match the real board state; done when a started run shows Running in the top right while it works, and Pausing only after the user asks to pause.
+
 ## Ready for review
 
 ## QA
@@ -16,8 +19,6 @@ Board: running
 - **Idea: Release notes, version bump and rollback plan** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 8 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Requirement traceability: words to criteria to commits to tests** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 9 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Provenance and audit trail per card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 10 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-- **Web board: the top right says Pausing while a started run works** (asked 2026-12-05) — user: "i see some problms on web ui. also i see on top right pausing but i did ask start and he did run agents to develop". Size: ?. Phase: intake.
-  Prompt: On the web board, the top-right status said Pausing even though the user started the board and agents were developing cards; find why and make the status match the real board state; done when a started run shows Running in the top right while it works, and Pausing only after the user asks to pause.
 
 
 ## Blocked
