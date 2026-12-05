@@ -1,6 +1,6 @@
 # Backlog
 
-Board: running (2026-12-05) — cards left: 1
+Board: pausing (2026-12-05) — after "Rename the plugin to openKanban and refresh the README"
 
 ## Doing
 
