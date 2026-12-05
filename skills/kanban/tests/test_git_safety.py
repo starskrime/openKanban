@@ -576,7 +576,9 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         shipped = [f for f in tracked if f not in ("CHANGELOG.md", "backlog.md") and not f.startswith("docs/superpowers/") and not f.endswith((".png", ".ico"))]
         role_re = r"(?<![\w-])kanban:(?:card|card-lead|implementer|reviewer|final-reviewer|researcher|optimizer)\b"
         assert [f for f in shipped if re.search(role_re, read(os.path.join(root_dir, f)))] == [], "old kanban:<role> names"
-        assert [f for f in shipped if "kanban-plugins" in read(os.path.join(root_dir, f)) and f not in ("README.md", "skills/kanban/update.md", "skills/kanban/kanban/config.py")] == []
+        stale = [f for f in shipped if "kanban-plugins" in read(os.path.join(root_dir, f)) and not f.startswith("skills/kanban/tests/")
+                 and f not in ("README.md", "skills/kanban/update.md", "skills/kanban/kanban/config.py")]
+        assert stale == [], stale  # the old name only where the migration commands are
         readme = read(os.path.join(root_dir, "README.md"))
         for doc in (readme, read(os.path.join(kdir, "update.md"))):
             assert all(c in doc for c in MIGRATE), [c for c in MIGRATE if c not in doc]

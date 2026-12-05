@@ -12,7 +12,7 @@ from .base import BoardError, MAX_PARALLEL, RELEASE, SKELETON, top_part, write_a
 
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
 DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False, "prompt_optimizer": False, "parallel": 1,
-            "models": {"orchestrator": {"model": "opus"}},  # the session and each kanban:card agent; the other roles are skills
+            "models": {"orchestrator": {"model": "opus"}},  # the session and each openkanban:card agent; the other roles are skills
             "tests": "", "release": [], "release_commands": [], "gates": [],
             "ready": ["size", "accept"], "done": ["tests", "checks", "release"],
             "notify": {"desktop": False, "bell": False, "command": ""}}
@@ -41,6 +41,9 @@ UPDATES = {
     "ponytail": {"run": ["claude plugin update ponytail@ponytail -s project -y"], "after": "/reload-plugins"},
 }
 RELEASES_URL = "https://api.github.com/repos/starskrime/openKanban/releases/latest"
+# v0.50.0 renamed the plugin; an old install moves with these (README § Upgrading, update.md step 1)
+MIGRATE = ["claude plugin uninstall kanban@kanban-plugins", "claude plugin marketplace remove kanban-plugins",
+           "claude plugin marketplace add starskrime/openKanban", "claude plugin install openkanban@openkanban"]
 MARKER = "# openKanban"
 OLD_MARKER = "# claude-kanban"  # blocks written before the rename
 
@@ -150,10 +153,28 @@ def semver(text):
     return tuple(int(x) for x in m.groups()) if m else None
 
 
+def old_install_note():
+    """The migration commands when the pre-rename kanban@kanban-plugins is still installed, else ''."""
+    folder = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    try:
+        with open(os.path.join(folder, "plugins", "installed_plugins.json"), encoding="utf-8") as f:
+            old = json.load(f)["plugins"].get("kanban@kanban-plugins")
+        scope = old[0].get("scope", "user") if old else ""
+    except Exception:
+        return ""
+    if not scope:
+        return ""
+    cmds = [MIGRATE[0] + ("" if scope == "user" else " -s " + scope)] + MIGRATE[1:]
+    return "kanban@kanban-plugins is now openkanban@openkanban. Move to it in a terminal: %s; then /reload-plugins." % "; ".join(cmds)
+
+
 def update_check(url=RELEASES_URL, now=None):
-    """One line when a newer release exists, else ''. At most once per 24 h; every error is silence."""
+    """One line when a newer release exists, else ''. At most once per 24 h; every error is silence. An old install is named every session."""
     if os.environ.get("KANBAN_NO_UPDATE_CHECK") == "1":
         return ""
+    note = old_install_note()
+    if note:
+        return note
     try:
         folder = os.environ.get("CLAUDE_PLUGIN_DATA") or os.path.join(os.path.expanduser("~"), ".cache", "openKanban")
         stamp = os.path.join(folder, "update-check")
@@ -171,7 +192,7 @@ def update_check(url=RELEASES_URL, now=None):
             tag = json.load(r)["tag_name"]
         have = version()
         if semver(tag) and semver(tag) > semver(have):
-            return "kanban v%s is available (you have v%s): run /kanban update" % (".".join(map(str, semver(tag))), have)
+            return "openKanban v%s is available (you have v%s): run /kanban update" % (".".join(map(str, semver(tag))), have)
     except Exception:
         pass
     return ""

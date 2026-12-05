@@ -320,7 +320,7 @@ def selftest_parallel_lock_order():
 
 
 def selftest_lead_agent_calls():
-    """The kanban:card dispatch and the card agent's own calls carry the lead's session_id (plus an agent_id); the owner passes, another session is refused."""
+    """The openkanban:card dispatch and the card agent's own calls carry the lead's session_id (plus an agent_id); the owner passes, another session is refused."""
     d = os.path.realpath(tempfile.mkdtemp())
     try:
         pads = os.path.join(d, "docs", "superpowers", "scratchpads")

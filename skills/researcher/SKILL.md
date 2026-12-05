@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: The openKanban researcher role: the drift check at intake (main session) and the card's unknowns while sizing (inside the kanban:card agent).
+description: The openKanban researcher role: the drift check at intake (main session) and the card's unknowns while sizing (inside the openkanban:card agent).
 user-invocable: false
 ---
 

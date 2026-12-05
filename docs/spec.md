@@ -10,7 +10,7 @@ A Claude Code plugin, `kanban`, in a repo that is also its own marketplace.
 
 ```
 .claude-plugin/plugin.json        name "kanban", version "0.1.0" (semver; pins updates until bumped)
-.claude-plugin/marketplace.json   name "kanban-plugins", plugins: [{name "kanban", source "./"}]
+.claude-plugin/marketplace.json   name "openkanban", plugins: [{name "openkanban", source "./"}]
 skills/kanban/SKILL.md            the /kanban skill, made general (no project-specific rules)
 skills/kanban/board.py            the board engine (from the original project), plus config/init/gitignore commands
 skills/kanban/setup.md            what `/kanban setup` does, step by step
@@ -22,7 +22,7 @@ hooks/hooks.json                  PreToolUse gate (board.py hook), UserPromptSub
 README.md  CHANGELOG.md  LICENSE (MIT)  .gitignore  backlog.md (this repo's own board)
 ```
 
-Install: `/plugin marketplace add starskrime/openKanban`, then `/plugin install kanban@kanban-plugins`.
+Install: `/plugin marketplace add starskrime/openKanban`, then `/plugin install openkanban@openkanban`.
 
 ## Per-project config: `.claude/kanban.json` (committed)
 

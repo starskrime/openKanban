@@ -1,6 +1,6 @@
 ---
 name: final-reviewer
-description: The openKanban final reviewer role, invoked by the card lead inside the kanban:card agent to judge the whole branch before QA.
+description: The openKanban final reviewer role, invoked by the card lead inside the openkanban:card agent to judge the whole branch before QA.
 user-invocable: false
 ---
 

@@ -295,9 +295,9 @@ def steps_ship_check(root, slug):
 LEAD = "lead only: the lead invokes it itself, never a subagent"
 INVOKE = {
     "superpowers": {
-        "brainstorming": "superpowers:brainstorming", "builder-check": "the kanban:reviewer skill, reading the spec cold (builder-check-prompt.md)",
+        "brainstorming": "superpowers:brainstorming", "builder-check": "the openkanban:reviewer skill, reading the spec cold (builder-check-prompt.md)",
         "writing-plans": "superpowers:writing-plans", "using-git-worktrees": "superpowers:using-git-worktrees",
-        "test-driven-development": "superpowers:test-driven-development", "subagent-driven-development": "superpowers:executing-plans (inline, through the kanban:implementer skill)",
+        "test-driven-development": "superpowers:test-driven-development", "subagent-driven-development": "superpowers:executing-plans (inline, through the openkanban:implementer skill)",
         "tests": "superpowers:test-driven-development (only to write tests); superpowers:systematic-debugging when red",
         "requesting-code-review": "superpowers:requesting-code-review", "receiving-code-review": LEAD + " (superpowers:receiving-code-review)",
         "verification-before-completion": LEAD + " (superpowers:verification-before-completion)",
@@ -315,7 +315,7 @@ INVOKE = {
         "verification": LEAD + " (run the checks the card promised)"},
     "none": {
         "plan": "write the plan in the scratchpad's ## Plan", "using-git-worktrees": "git worktree add", "implement": "the plan's tasks, tests first",
-        "tests": "the project's tests", "final-review": "the kanban:final-reviewer skill", "verification": LEAD + " (run the checks the card promised)"},
+        "tests": "the project's tests", "final-review": "the openkanban:final-reviewer skill", "verification": LEAD + " (run the checks the card promised)"},
 }
 ROLE_OF = {"tests": "tests", "requesting-code-review": "final_review", "code-review": "review", "final-review": "final_review",
            "brainstorming": "research", "specify": "research", "clarify": "research", "analyze": "research", "analyze-final": "research",

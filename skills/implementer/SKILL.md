@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: The openKanban implementer role, invoked by the card lead inside the kanban:card agent to build or fix one plan task test first.
+description: The openKanban implementer role, invoked by the card lead inside the openkanban:card agent to build or fix one plan task test first.
 user-invocable: false
 ---
 

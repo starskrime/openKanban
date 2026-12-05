@@ -21,7 +21,7 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 
 5. **Tests and ship steps.** Ask for the test command and the ship steps, offering what you detect (`package.json` scripts, `Makefile`, `pyproject.toml`, `Cargo.toml`, release scripts). Empty tests means "ask CLAUDE.md"; empty ship steps means merge fast-forward to main and push. Ship steps are words, e.g. `["git push", "npm publish"]`. If a ship step runs a command that must wait while the board is paused, add its regex to `release_commands`.
 
-5b. **Model and optimizer.** Ask one question: the model for the orchestrator, which is your session and each card's `kanban:card` agent (every other role is a skill inside that agent): opus / sonnet / haiku / inherit, with `board.py config` `models.orchestrator.model` first. Then ask whether to turn the prompt optimizer on (default off).
+5b. **Model and optimizer.** Ask one question: the model for the orchestrator, which is your session and each card's `openkanban:card` agent (every other role is a skill inside that agent): opus / sonnet / haiku / inherit, with `board.py config` `models.orchestrator.model` first. Then ask whether to turn the prompt optimizer on (default off).
 
 5c. **Approval gates.** Ask which gates make a card stop and wait for the user's Approve on the board (multi-select, default none): `spec` (before the build), `ship` (before merge and release), `dependency` (manifest or lockfile changes), `migration` (migrations or .sql files). Write the chosen ones as `gates`.
 

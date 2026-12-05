@@ -381,7 +381,7 @@ def main(args):
                 d = json.loads(sys.stdin.read() or "{}") if select.select([sys.stdin], [], [], 2)[0] else {}
                 board = Board(root)
                 if (isinstance(d, dict) and d.get("session_id") and board.doing and re.match(
-                        r"/kanban(?::kanban)?\s+(resume|start|continue)\b", str(d.get("prompt") or "").strip(), re.I)):
+                        r"/(?:[\w.-]+:)?kanban\s+(resume|start|continue)\b", str(d.get("prompt") or "").strip(), re.I)):
                     write_lead(root, board.doing.title, d["session_id"])
             except Exception:
                 pass

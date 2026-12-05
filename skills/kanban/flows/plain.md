@@ -6,10 +6,10 @@ No framework tools; everything is as SKILL.md steps 3 to 8 say, plus:
 Write a short plan in the card's scratchpad (goal, one-commit tasks, files, how to check each), re-read the user's words on the card and fix the plan where it drifts, commit, then the `spec` approval gate.
 
 ## 6. Build
-The `kanban:implementer` skill once per plan task, in the worktree.
+The `openkanban:implementer` skill once per plan task, in the worktree.
 
 ## 7. Review
-`board.py move <slug> review`, the `kanban:reviewer` skill, then the `kanban:final-reviewer` skill, rebase, `board.py move <slug> qa`; a finding or red run goes back with `board.py move <slug> doing`.
+`board.py move <slug> review`, the `openkanban:reviewer` skill, then the `openkanban:final-reviewer` skill, rebase, `board.py move <slug> qa`; a finding or red run goes back with `board.py move <slug> doing`.
 
 ## 8. Ship
 As SKILL.md step 8: `board.py retro`, then `board.py ship` (which runs `board.py archive`).

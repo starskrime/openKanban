@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: The openKanban reviewer role, invoked by the card lead inside the kanban:card agent to review the card's branch diff once.
+description: The openKanban reviewer role, invoked by the card lead inside the openkanban:card agent to review the card's branch diff once.
 user-invocable: false
 ---
 
