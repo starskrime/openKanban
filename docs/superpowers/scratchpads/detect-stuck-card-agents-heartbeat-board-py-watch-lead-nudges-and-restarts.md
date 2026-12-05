@@ -13,7 +13,7 @@ feat/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts
 .claude/worktrees/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts
 
 ## Head
-none
+f4fc37e
 
 ## Step
 5 Build
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Build: test_watch.py red, then watch.py, hook, config, cli, web, docs.
+Build: selftest web, watch, parallel; commit web badge; SKILL.md Lead watch rule + reference.md § Card lead line; build-done commit; then review.
 
 ## Decisions
 - my calls are in the spec: attribution by cwd/command path/card: prefix; running = within timeout; looping = same command hash x loop_count; only hooked tools count.
@@ -41,7 +41,7 @@ Build: test_watch.py red, then watch.py, hook, config, cli, web, docs.
 none
 
 ## Tests
-none
+selftest watch passed (after f4fc37e); node --check board.js passed; web and parallel not yet run.
 
 ## External state
 none
@@ -52,6 +52,8 @@ none
 - Unverified: whether hook input identifies a subagent (agent_id) or only cwd; check while sizing.
 - The Lead's watch loop can use the Monitor tool or ScheduleWakeup; card agents are background Agent tasks, stop with TaskStop, nudge with SendMessage.
 - Separate card next: Ship gaps (Branch field, Shipped entry, archive push); not this card's scope.
+- Done in build: watch.py, hook heartbeat, config watch defaults, cli watch, usage line, pane_data last_activity/stuck, test_watch.py (group watch, bad-config cases); web badge in board.js renderInflight and .badge--warn in app.css.
+- Pausing taken as paused (2026-12-05): the injected context said "The Kanban board is pausing. The card in Doing is <this card>; its scratchpad ... is your memory of it", which reads like the Pause now handoff; with card-lead rule 3 ("on a pause save the card") and the brief's "stop when a gate or hook says the board is paused" I saved and stopped without running `board.py gate`, which said "Go on. The card is in Doing." Fix: the pausing text should say "finish this card; start no new one".
 
 ## Release
 none
