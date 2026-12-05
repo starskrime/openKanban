@@ -1,28 +1,28 @@
 # Scratchpad: Ship commits a new CHANGELOG.md
 
 ## Card
-user (asked 2026-12-05): "yes add both to the board and run it" (both = the two findings of the v0.46.0 scratch-repo trial). Size: ?. Spec: none. Plan: none.
+user (asked 2026-12-05): "yes add both to the board and run it" (both = the two findings of the v0.46.0 scratch-repo trial). Size: small. Spec: none. Plan: none (one commit).
 
 ## Prompt
 Fix board.py ship so the CHANGELOG commit works when CHANGELOG.md does not exist yet (git commit -- CHANGELOG.md fails on an untracked file; kanban/ship.py near line 335): stage it before committing; add a selftest that ships in a repo with no CHANGELOG.md.
 
 ## Branch
-none
+fix/ship-commits-a-new-changelog-md
 
 ## Worktree
-none
+.claude/worktrees/ship-commits-a-new-changelog-md
 
 ## Head
-none
+5992091
 
 ## Step
-3 Size
+7 Review
 
 ## Steps
 none
 
 ## Done
-- [ ] build
+- [x] build — 5992091
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -31,21 +31,25 @@ none
 none
 
 ## Next action
-Size the card and write the Accept line.
+Review git diff main... (reviewer, then final reviewer), then move qa.
 
 ## Decisions
-none
+- my call: Size small, no spec/plan — why: one git add in ship.py plus one selftest block.
+- my call: a new CHANGELOG.md starts with "# Changelog" — why: read_text gives "" and the old path would write a file starting with two blank lines.
+- my call: test in group parallel (selftest_parallel_ship) — why: it holds all ship tests and the repo() helper.
 
 ## Open findings
 none
 
 ## Tests
-none
+- red first: selftest parallel failed with "the CHANGELOG commit failed (error: pathspec 'CHANGELOG.md' did not match any file(s) known to git); half-done" (the trial's failure).
+- after fix: `python3 skills/kanban/board.py selftest parallel` -> "board.py: selftest passed (parallel)".
 
 ## External state
 none
 
 ## Notes
+- Changed: skills/kanban/kanban/ship.py (git add before the CHANGELOG commit; new file gets a # Changelog heading), skills/kanban/tests/test_parallel.py (repo(changelog=False) and a ship block).
 - Trial: scratch repo with no CHANGELOG.md; board.py ship stopped after merge with 'the CHANGELOG commit failed'; ship.py:335 `git commit -q -m ... -- CHANGELOG.md`.
 
 ## Release
