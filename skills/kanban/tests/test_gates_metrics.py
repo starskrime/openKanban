@@ -15,7 +15,7 @@ from datetime import date
 from kanban.base import BoardError, git
 from kanban.cards import _bell, _desktop, notify, notify_log
 from kanban.cli import run
-from kanban.config import DEFAULTS, DONE_ITEMS, READY_ITEMS, RELEASES_URL, check_setup, load_config, semver, update_check
+from kanban.config import DEFAULTS, DONE_ITEMS, READY_ITEMS, RELEASES_URL, MIGRATE, check_setup, load_config, semver, update_check
 from kanban.flow import pane_data
 from kanban.metrics import flow_metrics, metrics_cache_path, metrics_text
 from kanban.model import Board
@@ -267,9 +267,11 @@ def check_13_card_story_and_archive_regressions(cap, read, sample, shutil, write
     # update check: semver, 24 h throttle, silence on errors
     assert semver("v0.10.0") > semver("0.9.0") and semver("0.2.0") == semver("v0.2.0") and semver("x") is None
     data = tempfile.mkdtemp()
-    saved_env = {k: os.environ.get(k) for k in ("CLAUDE_PLUGIN_DATA", "KANBAN_NO_UPDATE_CHECK")}
+    saved_env = {k: os.environ.get(k) for k in ("CLAUDE_PLUGIN_DATA", "KANBAN_NO_UPDATE_CHECK", "CLAUDE_CONFIG_DIR")}
+    home = tempfile.mkdtemp()  # a config dir without the old install, whatever this machine has
     try:
         os.environ["CLAUDE_PLUGIN_DATA"] = data
+        os.environ["CLAUDE_CONFIG_DIR"] = home
         os.environ.pop("KANBAN_NO_UPDATE_CHECK", None)
 
         class Latest(BaseHTTPRequestHandler):
@@ -296,6 +298,14 @@ def check_13_card_story_and_archive_regressions(cap, read, sample, shutil, write
             fake.server_close()
         os.remove(os.path.join(data, "update-check"))
         assert update_check(url) == ""  # server gone: silent
+        # an old kanban@kanban-plugins install: every session names the migration commands, inside the 24 h too
+        os.makedirs(os.path.join(home, "plugins"))
+        write(json.dumps({"version": 2, "plugins": {"kanban@kanban-plugins": [{"scope": "project"}], "openkanban@openkanban": [{"scope": "user"}]}}),
+              os.path.join(home, "plugins", "installed_plugins.json"))
+        note = update_check(url)
+        assert MIGRATE[0] + " -s project" in note and all(c in note for c in MIGRATE[1:]) and "/reload-plugins" in note, note
+        write("{not json", os.path.join(home, "plugins", "installed_plugins.json"))
+        assert update_check(url) == ""  # unreadable: silent
         os.remove(os.path.join(data, "update-check"))
         os.environ["KANBAN_NO_UPDATE_CHECK"] = "1"
         assert update_check(url) == "" and not os.path.exists(os.path.join(data, "update-check"))
@@ -303,6 +313,7 @@ def check_13_card_story_and_archive_regressions(cap, read, sample, shutil, write
         for k, v in saved_env.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         shutil.rmtree(data)
+        shutil.rmtree(home)
     # a slow pre-commit hook still commits; shipped keeps all 120 structured lines; status lists every shipped version
     nr = os.path.realpath(tempfile.mkdtemp())
     try:

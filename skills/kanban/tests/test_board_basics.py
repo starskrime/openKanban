@@ -227,7 +227,7 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
             return subprocess.run([sys.executable, here, "title"], input=json.dumps({"session_id": sid, "prompt": prompt}), universal_newlines=True,
                                   cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-        for prompt in ("/kanban resume",):
+        for prompt in ("/kanban resume", "/openkanban:kanban start"):
             write(json.dumps({"card": "X", "session": "A"}), taken_lead)
             prompt_run(taken, "B", prompt)
             assert json.loads(read(taken_lead)) == {"card": "X", "session": "B"}, (prompt, read(taken_lead))

@@ -14,6 +14,7 @@ import threading
 from kanban.base import HEADINGS, BoardError, git, git_retry
 from kanban.cards import move_card
 from kanban.cli import run
+from kanban.config import MIGRATE
 from kanban.lessons import check_lesson_text, lesson_id, lessons_accept, lessons_data, lessons_reject
 from kanban.model import Board
 from kanban.steps import _reminded
@@ -541,7 +542,7 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         # the card agent: no nested subagents (engine-enforced), compacts by size, preloads the card-lead loop
         card_md = read(os.path.join(root_dir, "agents", "card.md")).split("---\n")[1]
         assert re.search(r"^disallowedTools: Agent, Task, Workflow$", card_md, re.M) and re.search(r"^autoCompactWindow: 100000$", card_md, re.M), card_md
-        assert re.search(r"^skills:\n  - kanban:card-lead$", card_md, re.M) and re.search(r"^model: \w+$", card_md, re.M), card_md
+        assert re.search(r"^skills:\n  - openkanban:card-lead$", card_md, re.M) and re.search(r"^model: \w+$", card_md, re.M), card_md
         assert "PreCompact" in read(os.path.join(root_dir, "hooks", "hooks.json")) and "recall --compact-instructions" in read(os.path.join(root_dir, "hooks", "hooks.json"))
         # outline: SKILL.md stays short; reference.md holds the detail, with the scratchpad template and the card-agent dispatch
         n_words = len(read(os.path.join(kdir, "SKILL.md")).split())
@@ -549,7 +550,7 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         ref_path = os.path.join(kdir, "reference.md")
         assert os.path.exists(ref_path), "skills/kanban/reference.md missing"
         ref_text = read(ref_path)
-        assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text and "subagent_type: kanban:card" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
+        assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text and "subagent_type: openkanban:card" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
         # every `ref § X` pointer must start with a reference.md heading
         def dangling_refs(text, heads):
             return [m for m in re.findall(r"(?:ref|reference\.md) § (.+)", text) if not any(m.startswith(h) for h in heads)]
@@ -567,6 +568,19 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         top_m = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", read(os.path.join(root_dir, "CHANGELOG.md")), re.M)
         plugin_v = json.loads(read(os.path.join(root_dir, ".claude-plugin", "plugin.json")))["version"]
         assert top_m and tuple(map(int, top_m.group(1).split("."))) >= tuple(map(int, plugin_v.split("."))), (top_m and top_m.group(1), plugin_v)
+        # the plugin is openkanban: manifests, agent and skill names; one migration command set in README, update.md and the code
+        mkt = json.loads(read(os.path.join(root_dir, ".claude-plugin", "marketplace.json")))
+        plugin_name = json.loads(read(os.path.join(root_dir, ".claude-plugin", "plugin.json")))["name"]
+        assert (mkt["name"], [p["name"] for p in mkt["plugins"]], plugin_name) == ("openkanban", ["openkanban"], "openkanban"), (mkt, plugin_name)
+        tracked = git(root_dir, "ls-files").stdout.split()
+        shipped = [f for f in tracked if f not in ("CHANGELOG.md", "backlog.md") and not f.startswith("docs/superpowers/") and not f.endswith((".png", ".ico"))]
+        role_re = r"(?<![\w-])kanban:(?:card|card-lead|implementer|reviewer|final-reviewer|researcher|optimizer)\b"
+        assert [f for f in shipped if re.search(role_re, read(os.path.join(root_dir, f)))] == [], "old kanban:<role> names"
+        assert [f for f in shipped if "kanban-plugins" in read(os.path.join(root_dir, f)) and f not in ("README.md", "skills/kanban/update.md", "skills/kanban/kanban/config.py")] == []
+        readme = read(os.path.join(root_dir, "README.md"))
+        for doc in (readme, read(os.path.join(kdir, "update.md"))):
+            assert all(c in doc for c in MIGRATE), [c for c in MIGRATE if c not in doc]
+        assert "/plugin install openkanban@openkanban" in readme and "## Upgrading from kanban@kanban-plugins" in readme and len(readme.split()) < 2173, len(readme.split())
         # a Doing card without a Scratchpad link is not reminded on every brief
         assert _reminded(os.path.dirname(here), type("C", (), {"scratchpad": ""})()) is None
 
