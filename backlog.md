@@ -1,6 +1,6 @@
 # Backlog
 
-Board: pausing (2026-12-05) — after "Scrum loop: Product Goal, run goal, run review, run retro"
+Board: running
 
 ## Doing
 
