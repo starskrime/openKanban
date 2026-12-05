@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.50.2] - 2026-12-05
+
+### Fixed
+- 0.50.2 (patch). Fixed: every Backlog card not on HOLD now shows Start in every board state (running, pausing, paused) and on every poll; when the board can't take it now, the click says why (running at the limit: start it when the card in flight ships; otherwise use Resume).
+
 ## [0.50.1] - 2026-12-05
 
 ### Fixed
