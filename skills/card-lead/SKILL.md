@@ -35,7 +35,7 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 13. Run only the touched test groups; the full suite runs once, at release.
 14. Claim green only with the command and its output in hand.
 15. Before ship pass Done: `board.py evidence` with one `--check` per Accept item, `## Release` and `board.py retro`.
-16. Run `board.py ship <slug>` in its own Bash call and check its `Shipped` line and the merge on main before you push or clean up.
+16. Run `board.py ship <slug>` in its own Bash call and check its `Shipped` line, the card's Shipped entry and the merge on main (ship pushes them).
 17. Ship each card once done, not in a batch.
 18. A card waiting on the user or a third party goes to Blocked with "Waits on <who>: <action>." and `board.py notify blocked`.
 19. Reply to the Lead in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings.

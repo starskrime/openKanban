@@ -235,21 +235,44 @@ def _released_version(root, slug):
 
 
 def _ship_archive(root, slug, version):
-    """Archive after a release and commit just the card's story and scratchpad paths."""
+    """Archive after a release, move the card from QA to a Shipped entry, commit those paths and push main to origin."""
     try:
         archive(root, slug)
     except BoardError as e:
         raise BoardError("released v%s; archive failed: %s; run board.py archive %s" % (version, e, slug))
-    for rel in ("docs/superpowers/cards/%s.md" % slug, "docs/superpowers/scratchpads/%s.md" % slug):
+    _shipped_entry(root, slug, version)
+    for rel in ("backlog.md", "docs/superpowers/cards/%s.md" % slug, "docs/superpowers/scratchpads/%s.md" % slug):
         git(root, "add", "-A", "--", rel)
     if git(root, "diff", "--cached", "--name-only").stdout.strip():
         git(root, "commit", "-q", "-m", "ship: archive %s" % slug)
+    if git(root, "remote", "get-url", "origin").returncode == 0:
+        main = git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        pushed = git(root, "push", "-q", "origin", main)
+        if pushed.returncode:
+            print("WARNING: the archive commit was not pushed (%s); run git push origin %s" % (_tail(pushed.stdout + (pushed.stderr or "")), main))
     print("Shipped %s as v%s" % (slug, version))
+
+
+def _shipped_entry(root, slug, version):
+    """Take the card's block out of QA and put its Shipped entry, summed up by the story's ## Release, at the top of ## Shipped."""
+    story = "docs/superpowers/cards/%s.md" % slug
+    rel = "docs/superpowers/scratchpads/%s.md" % slug
+    board = Board(root)
+    card = next((c for c in board.cards("QA") if c.scratchpad == rel), None)
+    if card is None:
+        return  # already moved (a rerun) or never on the board
+    summary = next((l.strip().lstrip("-* ").rstrip(".") for l in scratchpad_sections(read_text(os.path.join(root, story))).get("Release", "").split("\n")
+                    if l.strip() and l.strip().lower() != "none"), "") or "Shipped"
+    text = board.text.replace(card.text.rstrip("\n") + "\n", "", 1)
+    head, sep, lines, runs, sep2, tail = shipped_runs(text)
+    body = "\n".join(lines)
+    entry = "- **%s** \u2014 v%s (%s): %s. Story: `%s`." % (card.title, version, date.today().isoformat(), summary, story)
+    write_atomic(board.path, head + sep + "\n" + entry + "\n" + (body if body.startswith("\n") else "\n" + body) + sep2 + tail)
 
 
 def ship(root, slug, tests_cmd=None, release_cmd=None):
     """Land a QA card: rebase on main, retest, merge fast-forward, version, CHANGELOG, release, archive. Holds the ship lock and
-    the board lock for the whole window. Leaves evidence, retro, the Shipped entry, cleanup and notify to the lead."""
+    the board lock for the whole window. Writes the Shipped entry and pushes the archive; leaves evidence, retro, cleanup and notify to the lead."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
         raise BoardError("not a card slug: %s" % slug)
     tests_cmd = tests_cmd or load_config(root).get("tests")

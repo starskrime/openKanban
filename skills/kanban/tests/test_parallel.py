@@ -841,7 +841,10 @@ def selftest_parallel_ship():
         for s in ("ann", "bob"):
             assert os.path.exists(os.path.join(d, "docs/superpowers/cards/%s.md" % s)), s
             assert not os.path.exists(os.path.join(d, "docs/superpowers/scratchpads/%s.md" % s))
-        assert where(d, "Ann") == ["QA"] and where(d, "Bob") == ["QA"], "backlog.md lost a card"
+        assert where(d, "Ann") == ["Shipped"] and where(d, "Bob") == ["Shipped"], "ship leaves the card in Shipped"
+        bl = read_text(os.path.join(d, "backlog.md"))
+        for s, t in (("ann", "Ann"), ("bob", "Bob")):
+            assert ("): Did the %s thing. Story: `docs/superpowers/cards/%s.md`." % (s, s)) in bl and ("- **%s** — v0." % t) in bl, bl
         assert not git(d, "status", "--porcelain").stdout.strip(), git(d, "status", "--porcelain").stdout
         assert not os.path.exists(common_file(d, "kanban-shipping"))
 
@@ -901,6 +904,8 @@ def selftest_parallel_ship():
         assert git(d, "log", "-1", "--format=%s", "v0.1.0").stdout.strip() == "changelog v0.1.0 (ann)"
         assert git(origin, "rev-parse", "v0.1.0").stdout.strip() == git(d, "rev-parse", "v0.1.0").stdout.strip(), "tag not pushed"
         assert git(origin, "merge-base", "--is-ancestor", "v0.1.0", "main").returncode == 0, "main not pushed"
+        assert git(origin, "rev-parse", "main").stdout == git(d, "rev-parse", "main").stdout, "archive commit not pushed"
+        assert where(d, "Ann") == ["Shipped"] and "- **Ann** — v0.1.0 (" in read_text(os.path.join(d, "backlog.md"))
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])  # no origin remote: tag only
         rc, out = run_cli(d, "ship", "ann", "--tests", "true")
         assert rc == 0 and "nothing pushed" in out and "Shipped ann as v0.29.0" in out and "v0.29.0" in git(d, "tag", "--list").stdout, (rc, out)

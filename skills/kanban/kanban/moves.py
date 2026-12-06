@@ -4,8 +4,9 @@ import os
 import re
 import tempfile
 
-from .base import BoardError, INFLIGHT, card_block, card_slug
+from .base import BoardError, INFLIGHT, card_block, card_slug, git
 from .model import Board, board_locked, save_board
+from .scratchpad import scratchpad_sections
 
 
 COLUMN_ARGS = {"doing": "Doing", "review": "Ready for review", "qa": "QA"}
@@ -77,6 +78,17 @@ def _move_block(board, src, k, target):
     return "\n".join(lines)
 
 
+def _pad_branch(root, slug):
+    """' Branch: `<b>`.' from the scratchpad's ## Branch when that branch exists in git, else ""."""
+    try:
+        with open(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug), encoding="utf-8") as f:
+            b = scratchpad_sections(f.read()).get("Branch", "").strip().strip("`")
+    except OSError:
+        return ""
+    ok = b and b != "none" and git(root, "rev-parse", "-q", "--verify", "refs/heads/" + b).returncode == 0
+    return " Branch: `%s`." % b if ok else ""
+
+
 @board_locked
 def move(root, slug, column):
     """Move an in-flight card to another column and commit; the file goes back to its old bytes if that fails."""
@@ -88,6 +100,9 @@ def move(root, slug, column):
         for c in board.cards(sec):
             if card_slug(c, taken) == slug:
                 title = c.title
+                first = c.text.split("\n")[0].rstrip()
+                if not c.field("Branch") and first in new:
+                    new = new.replace(first, first + _pad_branch(root, slug), 1)
     column = COLUMN_ARGS.get(column.lower(), column)
     with open(board.path, "rb") as f:
         original = f.read()

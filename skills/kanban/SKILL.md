@@ -53,7 +53,7 @@ The input is a command only when all of it (trimmed, any case) is a row below or
 5. **Isolate**: branch and worktree per ref.
 6. **Build**: as the plan says.
 7. **Review**: `board.py move <slug> review`, rebase, `board.py move <slug> qa`; a finding or red run: `board.py move <slug> doing`.
-8. **Ship**: approvals, `board.py evidence`, `## Release`, `board.py retro`, then `board.py ship <slug>`, which rebases, retests, merges, versions, runs release.sh (none set up: runs the config tests, tags `v<version>` and pushes main and the tag to origin) and `board.py archive`, and refuses what it must.
+8. **Ship**: approvals, `board.py evidence`, `## Release`, `board.py retro`, then `board.py ship <slug>`, which rebases, retests, merges, versions, runs release.sh (none set up: runs the config tests, tags `v<version>` and pushes main and the tag to origin) and `board.py archive`, writes the card's Shipped entry and pushes the archive commit, and refuses what it must.
 9. **Loop**: print shipped, next, blocked; back to step 2. When pick ends the run (paused, or nothing to pick), print `board.py run-review` and `board.py run-retro` for the user: proposals only, change nothing.
 
 Steps 3 to 8 also follow `flows/<framework>.md` (`plain.md` for `none`); their commands are in ref § Steps 3 to 8.

@@ -31,14 +31,14 @@ Dispatch one Agent with `subagent_type: openkanban:card` on the `orchestrator` m
 ## Steps 3 to 8
 - Accept line: `  Accept: <a>; <b>; <c>` (1-3 checkable items), judged against the board's `Goal:` and `Run goal:` lines when present (`board.py brief` names them).
 - Follow-up card: read the `Follow-up of:` story first.
-- Isolate: from up-to-date main, `git worktree add -b <branch> .claude/worktrees/<slug> main`, write `Branch:` on the card.
+- Isolate: from up-to-date main, `git worktree add -b <branch> .claude/worktrees/<slug> main`; `board.py move` writes the card's `Branch:` from the scratchpad's `## Branch`.
 - Done lines: `- [x] <item> — <commit>` / `- [ ] <item>`; project cards `- [ ] Task <n> <name>` (the only lines counted for task k of N).
 - Commit card+scratchpad on main only at: intake, pick, spec+plan, build done (before move review), review done (before move qa), ship, and before any long wait.
 - Ship gates: `board.py approval <slug> dependency|migration|ship`.
 - `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]`, one `--check` per Accept item.
 - `board.py retro <slug> --line "<fact>" [--candidate "<lesson>"]` (0-2 candidates; reuse a `board.py lessons` wording).
 - Commit the scratchpad on main, then `board.py ship <slug>` in its own call.
-- After `Shipped <slug> as vX.Y.Z`: check the merge on main, push, put `- **<title>** — vX.Y.Z (YYYY-MM-DD): <what the user gets>. Story: \`docs/superpowers/cards/<slug>.md\`.` at the top of `## Shipped`, run `board.py cleanup <branch>` from the main checkout (must print Clean), commit, `board.py notify shipped "<title>" --detail "<version>" --slug <slug>`.
+- After `Shipped <slug> as vX.Y.Z`: check the merge on main and the card's Shipped entry (ship writes it from the story's `## Release` and pushes main), run `board.py cleanup <branch>` from the main checkout (must print Clean), commit, `board.py notify shipped "<title>" --detail "<version>" --slug <slug>`.
 - With `graphify: true`: `graphify update .` after the merge.
 
 ## Pause now

@@ -135,6 +135,19 @@ def selftest_move():
         code, out = cap(["move", "alpha", "review"], d)
         assert code == 1 and "ERROR" in out, (code, out)
         assert raw(d) == before, "a failed commit leaves the original bytes"
+        # a card with no Branch: field gets the scratchpad's ## Branch, only when that branch exists in git
+        for pad_branch, make, wrote in (("feat/a", True, True), ("none", False, False), ("feat/gone", False, False)):
+            d = repo(board_text("running", A, "", ""))
+            os.makedirs(os.path.join(d, "docs/superpowers/scratchpads"))
+            with open(os.path.join(d, "docs/superpowers/scratchpads/alpha.md"), "w") as f:
+                f.write("# Scratchpad: Alpha\n\n## Branch\n\n%s\n\n## Step\n\n5 Build\n" % pad_branch)
+            if make:
+                git(d, "branch", pad_branch)
+            assert cap(["move", "alpha", "review"], d)[0] == 0
+            first = Board(d).cards("Ready for review")[0].text.split("\n")[0]
+            assert (first.endswith(" Branch: `%s`." % pad_branch)) == wrote, (pad_branch, first)
+            assert Board(d).cards("Ready for review")[0].field("Branch") == (pad_branch if wrote else ""), first
+            assert not git(d, "status", "--porcelain", "backlog.md").stdout.strip()
         # archive: only from QA when no --from names a commit
         pad = "# Scratchpad: Alpha\n\n## Card\n\nx\n\n## Notes\n\nn\n"
         for sec, ok in (("Doing", False), ("Ready for review", False), ("QA", True)):
