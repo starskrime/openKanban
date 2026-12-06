@@ -11,7 +11,7 @@ from datetime import date
 from .base import BoardError, LEGACY, card_slug, git, read_text, write_atomic
 from .config import load_config
 from .hooks import drop_lead
-from .model import Board, board_lock, board_locked, ship_lock
+from .model import Board, board_lock, board_locked, card_slugs, ship_lock
 from .moves import move
 from .scratchpad import scratchpad_sections, worktree_of
 from .steps import STEPS_NONE, _section_add, _steps_branch, _steps_card, _steps_label, _steps_lock, _steps_missing_in, _steps_warning, branch_tip_ok, done_message, done_missing, read_steps, red_unresolved, steps_ship_check
@@ -284,6 +284,22 @@ def ship(root, slug, tests_cmd=None, release_cmd=None):
             _ship(root, slug, tests_cmd, release_cmd)
 
 
+def _commit_known_dirt(root, slug, main):
+    """Commit main's dirt when it is only the web Configuration save or other in-flight cards' scratchpads; refuse anything else untouched."""
+    known = {".claude/kanban.json"} | {"docs/superpowers/scratchpads/%s.md" % s for _, _, s in card_slugs(Board(root)) if s != slug}
+    lines = git(root, "status", "--porcelain", "--untracked-files=all").stdout.splitlines()
+    # a quoted, renamed, deleted or conflicted entry never matches: only plain adds and edits of known paths are committed
+    other = [l[3:] for l in lines if l[3:] not in known or set(l[:2]) & set("DRCU")]
+    if other:
+        raise BoardError("%s must be checked out and clean to ship (commit or stash what is there): %s" % (main, ", ".join(other)))
+    paths = [l[3:] for l in lines]
+    if paths:  # a pathspec commit takes only these paths, never anything else staged
+        git(root, "add", "--", *paths)
+        r = git(root, "commit", "-q", "-m", "board: save %s before shipping %s" % (", ".join(paths), slug), "--", *paths)
+        if r.returncode:
+            raise BoardError("could not commit %s on %s: %s" % (", ".join(paths), main, r.stdout + r.stderr))
+
+
 def _ship(root, slug, tests_cmd, release_cmd):
     card, sec = _flight_card(Board(root), slug)
     if not card:
@@ -294,8 +310,9 @@ def _ship(root, slug, tests_cmd, release_cmd):
     wt = worktree_of(root, branch) if branch else ""
     if not wt or not main:
         raise BoardError('"%s" has no worktree for its Branch: field' % title)
-    if git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != main or git(root, "status", "--porcelain").stdout.strip():
+    if git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != main:
         raise BoardError("%s must be checked out and clean to ship (commit or stash what is there)" % main)
+    _commit_known_dirt(root, slug, main)
     done_before = _released_version(root, slug)
     if done_before:
         return _ship_archive(root, slug, done_before)  # released earlier, archive failed: never release twice

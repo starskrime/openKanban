@@ -22,7 +22,7 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 ## Rules
 1. Work only your card: no `board.py pick`, no other card, no question to the user.
 2. Obey every refusal of `board.py gate` and the hook; a pause beats any framework's rule.
-3. Start each phase with `board.py gate` and `board.py config`; on a pause save the card per **Pause now** steps 2 to 6 and stop.
+3. Start each phase with `board.py gate` and `board.py config`; `Board: pausing` means finish this card, and only `Board: paused` or a gate refusal means save it per **Pause now** steps 2 to 6 and stop.
 4. Make the scratchpad from ref's template if the Lead has not, write to it at once, and commit it only at checkpoints.
 5. Where the scratchpad and git disagree, git wins.
 6. Read the code the card touches, then size it against the board's `Goal:` line, write its `Accept:` line as "my call" and pass the Ready gate.

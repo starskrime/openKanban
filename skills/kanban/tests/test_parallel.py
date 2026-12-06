@@ -182,6 +182,7 @@ def selftest_parallel_pause():
         assert 'Board: pausing' in open(os.path.join(d, "backlog.md"), encoding="utf-8").read() and 'after "Card A"' in Board(d).line
         assert Board(d).paused_cards == ["Card A"] and Board(d).last_card == "Card A"
         assert cap(["pause"], d) == (0, 'Already pausing after "Card A".\n')
+        assert "Go on." in cap(["gate", "card-a"], d)[1] and "pausing: finish this card" in cap(["gate", "card-a"], d)[1], "a pausing board tells the card in flight to finish"
         assert cap(["resume"], d) == (0, 'Running. Resume "Card A" from docs/superpowers/scratchpads/card-a.md.\n') and Board(d).state == "running"
         assert cap(["pause", "now"], d) == (0, 'Paused. "Card A" is in Doing: follow "Pause now" in SKILL.md.\n')
         assert cap(["verify"], d) == (0, "Nothing would be lost.\n")
@@ -965,6 +966,28 @@ def selftest_parallel_ship():
         assert rc == 0 and "waiting: Ann is shipping" in out, (rc, out)
         assert "v0.29.0" in git(d, "tag", "--list").stdout, "the mutator finished before the ship"
         assert p.communicate(timeout=30)[0] and p.returncode == 0
+
+        # main dirty only with another in-flight card's scratchpad and a web Configuration save: ship commits just those
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
+        pad, cfg = "docs/superpowers/scratchpads/bob.md", ".claude/kanban.json"
+        os.makedirs(os.path.join(d, "docs/superpowers/scratchpads"))
+        with open(os.path.join(d, pad), "w") as f:
+            f.write("bob notes\n")
+        conf = json.loads(read_text(os.path.join(d, cfg)))
+        conf["parallel"] = 2
+        with open(os.path.join(d, cfg), "w") as f:
+            f.write(json.dumps(conf))
+        with open(os.path.join(d, "base.txt"), "w") as f:
+            f.write("user edit\n")
+        rc, out = run_cli(d, *ship_args(d, tools, "ann"))  # any other change still refuses and is left as it was
+        assert rc != 0 and "must be checked out and clean" in out and "base.txt" in out, out
+        assert read_text(os.path.join(d, "base.txt")) == "user edit\n" and where(d, "Ann") == ["QA"]
+        assert git(d, "log", "-1", "--format=%s").stdout.strip() == "start", "refusal committed something"
+        git(d, "checkout", "-q", "--", "base.txt")
+        rc, out = run_cli(d, *ship_args(d, tools, "ann"))
+        assert rc == 0 and "Shipped ann as v0.29.0" in out, out
+        assert git(d, "show", "main:" + pad).stdout == "bob notes\n" and json.loads(git(d, "show", "main:" + cfg).stdout)["parallel"] == 2
+        assert not git(d, "status", "--porcelain").stdout.strip(), git(d, "status", "--porcelain").stdout
     finally:
         for x in dirs:
             shutil.rmtree(x, ignore_errors=True)

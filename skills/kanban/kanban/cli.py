@@ -297,7 +297,8 @@ def run(args, root):
                     reason = "Not ready: " + "; ".join(r for _, r in unmet)
             tag = "%s: " % slug if len(flight) > 1 else ""
             results.append((reason, "".join(tag + l + "\n" for l in extra.split("\n") if l) if extra else "",
-                            tag + (reason or "Go on." + (" The card is in %s." % column if card else ""))))
+                            tag + (reason or "Go on." + (" The card is in %s." % column if card else "")
+                                  + (" The board is pausing: finish this card." if card and board.state == "pausing" else ""))))
         print((changed + "\n" if changed else "") + "".join(e for _, e, _ in results) + "\n".join(m for _, _, m in results))
         return 1 if any(r for r, _, _ in results) else 0
     elif command == "tokens" and len(args) <= 3 and "--card" in args[1:2] + args[2:3]:
