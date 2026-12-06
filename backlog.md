@@ -4,7 +4,7 @@ Board: pausing (2026-12-06) — after "Parallel ship on an unclean main, and pau
 
 ## Doing
 
-- **Parallel ship on an unclean main, and pausing read as paused** (asked 2026-12-06) — user: "yes add both (ship refuses on a main left unclean by another card's scratchpad or a web Configuration save; card agents read Board: pausing as paused)". Size: ?. Phase: intake.
+- **Parallel ship on an unclean main, and pausing read as paused** (asked 2026-12-06) — user: "yes add both (ship refuses on a main left unclean by another card's scratchpad or a web Configuration save; card agents read Board: pausing as paused)". Size: ?. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/parallel-ship-on-an-unclean-main-and-pausing-read-as-paused.md`.
   Prompt: Fix two problems seen on 2026-12-05 and 06: (1) board.py ship refuses with main must be checked out and clean when the only uncommitted changes on main are another in-flight card's scratchpad (written on disk between checkpoints) or the user's web Configuration save to .claude/kanban.json; ship should commit or set aside just those known paths safely, never touching any other uncommitted change, so a parallel ship goes through; (2) a card agent read Board: pausing as paused and stopped mid-build; make pausing unambiguous (one line in skills/card-lead/SKILL.md and, if the gate or hook text misleads, in that text) so a card in flight finishes on a pausing board and only paused or a gate refusal stops it; done when a test ship with another card's dirty scratchpad and a dirty kanban.json succeeds without losing either change, and the card-lead rules say pausing means finish this card.
 
 ## Ready for review
