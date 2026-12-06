@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.52.0] - 2026-12-06
+
+### Added
+- Adding a card to an idle board now asks whether to start it: a popup on the web board after Add, and a question in Claude Code after /kanban backlog add.
+
 ## [0.51.0] - 2026-12-05
 
 ### Added
