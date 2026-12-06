@@ -1,28 +1,28 @@
 # Scratchpad: Parallel ship on an unclean main, and pausing read as paused
 
 ## Card
-user: "yes add both (ship refuses on a main left unclean by another card's scratchpad or a web Configuration save; card agents read Board: pausing as paused)" Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+user: "yes add both (ship refuses on a main left unclean by another card's scratchpad or a web Configuration save; card agents read Board: pausing as paused)" Asked 2026-12-05. Size: small. Spec and plan: none (small).
 
 ## Prompt
 Fix two problems seen on 2026-12-05 and 06: (1) board.py ship refuses with main must be checked out and clean when the only uncommitted changes on main are another in-flight card's scratchpad (written on disk between checkpoints) or the user's web Configuration save to .claude/kanban.json; ship should commit or set aside just those known paths safely, never touching any other uncommitted change, so a parallel ship goes through; (2) a card agent read Board: pausing as paused and stopped mid-build; make pausing unambiguous (one line in skills/card-lead/SKILL.md and, if the gate or hook text misleads, in that text) so a card in flight finishes on a pausing board and only paused or a gate refusal stops it; done when a test ship with another card's dirty scratchpad and a dirty kanban.json succeeds without losing either change, and the card-lead rules say pausing means finish this card.
 
 ## Branch
-none
+`fix/parallel-ship-on-an-unclean-main-and-pausing-read-as-paused`
 
 ## Worktree
-none
+`.claude/worktrees/parallel-ship-on-an-unclean-main-and-pausing-read-as-paused`
 
 ## Head
 none
 
 ## Step
-3 Size
+6 Build
 
 ## Steps
 none
 
 ## Done
-- [ ] size
+- [x] size
 - [ ] build
 - [ ] review
 - [ ] tests
@@ -32,10 +32,12 @@ none
 none
 
 ## Next action
-Size the card (step 3).
+Build: ship.py known-paths commit + test in test_parallel.py; card-lead rule 3 and gate text for pausing.
 
 ## Decisions
-none
+- Accept (my call): a test ship with another card's dirty scratchpad and a dirty .claude/kanban.json succeeds and keeps both changes; ship still refuses any other uncommitted change and leaves it untouched; card-lead rules say Board: pausing means finish this card.
+- Unclean main: ship commits only the known paths (.claude/kanban.json and other in-flight cards' scratchpads) with a pathspec commit before the rebase. Safe because: committing keeps every byte in git (no stash/pop window where a concurrent write could be lost); any other dirty path, or a delete/rename/conflict status, keeps the old refusal and touches nothing; the pathspec commit cannot pick up other staged changes; it matches the Lead's manual fix 53ecd68.
+- Pausing: gate says it in its Go on line; card-lead rule 3 says pausing means finish this card.
 
 ## Open findings
 none
