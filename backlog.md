@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- **On install, write a CLAUDE.md rule that sends dev tasks to /kanban** (asked 2026-12-06) — user: "when plugin installed it should update claude.md to lets chat always direct to kanban if it is dev task". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban.md`. Branch: `feat/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban`.
-  Prompt: When openKanban is installed in a project, add a short rule to that project's CLAUDE.md telling Claude to route every development task (code change, fix, feature) through the kanban board (/kanban backlog add, then the board works it) instead of doing it directly in chat; write it once, idempotently, at the first point the plugin can (plugins have no install hook: /kanban setup or the first session after install), with the user's approval since it edits a project file; done when a fresh project gets the rule exactly once, a second run adds nothing, and the rule is short and removable.
-  Accept: `board.py claude-md` adds a 2-3 line marked openKanban block to the project's CLAUDE.md (created if missing) and a second run adds nothing; /kanban setup asks the user before running it; selftest board passes. (my call)
 
 ## Backlog
 
@@ -27,6 +24,7 @@ Board: running
 
 ## Shipped
 
+- **On install, write a CLAUDE.md rule that sends dev tasks to /kanban** — v0.54.0 (2026-12-06): `/kanban setup` now offers to add a short marked openKanban rule to the project's CLAUDE.md (dev tasks go to the board); new `board.py claude-md` adds it once and never twice. Story: `docs/superpowers/cards/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban.md`.
 - **Parallel ship on an unclean main, and pausing read as paused** — v0.53.1 (2026-12-06): ship commits main's uncommitted changes first when they are only .claude/kanban.json or another in-flight card's scratchpad (any other change still refuses and is left alone); card-lead rule 3 and the gate say Board: pausing means finish this card. Story: `docs/superpowers/cards/parallel-ship-on-an-unclean-main-and-pausing-read-as-paused.md`.
 - **Ship gaps: Branch field, Shipped entry and archive push done by board.py** — v0.53.0 (2026-12-06): ship needs no hand steps: board.py move writes the card's Branch field, and board.py ship writes the Shipped entry and pushes main so it matches origin. Story: `docs/superpowers/cards/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py.md`.
 - **Ask to start a newly added card: popup on the web board, question in the CLI, no ask while the board runs** — v0.52.0 (2026-12-06): after a card is added to a paused or idle board, the web board shows a popup and /kanban backlog add asks in Claude Code whether to start it; yes starts that card, no changes nothing; a running board asks nothing. Story: `docs/superpowers/cards/ask-to-start-a-newly-added-card-popup-on-the-web-board-question-in-the-cli-no-ask-while-the-board-runs.md`.
