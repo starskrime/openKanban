@@ -8,10 +8,6 @@ Board: running
 
 ## QA
 
-- **Ship gaps: Branch field, Shipped entry and archive push done by board.py** (asked 2026-12-05) — user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py.md`. Branch: `feat/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py`.
-  Prompt: Close the three manual steps every ship needed in the last run: a board.py command (or isolate step) writes the card's Branch: field so ship never needs a hand edit; board.py ship writes the card's Shipped entry (title, version, date, one-line summary from the story's Release, Story link) and removes the card from QA; the archive commit is pushed with main so main matches origin after ship; the Lead and card-lead rules drop the hand steps; done when a test ship of a card with no hand edits ends with the card in Shipped, main equal to origin, and the tag on origin.
-  Accept: board.py move writes a missing Branch: field from the scratchpad; board.py ship writes the Shipped entry from the story's Release, removes the card from QA and pushes the archive commit so main equals origin; the Lead and card-lead rules drop those hand steps
-
 ## Backlog
 
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
@@ -26,6 +22,7 @@ Board: running
 
 ## Shipped
 
+- **Ship gaps: Branch field, Shipped entry and archive push done by board.py** — v0.53.0 (2026-12-06): ship needs no hand steps: board.py move writes the card's Branch field, and board.py ship writes the Shipped entry and pushes main so it matches origin. Story: `docs/superpowers/cards/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py.md`.
 - **Ask to start a newly added card: popup on the web board, question in the CLI, no ask while the board runs** — v0.52.0 (2026-12-06): after a card is added to a paused or idle board, the web board shows a popup and /kanban backlog add asks in Claude Code whether to start it; yes starts that card, no changes nothing; a running board asks nothing. Story: `docs/superpowers/cards/ask-to-start-a-newly-added-card-popup-on-the-web-board-question-in-the-cli-no-ask-while-the-board-runs.md`.
 - **Detect stuck card agents: heartbeat, board.py watch, Lead nudges and restarts** — v0.51.0 (2026-12-05): the hook records each in-flight card's last tool call; `board.py watch` gives each card ok, idle, looping or over SLE (thresholds in kanban.json `watch`); the Lead nudges, restarts, then blocks a stuck card; the web board shows last activity and a stuck badge. Story: `docs/superpowers/cards/detect-stuck-card-agents-heartbeat-board-py-watch-lead-nudges-and-restarts.md`.
 - **Web board: a card in Doing still shows in Backlog** — v0.50.4 (2026-12-05): a card the Lead picks moves to Doing on the next poll even when focus is still on its Start button (board.js released its focus hold only on header changes; it now releases it when any card changes column). Story: `docs/superpowers/cards/web-board-a-card-in-doing-still-shows-in-backlog.md`.
