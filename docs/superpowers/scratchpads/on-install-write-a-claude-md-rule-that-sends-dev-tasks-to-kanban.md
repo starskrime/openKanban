@@ -16,7 +16,7 @@ feat/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban
 f978e43
 
 ## Step
-7 Review
+8 Final review
 
 ## Steps
 none
@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size — scratchpad commit
 - [x] build — f978e43
-- [ ] review
+- [x] review — approve, no fixes
 - [ ] tests
 - [ ] ship
 
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Review: openkanban:reviewer on `git diff main...` of the branch.
+Final review, then QA (rebase, selftest board, evidence, ship).
 
 ## Decisions
 - A `board.py claude-md` command mirroring `gitignore` (tested, idempotent) over prose-only setup text; run only from /kanban setup after the user says yes (a SessionStart hook cannot ask). Researcher: no drift, small.
@@ -40,7 +40,7 @@ Review: openkanban:reviewer on `git diff main...` of the branch.
 - my call: rule text is one line inside `<!-- openKanban -->` markers; presence of the open marker means already there — why: idempotent and removable by deleting the block.
 
 ## Open findings
-none
+- review (approve): minor — selftest covers an existing CLAUDE.md only; created-if-missing checked by hand in a temp git project (added, then 'rule already there', 3-line block). No fix.
 
 ## Tests
 selftest board, git, tokens: passed (worktree, f978e43)
