@@ -10,7 +10,7 @@ Board: running
 
 ## Ready for review
 
-- **Ship gaps: Branch field, Shipped entry and archive push done by board.py** (asked 2026-12-05) — user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py.md`.
+- **Ship gaps: Branch field, Shipped entry and archive push done by board.py** (asked 2026-12-05) — user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py.md`. Branch: `feat/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py`.
   Prompt: Close the three manual steps every ship needed in the last run: a board.py command (or isolate step) writes the card's Branch: field so ship never needs a hand edit; board.py ship writes the card's Shipped entry (title, version, date, one-line summary from the story's Release, Story link) and removes the card from QA; the archive commit is pushed with main so main matches origin after ship; the Lead and card-lead rules drop the hand steps; done when a test ship of a card with no hand edits ends with the card in Shipped, main equal to origin, and the tag on origin.
   Accept: board.py move writes a missing Branch: field from the scratchpad; board.py ship writes the Shipped entry from the story's Release, removes the card from QA and pushes the archive commit so main equals origin; the Lead and card-lead rules drop those hand steps
 
