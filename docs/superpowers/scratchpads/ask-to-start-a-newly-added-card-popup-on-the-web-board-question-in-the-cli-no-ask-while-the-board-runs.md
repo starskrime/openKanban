@@ -16,7 +16,7 @@ feat/ask-to-start-a-newly-added-card-popup-on-the-web-board-question-in-the-cli-
 a3bfc51
 
 ## Step
-5 Review
+7 QA
 
 ## Steps
 none
@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size
 - [x] build
-- [ ] review
+- [x] review
 - [ ] tests
 - [ ] ship
 
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Rebase, review (openkanban:reviewer), final review, QA, ship.
+QA tests, evidence, retro, ship.
 
 ## Decisions
 - Ask only when nothing is in flight (Doing, Ready for review, QA empty) and the Lead is not mid-turn: that is the paused or idle board where Start can take the card now; a paused board holding a card needs Resume, and web Start refuses it, so no ask there.
@@ -43,7 +43,7 @@ Rebase, review (openkanban:reviewer), final review, QA, ship.
 - Size small: one popup, one server field, one CLI arg, two doc lines.
 
 ## Open findings
-none
+none (review and final review: pass, no findings; web asks also when RUNNING with nothing in flight and the Lead idle, which the header shows as idle and no one would pick the card, so that is correct)
 
 ## Tests
 selftest moves, web, parallel, git: passed (a3bfc51). moves and web went red first.
