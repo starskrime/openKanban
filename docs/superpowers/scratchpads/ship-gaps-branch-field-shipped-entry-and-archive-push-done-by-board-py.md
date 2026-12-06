@@ -1,0 +1,59 @@
+# Scratchpad: Ship gaps: Branch field, Shipped entry and archive push done by board.py
+
+## Card
+user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)" Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+
+## Prompt
+Close the three manual steps every ship needed in the last run: a board.py command (or isolate step) writes the card's Branch: field so ship never needs a hand edit; board.py ship writes the card's Shipped entry (title, version, date, one-line summary from the story's Release, Story link) and removes the card from QA; the archive commit is pushed with main so main matches origin after ship; the Lead and card-lead rules drop the hand steps; done when a test ship of a card with no hand edits ends with the card in Shipped, main equal to origin, and the tag on origin.
+
+## Branch
+none
+
+## Worktree
+none
+
+## Head
+none
+
+## Step
+3 Size
+
+## Steps
+none
+
+## Done
+- [ ] size
+- [ ] build
+- [ ] review
+- [ ] tests
+- [ ] ship
+
+## In flight
+none
+
+## Next action
+Size the card (step 3).
+
+## Decisions
+none
+
+## Open findings
+none
+
+## Tests
+none
+
+## External state
+none
+
+## Notes
+- The user said add and start on 2026-12-05 to the Lead's proposal; the three gaps seen on every ship of 2026-12-05: (1) no board.py command writes the card's Branch: field, card agents hand-edited it; (2) board.py ship leaves the Shipped entry to the Lead (ship.py ship docstring), so the card stayed in QA until the Lead wrote it by hand: title — vX (date): summary. Story: link; (3) ship's archive commit is made after the release push, so main is one commit ahead of origin after ship (ship.py _ship_archive).
+- Also seen with 2 cards in flight (2026-12-05): ship refuses on an unclean main when the other card's scratchpad (edited on disk in the main checkout between checkpoints) or the user's web Configuration save (.claude/kanban.json) is uncommitted. Consider letting ship ignore or commit those paths; my call left to you.
+- Also seen: a card agent read Board: pausing as paused and stopped mid-build; consider one clear line in card-lead SKILL.md (pausing = finish this card).
+- Card Ask to start a newly added card runs in parallel; it touches intake (SKILL.md, reference.md § Intake) and the web board.
+
+## Release
+none
+
+## Ledger
+none
