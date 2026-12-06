@@ -1,29 +1,29 @@
 # Scratchpad: On install, write a CLAUDE.md rule that sends dev tasks to /kanban
 
 ## Card
-user: "when plugin installed it should update claude.md to lets chat always direct to kanban if it is dev task" Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+user: "when plugin installed it should update claude.md to lets chat always direct to kanban if it is dev task" Asked 2026-12-05. Size: small. Spec and plan: none (small card).
 
 ## Prompt
 When openKanban is installed in a project, add a short rule to that project's CLAUDE.md telling Claude to route every development task (code change, fix, feature) through the kanban board (/kanban backlog add, then the board works it) instead of doing it directly in chat; write it once, idempotently, at the first point the plugin can (plugins have no install hook: /kanban setup or the first session after install), with the user's approval since it edits a project file; done when a fresh project gets the rule exactly once, a second run adds nothing, and the rule is short and removable.
 
 ## Branch
-none
+feat/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban
 
 ## Worktree
-none
+.claude/worktrees/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban
 
 ## Head
-none
+f978e43
 
 ## Step
-3 Size
+7 Review
 
 ## Steps
 none
 
 ## Done
-- [ ] size
-- [ ] build
+- [x] size — scratchpad commit
+- [x] build — f978e43
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,16 +32,18 @@ none
 none
 
 ## Next action
-Size the card (step 3).
+Review: openkanban:reviewer on `git diff main...` of the branch.
 
 ## Decisions
-none
+- A `board.py claude-md` command mirroring `gitignore` (tested, idempotent) over prose-only setup text; run only from /kanban setup after the user says yes (a SessionStart hook cannot ask). Researcher: no drift, small.
+- my call: the ask is a new setup step 5e (default yes), not part of step 4 — why: step 4 is tools; the rule is its own choice.
+- my call: rule text is one line inside `<!-- openKanban -->` markers; presence of the open marker means already there — why: idempotent and removable by deleting the block.
 
 ## Open findings
 none
 
 ## Tests
-none
+selftest board, git, tokens: passed (worktree, f978e43)
 
 ## External state
 none
