@@ -1,7 +1,7 @@
 # Scratchpad: Ask to start a newly added card: popup on the web board, question in the CLI, no ask while the board runs
 
 ## Card
-user: "i want kanban board ask to start the added ticket to process, i want popup on web ui and intereative ask on cli in claude code . if board already in progress then no needs to ask because board will grab and work on it automatically" Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+user: "i want kanban board ask to start the added ticket to process, i want popup on web ui and intereative ask on cli in claude code . if board already in progress then no needs to ask because board will grab and work on it automatically" Asked 2026-12-05. Size: small. Spec and plan: none yet.
 
 ## Prompt
 When a card is added (backlog add in Claude Code, or Add on the web board) and the board is paused or idle, ask the user whether to start it now: a popup on the web board after Add, and an interactive question (AskUserQuestion) in Claude Code after /kanban backlog add; yes starts the board on that card as the web card Start does, no leaves it in Backlog; when the board is already running, ask nothing because the board picks the card up by itself; done when both asks appear only on a paused or idle board, yes starts that card, no changes nothing, and a running board shows no ask.
@@ -16,13 +16,13 @@ none
 none
 
 ## Step
-3 Size
+4 Build
 
 ## Steps
 none
 
 ## Done
-- [ ] size
+- [x] size
 - [ ] build
 - [ ] review
 - [ ] tests
@@ -32,10 +32,13 @@ none
 none
 
 ## Next action
-Size the card (step 3).
+Create worktree .claude/worktrees/<slug> on feat/<slug>; build web.py add slug, board.js popup, cli move <title> top, SKILL.md/reference.md CLI ask, tests.
 
 ## Decisions
-none
+- Ask only when nothing is in flight (Doing, Ready for review, QA empty) and the Lead is not mid-turn: that is the paused or idle board where Start can take the card now; a paused board holding a card needs Resume, and web Start refuses it, so no ask there.
+- Web: /api/add returns the new card's slug; after Add the board.js confirm popup offers Start (act /api/start {slug}) or Not now.
+- CLI yes: `board.py move "<title>" top` (new, reuses move_card backlog-top), then **Resume** --cards 1 and step 2; same order and cards count as web Start on an idle board.
+- Size small: one popup, one server field, one CLI arg, two doc lines.
 
 ## Open findings
 none
