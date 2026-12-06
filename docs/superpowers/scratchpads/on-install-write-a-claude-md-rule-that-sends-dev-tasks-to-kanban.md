@@ -13,7 +13,7 @@ feat/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban
 .claude/worktrees/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban
 
 ## Head
-f978e43
+e18e817
 
 ## Step
 9 QA
@@ -25,14 +25,14 @@ none
 - [x] size — scratchpad commit
 - [x] build — f978e43
 - [x] review — approve, no fixes
-- [ ] tests
+- [x] tests — selftest board on e18e817, evidence
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-Final review, then QA (rebase, selftest board, evidence, ship).
+Ship.
 
 ## Decisions
 - A `board.py claude-md` command mirroring `gitignore` (tested, idempotent) over prose-only setup text; run only from /kanban setup after the user says yes (a SessionStart hook cannot ask). Researcher: no drift, small.
@@ -44,7 +44,7 @@ Final review, then QA (rebase, selftest board, evidence, ship).
 - final review (pass): no guard or test removed (3 removed lines are the edited ones); writes only after the user's yes, never ~/.claude/CLAUDE.md. Minor: a setup re-run asks again even when the block exists (the command then adds nothing). No fix.
 
 ## Tests
-selftest board, git, tokens: passed (worktree, f978e43)
+selftest board, git, tokens: passed (worktree, f978e43); selftest board passed after rebase (e18e817)
 
 ## External state
 none
@@ -55,8 +55,24 @@ none
 - Keep the rule short (2-3 lines), in a marked block so it is found, not duplicated, and removable.
 - The user started this card from the CLI ask on 2026-12-06.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest board` -> board.py: selftest passed (board) (on e18e817)
+- Diff: 5 files changed, 33 insertions(+), 3 deletions(-)
+- Commits: e18e817 feat: board.py claude-md adds the openKanban chat rule to CLAUDE.md; setup asks first
+- Open findings: - review (approve): minor — selftest covers an existing CLAUDE.md only; created-if-missing checked by hand in a temp git project (added, then 'rule already there', 3-line block). No fix. - final review (pass): no guard or test removed (3 removed lines are the edited ones); writes only after the user's yes, never ~/.claude/CLAUDE.md. Minor: a setup re-run asks again even when the block exists (the command then adds nothing). No fix.
+- [x] claude-md adds a 2-3 line marked block, creates CLAUDE.md if missing, second run adds nothing — selftest board (test_board_basics claude-md test) + temp git project: 'added', then 'rule already there', file is the 3-line block
+- [x] setup asks the user first, never touches ~/.claude/CLAUDE.md — skills/kanban/setup.md step 5e (default yes, runs board.py claude-md only on yes)
+- [x] targeted tests pass — selftest board passed on e18e817 (rebased on main)
+
+## Retro
+
+- Slowed us: board.py needs a git repo, so the created-if-missing check needed git init in the temp project; mirroring gitignore kept the card small.
+- Fix waves: 0
+- Open findings at ship: - review (approve): minor — selftest covers an existing CLAUDE.md only; created-if-missing checked by hand in a temp git project (added, then 'rule already there', 3-line block). No fix. - final review (pass): no guard or test removed (3 removed lines are the edited ones); writes only after the user's yes, never ~/.claude/CLAUDE.md. Minor: a setup re-run asks again even when the block exists (the command then adds nothing). No fix.
+
 ## Release
-none
+`/kanban setup` now offers to add a short marked openKanban rule to the project's CLAUDE.md (dev tasks go to the board); new `board.py claude-md` adds it once and never twice.
 
 ## Ledger
 none
