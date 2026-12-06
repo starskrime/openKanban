@@ -1,6 +1,6 @@
 # Backlog
 
-Board: running (2026-12-06) — cards left: 1
+Board: pausing (2026-12-06) — after "Parallel ship on an unclean main, and pausing read as paused"
 
 ## Doing
 
