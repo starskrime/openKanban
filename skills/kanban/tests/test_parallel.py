@@ -904,6 +904,8 @@ def selftest_parallel_ship():
         assert git(d, "log", "-1", "--format=%s", "v0.1.0").stdout.strip() == "changelog v0.1.0 (ann)"
         assert git(origin, "rev-parse", "v0.1.0").stdout.strip() == git(d, "rev-parse", "v0.1.0").stdout.strip(), "tag not pushed"
         assert git(origin, "merge-base", "--is-ancestor", "v0.1.0", "main").returncode == 0, "main not pushed"
+        sh = [l for l in bl.split("## Shipped", 1)[1].split("\n") if l.startswith("- **") or not l.strip()]
+        assert any(a.startswith("- **") and b.startswith("- **") for a, b in zip(sh, sh[1:])), "Shipped entries stay one list"
         assert git(origin, "rev-parse", "main").stdout == git(d, "rev-parse", "main").stdout, "archive commit not pushed"
         assert where(d, "Ann") == ["Shipped"] and "- **Ann** — v0.1.0 (" in read_text(os.path.join(d, "backlog.md"))
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])  # no origin remote: tag only

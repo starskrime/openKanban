@@ -267,7 +267,7 @@ def _shipped_entry(root, slug, version):
     head, sep, lines, runs, sep2, tail = shipped_runs(text)
     body = "\n".join(lines)
     entry = "- **%s** \u2014 v%s (%s): %s. Story: `%s`." % (card.title, version, date.today().isoformat(), summary, story)
-    write_atomic(board.path, head + sep + "\n" + entry + "\n" + (body if body.startswith("\n") else "\n" + body) + sep2 + tail)
+    write_atomic(board.path, head + sep + "\n" + entry + "\n" + body.lstrip("\n") + sep2 + tail)
 
 
 def ship(root, slug, tests_cmd=None, release_cmd=None):
