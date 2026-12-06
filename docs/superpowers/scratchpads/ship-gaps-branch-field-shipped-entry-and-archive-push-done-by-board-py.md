@@ -7,23 +7,23 @@ user: "add and start (the three ship gaps from the last run: Branch: field, Ship
 Close the three manual steps every ship needed in the last run: a board.py command (or isolate step) writes the card's Branch: field so ship never needs a hand edit; board.py ship writes the card's Shipped entry (title, version, date, one-line summary from the story's Release, Story link) and removes the card from QA; the archive commit is pushed with main so main matches origin after ship; the Lead and card-lead rules drop the hand steps; done when a test ship of a card with no hand edits ends with the card in Shipped, main equal to origin, and the tag on origin.
 
 ## Branch
-none
+feat/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py
 
 ## Worktree
-none
+.claude/worktrees/ship-gaps-branch-field-shipped-entry-and-archive-push-done-by-board-py
 
 ## Head
-none
+86c17ec
 
 ## Step
-5 Build
+6 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] build
+- [x] build
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Build test first in the worktree: move writes Branch:, ship writes Shipped entry + removes QA card + pushes archive; rules drop hand steps.
+Review git diff main... with openkanban:reviewer, then final review.
 
 ## Decisions
 - Branch: written by board.py move when the card has none, from the scratchpad ## Branch (if the branch exists in git); every card reaches QA via move.
@@ -43,7 +43,7 @@ Build test first in the worktree: move writes Branch:, ship writes Shipped entry
 none
 
 ## Tests
-none
+board.py selftest moves, parallel, archive, gates, git: passed (86c17ec).
 
 ## External state
 none
