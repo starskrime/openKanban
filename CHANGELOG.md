@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.54.0] - 2026-12-06
+
+### Added
+- `/kanban setup` now offers to add a short marked openKanban rule to the project's CLAUDE.md (dev tasks go to the board); new `board.py claude-md` adds it once and never twice.
+
 ## [0.53.1] - 2026-12-06
 
 ### Fixed
