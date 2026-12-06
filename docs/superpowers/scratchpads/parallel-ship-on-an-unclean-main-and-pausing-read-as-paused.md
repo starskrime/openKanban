@@ -16,7 +16,7 @@ Fix two problems seen on 2026-12-05 and 06: (1) board.py ship refuses with main 
 none
 
 ## Step
-7 Review
+8 QA
 
 ## Steps
 none
@@ -24,15 +24,15 @@ none
 ## Done
 - [x] size
 - [x] build
-- [ ] review
-- [ ] tests
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-Review and final review from git diff main..., then QA and ship.
+Ship.
 
 ## Decisions
 - Accept (my call): a test ship with another card's dirty scratchpad and a dirty .claude/kanban.json succeeds and keeps both changes; ship still refuses any other uncommitted change and leaves it untouched; card-lead rules say Board: pausing means finish this card.
@@ -40,7 +40,8 @@ Review and final review from git diff main..., then QA and ship.
 - Pausing: gate says it in its Go on line; card-lead rule 3 says pausing means finish this card.
 
 ## Open findings
-none
+- Review (diff main...b58615d): approve, no findings. Checked: only plain adds/edits of known paths are committed (quoted, D/R/C/U refused); pathspec commit takes nothing else staged; own scratchpad is not known so stays a refusal; gate note only shows with no refusal; refusal text substring kept for other tests.
+- Final review: pass, no findings. Both asks done, nothing extra; test proves each Accept item; no guard removed (clean-main refusal kept for any other path); other pausing texts (kanban SKILL.md, reference, hooks) do not say stop.
 
 ## Tests
 - b58615d: `board.py selftest parallel` -> selftest passed (parallel); `selftest gates` -> passed.
@@ -55,8 +56,25 @@ none
 - Ship code: skills/kanban/kanban/ship.py (_ship clean-main check); v0.53.0 added _shipped_entry and pushing main.
 - The user started this card from the CLI ask on 2026-12-06.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest parallel` -> board.py: selftest passed (parallel) (on 09071ee)
+- Diff: 4 files changed, 45 insertions(+), 4 deletions(-)
+- Commits: 09071ee fix: ship commits known dirt on main; pausing means finish this card
+- Open findings: - Review (diff main...b58615d): approve, no findings. Checked: only plain adds/edits of known paths are committed (quoted, D/R/C/U refused); pathspec commit takes nothing else staged; own scratchpad is not known so stays a refusal; gate note only shows with no refusal; refusal text substring kept for other tests. - Final review: pass, no findings. Both asks done, nothing extra; test proves each Accept item; no guard removed (clean-main refusal kept for any other path); other pausing texts (kanban SKILL.md, reference, hooks) do not say stop.
+- Note: branch not rebased on main
+- [x] a ship with another card's dirty scratchpad and a dirty .claude/kanban.json succeeds and keeps both changes — test_parallel ship case: v0.29.0 shipped, main holds both changes, status clean
+- [x] ship still refuses any other uncommitted change and leaves it untouched — test_parallel: with base.txt dirty ship refuses naming base.txt and commits nothing
+- [x] card-lead rules say Board: pausing means finish this card — skills/card-lead/SKILL.md rule 3; gate Go on line says 'The board is pausing: finish this card.' (test_parallel)
+
+## Retro
+
+- Slowed us: Pausing vs paused was misread because rule 3 said 'on a pause stop'; one explicit sentence in the rule and the gate line fixed it.
+- Fix waves: 0
+- Open findings at ship: - Review (diff main...b58615d): approve, no findings. Checked: only plain adds/edits of known paths are committed (quoted, D/R/C/U refused); pathspec commit takes nothing else staged; own scratchpad is not known so stays a refusal; gate note only shows with no refusal; refusal text substring kept for other tests. - Final review: pass, no findings. Both asks done, nothing extra; test proves each Accept item; no guard removed (clean-main refusal kept for any other path); other pausing texts (kanban SKILL.md, reference, hooks) do not say stop.
+
 ## Release
-none
+Ship commits another in-flight card's scratchpad and the web Configuration save when they are main's only uncommitted changes, so parallel ships go through; any other change still stops ship untouched. Card agents now finish their card on a pausing board.
 
 ## Ledger
 none
