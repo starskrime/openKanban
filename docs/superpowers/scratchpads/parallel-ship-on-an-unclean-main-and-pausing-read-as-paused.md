@@ -16,14 +16,14 @@ Fix two problems seen on 2026-12-05 and 06: (1) board.py ship refuses with main 
 none
 
 ## Step
-6 Build
+7 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] build
+- [x] build
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Build: ship.py known-paths commit + test in test_parallel.py; card-lead rule 3 and gate text for pausing.
+Review and final review from git diff main..., then QA and ship.
 
 ## Decisions
 - Accept (my call): a test ship with another card's dirty scratchpad and a dirty .claude/kanban.json succeeds and keeps both changes; ship still refuses any other uncommitted change and leaves it untouched; card-lead rules say Board: pausing means finish this card.
@@ -43,7 +43,8 @@ Build: ship.py known-paths commit + test in test_parallel.py; card-lead rule 3 a
 none
 
 ## Tests
-none
+- b58615d: `board.py selftest parallel` -> selftest passed (parallel); `selftest gates` -> passed.
+- Files: skills/kanban/kanban/ship.py (_commit_known_dirt), cli.py (gate Go on line on pausing), skills/card-lead/SKILL.md rule 3, tests/test_parallel.py.
 
 ## External state
 none
