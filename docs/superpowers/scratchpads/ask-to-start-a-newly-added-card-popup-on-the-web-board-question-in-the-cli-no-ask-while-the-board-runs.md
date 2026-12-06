@@ -13,7 +13,7 @@ feat/ask-to-start-a-newly-added-card-popup-on-the-web-board-question-in-the-cli-
 .claude/worktrees/ask-to-start-a-newly-added-card-popup-on-the-web-board-question-in-the-cli-no-ask-while-the-board-runs
 
 ## Head
-a3bfc51
+808a48e
 
 ## Step
 7 QA
@@ -25,7 +25,7 @@ none
 - [x] size
 - [x] build
 - [x] review
-- [ ] tests
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -57,8 +57,26 @@ none
 - Board running = Board: RUNNING (pick takes cards by itself); paused or pausing, or running with nothing pickable = ask. Use data.working (v0.50.1) if it helps.
 - Card Ship gaps runs in parallel; it touches ship.py, card-lead SKILL.md and maybe skills/kanban/SKILL.md; rebase before review and ship.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest moves && python3 skills/kanban/board.py selftest web && python3 skills/kanban/board.py selftest parallel && python3 skills/kanban/board.py selftest git` -> selftest passed (moves, web, parallel, git) at 808a48e (on 808a48e)
+- Diff: 8 files changed, 52 insertions(+), 11 deletions(-)
+- Commits: 808a48e Ask to start a newly added card on an idle board
+- Open findings: none (review and final review: pass, no findings; web asks also when RUNNING with nothing in flight and the Lead idle, which the header shows as idle and no one would pick the card, so that is correct)
+- Note: branch not rebased on main
+- [x] after web Add with nothing in flight a popup asks to start the new card (Start runs card Start, Not now changes nothing) — test_web_server: /api/add returns the slug; askStartAdded posts /api/start {slug}, Not now and Escape only close
+- [x] /kanban backlog add with nothing in flight: the Lead asks with AskUserQuestion; yes runs board.py move "<title>" top, Resume --cards 1, step 2 — test_moves: move Beta top reorders in one commit, unknown title refuses; SKILL.md Route row and reference.md Route cell carry the ask
+- [x] no: the existing line — reference.md: Not now changes nothing and prints the existing Added line
+- [x] a board with a card in flight shows no ask — test_web_server: the Add path asks only under data && !flying().length && !data.working; reference.md: a running board or a card in flight gets no ask
+
+## Retro
+
+- Slowed us: The page_js slice asserts needed two tries (anchor and length); nothing else slowed the card.
+- Fix waves: 0
+- Open findings at ship: none (review and final review: pass, no findings; web asks also when RUNNING with nothing in flight and the Lead idle, which the header shows as idle and no one would pick the card, so that is correct)
+
 ## Release
-none
+Adding a card to an idle board now asks whether to start it: a popup on the web board after Add, and a question in Claude Code after /kanban backlog add.
 
 ## Ledger
 none
