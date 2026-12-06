@@ -8,7 +8,7 @@ import sys
 
 from .base import BoardError, USAGE, git
 from .cards import add_card, approval, approve_card, followup_card, move_card, notify, unread_events
-from .config import FRAMEWORKS, TOOLS, UPDATES, gitignore, init, load_config, set_session_model, update_check, uses_board, version
+from .config import FRAMEWORKS, TOOLS, UPDATES, claude_md, gitignore, init, load_config, set_session_model, update_check, uses_board, version
 from .flow import card_brief, compact_instructions, pane_data, pause, pick, recall, resume, session_title, status
 from .hooks import hook, read_leads, write_lead
 from .lessons import lessons_command
@@ -256,7 +256,7 @@ def run(args, root):
             return 1
         print("Approved %s on %s: top of Backlog." % (args[2], args[1]))
         return 0
-    if command in ("config", "gitignore", "tools", "updates", "set-model"):
+    if command in ("config", "gitignore", "claude-md", "tools", "updates", "set-model"):
         board = None
     else:
         board = Board(root)
@@ -322,6 +322,8 @@ def run(args, root):
         set_session_model(root, args[1])
     elif command == "gitignore" and len(args) in (2, 3) and args[1] in FRAMEWORKS and args[2:] in ([], ["--graphify"]):
         gitignore(root, args[1], len(args) == 3)
+    elif args == ["claude-md"]:
+        claude_md(root)
     elif args == ["recall"]:
         recall(board)
     elif args == ["json"]:

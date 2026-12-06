@@ -142,6 +142,23 @@ def gitignore(root, framework, graphify):
     print("gitignore: added %s" % ", ".join(add) if add else "gitignore: nothing to add.")
 
 
+CLAUDE_MD = ("<!-- openKanban -->\n"
+             "Development tasks (code changes, fixes, features) go to the board: `/kanban backlog add <task>`, then the board works them; do not do them directly in chat.\n"
+             "<!-- /openKanban -->\n")
+
+
+def claude_md(root):
+    """Adds the openKanban rule to the project's CLAUDE.md once; delete the marked block to remove it."""
+    path = os.path.join(root, "CLAUDE.md")
+    text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+    if "<!-- openKanban -->" in text:
+        print("CLAUDE.md: rule already there.")
+        return
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text + ("\n" if text and not text.endswith("\n") else "") + ("\n" if text else "") + CLAUDE_MD)
+    print("CLAUDE.md: added the openKanban rule.")
+
+
 def version():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(here, "..", "..", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:

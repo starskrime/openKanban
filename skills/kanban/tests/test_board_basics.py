@@ -268,6 +268,14 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
+        # claude-md: one short marked block, kept text untouched, a second run adds nothing
+        write("# Mine\n", os.path.join(fresh, "CLAUDE.md"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            for _ in range(2):
+                run(["claude-md"], fresh)
+        md = read(os.path.join(fresh, "CLAUDE.md"))
+        assert md.startswith("# Mine\n") and md.count("<!-- openKanban -->") == 1 and md.count("<!-- /openKanban -->") == 1, md
+        assert "/kanban backlog add" in md and len(md.split("<!-- openKanban -->")[1].split("<!-- /openKanban -->")[0].strip().split("\n")) <= 3, md
         shutil.rmtree(fresh)
         # a repo that already has the old # claude-kanban block gets no second block
         legacy = tempfile.mkdtemp()

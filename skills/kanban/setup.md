@@ -27,6 +27,8 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 
 5d. **Notifications.** Optional, default all off: terminal bell, desktop message, and a command. Ask which to turn on (multi-select, default none) and write them as `notify`: `{"bell": false, "desktop": false, "command": ""}`. If the user wants a command, take their exact words as `command` and tell them it runs as a shell command on their machine, like the release commands; card text reaches it only as KANBAN_EVENT, KANBAN_TITLE and KANBAN_DETAIL. Never invent a command yourself.
 
+5e. **Chat rule.** Ask (default yes): add a short rule to this project's `CLAUDE.md` so Claude sends dev tasks to the board (`/kanban backlog add`) instead of doing them in chat? On yes run `board.py claude-md` (a marked `<!-- openKanban -->` block, added once; delete the block to remove it). Never touch `~/.claude/CLAUDE.md`.
+
 6. **Write `.claude/kanban.json`** (keep other keys if the file exists; `graphify` is true when the user took the graphify default):
 ```json
 { "version": 1, "framework": "superpowers|speckit|bmad|none", "graphify": false, "prompt_optimizer": false,
@@ -35,4 +37,4 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 ```
    Write the chosen answers. Then run `board.py set-model <orchestrator model>` (writes `"model"` into `.claude/settings.json`, other keys kept; skip for `inherit`) and tell the user it applies from the next session, or `/model <model>` now. Then `board.py gitignore <framework> [--graphify]` (pass `--graphify` only when graphify was installed). It adds `.claude/worktrees/`, plus `.superpowers/` for Superpowers and `graphify-out/` for graphify, under a `# openKanban` marker. Spec Kit's `.specify/` and `specs/` and BMAD's `_bmad*` are committed, not ignored.
 
-7. **Commit** `.claude/kanban.json`, `.claude/settings.json` (if changed), `.gitignore`, `backlog.md` and the framework's files in one commit "kanban: setup (<framework>)" (only those paths). Print a short summary (framework and version, graphify yes/no, tests, ship steps), that the new board starts RUNNING and `/kanban pause` (or `pause now`) is the switch that blocks subagents and pushes until `/kanban resume`, that `/reload-plugins` is needed if a plugin was installed, and: "`/kanban backlog add <task>`, then `/kanban start`."
+7. **Commit** `.claude/kanban.json`, `.claude/settings.json` (if changed), `.gitignore`, `CLAUDE.md` (if changed), `backlog.md` and the framework's files in one commit "kanban: setup (<framework>)" (only those paths). Print a short summary (framework and version, graphify yes/no, tests, ship steps), that the new board starts RUNNING and `/kanban pause` (or `pause now`) is the switch that blocks subagents and pushes until `/kanban resume`, that `/reload-plugins` is needed if a plugin was installed, and: "`/kanban backlog add <task>`, then `/kanban start`."

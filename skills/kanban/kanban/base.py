@@ -41,6 +41,7 @@
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
   board.py init                create backlog.md (Board: RUNNING, six columns) if missing; never overwrites
   board.py gitignore <framework> [--graphify]   add the ignore lines for this setup (idempotent)
+  board.py claude-md           add the marked openKanban rule (dev tasks go to the board) to CLAUDE.md (idempotent)
   board.py version             the plugin version
   board.py update-check        one line if a newer release exists (once a day, silent on any error)
   board.py updates             the update commands per framework or tool, as JSON
