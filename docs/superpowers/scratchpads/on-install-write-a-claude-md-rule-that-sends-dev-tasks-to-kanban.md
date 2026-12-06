@@ -16,7 +16,7 @@ feat/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban
 f978e43
 
 ## Step
-8 Final review
+9 QA
 
 ## Steps
 none
@@ -41,6 +41,7 @@ Final review, then QA (rebase, selftest board, evidence, ship).
 
 ## Open findings
 - review (approve): minor — selftest covers an existing CLAUDE.md only; created-if-missing checked by hand in a temp git project (added, then 'rule already there', 3-line block). No fix.
+- final review (pass): no guard or test removed (3 removed lines are the edited ones); writes only after the user's yes, never ~/.claude/CLAUDE.md. Minor: a setup re-run asks again even when the block exists (the command then adds nothing). No fix.
 
 ## Tests
 selftest board, git, tokens: passed (worktree, f978e43)
