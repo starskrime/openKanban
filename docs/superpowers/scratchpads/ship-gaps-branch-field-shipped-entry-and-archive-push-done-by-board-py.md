@@ -25,7 +25,7 @@ none
 - [x] size
 - [x] build
 - [x] review
-- [ ] tests
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -56,8 +56,25 @@ none
 - Also seen: a card agent read Board: pausing as paused and stopped mid-build; consider one clear line in card-lead SKILL.md (pausing = finish this card).
 - Card Ask to start a newly added card runs in parallel; it touches intake (SKILL.md, reference.md § Intake) and the web board.
 
+## Evidence
+
+- Tests: `board.py selftest moves && selftest parallel && selftest archive` -> all three passed on 42fe166 (rebased on main) (on 42fe166)
+- Diff: 7 files changed, 67 insertions(+), 9 deletions(-)
+- Commits: 42fe166 ship: keep the new Shipped entry in one list with the older ones; 5c83e3d Ship gaps: move writes Branch, ship writes the Shipped entry and pushes the archive
+- Open findings: - skills/kanban/kanban/ship.py:_shipped_entry: a new entry on a non-empty Shipped list gets a blank line before the older entries (body starts with \n), splitting the list (fixed in a387da3); fix: entry + "\n" + body.lstrip("\n"), test the entries are adjacent lines. - Reviewer verdict: otherwise meets the 3 Accept items; Lead/card-lead rules have no hand step left; moves, parallel green. - Final review: pass, no new findings; all 3 Accept items tested (test_moves Branch loop, test_parallel Shipped entry, one list, origin main == main); the tag reaches origin via the release push (ship.py default release pushes main and the tag atomically); nothing removed but replaced doc lines.
+- Note: branch not rebased on main
+- [x] board.py move writes a missing Branch: field from the scratchpad — test_moves Branch loop: feat/a written, none and feat/gone not
+- [x] board.py ship writes the Shipped entry from the story's Release, removes the card from QA and pushes the archive commit so main equals origin — test_parallel: Ann and Bob in Shipped, entry text, one list, origin main == local main
+- [x] the Lead and card-lead rules drop those hand steps — card-lead rule 16, kanban SKILL.md step 8, reference.md isolate and after-ship lines; grep finds no hand step
+
+## Retro
+
+- Slowed us: The installed 0.50.0 lacked the Branch writer, so this card still needed one hand edit; the review caught a blank line splitting the Shipped list.
+- Fix waves: 0
+- Open findings at ship: - skills/kanban/kanban/ship.py:_shipped_entry: a new entry on a non-empty Shipped list gets a blank line before the older entries (body starts with \n), splitting the list (fixed in a387da3); fix: entry + "\n" + body.lstrip("\n"), test the entries are adjacent lines. - Reviewer verdict: otherwise meets the 3 Accept items; Lead/card-lead rules have no hand step left; moves, parallel green. - Final review: pass, no new findings; all 3 Accept items tested (test_moves Branch loop, test_parallel Shipped entry, one list, origin main == main); the tag reaches origin via the release push (ship.py default release pushes main and the tag atomically); nothing removed but replaced doc lines.
+
 ## Release
-none
+Ship needs no hand steps: board.py move writes the card's Branch field, and board.py ship writes the Shipped entry and pushes main so it matches origin.
 
 ## Ledger
 none
