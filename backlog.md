@@ -4,11 +4,11 @@ Board: running
 
 ## Doing
 
-- **On install, write a CLAUDE.md rule that sends dev tasks to /kanban** (asked 2026-12-06) — user: "when plugin installed it should update claude.md to lets chat always direct to kanban if it is dev task". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban.md`.
+## Ready for review
+
+- **On install, write a CLAUDE.md rule that sends dev tasks to /kanban** (asked 2026-12-06) — user: "when plugin installed it should update claude.md to lets chat always direct to kanban if it is dev task". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban.md`. Branch: `feat/on-install-write-a-claude-md-rule-that-sends-dev-tasks-to-kanban`.
   Prompt: When openKanban is installed in a project, add a short rule to that project's CLAUDE.md telling Claude to route every development task (code change, fix, feature) through the kanban board (/kanban backlog add, then the board works it) instead of doing it directly in chat; write it once, idempotently, at the first point the plugin can (plugins have no install hook: /kanban setup or the first session after install), with the user's approval since it edits a project file; done when a fresh project gets the rule exactly once, a second run adds nothing, and the rule is short and removable.
   Accept: `board.py claude-md` adds a 2-3 line marked openKanban block to the project's CLAUDE.md (created if missing) and a second run adds nothing; /kanban setup asks the user before running it; selftest board passes. (my call)
-
-## Ready for review
 
 ## QA
 
