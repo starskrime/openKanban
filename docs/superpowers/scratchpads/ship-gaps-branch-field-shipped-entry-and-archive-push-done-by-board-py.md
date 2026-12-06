@@ -1,7 +1,7 @@
 # Scratchpad: Ship gaps: Branch field, Shipped entry and archive push done by board.py
 
 ## Card
-user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)" Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+user: "add and start (the three ship gaps from the last run: Branch: field, Shipped entry, unpushed archive commit)" Asked 2026-12-05. Size: small. Spec and plan: none (small).
 
 ## Prompt
 Close the three manual steps every ship needed in the last run: a board.py command (or isolate step) writes the card's Branch: field so ship never needs a hand edit; board.py ship writes the card's Shipped entry (title, version, date, one-line summary from the story's Release, Story link) and removes the card from QA; the archive commit is pushed with main so main matches origin after ship; the Lead and card-lead rules drop the hand steps; done when a test ship of a card with no hand edits ends with the card in Shipped, main equal to origin, and the tag on origin.
@@ -16,13 +16,13 @@ none
 none
 
 ## Step
-3 Size
+5 Build
 
 ## Steps
 none
 
 ## Done
-- [ ] size
+- [x] size
 - [ ] build
 - [ ] review
 - [ ] tests
@@ -32,10 +32,12 @@ none
 none
 
 ## Next action
-Size the card (step 3).
+Build test first in the worktree: move writes Branch:, ship writes Shipped entry + removes QA card + pushes archive; rules drop hand steps.
 
 ## Decisions
-none
+- Branch: written by board.py move when the card has none, from the scratchpad ## Branch (if the branch exists in git); every card reaches QA via move.
+- Shipped entry and archive push live in ship.py _ship_archive; a failed archive push only warns (release is already out).
+- Out of scope: ship ignoring the other card's dirty scratchpad or kanban.json (my call; separate card if it recurs).
 
 ## Open findings
 none
