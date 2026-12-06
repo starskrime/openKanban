@@ -350,6 +350,19 @@
     c.appendChild(box);
     keep.focus();
   }
+  function askStartAdded(title, slug) {
+    var c = $("confirm"); c.textContent = "";
+    var box = el("div", "panel confirm"); box.setAttribute("role", "group"); box.setAttribute("aria-label", "Start the new card");
+    box.appendChild(el("p", null, "Start " + title + " now? Not now leaves it in Backlog."));
+    var row = el("div", "card__actions");
+    var later = button("Not now", "btn--secondary", "", closeConfirm);
+    row.appendChild(button("Start", "btn--primary", "", function () { closeConfirm(true); act(row, "/api/start", { slug: slug }); }));
+    row.appendChild(later);
+    box.appendChild(row);
+    box.addEventListener("keydown", function (e) { if (e.key === "Escape") closeConfirm(); });
+    c.appendChild(box);
+    later.focus();
+  }
   function closeConfirm(skipFocus) {
     $("confirm").textContent = "";
     if (skipFocus !== true) { var b = ["hdr|pausenow", "hdr|pause", "hdr|start"].map(function (k) { return document.querySelector('[data-key="' + k + '"]'); }).filter(function (x) { return x && x.offsetParent; })[0]; if (b) b.focus(); }
@@ -664,6 +677,8 @@
         if (r.status === 403) return showForbidden();
         if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); (r.status === 409 ? ti : wi).focus(); return; }
         f.remove(); trigger.focus(); toast("Added " + ((r.body && r.body.title) || "the card") + " to Backlog."); after();
+        // a running board picks the card up by itself; ask only when nothing is in flight and the Lead is idle
+        if (r.body && r.body.slug && data && !flying().length && !data.working) askStartAdded(r.body.title, r.body.slug);
       }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
     });
     trigger.closest(".col").insertBefore(f, trigger.closest(".col").querySelector(".col__list"));

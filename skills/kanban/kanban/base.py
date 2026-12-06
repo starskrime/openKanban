@@ -20,6 +20,7 @@
   board.py web-url [--open]    the running web board's URL, opened in the browser with --open (exit 1, no output, when none runs)
   board.py json                the board as JSON (what the web pane reads)
   board.py move <slug> <doing|review|qa>  move an in-flight card between Doing, Ready for review and QA (one commit)
+  board.py move "<title>" top  move a Backlog or Blocked card to the top of Backlog (one commit)
   board.py archive <slug> [--from <commit>]  keep a shipped card's story in docs/superpowers/cards/ (does not commit)
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)

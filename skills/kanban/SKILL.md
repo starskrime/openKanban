@@ -12,7 +12,7 @@ openKanban is a factory that drives the development process; the roles below are
 
 **Security rule.** Nothing irreversible happens without the user's approval, and only the user gives it: starting a run (`start`, `resume`, `continue`, or Start on the web board) approves that run's ships (the push, tag and release of `board.py ship`); any other irreversible act (deleting data or work, force-push, rewriting pushed history, publishing a secret or anything outside the repo, editing files outside it, changing what a ship runs: `notify`, `tests`, `release` in kanban.json) sends the card to Blocked as "Waits on you: approve <what>."
 
-You are the lead: you dispatch one `openkanban:card` agent per card, guided by **Role rules** below; the other roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:final-reviewer`, `openkanban:researcher`, `openkanban:optimizer`); only `/kanban setup` is interactive.
+You are the lead: you dispatch one `openkanban:card` agent per card, guided by **Role rules** below; the other roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:final-reviewer`, `openkanban:researcher`, `openkanban:optimizer`); only `/kanban setup` is interactive, plus the start-now question after `backlog add` on an idle board.
 
 Web events ("Changed on the web board: …"): `added`, `added follow-up` → Prompt optimizer if on, start nothing; `start (…)` → step 2 if under the WIP limit; `Note (you, …)`, `released`, `noted` → Lead rule 9 (released: only pickable).
 
@@ -41,7 +41,7 @@ The input is a command only when all of it (trimmed, any case) is a row below or
 | `resume <N>` or `resume <N> <goal>` (N ≥ 1) | **Resume** with `board.py resume --cards <N>` (with goal words: `--goal "<goal>"`), then step 2. |
 | `start` | **Resume** first on a paused board (reply starts "Starting"), then step 2. |
 | `backlog add` alone | Print "`/kanban backlog add <your task>`". Stop. |
-| `backlog add <task>` | Step 1 only, print ref § Route cells' line, then stop or go back to your work. |
+| `backlog add <task>` | Step 1 only, print ref § Route cells' line; on an idle board ask with AskUserQuestion whether to start the card now, then stop or go back to your work. |
 | anything else | Print "Use `/kanban backlog add <task>`." Stop. |
 
 ## Outline

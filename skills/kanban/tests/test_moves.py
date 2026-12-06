@@ -148,6 +148,14 @@ def selftest_move():
             else:
                 assert code == 1 and "move it first: board.py move alpha qa" in out, (sec, out)
                 assert not os.path.exists(os.path.join(d, "docs/superpowers/cards/alpha.md")), sec
+        # move <title> top: a Backlog card to the top in one commit (the CLI yes to "start it now?"); unknown titles refuse
+        d = repo(board_text("paused (2026-01-01)", "", backlog=card("Alpha", "alpha") + card("Beta", "beta")))
+        n = commits(d)
+        assert cap(["move", "Beta", "top"], d)[0] == 0 and [c.title for c in Board(d).cards("Backlog")] == ["Beta", "Alpha"]
+        assert commits(d) == n + 1, "one commit"
+        before = raw(d)
+        code, out = cap(["move", "Nope", "top"], d)
+        assert code == 1 and "ERROR" in out and raw(d) == before, out
     finally:
         for d in dirs:
             shutil.rmtree(d, ignore_errors=True)

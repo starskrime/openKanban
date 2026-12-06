@@ -7,7 +7,7 @@ import select
 import sys
 
 from .base import BoardError, USAGE, git
-from .cards import add_card, approval, approve_card, followup_card, notify, unread_events
+from .cards import add_card, approval, approve_card, followup_card, move_card, notify, unread_events
 from .config import FRAMEWORKS, TOOLS, UPDATES, gitignore, init, load_config, set_session_model, update_check, uses_board, version
 from .flow import card_brief, compact_instructions, pane_data, pause, pick, recall, resume, session_title, status
 from .hooks import hook, read_leads, write_lead
@@ -131,6 +131,10 @@ def run(args, root):
         return 0
     if command == "move" and len(args) == 3:
         try:
+            if args[2] == "top":
+                move_card(root, args[1], "backlog-top")
+                print("Moved %s to the top of Backlog." % args[1])
+                return 0
             move(root, args[1], args[2])
         except BoardError as e:
             print("ERROR: %s" % e)

@@ -252,7 +252,7 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 state4 = Board(web).state
                 head4 = int(g("rev-list", "--count", "HEAD", at=web))
                 st, ans = call(srv, tok, "/api/add", {"words": 'make the  login\nfaster, "please" and add a spinner today', "title": ""})
-                assert st == 200 and ans["title"] == 'make the login faster, please and add a', ans
+                assert st == 200 and ans["title"] == 'make the login faster, please and add a' and ans["slug"] == "make-the-login-faster-please-and-add-a", ans
                 assert [c["title"] for c in call(srv, tok, "/api/board")[1]["backlog"]][-1] == ans["title"], "bottom of Backlog"
                 assert ('- **make the login faster, please and add a** (asked %s) \u2014 user: "make the login faster, "please" and add a spinner today". Size: ?. Phase: intake.' % date.today().isoformat()) in read(bl), read(bl)
                 assert int(g("rev-list", "--count", "HEAD", at=web)) == head4 + 1 and g("log", "-1", "--format=%s", at=web).startswith("backlog.md: card"), "one commit"
@@ -616,6 +616,12 @@ def check_06_the_url_file_a_board_server_writes(call, here, read, shutil, tool_r
                     shutil.rmtree(lr)
 
                 page_html, page_js = read(os.path.join(WEB, "board.html")), read(os.path.join(WEB, "board.js"))
+
+                # after Add, only with nothing in flight and the Lead not mid-turn, a popup asks to start the new card by its slug
+                ask = page_js[page_js.index("function askStartAdded"):page_js.index("function closeConfirm")]
+                assert '"/api/start", { slug: slug }' in ask and "Not now" in ask and "Escape" in ask, ask
+                add = page_js[page_js.index('api("/api/add"'):page_js.index('api("/api/add"') + 800]
+                assert "data && !flying().length && !data.working" in add and "askStartAdded(" in add, add
 
                 # Start and Pause are one header control: running with a card in Doing -> a Pause menu (no Start);
                 # running with Doing empty and a card ready -> Start (/api/start); paused/pausing -> Start

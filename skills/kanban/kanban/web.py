@@ -42,6 +42,16 @@ def graph_page(root):
     return page if shutil.which("graphify") and os.path.isfile(page) else ""
 
 
+def title_slug(root, title):
+    """The slug of the card with this title, from card_slug over the board in order (as the board API lists them); "" if none."""
+    taken, slug = set(), ""
+    for n in INFLIGHT + ("Blocked", "Backlog"):
+        for c in board_cards(root, n):
+            mine = card_slug(c, taken)
+            slug = slug or (mine if title and c.title == title else "")
+    return slug
+
+
 def make_server(root, setup):
     """(server, token). After a setup page finishes, server.exit_code is 0 (saved) or 3 (cancelled)."""
     token = secrets.token_urlsafe(16)
@@ -177,11 +187,7 @@ def make_server(root, setup):
                                  body["prompt"] if isinstance(body.get("prompt"), str) else None,
                                  body["was"] if isinstance(body.get("was"), str) else None,
                                  body["accept"] if "accept" in body else None)
-                new, taken, slug = str(body.get("title") or "").strip(), set(), ""
-                for n in INFLIGHT + ("Blocked", "Backlog"):
-                    for c in board_cards(root, n):
-                        mine = card_slug(c, taken)
-                        slug = slug or (mine if new and c.title == new else "")
+                slug = title_slug(root, str(body.get("title") or "").strip())
                 reply = {"ok": True}
                 if said:
                     reply["message"] = said
@@ -189,7 +195,8 @@ def make_server(root, setup):
                     reply["slug"] = slug
                 return 200, reply
             elif post and path == "/api/add":
-                return 200, {"ok": True, "title": add_card(root, body.get("title") or "", str(body.get("words") or ""))}
+                title = add_card(root, body.get("title") or "", str(body.get("words") or ""))
+                return 200, {"ok": True, "title": title, "slug": title_slug(root, title)}
             elif post and path == "/api/followup":
                 return 200, {"ok": True, "title": followup_card(root, str(body.get("slug", "")), body.get("kind"), str(body.get("words") or ""))}
             elif post and path == "/api/hold":
