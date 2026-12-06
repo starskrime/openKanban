@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size
 - [x] build
-- [ ] review
+- [x] review
 - [ ] tests
 - [ ] ship
 
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Review git diff main... with openkanban:reviewer, then final review.
+Rebase, targeted tests, evidence, Release, retro, move to QA, ship.
 
 ## Decisions
 - Branch: written by board.py move when the card has none, from the scratchpad ## Branch (if the branch exists in git); every card reaches QA via move.
@@ -40,7 +40,9 @@ Review git diff main... with openkanban:reviewer, then final review.
 - Out of scope: ship ignoring the other card's dirty scratchpad or kanban.json (my call; separate card if it recurs).
 
 ## Open findings
-none
+- skills/kanban/kanban/ship.py:_shipped_entry: a new entry on a non-empty Shipped list gets a blank line before the older entries (body starts with \n), splitting the list (fixed in a387da3); fix: entry + "\n" + body.lstrip("\n"), test the entries are adjacent lines.
+- Reviewer verdict: otherwise meets the 3 Accept items; Lead/card-lead rules have no hand step left; moves, parallel green.
+- Final review: pass, no new findings; all 3 Accept items tested (test_moves Branch loop, test_parallel Shipped entry, one list, origin main == main); the tag reaches origin via the release push (ship.py default release pushes main and the tag atomically); nothing removed but replaced doc lines.
 
 ## Tests
 board.py selftest moves, parallel, archive, gates, git: passed (86c17ec).
