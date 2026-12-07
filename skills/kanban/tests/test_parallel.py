@@ -347,6 +347,27 @@ def selftest_parallel_pick():
             d = repo(1, backlog=("A", "B"))
             after(d, "A", dep, story)
             assert cap(["pick"], d) == (0, 'Next: "A"\n'), dep
+        # a too-big plan is split at sizing: add --after chains the slices, and pick works them in order
+        def ship(d, title):
+            with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+                kept = [l for l in f.read().split("\n") if not l.startswith("- **%s** " % title)]
+            text = "\n".join(kept).replace("## Shipped\n", "## Shipped\n\n- **%s** \u2014 v1.0.0 (2026-11-28): x. Story: `docs/superpowers/cards/%s.md`.\n" % (title, title.lower()), 1)
+            with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+                f.write(text)
+            git(d, "commit", "-qam", "ship " + title)
+        d = repo(1, doing=("Big Plan",))
+        assert cap(["add", "slice", "two", "--title", "Big Plan 2", "--after", "Big Plan"], d) == (0, 'Added: Big Plan 2.\n')
+        assert cap(["add", "slice", "three", "--after", "big-plan-2", "--title", "Big Plan 3"], d)[0] == 0
+        text = open(os.path.join(d, "backlog.md"), encoding="utf-8").read()
+        assert "After: `Big Plan`." in text and "After: `Big Plan 2`." in text, "a slug resolves to the card's title"
+        assert cap(["add", "x", "--follow-up", "Big Plan", "--after", "Big Plan"], d)[0] == 1
+        assert cap(["add", "x", "--title", "Orphan", "--after", "No Such Card"], d) == (1, 'ERROR: --after names no card on the board or in Shipped: "No Such Card".\n')
+        assert titles(d, "Backlog") == ["Big Plan 2", "Big Plan 3"], "the orphan is not added"
+        ship(d, "Big Plan")
+        assert cap(["pick"], d) == (0, 'Next: "Big Plan 2"\n')
+        assert titles(d, "Backlog") == ["Big Plan 3"]
+        ship(d, "Big Plan 2")
+        assert cap(["pick"], d) == (0, 'Next: "Big Plan 3"\n')
         # a failed commit puts backlog.md back
         d = repo(1, backlog=("A",))
         before = open(os.path.join(d, "backlog.md"), "rb").read()

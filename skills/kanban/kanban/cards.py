@@ -178,8 +178,8 @@ def edit_card(root, slug, title=None, prompt=None, was=None, accept=None):
 
 
 @board_locked
-def add_card(root, title, words, extra="", event=None):
-    """Adds a Backlog card at the bottom, in the /kanban backlog add format; one commit. `extra` is server-written fields after Phase. Returns its title."""
+def add_card(root, title, words, extra="", event=None, after=""):
+    """Adds a Backlog card at the bottom, in the /kanban backlog add format; one commit. `extra` is server-written fields after Phase; `after` (a card's title or slug, on the board or in Shipped) adds `After:` so pick waits on it. Returns its title."""
     words = " ".join(str(words).split())
     if not words:
         raise BoardError("Write your words first.", 400)
@@ -202,6 +202,13 @@ def add_card(root, title, words, extra="", event=None):
     if title in taken or any(same(t) for t in taken) \
             or any(not e.get("legacy") and (e["title"] == title or (e["slug"] == slug if slug else e["title"].lower() == title.lower())) for e in shipped_all(board.sections.get("Shipped", ""), None)):
         raise BoardError("Another card already has that title.", 409)
+    if after:
+        named = [(c.title, card_slug(c, set())) for n in INFLIGHT + ("Blocked", "Backlog") for c in board.cards(n)]
+        named += [(e["title"], e["slug"]) for e in shipped_all(board.sections.get("Shipped", ""), None) if not e.get("legacy")]
+        dep = next((t for t, s in named if after == s or after.lower() == t.lower()), None)
+        if dep is None:  # a typo would wait forever
+            raise BoardError('--after names no card on the board or in Shipped: "%s".' % after, 404)
+        extra = " After: `%s`." % dep + extra
     lines = board.text.split("\n")
     h = next((i for i, l in enumerate(lines) if l.rstrip() == "## Backlog"), None)
     if h is None:

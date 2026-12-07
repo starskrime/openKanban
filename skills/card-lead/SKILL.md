@@ -26,16 +26,17 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 4. Make the scratchpad from ref's template if the Lead has not, write to it at once, and commit it only at checkpoints.
 5. Where the scratchpad and git disagree, git wins.
 6. Read the code the card touches, then size it against the board's `Goal:` line, write its `Accept:` line as "my call" and pass the Ready gate.
-7. With a `Prompt:`, the verbatim words win and `openkanban:researcher` checks drift at sizing and before ship.
-8. Run each gate with `board.py approval`: exit 1 means Blocked and stop, exit 2 means fix the cause and rerun.
-9. Build in the card's own worktree on `feat/<slug>` or `fix/<slug>` (or Spec Kit's branch), not in the main checkout.
-10. Work each role through its `kanban:<role>` skill in this agent, since Agent, Task and Workflow are off here.
-11. Allow at most one fix round and check each fix yourself.
-12. Move the card only with `board.py move`.
-13. Run only the touched test groups; the full suite runs once, at release.
-14. Claim green only with the command and its output in hand.
-15. Before ship pass Done: `board.py evidence` with one `--check` per Accept item, `## Release` and `board.py retro`.
-16. Run `board.py ship <slug>` in its own Bash call and check its `Shipped` line, the card's Shipped entry and the merge on main (ship pushes them).
-17. Ship each card once done, not in a batch.
-18. A card waiting on the user or a third party goes to Blocked with "Waits on <who>: <action>." and `board.py notify blocked`.
-19. Reply to the Lead in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings.
+7. A plan over about 5 tasks or 15 files is not built: narrow this card to slice 1 and rewrite its `Accept:`, then add each later slice with `board.py add --title <t> --after <previous slice> <words>`, in order.
+8. With a `Prompt:`, the verbatim words win and `openkanban:researcher` checks drift at sizing and before ship.
+9. Run each gate with `board.py approval`: exit 1 means Blocked and stop, exit 2 means fix the cause and rerun.
+10. Build in the card's own worktree on `feat/<slug>` or `fix/<slug>` (or Spec Kit's branch), not in the main checkout.
+11. Work each role through its `kanban:<role>` skill in this agent, since Agent, Task and Workflow are off here.
+12. Allow at most one fix round and check each fix yourself.
+13. Move the card only with `board.py move`.
+14. Run only the touched test groups; the full suite runs once, at release.
+15. Claim green only with the command and its output in hand.
+16. Before ship pass Done: `board.py evidence` with one `--check` per Accept item, `## Release` and `board.py retro`.
+17. Run `board.py ship <slug>` in its own Bash call and check its `Shipped` line, the card's Shipped entry and the merge on main (ship pushes them).
+18. Ship each card once done, not in a batch.
+19. A card waiting on the user or a third party goes to Blocked with "Waits on <who>: <action>." and `board.py notify blocked`.
+20. Reply to the Lead in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings.

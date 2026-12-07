@@ -223,11 +223,13 @@ def run(args, root):
         return code
     if command == "add" and len(args) >= 2:
         rest, opts = args[1:], {}
-        for flag in ("--title", "--follow-up", "--kind"):
+        for flag in ("--title", "--follow-up", "--kind", "--after"):
             if flag in rest[:-1]:
                 i = rest.index(flag)
                 opts[flag], rest = rest[i + 1], rest[:i] + rest[i + 2:]
         try:
+            if "--after" in opts and "--follow-up" in opts:
+                raise BoardError("--after goes without --follow-up.")
             if "--follow-up" in opts and "--title" in opts:
                 raise BoardError("--title does not go with --follow-up: the follow-up sets the title.")
             if "--follow-up" in opts:
@@ -235,7 +237,7 @@ def run(args, root):
             elif "--kind" in opts:
                 raise BoardError("--kind goes with --follow-up.")
             else:
-                print("Added: %s." % add_card(root, opts.get("--title", ""), " ".join(rest)))
+                print("Added: %s." % add_card(root, opts.get("--title", ""), " ".join(rest), after=opts.get("--after", "")))
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1
