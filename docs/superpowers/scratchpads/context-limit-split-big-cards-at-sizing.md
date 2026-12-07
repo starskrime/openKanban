@@ -13,10 +13,10 @@ feat/context-limit-split-big-cards-at-sizing
 .claude/worktrees/context-limit-split-big-cards-at-sizing
 
 ## Head
-f16a76b
+d1687aa
 
 ## Step
-5 Review
+6 QA
 
 ## Steps
 none
@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size
 - [x] build (f16a76b)
-- [ ] review
+- [x] review
 - [ ] tests
 - [ ] ship
 
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Review the branch diff (reviewer, then final reviewer).
+QA: rebase on main, rerun git/locks/pick, evidence, Release, retro.
 
 ## Decisions
 - my call: Option A (Lead's call) — narrow the card to slice 1 and rewrite its Accept:, later slices go in via add --after, chained in order.
@@ -40,6 +40,8 @@ Review the branch diff (reviewer, then final reviewer).
 - my call: --after with --follow-up is refused — why: the follow-up path would silently drop it.
 
 ## Open findings
+- review: base.py:39 usage line omitted --after: fixed in d1687aa.
+- final review: pass, no findings.
 - selftest parallel fails at selftest_parallel_real_state (len(cards)==2) on the base commit too: it reads the live board's in-flight state, not this card's change.
 
 ## Tests
