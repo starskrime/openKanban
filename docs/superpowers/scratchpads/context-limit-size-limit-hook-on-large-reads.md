@@ -13,10 +13,10 @@ feat/context-limit-size-limit-hook-on-large-reads
 .claude/worktrees/context-limit-size-limit-hook-on-large-reads
 
 ## Head
-c147c6c
+59facac
 
 ## Step
-7 QA
+8 Ship
 
 ## Steps
 none
@@ -25,14 +25,14 @@ none
 - [x] size
 - [x] build — 7bf3232
 - [x] review — c147c6c
-- [ ] tests
+- [x] tests — 59facac
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-QA: rerun reads and groups, then rebase and ship.
+board.py ship.
 
 ## Decisions
 - my call: Size small — why: hooks.py + hooks.json + one test, no new design; researcher found no drift.
@@ -51,8 +51,24 @@ none
 ## Notes
 Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL.md and card-lead SKILL.md, so rebase before ship. The thrash that motivated this: one oversized read made autocompact thrash 3 times.
 
+## Evidence
+
+- Tests: `python3 board.py selftest reads groups` -> board.py: selftest passed (groups reads) (on 59facac)
+- Diff: 5 files changed, 74 insertions(+), 2 deletions(-)
+- Commits: 59facac hooks: let a large notebook or PDF through the Read guard; 3abcb3e hooks: refuse an unranged Read of a large text file
+- Open findings: - review (verdict: approve with one fix): skills/kanban/kanban/hooks.py:188 — a big .ipynb (JSON text, no NUL) or a text-only .pdf is refused, though Read renders those by cell/page and offset/limit does not apply; smallest fix: pass .ipynb/.pdf by extension. FIXED in c147c6c (test first). - final review (verdict: pass, no findings): branch c147c6c meets Prompt and every Accept item (test_reads.py proves deny with graphify/offset/tail, ranged/small/binary/notebook pass); Read was never matched before, so no pause or lessons guard is lost; nothing extra added. Accept items otherwise met; heartbeat still runs; no lost safety rule.
+- [x] the PreToolUse hook refuses a Read without offset/limit of a text file over 2000 lines or 200 KB, naming graphify, line ranges and | tail — test_reads.py: 2500-line and 210 KB files denied, reason has graphify/offset/tail
+- [x] a ranged Read, a small file and a binary (image/PDF) pass — test_reads.py: offset/limit, 10-line file, PNG with NUL, .ipynb all return None
+- [x] a selftest shows both — selftest reads passes on 59facac rebased on main
+
+## Retro
+
+- Slowed us: nothing slowed us; the brief needed the framework step name (requesting-code-review), not the phase name
+- Fix waves: 0
+- Open findings at ship: - review (verdict: approve with one fix): skills/kanban/kanban/hooks.py:188 — a big .ipynb (JSON text, no NUL) or a text-only .pdf is refused, though Read renders those by cell/page and offset/limit does not apply; smallest fix: pass .ipynb/.pdf by extension. FIXED in c147c6c (test first). - final review (verdict: pass, no findings): branch c147c6c meets Prompt and every Accept item (test_reads.py proves deny with graphify/offset/tail, ranged/small/binary/notebook pass); Read was never matched before, so no pause or lessons guard is lost; nothing extra added. Accept items otherwise met; heartbeat still runs; no lost safety rule.
+
 ## Release
-none
+The plugin's PreToolUse hook now refuses a Read of a whole text file over 2000 lines or 200 KB and points the agent to graphify, offset/limit and `| tail`; ranged reads, small files, binaries, notebooks and PDFs pass.
 
 ## Ledger
 none
