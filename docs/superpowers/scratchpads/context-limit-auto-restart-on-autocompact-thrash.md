@@ -13,17 +13,17 @@ feat/context-limit-auto-restart-on-autocompact-thrash
 .claude/worktrees/context-limit-auto-restart-on-autocompact-thrash
 
 ## Head
-none
+a01149f
 
 ## Step
-6 Build
+7 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] build
+- [x] build (a01149f)
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -38,7 +38,7 @@ none
 4. test_archive_steps: `brief fx --restart`.
 
 ## Next action
-Build in the worktree (step 6).
+Review the branch diff (step 7).
 
 ## Decisions
 - my call: Size small; drift check clean (plan adds nothing to the Prompt) — why: 5 files, no new design.
@@ -47,7 +47,7 @@ Build in the worktree (step 6).
 none
 
 ## Tests
-none
+selftest archive, git: passed (brief --restart covered in test_archive_steps)
 
 ## External state
 none
