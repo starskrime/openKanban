@@ -33,6 +33,9 @@ def selftest_reads():
         with open(png, "wb") as f:
             f.write(b"\x89PNG\r\n\x1a\n\x00" + b"\x01" * 300 * 1024)
         assert read(png) is None, "a binary passes"
+        nb = os.path.join(d, "big.ipynb")
+        shutil.copy(big, nb)
+        assert read(nb) is None, "a notebook passes: Read renders it by cell, offset/limit do not apply"
         assert read(os.path.join(d, "missing.txt")) is None, "a missing file is the Read tool's own error"
     finally:
         shutil.rmtree(d)

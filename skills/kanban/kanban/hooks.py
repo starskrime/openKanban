@@ -180,6 +180,8 @@ def read_guard(asked):
     path = asked.get("file_path")
     if not path or any(asked.get(k) is not None for k in ("offset", "limit", "pages")):
         return None
+    if str(path).lower().endswith((".ipynb", ".pdf")):
+        return None  # Read renders these by cell or page; offset/limit do not apply
     try:
         with open(path, "rb") as f:
             head = f.read(READ_BYTES + 1)
