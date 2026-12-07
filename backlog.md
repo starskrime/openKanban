@@ -16,12 +16,11 @@ Board: running
 
 ## Ready for review
 
+## QA
+
 - **Context limit: size-limit hook on large reads** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/context-limit-size-limit-hook-on-large-reads.md`. Branch: `feat/context-limit-size-limit-hook-on-large-reads`.
   Prompt: In the plugin's PreToolUse hook, refuse a Read of a large file (over ~2000 lines or ~200 KB) without offset/limit, and tell the agent to use graphify and line ranges or pipe long Bash output through tail; done when a test shows a big unranged Read is refused and a ranged one passes.
   Accept: the PreToolUse hook refuses a Read without offset/limit of a text file over 2000 lines or 200 KB, naming graphify, line ranges and `| tail`; a ranged Read, a small file and a binary (image/PDF) pass; a selftest shows both
-
-## QA
-
 
 ## Backlog
 
