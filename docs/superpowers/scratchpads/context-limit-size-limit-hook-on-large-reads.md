@@ -39,7 +39,7 @@ Review git diff main... against the Prompt and Accept.
 - my call: binaries (NUL byte in first 8 KB) and `pages` reads pass — why: images/PDFs have their own Read handling and are not line floods.
 
 ## Open findings
-none
+- review (verdict: approve with one fix): skills/kanban/kanban/hooks.py:188 — a big .ipynb (JSON text, no NUL) or a text-only .pdf is refused, though Read renders those by cell/page and offset/limit does not apply; smallest fix: pass .ipynb/.pdf by extension. Accept items otherwise met; heartbeat still runs; no lost safety rule.
 
 ## Tests
 - `python3 board.py selftest reads groups` (skills/kanban) -> board.py: selftest passed (groups reads); red before the guard (Read fell through to Board()).
