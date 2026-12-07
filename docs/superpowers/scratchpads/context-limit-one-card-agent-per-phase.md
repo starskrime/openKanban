@@ -13,7 +13,7 @@ feat/context-limit-one-card-agent-per-phase
 .claude/worktrees/context-limit-one-card-agent-per-phase
 
 ## Head
-dbfc71b
+83d6afa
 
 ## Step
 8 QA
@@ -32,18 +32,17 @@ none
 none
 
 ## Next action
-board.py ship --tests "python3 skills/kanban/board.py selftest archive && python3 skills/kanban/board.py selftest git", once v0.55.0 is released: ship refused with "half-done release v0.55.0" (the size-limit-hook card's CHANGELOG dd5ea55 has no tag). Finishing or removing that release belongs to that card or the user, not this card.
-
+board.py ship --tests "python3 skills/kanban/board.py selftest archive && python3 skills/kanban/board.py selftest git" (v0.55.0 is released; the rebase onto v0.57.0 conflicts are resolved).
 ## Decisions
 - my call: small, no spec — why: wording in 5 files plus one test assert (researcher).
 - my call: edit existing rules, add none — why: card-lead has 19 rules, siblings may add; limit 20.
 - my call: phases = size, build, review (review+final review), QA, ship(+retro) — why: the Prompt's list.
 
 ## Open findings
-none (review and final review passed). Note: a real multi-agent run proving phase-by-phase shipping is only possible after release.
+ship: rebase conflict with v0.56/v0.57 (card-lead rules renumbered, reference.md § Card lead, brief test) resolved on 83d6afa: this card's rule is now 20. Otherwise none (review and final review passed). Note: a real multi-agent run proving phase-by-phase shipping is only possible after release.
 
 ## Tests
-selftest archive: passed; selftest git: passed (after rebase, dd8e20e).
+selftest archive: passed; selftest git: passed (after rebase onto v0.57.0, 83d6afa).
 
 ## External state
 none
@@ -51,21 +50,22 @@ none
 ## Notes
 Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL.md and card-lead SKILL.md, so rebase before ship. The thrash that motivated this: one oversized read made autocompact thrash 3 times.
 
-## Evidence
-
-- Tests: `board.py selftest archive; board.py selftest git` -> selftest passed (archive, git) (on dbfc71b)
-- Diff: 7 files changed, 13 insertions(+), 11 deletions(-)
-- Commits: dbfc71b Card agent works one phase per dispatch
-- Open findings: none (review and final review passed). Note: a real multi-agent run proving phase-by-phase shipping is only possible after release.
-- [x] brief works one phase and stops at its boundary after Step, Done, Next action — skills/kanban/kanban/flow.py card_brief 'for one phase' and 'Phase done: <next phase>'
-- [x] card-lead, agents/card.md, Lead rule 2, ref § Card lead say phase-done gets a fresh card agent — skills/card-lead/SKILL.md intro and rule 19, agents/card.md, skills/kanban/SKILL.md rule 2, skills/kanban/reference.md § Card lead
-- [x] brief selftest asserts the phase-boundary stop — skills/kanban/tests/test_archive_steps.py asserts 'one phase' and 'Phase done:'
-
 ## Retro
 
 - Slowed us: A SKILL.md intro edit needs the roles-as-skills spec synced (git selftest checks it verbatim), and main moved twice in QA so rebase right before evidence.
 - Fix waves: 0
 - Open findings at ship: none (review and final review passed). Note: a real multi-agent run proving phase-by-phase shipping is only possible after release.
+
+## Evidence
+
+- Tests: `board.py selftest archive; board.py selftest git` -> selftest passed (archive, git) (on 83d6afa)
+- Diff: 7 files changed, 13 insertions(+), 11 deletions(-)
+- Commits: 83d6afa Card agent works one phase per dispatch
+- Open findings: ship: rebase conflict with v0.56/v0.57 (card-lead rules renumbered, reference.md § Card lead, brief test) resolved on 83d6afa: this card's rule is now 20. Otherwise none (review and final review passed). Note: a real multi-agent run proving phase-by-phase shipping is only possible after release.
+- Note: branch not rebased on main
+- [x] brief works one phase and stops at its boundary after Step, Done, Next action — skills/kanban/kanban/flow.py card_brief 'for one phase' and 'Phase done: <next phase>'
+- [x] card-lead, agents/card.md, Lead rule 2, ref § Card lead say phase-done gets a fresh card agent — skills/card-lead/SKILL.md intro and rule 20, agents/card.md, skills/kanban/SKILL.md rule 2, skills/kanban/reference.md § Card lead
+- [x] brief selftest asserts the phase-boundary stop — skills/kanban/tests/test_archive_steps.py asserts 'one phase' and 'Phase done:'
 
 ## Release
 Changed: the card agent now works one phase per dispatch, and the Lead dispatches a fresh card agent from the scratchpad for the next phase.
