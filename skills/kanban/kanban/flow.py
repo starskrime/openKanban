@@ -292,10 +292,11 @@ def card_brief(board, slug, restart=False):
         raise BoardError("no in-flight card with the slug %s" % slug)
     bp = 'python3 "%s"' % os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board.py")
     return ('You are the card agent for "%s" (slug `%s`, scratchpad `%s`). Run the `openkanban:card-lead` loop for this card only, '
-            "from its Phase (%s): steps 3 to 8, invoking the role skills, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
-            "Work this card only: no `board.py pick`, no other card, no question to the user. Stop after ship, after Blocked, or when a gate "
-            "or hook says the board is paused (save the card per **Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, "
-            "version if shipped, what it waits on if Blocked, open findings."
+            "for one phase, from its scratchpad's Step (Phase: %s), invoking the role skills, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
+            "Work this card only: no `board.py pick`, no other card, no question to the user. Stop at the phase's end (size, build, review, QA) "
+            "once the scratchpad's Step, Done and Next action name the next phase and the card and scratchpad are committed on main, replying "
+            "\"Phase done: <next phase>\"; stop after ship, after Blocked, or when a gate or hook says the board is paused (save the card per "
+            "**Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings."
             % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, found.field("Phase") or "?", bp)
             + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1])
             + (" Restart: the last card agent failed with `Autocompact is thrashing`; resume from the scratchpad, read files only by line range "

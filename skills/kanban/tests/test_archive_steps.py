@@ -558,6 +558,7 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         assert "board.py step fx" not in out.split("Autonomous:")[0] and "When done run" not in out, "only the tests role logs a step: " + out
         code, out = cap(["brief", "fx"], d)
         assert code == 0 and "slug `fx`" in out and "`openkanban:card-lead` loop" in out and "board.py" in out and "<=10 lines" in out, (code, out)
+        assert "one phase" in out and "Phase done:" in out and "steps 3 to 8" not in out, "the brief stops the card agent at the phase boundary: " + out
         code, again = cap(["brief", "fx", "--restart"], d)  # after an `Autocompact is thrashing` failure: the same brief plus a stricter context line
         assert code == 0 and again.startswith(out.rstrip("\n")) and "Autocompact is thrashing" in again and "offset/limit" in again and "tail" in again, (code, again)
         assert cap(["brief", "no-such-card"], d)[0] == 1
