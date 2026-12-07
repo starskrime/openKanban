@@ -13,10 +13,10 @@ feat/context-limit-one-card-agent-per-phase
 .claude/worktrees/context-limit-one-card-agent-per-phase
 
 ## Head
-22b2182
+dd8e20e
 
 ## Step
-7 Review
+8 QA
 
 ## Steps
 none
@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size
 - [x] build
-- [ ] review
+- [x] review
 - [ ] tests
 - [ ] ship
 
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Review: openkanban:reviewer then final-reviewer on git diff main...; then rebase, move qa.
+QA: evidence, Release, retro, then board.py ship.
 
 ## Decisions
 - my call: small, no spec — why: wording in 5 files plus one test assert (researcher).
@@ -40,10 +40,10 @@ Review: openkanban:reviewer then final-reviewer on git diff main...; then rebase
 - my call: phases = size, build, review (review+final review), QA, ship(+retro) — why: the Prompt's list.
 
 ## Open findings
-none
+none (review and final review passed). Note: a real multi-agent run proving phase-by-phase shipping is only possible after release.
 
 ## Tests
-selftest archive: passed; selftest git: passed (build, 22b2182).
+selftest archive: passed; selftest git: passed (after rebase, dd8e20e).
 
 ## External state
 none
