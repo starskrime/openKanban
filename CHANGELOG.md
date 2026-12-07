@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.57.0] - 2026-12-06
+
+### Added
+- `board.py add --after <card>` chains a new Backlog card after another card, so pick waits until that card ships; the card lead splits a plan over about 5 tasks or 15 files into slice 1 plus chained child cards.
+
 ## [0.56.0] - 2026-12-06
 
 ### Added
