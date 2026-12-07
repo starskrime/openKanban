@@ -36,7 +36,7 @@
   board.py run-review          the run's review: Goal and Run goal, shipped this run, not shipped and why, age alerts, a proposed Backlog order (changes nothing)
   board.py run-retro           the run's retro: fix waves, blocked waits and repeated lesson candidates of the cards shipped this run, at most 2 improvements (changes nothing)
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)
-  board.py add <words> [--title T]  a new card at the bottom of Backlog, your words verbatim (what the web board's Add does)
+  board.py add <words> [--title T] [--after <card>]  a new card at the bottom of Backlog, your words verbatim (what the web board's Add does); --after makes pick wait until that card ships
   board.py add <words> --follow-up <slug> [--kind bug|feature]  a Backlog card asking for a fix or feature on a shipped card, linked to its story
   board.py cleanup <branch> [--check]  after the merge: remove the branch's worktree, local and origin branch; --check only verifies
   board.py init                create backlog.md (Board: RUNNING, six columns) if missing; never overwrites
