@@ -61,6 +61,12 @@ Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL
 - [x] card-lead, agents/card.md, Lead rule 2, ref § Card lead say phase-done gets a fresh card agent — skills/card-lead/SKILL.md intro and rule 19, agents/card.md, skills/kanban/SKILL.md rule 2, skills/kanban/reference.md § Card lead
 - [x] brief selftest asserts the phase-boundary stop — skills/kanban/tests/test_archive_steps.py asserts 'one phase' and 'Phase done:'
 
+## Retro
+
+- Slowed us: A SKILL.md intro edit needs the roles-as-skills spec synced (git selftest checks it verbatim), and main moved twice in QA so rebase right before evidence.
+- Fix waves: 0
+- Open findings at ship: none (review and final review passed). Note: a real multi-agent run proving phase-by-phase shipping is only possible after release.
+
 ## Release
 Changed: the card agent now works one phase per dispatch, and the Lead dispatches a fresh card agent from the scratchpad for the next phase.
 
