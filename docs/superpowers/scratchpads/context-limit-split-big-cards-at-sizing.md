@@ -7,23 +7,23 @@ user: "i did face with an issue. i did give a card which context did increase th
 At sizing, when the plan exceeds about 5 tasks or 15 files, the card agent does not build it but splits it into child cards chained with After:, and the board works them in order; done when a test shows a too-big plan produces chained child cards.
 
 ## Branch
-none
+feat/context-limit-split-big-cards-at-sizing
 
 ## Worktree
-none
+.claude/worktrees/context-limit-split-big-cards-at-sizing
 
 ## Head
-none
+f16a76b
 
 ## Step
-3 Size
+5 Review
 
 ## Steps
 none
 
 ## Done
-- [ ] size
-- [ ] build
+- [x] size
+- [x] build (f16a76b)
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,16 +32,18 @@ none
 none
 
 ## Next action
-Size the card (step 3).
+Review the branch diff (reviewer, then final reviewer).
 
 ## Decisions
-none
+- my call: Option A (Lead's call) — narrow the card to slice 1 and rewrite its Accept:, later slices go in via add --after, chained in order.
+- my call: --after writes the canonical card title in backticks — why: waits_on matches Shipped titles case-insensitively, and a slug may differ from the story slug.
+- my call: --after with --follow-up is refused — why: the follow-up path would silently drop it.
 
 ## Open findings
-none
+- selftest parallel fails at selftest_parallel_real_state (len(cards)==2) on the base commit too: it reads the live board's in-flight state, not this card's change.
 
 ## Tests
-none
+selftest git, selftest locks pass; parallel pick/hook/pause/status/run_n/web/ship pass; real_state fails on base too.
 
 ## External state
 none
