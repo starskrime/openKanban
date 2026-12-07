@@ -20,6 +20,7 @@ Board: running
 - **Context limit: size-limit hook on large reads** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: ?. Phase: intake.
 - **Context limit: one card agent per phase** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: ?. Phase: intake.
 - **Context limit: auto-restart on autocompact thrash** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: ?. Phase: intake.
+- **Context limit: split big cards at sizing** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: ?. Phase: intake.
 
 
 ## Blocked
