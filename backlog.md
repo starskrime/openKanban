@@ -6,11 +6,11 @@ Board: running
 
 ## Ready for review
 
+## QA
+
 - **Context limit: one card agent per phase** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/context-limit-one-card-agent-per-phase.md`. Branch: `feat/context-limit-one-card-agent-per-phase`.
   Prompt: Let a card agent stop at each phase boundary (size, build, review, QA, ship) after writing the scratchpad, and have the Lead dispatch a fresh openkanban:card agent from the scratchpad for the next phase, so each phase starts with empty context; done when a card ships across phase-by-phase agents with the scratchpad as the only handoff.
   Accept: `board.py brief` tells the card agent to work one phase from the scratchpad's Step and stop at its boundary after writing Step, Done and Next action; the card-lead skill, agents/card.md, Lead rule 2 and ref § Card lead say a phase-done report gets a fresh card agent from the scratchpad until ship, Blocked or pause; the brief selftest asserts the phase-boundary stop
-
-## QA
 
 ## Backlog
 
