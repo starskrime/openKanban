@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.56.0] - 2026-12-06
+
+### Added
+- `board.py brief <slug> --restart` briefs a fresh card agent after an `Autocompact is thrashing` failure: resume from the scratchpad, read by line range, pipe long output; a second thrash splits the card or sends it to Blocked.
+
 ## [0.55.0] - 2026-12-06
 
 ### Added
