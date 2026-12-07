@@ -13,17 +13,17 @@ feat/context-limit-size-limit-hook-on-large-reads
 .claude/worktrees/context-limit-size-limit-hook-on-large-reads
 
 ## Head
-none
+7bf3232
 
 ## Step
-4 Build
+5 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] build
+- [x] build — 7bf3232
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Build: Read guard in hooks.py hook(), add Read to hooks.json matcher, selftest in test_git_safety or test_board_basics.
+Review git diff main... against the Prompt and Accept.
 
 ## Decisions
 - my call: Size small — why: hooks.py + hooks.json + one test, no new design; researcher found no drift.
@@ -42,7 +42,7 @@ Build: Read guard in hooks.py hook(), add Read to hooks.json matcher, selftest i
 none
 
 ## Tests
-none
+- `python3 board.py selftest reads groups` (skills/kanban) -> board.py: selftest passed (groups reads); red before the guard (Read fell through to Board()).
 
 ## External state
 none
