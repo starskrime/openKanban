@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-QA: evidence, Release, retro, then board.py ship.
+board.py ship --tests "python3 skills/kanban/board.py selftest archive && python3 skills/kanban/board.py selftest git", once v0.55.0 is released: ship refused with "half-done release v0.55.0" (the size-limit-hook card's CHANGELOG dd5ea55 has no tag). Finishing or removing that release belongs to that card or the user, not this card.
 
 ## Decisions
 - my call: small, no spec — why: wording in 5 files plus one test assert (researcher).
