@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Ship.
+Waits on the Lead: finish release v0.55.0 (scripts/release.sh 0.55.0), then rerun ship with --tests "python3 skills/kanban/board.py selftest parallel".
 
 ## Decisions
 - my call: Option A (Lead's call) — narrow the card to slice 1 and rewrite its Accept:, later slices go in via add --after, chained in order.
@@ -48,7 +48,7 @@ Ship.
 selftest git, selftest locks pass; parallel pick/hook/pause/status/run_n/web/ship pass; real_state fails on base too.
 
 ## External state
-none
+Ship refused: half-done release v0.55.0 (CHANGELOG has [0.55.0], no v0.55.0 tag). Branch rebased on main, not merged.
 
 ## Notes
 Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL.md and card-lead SKILL.md, so rebase before ship. The thrash that motivated this: one oversized read made autocompact thrash 3 times.
