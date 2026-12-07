@@ -4,11 +4,11 @@ Board: running
 
 ## Doing
 
-- **Context limit: split big cards at sizing** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: S. Phase: build. Scratchpad: `docs/superpowers/scratchpads/context-limit-split-big-cards-at-sizing.md`.
+## Ready for review
+
+- **Context limit: split big cards at sizing** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: S. Phase: build. Scratchpad: `docs/superpowers/scratchpads/context-limit-split-big-cards-at-sizing.md`. Branch: `feat/context-limit-split-big-cards-at-sizing`.
   Accept: `board.py add --after <card> <words>` adds a Backlog card with an `After: <card>.` field and refuses a card not on the board; card-lead SKILL.md says a plan over about 5 tasks or 15 files is split at sizing: the card narrows to slice 1 and the other slices go in as child cards chained with `add --after`; a selftest shows a split card's chained children are picked in order.
   Prompt: At sizing, when the plan exceeds about 5 tasks or 15 files, the card agent does not build it but splits it into child cards chained with After:, and the board works them in order; done when a test shows a too-big plan produces chained child cards.
-
-## Ready for review
 
 ## QA
 
