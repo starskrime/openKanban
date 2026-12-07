@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.55.0] - 2026-12-06
+
+### Added
+- The plugin's PreToolUse hook now refuses a Read of a whole text file over 2000 lines or 200 KB and points the agent to graphify, offset/limit and `| tail`; ranged reads, small files, binaries, notebooks and PDFs pass.
+
 ## [0.54.0] - 2026-12-06
 
 ### Added
