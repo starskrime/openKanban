@@ -8,9 +8,6 @@ Board: running
 
 ## QA
 
-- **Context limit: one card agent per phase** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/context-limit-one-card-agent-per-phase.md`. Branch: `feat/context-limit-one-card-agent-per-phase`.
-  Prompt: Let a card agent stop at each phase boundary (size, build, review, QA, ship) after writing the scratchpad, and have the Lead dispatch a fresh openkanban:card agent from the scratchpad for the next phase, so each phase starts with empty context; done when a card ships across phase-by-phase agents with the scratchpad as the only handoff.
-  Accept: `board.py brief` tells the card agent to work one phase from the scratchpad's Step and stop at its boundary after writing Step, Done and Next action; the card-lead skill, agents/card.md, Lead rule 2 and ref § Card lead say a phase-done report gets a fresh card agent from the scratchpad until ship, Blocked or pause; the brief selftest asserts the phase-boundary stop
 
 ## Backlog
 
@@ -27,6 +24,7 @@ Board: running
 
 ## Shipped
 
+- **Context limit: one card agent per phase** — v0.58.0 (2026-12-06): Changed: the card agent now works one phase per dispatch, and the Lead dispatches a fresh card agent from the scratchpad for the next phase. Story: `docs/superpowers/cards/context-limit-one-card-agent-per-phase.md`.
 - **Context limit: split big cards at sizing** — v0.57.0 (2026-12-06): `board.py add --after <card>` chains a new Backlog card after another card, so pick waits until that card ships; the card lead splits a plan over about 5 tasks or 15 files into slice 1 plus chained child cards. Story: `docs/superpowers/cards/context-limit-split-big-cards-at-sizing.md`.
 - **Context limit: auto-restart on autocompact thrash** — v0.56.0 (2026-12-06): `board.py brief <slug> --restart` briefs a fresh card agent after an `Autocompact is thrashing` failure: resume from the scratchpad, read by line range, pipe long output; a second thrash splits the card or sends it to Blocked. Story: `docs/superpowers/cards/context-limit-auto-restart-on-autocompact-thrash.md`.
 - **Context limit: size-limit hook on large reads** — v0.55.0 (2026-12-06): The plugin's PreToolUse hook now refuses a Read of a whole text file over 2000 lines or 200 KB and points the agent to graphify, offset/limit and `| tail`; ranged reads, small files, binaries, notebooks and PDFs pass. Story: `docs/superpowers/cards/context-limit-size-limit-hook-on-large-reads.md`.
