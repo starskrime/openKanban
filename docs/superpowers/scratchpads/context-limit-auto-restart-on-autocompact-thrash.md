@@ -1,28 +1,28 @@
 # Scratchpad: Context limit: auto-restart on autocompact thrash
 
 ## Card
-user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation" Asked 2026-12-05. Size: ?. Spec and plan: none yet.
+user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation" Asked 2026-12-05. Size: small. Spec and plan: none (small).
 
 ## Prompt
 When a card agent's notification says it failed with Autocompact is thrashing, the Lead dispatches a fresh card agent from the scratchpad with a stricter brief (line ranges, tail output); on a second failure it splits the card or sends it to Blocked; fits Lead rule 12; done when the rule and brief text exist and a test covers the brief.
 
 ## Branch
-none
+feat/context-limit-auto-restart-on-autocompact-thrash
 
 ## Worktree
-none
+.claude/worktrees/context-limit-auto-restart-on-autocompact-thrash
 
 ## Head
 none
 
 ## Step
-3 Size
+6 Build
 
 ## Steps
 none
 
 ## Done
-- [ ] size
+- [x] size
 - [ ] build
 - [ ] review
 - [ ] tests
@@ -31,11 +31,17 @@ none
 ## In flight
 none
 
+## Plan
+1. flow.card_brief(board, slug, restart=False): restart appends a stricter context line.
+2. cli: `brief <slug> --restart`.
+3. SKILL.md Lead rule 12 + reference.md § Card lead: thrash -> `brief --restart` fresh agent; second -> split or Blocked.
+4. test_archive_steps: `brief fx --restart`.
+
 ## Next action
-Size the card (step 3).
+Build in the worktree (step 6).
 
 ## Decisions
-none
+- my call: Size small; drift check clean (plan adds nothing to the Prompt) — why: 5 files, no new design.
 
 ## Open findings
 none
