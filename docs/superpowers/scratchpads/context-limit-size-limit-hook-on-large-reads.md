@@ -13,10 +13,10 @@ feat/context-limit-size-limit-hook-on-large-reads
 .claude/worktrees/context-limit-size-limit-hook-on-large-reads
 
 ## Head
-7bf3232
+c147c6c
 
 ## Step
-5 Review
+6 Final review
 
 ## Steps
 none
@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size
 - [x] build — 7bf3232
-- [ ] review
+- [x] review — c147c6c
 - [ ] tests
 - [ ] ship
 
@@ -32,14 +32,14 @@ none
 none
 
 ## Next action
-Review git diff main... against the Prompt and Accept.
+Final review, then QA (reads, groups).
 
 ## Decisions
 - my call: Size small — why: hooks.py + hooks.json + one test, no new design; researcher found no drift.
 - my call: binaries (NUL byte in first 8 KB) and `pages` reads pass — why: images/PDFs have their own Read handling and are not line floods.
 
 ## Open findings
-- review (verdict: approve with one fix): skills/kanban/kanban/hooks.py:188 — a big .ipynb (JSON text, no NUL) or a text-only .pdf is refused, though Read renders those by cell/page and offset/limit does not apply; smallest fix: pass .ipynb/.pdf by extension. Accept items otherwise met; heartbeat still runs; no lost safety rule.
+- review (verdict: approve with one fix): skills/kanban/kanban/hooks.py:188 — a big .ipynb (JSON text, no NUL) or a text-only .pdf is refused, though Read renders those by cell/page and offset/limit does not apply; smallest fix: pass .ipynb/.pdf by extension. FIXED in c147c6c (test first). Accept items otherwise met; heartbeat still runs; no lost safety rule.
 
 ## Tests
 - `python3 board.py selftest reads groups` (skills/kanban) -> board.py: selftest passed (groups reads); red before the guard (Read fell through to Board()).
