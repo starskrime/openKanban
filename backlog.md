@@ -10,12 +10,11 @@ Board: running
 
 ## Ready for review
 
+## QA
+
 - **Context limit: one card agent per phase** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/context-limit-one-card-agent-per-phase.md`. Branch: `feat/context-limit-one-card-agent-per-phase`.
   Prompt: Let a card agent stop at each phase boundary (size, build, review, QA, ship) after writing the scratchpad, and have the Lead dispatch a fresh openkanban:card agent from the scratchpad for the next phase, so each phase starts with empty context; done when a card ships across phase-by-phase agents with the scratchpad as the only handoff.
   Accept: `board.py brief` tells the card agent to work one phase from the scratchpad's Step and stop at its boundary after writing Step, Done and Next action; the card-lead skill, agents/card.md, Lead rule 2 and ref § Card lead say a phase-done report gets a fresh card agent from the scratchpad until ship, Blocked or pause; the brief selftest asserts the phase-boundary stop
-
-## QA
-
 - **Context limit: auto-restart on autocompact thrash** (asked 2026-12-06) — user: "i did face with an issue. i did give a card which context did increase the limit of single agent. what can we do ? what options we have ? / agree with your recomendation". Size: small. Phase: size. Scratchpad: `docs/superpowers/scratchpads/context-limit-auto-restart-on-autocompact-thrash.md`. Branch: `feat/context-limit-auto-restart-on-autocompact-thrash`.
   Accept: `board.py brief <slug> --restart` prints the card brief plus a stricter context line (line ranges, graphify first, tail long output); Lead rule 12 and ref § Card lead send an `Autocompact is thrashing` failure to a fresh card agent with that brief, and a second one to a split or Blocked; a selftest covers `brief --restart`.
   Prompt: When a card agent's notification says it failed with Autocompact is thrashing, the Lead dispatches a fresh card agent from the scratchpad with a stricter brief (line ranges, tail output); on a second failure it splits the card or sends it to Blocked; fits Lead rule 12; done when the rule and brief text exist and a test covers the brief.
