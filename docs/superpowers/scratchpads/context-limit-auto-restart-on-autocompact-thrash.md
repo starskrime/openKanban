@@ -74,7 +74,7 @@ Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL
 Lesson candidate: In zsh call board.py as B=<path>; python3 $B, never a quoted command in a variable.
 
 ## Release
-none
+`board.py brief <slug> --restart` briefs a fresh card agent after an `Autocompact is thrashing` failure: resume from the scratchpad, read by line range, pipe long output; a second thrash splits the card or sends it to Blocked.
 
 ## Ledger
 none
