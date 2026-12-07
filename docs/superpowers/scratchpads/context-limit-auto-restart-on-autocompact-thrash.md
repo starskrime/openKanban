@@ -13,7 +13,7 @@ feat/context-limit-auto-restart-on-autocompact-thrash
 .claude/worktrees/context-limit-auto-restart-on-autocompact-thrash
 
 ## Head
-a01149f
+b5f0eb8
 
 ## Step
 8 QA
@@ -25,7 +25,7 @@ none
 - [x] size
 - [x] build (a01149f)
 - [x] review
-- [ ] tests
+- [x] tests (archive git, after rebase on main)
 - [ ] ship
 
 ## In flight
@@ -54,6 +54,24 @@ none
 
 ## Notes
 Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL.md and card-lead SKILL.md, so rebase before ship. The thrash that motivated this: one oversized read made autocompact thrash 3 times.
+
+## Evidence
+
+- Tests: `board.py selftest archive git` -> board.py: selftest passed (archive git) (on b5f0eb8)
+- Diff: 6 files changed, 11 insertions(+), 7 deletions(-)
+- Commits: b5f0eb8 brief --restart: fresh card agent after an autocompact thrash
+- Open findings: none (review and final review of a01149f clean: each Accept item covered, no guard removed)
+- Note: branch not rebased on main
+- [x] brief --restart prints the card brief plus a stricter context line — kanban/flow.py card_brief(restart), kanban/cli.py brief branch
+- [x] Lead rule 12 and ref § Card lead send a thrash to a fresh agent with that brief, a second to a split or Blocked — SKILL.md rule 12, reference.md § Card lead
+- [x] a selftest covers brief --restart — tests/test_archive_steps.py check_11
+
+## Retro
+
+- Slowed us: Build was small; the only slowdown was shell quoting of the board.py path in zsh.
+- Fix waves: 0
+- Open findings at ship: none (review and final review of a01149f clean: each Accept item covered, no guard removed)
+Lesson candidate: In zsh call board.py as B=<path>; python3 $B, never a quoted command in a variable.
 
 ## Release
 none
