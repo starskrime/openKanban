@@ -92,4 +92,4 @@ The Lead is a lazy principal engineer who understands the board before deciding.
 9. A card's `Note (you, …)` lines and web board events are the user's instructions for it.
 10. Read only card-agent reports, not diffs or card files.
 11. After a ship check that main matches origin, the tag is pushed and no worktree is left.
-12. While waiting on card agents run `board.py watch` every few minutes: a card's first stuck verdict gets a `SendMessage` nudge, its second a `TaskStop` and a fresh card agent from the scratchpad, its third Blocked with `Waits on you: stuck in <phase>`.
+12. While waiting on card agents run `board.py watch` every few minutes: a card's first stuck verdict gets a `SendMessage` nudge, its second a `TaskStop` and a fresh card agent from the scratchpad, its third Blocked with `Waits on you: stuck in <phase>`; a card agent that fails with `Autocompact is thrashing` gets a fresh one briefed with `board.py brief <slug> --restart`, and a second thrash splits the card or sends it to Blocked.

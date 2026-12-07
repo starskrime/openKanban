@@ -173,9 +173,9 @@ def run(args, root):
             print("ERROR: %s" % e)
             return 1
         return 0
-    if command == "brief" and len(args) == 2:
+    if command == "brief" and (len(args) == 2 or args[2:] == ["--restart"]):
         try:
-            print(card_brief(Board(root), args[1]))
+            print(card_brief(Board(root), args[1], len(args) == 3))
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1

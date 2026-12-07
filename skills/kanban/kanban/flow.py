@@ -285,7 +285,7 @@ def compact_instructions(board):
         print("- %s (slug %s, %s, Phase: %s), scratchpad %s" % (card.title, slug, column, card.field("Phase") or "?", card.scratchpad or "none"))
 
 
-def card_brief(board, slug):
+def card_brief(board, slug, restart=False):
     """The brief for one openkanban:card agent (reference.md § Card lead)."""
     found = next((c for c, _, sl in card_slugs(board) if sl == slug), None)
     if not found:
@@ -297,7 +297,9 @@ def card_brief(board, slug):
             "or hook says the board is paused (save the card per **Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, "
             "version if shipped, what it waits on if Blocked, open findings."
             % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, found.field("Phase") or "?", bp)
-            + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1]))
+            + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1])
+            + (" Restart: the last card agent failed with `Autocompact is thrashing`; resume from the scratchpad, read files only by line range "
+               "(offset/limit, `graphify explain` first), pipe long Bash output through `| tail -20` or into a file, and never read a whole large file." if restart else ""))
 
 
 def session_title(board):
