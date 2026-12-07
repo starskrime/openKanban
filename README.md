@@ -44,7 +44,7 @@ Add `-s project` (or `-s local`) to the uninstall if you installed it at that sc
 | `/kanban web` / `web stop` | Open / stop the live board in your browser. |
 | `/kanban update` | Update the plugin, the framework and the tools. |
 
-A run is autonomous: it asks no questions, records each assumption as "my call", and sends anything only you can do to Blocked as "Waits on you: …". Starting a run approves its ships (push, tag, release); anything else irreversible waits for you. The pause switch is the `Board:` line in `backlog.md`; while paused, a hook blocks card agents and ship commands (`git push`, `git merge`, `gh pr merge`, your `release_commands`).
+A run is autonomous: it asks no questions, records each assumption as "my call", and sends anything only you can do to Blocked as "Waits on you: …". Starting a run approves its ships (push, tag, release); anything else irreversible waits for you. The pause switch is the `Board:` line in `backlog.md`; while paused, a hook blocks card agents and ship commands (`git push`, `git merge`, `gh pr merge`, your `release_commands`). The same hook refuses a Read of a whole text file over 2000 lines or 200 KB (read a line range instead), so one oversized read cannot make autocompact thrash.
 
 `board.py` is `python3 skills/kanban/board.py` inside the plugin; `board.py help` lists every command.
 

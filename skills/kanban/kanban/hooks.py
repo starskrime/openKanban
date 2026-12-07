@@ -169,6 +169,29 @@ def _advise(root, call):
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}} if note else None
 
 
+READ_LINES, READ_BYTES = 2000, 200 * 1024
+READ_DENY = ("%s is too big to Read whole (over 2000 lines or 200 KB); one such read can make autocompact thrash. "
+             "Find the lines first (`graphify explain`/`graphify query`, or grep -n), then Read with offset and limit, "
+             "and pipe long Bash output through `| tail -20` or into a file.")
+
+
+def read_guard(asked):
+    """The deny reason for an unranged Read of a large text file, else None."""
+    path = asked.get("file_path")
+    if not path or any(asked.get(k) is not None for k in ("offset", "limit", "pages")):
+        return None
+    try:
+        with open(path, "rb") as f:
+            head = f.read(READ_BYTES + 1)
+    except OSError:
+        return None  # the Read tool reports a missing file itself
+    if b"\0" in head[:8192]:
+        return None  # binary: images and PDFs have their own Read handling
+    if len(head) > READ_BYTES or head.count(b"\n") > READ_LINES:
+        return READ_DENY % path
+    return None
+
+
 def hook(root, call):
     """Stops board subagents and release commands while paused. Work outside the board says so: `other:` first."""
     try:
@@ -177,6 +200,9 @@ def hook(root, call):
     except Exception:
         pass
     asked = call.get("tool_input") or {}
+    if call.get("tool_name") == "Read":
+        why = read_guard(asked)
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}} if why else None
     command = asked.get("command")
     if command is not None and lessons_guard(str(command)):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": LESSONS_DENY}}

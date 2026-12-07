@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Agent|Task|SendMessage|Workflow|Bash",
+        "matcher": "Agent|Task|SendMessage|Workflow|Bash|Read",
         "hooks": [
           {
             "type": "command",
