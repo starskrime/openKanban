@@ -16,7 +16,7 @@ feat/context-limit-auto-restart-on-autocompact-thrash
 a01149f
 
 ## Step
-7 Review
+8 QA
 
 ## Steps
 none
@@ -24,7 +24,7 @@ none
 ## Done
 - [x] size
 - [x] build (a01149f)
-- [ ] review
+- [x] review
 - [ ] tests
 - [ ] ship
 
@@ -38,13 +38,13 @@ none
 4. test_archive_steps: `brief fx --restart`.
 
 ## Next action
-Review the branch diff (step 7).
+Rebase, evidence, retro, ship (step 8).
 
 ## Decisions
 - my call: Size small; drift check clean (plan adds nothing to the Prompt) — why: 5 files, no new design.
 
 ## Open findings
-none
+none (review and final review of a01149f clean: each Accept item covered, no guard removed)
 
 ## Tests
 selftest archive, git: passed (brief --restart covered in test_archive_steps)
