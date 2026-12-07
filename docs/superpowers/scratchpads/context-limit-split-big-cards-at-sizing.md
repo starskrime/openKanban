@@ -53,6 +53,17 @@ none
 ## Notes
 Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL.md and card-lead SKILL.md, so rebase before ship. The thrash that motivated this: one oversized read made autocompact thrash 3 times.
 
+## Evidence
+
+- Tests: `board.py selftest git; board.py selftest locks; tests.test_parallel.selftest_parallel_pick` -> selftest passed (git), selftest passed (locks), pick ok (on acffaf1)
+- Diff: 5 files changed, 49 insertions(+), 18 deletions(-)
+- Commits: acffaf1 board: help lists add --after; df9ff82 board: add --after chains split slices; card lead splits a too-big plan at sizing
+- Open findings: - review: base.py:39 usage line omitted --after: fixed in d1687aa. - final review: pass, no findings. - selftest parallel fails at selftest_parallel_real_state (len(cards)==2) on the base commit too: it reads the live board's in-flight state, not this card's change.
+- Note: branch not rebased on main
+- [x] add --after writes After: and refuses an unknown card: selftest_parallel_pick asserts both — checked
+- [x] card-lead SKILL.md rule 7 splits a plan over about 5 tasks or 15 files into slice 1 plus chained add --after children — checked
+- [x] selftest_parallel_pick ships Big Plan then picks Big Plan 2, then Big Plan 3 — checked
+
 ## Release
 none
 

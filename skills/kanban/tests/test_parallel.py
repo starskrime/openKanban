@@ -722,7 +722,7 @@ def selftest_parallel_real_state():
         assert len(flight) == max(inflight0, 2), (inflight0, [c.title for c, _ in flight])
         out = run("status")[1]
         assert all(c.title in out for c, _ in flight) and "Traceback" not in out, out
-        assert len(json.loads(run("json")[1])["cards"]) == 2
+        assert len(json.loads(run("json")[1])["cards"]) == len(flight)  # the real board may already hold more than 2
         # events carry a slug
         assert run("notify", "shipped", "A Real Title", "--detail", "v1")[0] == 0
         assert run("notify", "blocked", "Other", "--slug", "other-slug")[0] == 0
