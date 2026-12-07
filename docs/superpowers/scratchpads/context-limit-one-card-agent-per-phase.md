@@ -13,7 +13,7 @@ feat/context-limit-one-card-agent-per-phase
 .claude/worktrees/context-limit-one-card-agent-per-phase
 
 ## Head
-dd8e20e
+dbfc71b
 
 ## Step
 8 QA
@@ -51,8 +51,18 @@ none
 ## Notes
 Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL.md and card-lead SKILL.md, so rebase before ship. The thrash that motivated this: one oversized read made autocompact thrash 3 times.
 
+## Evidence
+
+- Tests: `board.py selftest archive; board.py selftest git` -> selftest passed (archive, git) (on dbfc71b)
+- Diff: 7 files changed, 13 insertions(+), 11 deletions(-)
+- Commits: dbfc71b Card agent works one phase per dispatch
+- Open findings: none (review and final review passed). Note: a real multi-agent run proving phase-by-phase shipping is only possible after release.
+- [x] brief works one phase and stops at its boundary after Step, Done, Next action — skills/kanban/kanban/flow.py card_brief 'for one phase' and 'Phase done: <next phase>'
+- [x] card-lead, agents/card.md, Lead rule 2, ref § Card lead say phase-done gets a fresh card agent — skills/card-lead/SKILL.md intro and rule 19, agents/card.md, skills/kanban/SKILL.md rule 2, skills/kanban/reference.md § Card lead
+- [x] brief selftest asserts the phase-boundary stop — skills/kanban/tests/test_archive_steps.py asserts 'one phase' and 'Phase done:'
+
 ## Release
-none
+Changed: the card agent now works one phase per dispatch, and the Lead dispatches a fresh card agent from the scratchpad for the next phase.
 
 ## Ledger
 none
