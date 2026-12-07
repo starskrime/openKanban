@@ -13,10 +13,10 @@ feat/context-limit-split-big-cards-at-sizing
 .claude/worktrees/context-limit-split-big-cards-at-sizing
 
 ## Head
-d1687aa
+acffaf1
 
 ## Step
-6 QA
+7 Ship
 
 ## Steps
 none
@@ -25,14 +25,14 @@ none
 - [x] size
 - [x] build (f16a76b)
 - [x] review
-- [ ] tests
+- [x] tests
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-QA: rebase on main, rerun git/locks/pick, evidence, Release, retro.
+Ship.
 
 ## Decisions
 - my call: Option A (Lead's call) — narrow the card to slice 1 and rewrite its Accept:, later slices go in via add --after, chained in order.
@@ -64,8 +64,14 @@ Parallel with 3 sibling context-limit cards; they touch hooks.py, the Lead SKILL
 - [x] card-lead SKILL.md rule 7 splits a plan over about 5 tasks or 15 files into slice 1 plus chained add --after children — checked
 - [x] selftest_parallel_pick ships Big Plan then picks Big Plan 2, then Big Plan 3 — checked
 
+## Retro
+
+- Slowed us: selftest parallel's real_state check reads the live board's in-flight count, so it fails while sibling cards are in flight; run the touched selftest function directly instead.
+- Fix waves: 0
+- Open findings at ship: - review: base.py:39 usage line omitted --after: fixed in d1687aa. - final review: pass, no findings. - selftest parallel fails at selftest_parallel_real_state (len(cards)==2) on the base commit too: it reads the live board's in-flight state, not this card's change.
+
 ## Release
-none
+`board.py add --after <card>` chains a new Backlog card after another card, so pick waits until that card ships; the card lead splits a plan over about 5 tasks or 15 files into slice 1 plus chained child cards.
 
 ## Ledger
 none
