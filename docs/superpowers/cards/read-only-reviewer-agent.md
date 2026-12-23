@@ -1,5 +1,11 @@
 # Scratchpad: Read-only reviewer agent
 
+## Card line
+
+- **Read-only reviewer agent** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/read-only-reviewer-agent.md`. Branch: `feat/read-only-reviewer-agent`.
+  Prompt: Review runs in its own openkanban:reviewer agent with only Read, Grep and Glob, so the reviewer cannot edit the code it judges; the diff and test result reach it in its brief.
+  Accept: the reviewer cannot edit or run anything and gets the diff, the words and the Accept items; a planted bug is found and named; its report reaches the card and no card reaches QA without it
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Review runs in its own openkanban:reviewer agent with only Read, Grep and Glob, so the reviewer cannot edit the code it judges; the diff and test result reach it in its brief.
-
-## Branch
-
-feat/read-only-reviewer-agent
-
-## Worktree
-
-.claude/worktrees/read-only-reviewer-agent
-
-## Head
-
-18ed9812e082d01412eb92fd37af6b164b5bada3
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship read-only-reviewer-agent
 
 ## Decisions
 
@@ -85,7 +67,3 @@ A live reviewer started at 7.7k tokens; a card agent starts at about 28k on the 
 ## Release
 
 Reviews now come from an agent that did not write the code and cannot change it. `openkanban:reviewer` has only Read, Grep and Glob; it gets the branch diff, your words and the Accept items, and replies with findings. `board.py reviewed` puts them on the card for the agent that fixes and ships, and a card cannot move to QA before its review.
-
-## Ledger
-
-none
