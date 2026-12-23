@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest web` -> board.py: selftest passed (web) (on 358a89a)
+- Diff: 3 files changed, 14 insertions(+), 9 deletions(-)
+- Commits: 358a89a feat: metrics as one line on the web board
+- Open findings: none
+- Note: branch not rebased on main
+- [x] the metrics take one line and open to all of them — opened the board: the metrics are one line, and opening it shows every metric as before
+- [x] the choice is remembered — opened the line and loaded the page again: it stayed open
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 
 The flow metrics are now one line on the web board that you can open; the board remembers your choice.
