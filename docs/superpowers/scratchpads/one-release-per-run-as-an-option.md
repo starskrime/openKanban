@@ -22,7 +22,7 @@ none
 
 ## Step
 
-6 Build
+7 Review: report in
 
 ## Steps
 
@@ -42,7 +42,7 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 
@@ -50,7 +50,8 @@ none
 
 ## Open findings
 
-none
+- Two separate read-only reviews, both reproduced in sample repos. First: a failed push lost the release; switching the setting or pausing hid merged work; an old untagged section counted as open; wrong advice after a failed commit. Second, on the fixed version: a release that makes no tag ran twice, also in the default mode; a tag that never reached origin was called released; a release without tests; a tag origin already had was deleted; work archived without being merged; an interrupted ship; a section on top hid or took notes; instructions still described per-card releases. All fixed, with tests for the main ones.
+- Verdict: ship after those fixes.
 
 ## Tests
 
