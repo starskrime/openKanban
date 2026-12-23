@@ -875,6 +875,7 @@ def check_08_setup(call, raw, read, shutil, web, write):
                     assert subprocess.run(["node", "-e", probe], capture_output=True, text=True).stdout.split() == ["true"] * 3, "placeOf tells a Backlog card from the same card in Doing"
                 assert 'id="needs-list"' in read(os.path.join(WEB, "board.html")) and "renderNeeds()" in bjs, "what waits on the user comes first, with its button"
                 assert re.search(r'<details id="flow" class="flow" hidden>', read(os.path.join(WEB, "board.html"))), "the metrics are one line until opened"
+                assert '"held__list"' in bjs and "tile(c, cardHay(c), c.hold ? null" in bjs, "held ideas sit in their own closed group"
                 assert "col--empty" in bjs and ".col--empty" in read(os.path.join(WEB, "app.css")), "empty columns are narrow, so all six fit a laptop"
                 assert 'id="config-btn"' in read(os.path.join(WEB, "board.html")) and "/setup?token=" in read(os.path.join(WEB, "board.js")), "the Configuration button"
             finally:

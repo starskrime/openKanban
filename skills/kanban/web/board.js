@@ -519,11 +519,13 @@
     });
   }
 
+  var heldOpen = false;
   function renderBacklog() {
     var list = listOf("backlog"); list.textContent = "";
     if (!data.backlog.length) { emptyItem(list, ["Backlog is empty. Add a card with ", "/kanban backlog add <task>", "."]); return; }
+    var held = el("details", "held"), heldList = el("ol", "held__list"), ready = 0;
     data.backlog.forEach(function (c, i) {
-      var card = tile(c, cardHay(c), "backlog");
+      var card = tile(c, cardHay(c), c.hold ? null : "backlog");
       chips(card, c);
       var row = el("div", "card__actions"), all = [];
       // the rule: every card not on HOLD shows Start in every board state; the server says why when it can't start it now
@@ -531,7 +533,7 @@
         var go = button("Start", "btn--secondary", c.title + "|start", function () { act(row, "/api/start", { slug: c.slug }); });
         go.setAttribute("aria-label", "Start only " + c.title); all.push(go);
       } else all.push(respondButton(card, row, c, ""));
-      if (i > 0) {
+      if (i > 0 && !c.hold) {
         var top = button("To top", "btn--secondary", c.title + "|top", function () {
           move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
         });
@@ -541,8 +543,15 @@
       blk.setAttribute("aria-label", "Block " + c.title); all.push(blk);
       cardButtons(row, c, all.concat(editRemove(card, c, "backlog")));
       card.appendChild(row);
-      list.appendChild(card);
+      if (c.hold) heldList.appendChild(card); else { list.appendChild(card); ready++; }
     });
+    if (!ready) emptyItem(list, "No card is ready to start.");
+    if (heldList.childNodes.length) {  // ideas on HOLD wait for the user's word: kept apart, so the list above is what can start
+      var sum = el("summary", null, "Held ideas (" + heldList.childNodes.length + ")"), li = el("li");
+      sum.dataset.key = "held";
+      sum.addEventListener("click", function () { heldOpen = !held.open; });
+      held.open = heldOpen; held.append(sum, heldList); li.appendChild(held); list.appendChild(li);
+    }
   }
 
   function renderShipped() {
@@ -565,14 +574,18 @@
   function applyFilter() {
     var q = query.trim().toLowerCase(), all = 0, hit = 0, was = document.activeElement;
     Array.prototype.forEach.call(document.querySelectorAll(".col"), function (col) {
-      var tiles = col.querySelectorAll(".tile"), shown = 0, list = col.querySelector(".col__list");
+      var tiles = col.querySelectorAll(".tile"), shown = 0, held = col.querySelector(".held"), heldShown = 0, list = col.querySelector(".col__list");
       Array.prototype.forEach.call(tiles, function (t) {
         var ok = !q || t._hay.indexOf(q) !== -1;
-        t.hidden = !ok; if (ok) shown++;
+        t.hidden = !ok; if (ok) { shown++; if (held && held.contains(t)) heldShown++; }
       });
+      if (held) {
+        held.parentNode.hidden = !heldShown; held.open = q ? true : heldOpen;  // a search looks inside the group too
+        held.firstChild.textContent = "Held ideas (" + heldShown + ")";
+      }
       all += tiles.length; hit += shown;
       var h = col.querySelector("h2");
-      h.textContent = h.textContent.replace(/ \(\d+\)$/, "") + " (" + shown + ")";
+      h.textContent = h.textContent.replace(/ \(\d+\)$/, "") + " (" + (shown - heldShown) + ")";
       var none = list.querySelector(".col__nomatch");
       if (tiles.length && !shown) {
         if (!none) { none = el("li", "col__empty empty col__nomatch", "No cards match."); list.appendChild(none); }
