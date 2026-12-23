@@ -1,5 +1,11 @@
 # Scratchpad: Recall every in-flight card after a compaction
 
+## Card line
+
+- **Recall every in-flight card after a compaction** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/recall-every-in-flight-card-after-a-compaction.md`. Branch: `feat/recall-every-in-flight-card-after-a-compaction`.
+  Prompt: board.py recall restores only the first in-flight card; give one short line per in-flight card (title, slug, column, phase, next action, scratchpad path) instead of one whole scratchpad.
+  Accept: after a compaction every in-flight card comes back as one short line with title, slug, column, phase, next action and scratchpad path; the text stays short however long the scratchpads are; a card without a scratchpad is still listed
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 board.py recall restores only the first in-flight card; give one short line per in-flight card (title, slug, column, phase, next action, scratchpad path) instead of one whole scratchpad.
-
-## Branch
-
-feat/recall-every-in-flight-card-after-a-compaction
-
-## Worktree
-
-.claude/worktrees/recall-every-in-flight-card-after-a-compaction
-
-## Head
-
-643ed48d7e6c6fed1f3e3bd28e351551eb9bea9a
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship recall-every-in-flight-card-after-a-compaction
 
 ## Decisions
 
@@ -84,7 +66,3 @@ none
 ## Release
 
 After a compaction your session remembers every card in flight. It used to get back only the first card, with that card's whole scratchpad. It now gets one short line per card: title, column, phase, next action and where its scratchpad is.
-
-## Ledger
-
-none
