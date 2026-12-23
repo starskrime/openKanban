@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Only the user approves a gate** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/only-the-user-approves-a-gate.md`. Branch: `fix/only-the-user-approves-a-gate`.
-  Prompt: The PreToolUse hook refuses board.py approve and /api/approve from an agent, as it does for lessons, and a CLI approval is not labelled (web) in git; done when a selftest shows the hook refusing both and the user's own terminal still working.
-  Accept: the hook refuses board.py approve and /api/approve from any agent and says how the user approves; the same command in the user's own terminal still approves; git names a CLI approval (terminal) and a web one (web)
 
 ## Backlog
 
@@ -89,6 +86,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Only the user approves a gate** — v0.59.1 (2026-12-22): Only you can approve a gate now. Claude's hook refuses `board.py approve`, the web board's approve address, and writing the Approved line into backlog.md, and tells you the two ways to approve: the web board, or your own terminal. Git also says where an approval came from: (terminal) or (web). Story: `docs/superpowers/cards/only-the-user-approves-a-gate.md`.
 - **Card agent context window to 200k** — v0.59.0 (2026-12-22): Card agents get a 200k auto-compact window instead of 100k, so they stop compacting every few minutes. Story: `docs/superpowers/cards/card-agent-context-window-to-200k.md`.
 - **Context limit: one card agent per phase** — v0.58.0 (2026-12-06): Changed: the card agent now works one phase per dispatch, and the Lead dispatches a fresh card agent from the scratchpad for the next phase. Story: `docs/superpowers/cards/context-limit-one-card-agent-per-phase.md`.
 - **Context limit: split big cards at sizing** — v0.57.0 (2026-12-06): `board.py add --after <card>` chains a new Backlog card after another card, so pick waits until that card ships; the card lead splits a plan over about 5 tasks or 15 files into slice 1 plus chained child cards. Story: `docs/superpowers/cards/context-limit-split-big-cards-at-sizing.md`.

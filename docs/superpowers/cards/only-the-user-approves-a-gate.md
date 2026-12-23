@@ -1,5 +1,11 @@
 # Scratchpad: Only the user approves a gate
 
+## Card line
+
+- **Only the user approves a gate** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/only-the-user-approves-a-gate.md`. Branch: `fix/only-the-user-approves-a-gate`.
+  Prompt: The PreToolUse hook refuses board.py approve and /api/approve from an agent, as it does for lessons, and a CLI approval is not labelled (web) in git; done when a selftest shows the hook refusing both and the user's own terminal still working.
+  Accept: the hook refuses board.py approve and /api/approve from any agent and says how the user approves; the same command in the user's own terminal still approves; git names a CLI approval (terminal) and a web one (web)
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 The PreToolUse hook refuses board.py approve and /api/approve from an agent, as it does for lessons, and a CLI approval is not labelled (web) in git; done when a selftest shows the hook refusing both and the user's own terminal still working.
-
-## Branch
-
-fix/only-the-user-approves-a-gate
-
-## Worktree
-
-.claude/worktrees/only-the-user-approves-a-gate
-
-## Head
-
-10513ce3bc827d3d4279022759ce36a5b0976384
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship only-the-user-approves-a-gate
 
 ## Decisions
 
@@ -86,7 +68,3 @@ Lesson candidate: A guard on commands needs a list of everyday commands it must 
 ## Release
 
 Only you can approve a gate now. Claude's hook refuses `board.py approve`, the web board's approve address, and writing the Approved line into backlog.md, and tells you the two ways to approve: the web board, or your own terminal. Git also says where an approval came from: (terminal) or (web).
-
-## Ledger
-
-none
