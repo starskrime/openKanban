@@ -1,5 +1,11 @@
 # Scratchpad: Tokens, agent and diff on the card
 
+## Card line
+
+- **Tokens, agent and diff on the card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/tokens-agent-and-diff-on-the-card.md`. Branch: `feat/tokens-agent-and-diff-on-the-card`.
+  Prompt: Show on a web board card the tokens used so far, the current agent and phase, and a way to see the branch diff; related to the held idea about a token budget.
+  Accept: a card being worked shows its agent and the tokens used so far; its window shows the branch diff, kept up to date
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Show on a web board card the tokens used so far, the current agent and phase, and a way to see the branch diff; related to the held idea about a token budget.
-
-## Branch
-
-feat/tokens-agent-and-diff-on-the-card
-
-## Worktree
-
-.claude/worktrees/tokens-agent-and-diff-on-the-card
-
-## Head
-
-3dc126e615208848bc2c227e197e0d75b2851808
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship tokens-agent-and-diff-on-the-card
 
 ## Decisions
 
@@ -84,7 +66,3 @@ none
 ## Release
 
 A card being worked shows which agent has it, the tokens used so far and when it was last active. Its window has a Diff tab with everything changed so far, files not yet in git included.
-
-## Ledger
-
-none

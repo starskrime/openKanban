@@ -2,6 +2,7 @@
 
 The older shipped cards, newest first. `board.py ship` moves them here from backlog.md.
 
+- **Reasons beside the odd rules** — v0.77.1 (2026-12-22): Rules that looked arbitrary now say why in a few words, so the model can apply them sensibly in a new case. Story: `docs/superpowers/cards/reasons-beside-the-odd-rules.md`.
 - **Effort set by role** — v0.77.0 (2026-12-22): The card agent works at medium effort and the reviewer at high effort, whatever your session is set to. Story: `docs/superpowers/cards/effort-set-by-role.md`.
 - **Lead and card instructions apart** — v0.76.0 (2026-12-22): The Lead and the card agent each get only their own instructions. A card agent is now sent about half as much text as before. Story: `docs/superpowers/cards/lead-and-card-instructions-apart.md`.
 - **Say each role rule once** — v0.75.1 (2026-12-22): Each role says its rules once: the opening paragraph that repeated them is gone, and the points only it made became rules. Story: `docs/superpowers/cards/say-each-role-rule-once.md`.
