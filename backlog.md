@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **One main button per card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+- **One main button per card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/one-main-button-per-card.md`. Branch: `feat/one-main-button-per-card`.
   Prompt: Web board cards show up to five buttons; keep one main action and put the rest in a keyboard-friendly menu.
+  Accept: a card shows one main button and a More menu; the menu works from the keyboard and gives the focus back
 
 ## Ready for review
 
