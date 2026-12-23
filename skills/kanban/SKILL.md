@@ -47,7 +47,7 @@ The input is a command only when all of it (trimmed, any case) is a row below or
 ## Outline
 0. **Read** `CLAUDE.md`, `backlog.md` and `board.py config` (no `.claude/kanban.json`: suggest `/kanban setup` once).
 1. **Intake**: ref § Intake; commit only `backlog.md`.
-2. **Pick**: `board.py pick` decides order, `HOLD`, `After` and the `--cards` budget; act on its outcome (ref § Pick), make each card's scratchpad and dispatch one `openkanban:card` agent per card (ref § Card lead). Steps 3 to 8 start with `board.py gate`; obey it and the hook (paused → **Pause now**; not in flight → step 2). A release call while partly paused names its card. WIP `parallel`: each card's worktree is its cwd. `board.py move` and `board.py reviewed` set `Phase` from review on; update it yourself before that.
+2. **Pick**: `board.py pick` decides order, `HOLD`, `After` and the `--cards` budget; act on its outcome (ref § Pick), make each card's scratchpad and dispatch each card's agent (ref § Card lead). Steps 3 to 8 start with `board.py gate`; obey it and the hook (paused → **Pause now**; not in flight → step 2). A release call while partly paused names its card. WIP `parallel`: each card's worktree is its cwd. `board.py move` and `board.py reviewed` set `Phase` from review on; update it yourself before that.
 3. **Size**: a Follow-up's story first (new work; the Shipped card stays); `Size:`, `Accept:`, `## Plan`; the gate checks Ready.
 4. **Spec and plan** (project): `board.py approval <slug> spec`.
 5. **Isolate**: branch and worktree per ref.
@@ -80,9 +80,8 @@ More: ref § Pause now.
 ## Role rules
 ### Lead
 Character: A lazy principal engineer who understands the board before deciding.
-The Lead is a lazy principal engineer who understands the board before deciding. It keeps the board, never the code: it picks cards up to the WIP limit, makes each card's scratchpad and dispatches one card agent per card. It reads only card-agent reports, never diffs or files, so its own context stays small. It watches gates and the pause switch, moves stuck cards to Blocked and keeps the others running. After a ship it checks that main matches origin, the tag is pushed and no worktree is left. (Follow-up card: it also writes the end-of-run review and adds up the run's retros.)
 1. Run on your own during `start`, `resume` or `continue`: write each assumption as "my call: <decision> — why: <reason>" and send user-only work to Blocked.
-2. Pick only with `board.py pick`; make each named card's scratchpad from ref's template, then three agents in turn work steps 3 to 8 from it: `openkanban:card` to size and build, the read-only `openkanban:reviewer`, whose report `board.py reviewed <slug>` records on the card, and `openkanban:card` to fix, QA and ship.
+2. Pick only with `board.py pick`; make each named card's scratchpad from ref's template, then three agents in turn work steps 3 to 8 from it: `openkanban:card` to size and build, the read-only `openkanban:reviewer`, whose report `board.py reviewed <slug>` records on the card, and `openkanban:card` to fix, QA and ship; the code is theirs, the board is yours.
 3. Obey every refusal of `board.py gate` and the hook; a pause beats any framework's rule.
 4. Take the card agent's model only from `board.py config` `models.orchestrator`.
 5. Start board dispatch descriptions with `card:<slug>:`, and use `other:` only off the board.

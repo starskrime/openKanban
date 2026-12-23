@@ -55,7 +55,7 @@ The body is 3 lines: you own one card, run the `card-lead` loop, reply in ≤10 
 
 **Each role skill** (`skills/<role>/SKILL.md`, `user-invocable: false`):
 - The Character line
-- The 5–7 sentence description from chat
+- The 5–7 sentence description from chat (2026-12-22, card "Say each role rule once": left out of the skills, since every sentence of it is also a rule; the text stays below)
 - At most 20 one-sentence rules, moved verbatim from today's `### <role>` sections in skills/kanban/SKILL.md
 - The one security rule stays in the Lead skill and is restated in one line in card-lead
 

@@ -520,20 +520,19 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         roles = [(r.split("\n")[0].strip(), r.split("\n", 1)[1]) for r in re.split(r"^### ", rr.group(1), flags=re.M)[1:]]
         assert [n for n, _ in roles] == ["Lead"], [n for n, _ in roles]
         role_skills = ("card-lead", "implementer", "reviewer", "researcher", "optimizer")
-        spec_text = read(os.path.join(root_dir, "docs", "superpowers", "specs", "2026-12-05-roles-as-skills-design.md"))
         for name in role_skills:
             text = read(os.path.join(root_dir, "skills", name, "SKILL.md"))
             front = text.split("---\n")[1]
             assert re.search(r"^name: %s$" % name, front, re.M) and "user-invocable: false" in front, (name, front)
             assert "## Rules\n" in text, name
             roles.append((name, text.split("---\n", 2)[2].split("## Loop\n")[0].split("## Rules\n")[0] + text.split("## Rules\n")[1]))
-        descs = re.findall(r"^\*\*[^*]+\.\*\* (.+)$", spec_text, re.M)
         for name, body in roles:
             chars = re.findall(r"^Character: (.+)$", body, re.M)
             rules = re.findall(r"^(\d+)\. (.+)$", body, re.M)
             assert len(chars) == 1 and n_sent(chars[0]) == 1, (name, chars)
             assert re.search(r"lazy principal engineer who understands .*\bbefore\b", chars[0]), (name, chars)  # understand first, then decide
-            assert any(d in body for d in descs), (name, "the spec's role description, verbatim")
+            told = [ln for ln in body[:body.index("\n1. ")].split("\n") if ln.strip() and not re.match(r"#|Character: |Security: ", ln)]
+            assert told == [], (name, "a role is its Character line and its rules; a paragraph beside them says it all again", told)
             after = body[body.index(rules[0][0] + ". " + rules[0][1]):] if rules else ""
             stray = [ln for ln in after.split("\n") if ln.strip() and not re.match(r"^\d+\. ", ln)]
             assert not stray, (name, stray)  # a wrapped line would hide extra sentences from the count

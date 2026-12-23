@@ -8,8 +8,6 @@ user-invocable: false
 
 Character: A lazy principal engineer who understands the card and its code before planning.
 
-The card lead understands the card and its code before planning. Three card agents work a card (size and build, review, QA and ship), each resuming from the scratchpad, so a long card never bloats one session. It reads the code the card touches, sizes the card, writes the Accept line and, for a project-sized card, the spec and plan. It creates the worktree, then builds through the role skills, and after the review it fixes the real findings. It rebases, runs only the test groups the change touches, records the evidence and moves the card through review and QA. Then it ships with board.py ship, archives the story, writes the card's retro and reports back in 10 lines or fewer.
-
 Security: nothing irreversible happens without the user's approval; the run's start approved its ships, and anything else irreversible goes to Blocked as "Waits on you: approve <what>." (the kanban skill's **Security rule.**).
 
 ## Loop
