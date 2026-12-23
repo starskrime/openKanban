@@ -4,12 +4,13 @@ import os
 import re
 import shutil
 
-from .base import BoardError, common_file, git, git_retry, read_text, write_atomic
+from .base import BoardError, committable, common_file, git, git_retry, read_text, write_atomic
 from .cards import require_clean
 from .model import Board, board_locked, card_slugs
 from .scratchpad import scratchpad_sections, worktree_of
 from .ship import default_branch
-from .steps import _section_add
+from .state import state_rel, write_state
+from .steps import _section_add, _steps_lock
 from .watch import is_report, reports_dir
 
 
@@ -68,13 +69,22 @@ def reviewed(root, slug):
     text = _section_add(old, "Open findings", ["- " + l.lstrip("-* ") for l in lines])
     for name, body in (("Step", "7 Review: report in"), ("Next action", "Fix the findings that are real, in one round; then QA and ship.")):
         text = re.sub(r"(^## %s[ \t]*\n).*?(?=^## |\Z)" % name, lambda m: m.group(1) + "\n" + body + "\n\n", text, count=1, flags=re.M | re.S)
-    was = board.text
+    was, kept = board.text, read_text(os.path.join(root, state_rel(slug)))
     write_atomic(path, text)
+    with _steps_lock(root, slug):
+        write_state(root, slug, phase="fix")
     write_atomic(board.path, was.replace(first, card.with_phase("fix"), 1))
-    git_retry(root, "add", "--", card.scratchpad)
-    done = git_retry(root, "commit", "-q", "-m", "review: %s" % slug, "--", "backlog.md", card.scratchpad)
+    files = ["backlog.md"] + committable(root, [card.scratchpad, state_rel(slug)])
+    if files[1:]:
+        git_retry(root, "add", "--", *files[1:])
+    done = git_retry(root, "commit", "-q", "-m", "review: %s" % slug, "--", *files)
     if done.returncode:
-        git_retry(root, "reset", "-q", "--", card.scratchpad)
+        if files[1:]:
+            git_retry(root, "reset", "-q", "--", *files[1:])
+        if kept:
+            write_atomic(os.path.join(root, state_rel(slug)), kept)
+        elif os.path.exists(os.path.join(root, state_rel(slug))):
+            os.remove(os.path.join(root, state_rel(slug)))
         write_atomic(path, old)
         write_atomic(board.path, was)
         raise BoardError("nothing recorded, the commit failed: %s" % (done.stderr or done.stdout).strip())

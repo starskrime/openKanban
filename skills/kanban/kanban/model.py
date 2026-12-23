@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 
-from .base import BoardError, INFLIGHT, MAX_PARALLEL, OPTIONAL_SECTIONS, SHIPPED_FILE, card_block, card_slug, common_file, git, git_retry, read_text, top_part, warn
+from .base import BoardError, INFLIGHT, MAX_PARALLEL, OPTIONAL_SECTIONS, SHIPPED_FILE, card_block, card_slug, committable, common_file, git, git_retry, read_text, top_part, warn
 from .config import load_config
 
 
@@ -173,8 +173,8 @@ def board_locked(fn):
     return run
 
 
-def save_board(root, text, message, only_board_line=False):
-    """Writes backlog.md atomically, then commits it. With only_board_line, a backlog.md that differs from HEAD
+def save_board(root, text, message, only_board_line=False, also=()):
+    """Writes backlog.md atomically, then commits it, with the files of `also` that exist in the same commit. With only_board_line, a backlog.md that differs from HEAD
     beyond the Board line commits just the Board line; the other edits stay in the working file, uncommitted.
     During a rebase or merge nothing is committed."""
     path = os.path.join(root, "backlog.md")
@@ -208,7 +208,10 @@ def save_board(root, text, message, only_board_line=False):
         head = shown.stdout
         if (not only_board_line or not h or shown.returncode or not new or not re.search(board_re, head, re.M)
                 or re.sub(board_re, b"", head, flags=re.M) == re.sub(board_re, b"", data, flags=re.M)):
-            done = git_retry(root, "commit", "-q", "-m", message, "--", "backlog.md")
+            also = committable(root, also)
+            if also:
+                git_retry(root, "add", "--", *also)
+            done = git_retry(root, "commit", "-q", "-m", message, "--", "backlog.md", *also)
             if done.returncode:
                 fail(done)
             return

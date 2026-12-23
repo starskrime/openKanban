@@ -250,7 +250,13 @@ def ready_missing(board, card):
     return out
 
 
-def done_missing(root, card, pad):
+def unproven(accept, state):
+    """The Accept items the card's state has no proof for, matched by their words: a proof for an item that was reworded since does not count."""
+    have = {" ".join(str(a.get("item", "")).lower().split()) for a in state.get("accept") or [] if isinstance(a, dict)}
+    return [a for a in accept if " ".join(a.lower().split()) not in have]
+
+
+def done_missing(root, card, pad, state=None):
     """[(item, reason)] of the Definition of Done items the scratchpad text `pad` does not show (config `done`; [] = off)."""
     parts = scratchpad_sections(pad or "")
     evidence = parts.get("Evidence", "")
@@ -262,6 +268,10 @@ def done_missing(root, card, pad):
                 out.append((item, "no tests evidence (run board.py evidence <slug> --tests ... --result ...)"))
             elif _is_red(ran.group(1)):
                 out.append((item, "the tests evidence is red: %s" % ran.group(1).strip()[:80]))
+        elif item == "checks" and card and (state or {}).get("accept") is not None:
+            left = unproven(card.accept, state)
+            if left:
+                out.append((item, "no evidence --check for: %s" % "; ".join(left)))
         elif item == "checks":
             want, got = len(card.accept) if card else 0, len(re.findall(r"^- \[x\] ", evidence, re.M | re.I))
             if got < want:

@@ -14,6 +14,7 @@ from .hooks import drop_lead
 from .model import board_lock, card_slugs, save_board
 from .moves import COLUMN_ARGS, _move_block
 from .scratchpad import gaps, scratchpad_sections, worktree_of
+from .state import tasks as listed_tasks
 from .steps import read_steps, steps_expected, steps_framework, steps_groups, steps_next
 
 
@@ -316,6 +317,7 @@ def card_brief(board, slug, restart=False):
             "**Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings."
             % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, stage, found.field("Phase") or "?", bp, end)
             + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1])
+            + "".join(" Tasks: %d of %d done, next: %s." % (sum(bool(t.get("done")) for t in ts), len(ts), next((t["name"] for t in ts if not t.get("done")), "none left")) for ts in [listed_tasks(board.root, slug)] if ts)
             + (" Restart: the last card agent failed with `Autocompact is thrashing`; resume from the scratchpad, read files only by line range "
                "(offset/limit, `graphify explain` first), pipe long Bash output through `| tail -20` or into a file, and never read a whole large file." if restart else ""))
 
@@ -406,6 +408,10 @@ def pane_data(board):
                 done = ticked = sum(b != " " for b in tasks)
                 total = listed = len(tasks)
                 step = re.sub(r"(?i)\btask \d+ of \d+", "task %d of %d" % (min(done + 1, total), total), step)
+            mine = listed_tasks(board.root, card_slug(card, set(taken)))
+            if mine:  # board.py task keeps them: the state file wins over the notes
+                done = ticked = sum(bool(t.get("done")) for t in mine)
+                total = listed = len(mine)
             if "Steps" in secs and cfg.get("steps") is not False:
                 expected = steps_expected(steps_framework(cfg), card.field("Size"))
                 nstep = steps_next(expected, steps_groups(steps_framework(cfg), card.field("Size")), read_steps(text))

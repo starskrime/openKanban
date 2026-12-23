@@ -15,6 +15,7 @@ from .config import GATES, load_config
 from .flow import shipped_all
 from .model import Board, Card, board_locked, save_board
 from .ship import default_branch
+from .state import read_state
 from .steps import _steps_card, _steps_pad, done_message, done_missing, steps_ship_check
 from .story import inside_docs
 
@@ -487,7 +488,7 @@ def approval(root, slug, gate, why=""):
             pad = _steps_pad(root, slug)[1]
         except BoardError:
             pad = None  # no scratchpad: ship itself refuses that
-        unmet = done_missing(root, card, pad) if card and pad is not None else []
+        unmet = done_missing(root, card, pad, read_state(root, slug)) if card and pad is not None else []
         if unmet:
             raise BoardError(done_message(unmet))
     code, said = _approval(root, slug, gate, why)

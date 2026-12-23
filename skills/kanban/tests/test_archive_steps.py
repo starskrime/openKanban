@@ -16,8 +16,8 @@ from kanban.hooks import hook
 from kanban.model import Board
 from kanban.moves import move_inflight
 from kanban.scratchpad import scratchpad_sections
-from kanban.ship import archive, shipped_runs
-from kanban.steps import _steps_branch, _steps_card, _steps_satisfied, read_steps, step, steps_expected, steps_groups, steps_missing, steps_next, steps_reminder
+from kanban.ship import _split_check, archive, shipped_runs
+from kanban.steps import _steps_branch, _steps_card, _steps_satisfied, done_missing, read_steps, step, steps_expected, steps_groups, steps_missing, steps_next, steps_reminder
 from kanban.story import card_story
 from .support import KANBAN_DIR
 
@@ -327,13 +327,32 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
             code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", lazy], ev)
             assert code == 1 and "what you saw" in out and "one" in out, (lazy, code, out)
         code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", "one :: proof"], ev)
-        assert code == 0 and "WARNING: the card has 2 Accept items but 1 --check" in out and out.rstrip().endswith("two"), out
+        assert code == 0 and "WARNING: no --check for: two (" in out, out
+        saved = lambda: json.loads(read(os.path.join(ev, "docs/superpowers/scratchpads/ev.json")))
+        # the state file: tasks through board.py task, the proofs by their words, and both writers keep the other's parts
+        assert cap(["task", "ev", "Parse the file"], ev)[0] == 0 and cap(["task", "ev", "Show it"], ev)[0] == 0
+        code, out = cap(["task", "ev", "1", "done", "abc1234"], ev)
+        assert code == 0 and out == "[x] 1 Parse the file (abc1234)\n[ ] 2 Show it\n", out
+        assert git(ev, "log", "-1", "--format=%s").stdout.strip() == "tasks: ev"
+        for bad in (["3", "done"], ["0", "done"], ["1"], ["1", "undone"], [" "], ["a", "b"]):
+            assert cap(["task", "ev"] + bad, ev)[0] == 1, bad
+        assert cap(["task", "nope", "x"], ev)[0] == 1 and len(saved()["tasks"]) == 2
         code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", "one :: p", "--check", "two :: q"], ev)
-        assert code == 0 and "Accept items" not in out, out
+        assert code == 0 and "no --check for" not in out, out
+        assert [a["item"] for a in saved()["accept"]] == ["one", "two"] and saved()["tests"]["result"] == "ok" and len(saved()["tasks"]) == 2, saved()
+        card_ev = next(c for c in Board(ev).cards("Backlog") if c.title == "Ev")
+        pad_ev = read(evp)
+        assert not [m for m in done_missing(ev, card_ev, pad_ev, saved()) if m[0] == "checks"]
+        reworded = dict(saved(), accept=[{"item": "one", "proof": "p"}, {"item": "something else", "proof": "q"}])
+        assert [m for m in done_missing(ev, card_ev, pad_ev, reworded) if m[0] == "checks"] == [("checks", "no evidence --check for: two")]
+        assert _split_check("pytest t.py::test_a  passes :: ran it", ["pytest t.py::test_a passes"]) == ("pytest t.py::test_a passes", "ran it")
+        assert _split_check("other :: a :: b", ["x"]) == ("other", "a :: b")
+        assert not [m for m in done_missing(ev, card_ev, pad_ev, {}) if m[0] == "checks"], "a card without the file counts the ticks as before"
         assert cap(["evidence", "../x", "--tests", "t", "--result", "r"], ev)[0] == 1
         assert cap(["evidence", "ev", "--tests", "t"], ev)[0] == 1
         code, _ = cap(["archive", "ev"], ev)
         assert code == 0 and "## Evidence\n\n- Tests: `t` -> ok" in read(os.path.join(ev, "docs/superpowers/cards/ev.md"))
+        assert not os.path.exists(os.path.join(ev, "docs/superpowers/scratchpads/ev.json"))
 
         # step: the framework's required steps, logged in order with cheap proofs
         def st_repo(fw, size="project", card_extra="", pad=None, tests="make test", day="2026-01-01"):
@@ -605,6 +624,7 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         now = read_text(os.path.join(d, "backlog.md"))
         assert "Phase: fix" in now and "Phase: Review" not in now and now.count("x Phase: review y") == before[1].count("x Phase: review y"), "the card's own Phase, never the user's words: " + now
         assert not git(d, "status", "--porcelain").stdout.strip() and not os.path.isdir(folder), "one commit, the report used up"
+        assert json.loads(read_text(path[:-2] + "json"))["phase"] == "fix"
         assert cap(["brief", "fx"], d)[1].startswith("Agent: openkanban:card") and cap(["reviewed", "fx"], d)[0] == 1, "one report per review"
         write(was, os.path.join(d, "backlog.md"))
         git(d, "commit", "-qam", "back")

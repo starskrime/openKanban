@@ -1060,6 +1060,18 @@ def selftest_parallel_ship():
         assert rc != 0 and "docs/superpowers/cards/ann.md already exists" in out, (rc, out)
         assert git(d, "rev-parse", "main").stdout.strip() == before and not os.path.exists(log), "ship went on past the archive check"
 
+        # another card's state file, also a Blocked card's, does not stop a ship
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
+        path = os.path.join(d, "backlog.md")
+        text = read_text(path)
+        line = next(l for l in text.split("\n") if "**Bob**" in l)
+        write_atomic(path, text.replace(line + "\n", "").replace("## Blocked\n", "## Blocked\n\n%s\n" % line))
+        git(d, "commit", "-qam", "bob waits")
+        os.makedirs(os.path.join(d, "docs/superpowers/scratchpads"))
+        write_atomic(os.path.join(d, "docs/superpowers/scratchpads/bob.json"), "{}\n")
+        rc, out = run_cli(d, *ship_args(d, tools, "ann"))
+        assert rc == 0 and "Shipped ann as v0.29.0" in out, (rc, out)
+
         # archive fails after a good release: say so, and a retry archives without releasing again
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])
         with open(os.path.join(tools, "release_bad.sh"), "w") as f:

@@ -15,7 +15,8 @@ from .hooks import drop_lead
 from .model import Board, board_lock, board_locked, card_slugs, older_shipped, ship_lock
 from .moves import move
 from .scratchpad import scratchpad_sections, worktree_of
-from .steps import STEPS_NONE, _section_add, _steps_branch, _steps_card, _steps_label, _steps_lock, _steps_missing_in, _steps_warning, branch_tip_ok, done_message, done_missing, read_steps, red_unresolved, steps_ship_check
+from .state import read_state, state_rel, write_state
+from .steps import STEPS_NONE, _section_add, _steps_branch, _steps_card, _steps_label, _steps_lock, _steps_missing_in, _steps_warning, branch_tip_ok, done_message, done_missing, read_steps, red_unresolved, steps_ship_check, unproven
 
 
 KEEP = ["Card", "Prompt", "Decisions", "Done", "Open findings", "Tests", "External state", "Notes", "Steps", "Evidence", "Retro", "Release"]
@@ -164,12 +165,13 @@ def _archive(root, slug, frm=None):
         if temp and os.path.exists(temp):
             os.remove(temp)
         raise BoardError("archive failed, nothing changed: %s" % e)
-    path = os.path.join(root, rel)
-    if os.path.exists(path):
-        if git(root, "ls-files", "--error-unmatch", "--", rel).returncode == 0:
-            git(root, "rm", "-q", "-f", "--", rel)
+    for rel in (rel, state_rel(slug)):
+        path = os.path.join(root, rel)
         if os.path.exists(path):
-            os.remove(path)
+            if git(root, "ls-files", "--error-unmatch", "--", rel).returncode == 0:
+                git(root, "rm", "-q", "-f", "--", rel)
+            if os.path.exists(path):
+                os.remove(path)
     print("Archived: " + dest)
 
 
@@ -242,7 +244,7 @@ def _ship_archive(root, slug, version):
     except BoardError as e:
         raise BoardError("released v%s; archive failed: %s; run board.py archive %s" % (version, e, slug))
     _shipped_entry(root, slug, version)
-    for rel in ("backlog.md", SHIPPED_FILE, "docs/superpowers/cards/%s.md" % slug, "docs/superpowers/scratchpads/%s.md" % slug):
+    for rel in ("backlog.md", SHIPPED_FILE, "docs/superpowers/cards/%s.md" % slug, "docs/superpowers/scratchpads/%s.md" % slug, state_rel(slug)):
         git(root, "add", "-A", "--", rel)
     if git(root, "diff", "--cached", "--name-only").stdout.strip():
         git(root, "commit", "-q", "-m", "ship: archive %s" % slug)
@@ -322,7 +324,9 @@ def ship(root, slug, tests_cmd=None, release_cmd=None):
 
 def _commit_known_dirt(root, slug, main):
     """Commit main's dirt when it is only the web Configuration save or other in-flight cards' scratchpads; refuse anything else untouched."""
-    known = {".claude/kanban.json"} | {"docs/superpowers/scratchpads/%s.md" % s for _, _, s in card_slugs(Board(root)) if s != slug}
+    board = Board(root)
+    slugs = {s for _, _, s in card_slugs(board)} | {os.path.basename(c.scratchpad)[:-3] for col in ("Blocked", "Backlog") for c in board.cards(col) if c.scratchpad}
+    known = {".claude/kanban.json"} | {"docs/superpowers/scratchpads/%s.md" % s for s in slugs if s != slug} | {state_rel(s) for s in slugs}
     lines = git(root, "status", "--porcelain", "--untracked-files=all").stdout.splitlines()
     # a quoted, renamed, deleted or conflicted entry never matches: only plain adds and edits of known paths are committed
     other = [l[3:] for l in lines if l[3:] not in known or set(l[:2]) & set("DRCU")]
@@ -370,7 +374,7 @@ def _ship(root, slug, tests_cmd, release_cmd):
         raise BoardError("no scratchpad docs/superpowers/scratchpads/%s.md on the branch" % slug)
     if os.path.exists(os.path.join(root, "docs/superpowers/cards/%s.md" % slug)):
         raise BoardError("docs/superpowers/cards/%s.md already exists" % slug)
-    unmet = done_missing(root, card, read_text(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug)))  # evidence and Release live on main's pad
+    unmet = done_missing(root, card, read_text(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug)), read_state(root, slug))  # evidence and Release live on main's pad
     if unmet:
         raise BoardError(done_message(unmet))
     missing = _steps_missing_in(root, slug, pad)
@@ -445,11 +449,24 @@ def default_branch(root):
 NO_PROOF = re.compile(r"(?:it |this |that )?(?:(?:all |the |unit |\d+ )*tests? )?(?:\d+ )?(?:(?:are|is|has|have|all) )*(?:pass(?:es|ed|ing)?|green|ok(?:ay)?|done|works?|working|worked|checked|verified|yes|fine)?[.!]?", re.I)
 
 
+def _split_check(check, accept):
+    """(item, proof) of `<item> :: <proof>`; an Accept item may hold `::` itself (a pytest name), so its own words are tried first."""
+    text = " ".join(check.split())
+    for item in sorted(accept, key=len, reverse=True):
+        rest = text[len(item):].lstrip()
+        if text.lower().startswith(item.lower()) and rest.startswith("::"):
+            return item, rest[2:].strip()
+    item, _, proof = text.partition("::")
+    return item.strip(), proof.strip()
+
+
 def evidence(root, slug, tests, result, checks):
     """Write the scratchpad's `## Evidence` block (before ## Release, replacing an older one) from git output; prints it."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
         raise BoardError("not a card slug: %s" % slug)
-    empty = [c.partition("::")[0].strip() for c in checks if NO_PROOF.fullmatch(c.partition("::")[2].strip())]
+    card = _steps_card(root, slug)
+    checks = [_split_check(c, card.accept if card else []) for c in checks]
+    empty = [item for item, proof in checks if NO_PROOF.fullmatch(proof)]
     if empty:
         raise BoardError('say what you saw when you used it, not that it passed: --check "<item> :: <what you did and what happened>" (no proof for: %s)' % "; ".join(empty))
     with _steps_lock(root, slug):
@@ -506,9 +523,8 @@ def _evidence(root, slug, tests, result, checks):
         "none" if not found or found.lower().rstrip(".") == "none" else " ".join(found.split()))
     if base != tip:
         block += "- Note: branch not rebased on %s\n" % default
-    for c in checks:
-        crit, _, proof = c.partition("::")
-        block += "- [x] %s \u2014 %s\n" % (crit.strip(), proof.strip())
+    for item, proof in checks:
+        block += "- [x] %s \u2014 %s\n" % (item, proof)
     card = _steps_card(root, slug)
     accept = card.accept if card else []
     head, sep, ledger = text.partition("\n## Ledger\n")
@@ -516,8 +532,11 @@ def _evidence(root, slug, tests, result, checks):
     m = re.search(r"^## Release[ \t]*$", head, re.M)
     head = head[:m.start()] + block + "\n" + head[m.start():] if m else head + "\n" + block
     write_atomic(path, head + (sep + ledger if sep else ""))
+    write_state(root, slug, tests={"command": tests.strip(), "result": result.strip(), "commit": sha.stdout.strip()},
+                accept=[{"item": item, "proof": proof} for item, proof in checks])
     print(block, end="")
     if warning:
         print(warning)
-    if len(checks) < len(accept):
-        print("WARNING: the card has %d Accept items but %d --check; add one per item: %s" % (len(accept), len(checks), "; ".join(accept[len(checks):])))
+    left = unproven(accept, read_state(root, slug))
+    if left:
+        print("WARNING: no --check for: %s (start each --check with the Accept item, word for word)" % "; ".join(left))

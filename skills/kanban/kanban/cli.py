@@ -21,6 +21,7 @@ from .run import run_retro, run_review
 from .scratchpad import gaps, worktree_of
 from .review import reviewed
 from .ship import archive, default_branch, evidence, ship
+from .state import task
 from .steps import ready_missing, step, step_brief, steps_gate_message
 from .tokens import last_kanban_session, tokens
 from .web import serve, web_url
@@ -137,6 +138,13 @@ def run(args, root):
                 print("Moved %s to the top of Backlog." % args[1])
                 return 0
             move(root, args[1], args[2])
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "task" and len(args) >= 2:
+        try:
+            task(root, args[1], args[2:])
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1

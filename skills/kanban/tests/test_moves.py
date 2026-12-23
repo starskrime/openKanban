@@ -7,6 +7,7 @@ from kanban.base import git
 from kanban.cli import run
 from kanban.model import Board
 from kanban.moves import COLUMN_ARGS, TRANSITIONS
+from kanban.state import read_state
 
 
 def selftest_move():
@@ -148,6 +149,29 @@ def selftest_move():
         code, out = cap(["move", "alpha", "review"], d)
         assert code == 1 and "ERROR" in out, (code, out)
         assert raw(d) == before, "a failed commit leaves the original bytes"
+        # the state file carries the phase, in the move's own commit, and goes back with it when the commit fails
+        os.makedirs(os.path.join(d, "docs/superpowers/scratchpads"))
+        state = os.path.join(d, "docs/superpowers/scratchpads/alpha.json")
+        with open(state[:-4] + "md", "w") as f:
+            f.write("# Scratchpad: Alpha\n")
+        assert cap(["move", "alpha", "review"], d)[0] == 1 and not os.path.exists(state), "no state file from a failed move"
+        os.remove(hook)
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "pad")
+        assert cap(["move", "alpha", "review"], d)[0] == 0 and read_state(d, "alpha") == {"phase": "review"}
+        assert not git(d, "status", "--porcelain").stdout.strip() and "alpha.json" in git(d, "show", "--name-only", "--format=", "HEAD").stdout
+        with open(hook, "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        assert cap(["move", "alpha", "doing"], d)[0] == 1 and read_state(d, "alpha") == {"phase": "review"} and not git(d, "status", "--porcelain").stdout.strip()
+        # a project may ignore *.json or its scratchpads: the card still moves
+        os.remove(hook)
+        with open(os.path.join(d, ".gitignore"), "w") as f:
+            f.write("*.json\ndocs/\n")
+        git(d, "rm", "-rq", "--cached", "docs")
+        git(d, "add", ".gitignore")
+        git(d, "commit", "-qm", "ignore")
+        assert cap(["move", "alpha", "doing"], d)[0] == 0 and where(d, "Alpha") == ["Doing"] and read_state(d, "alpha")["phase"] == "build"
         # a card with no Branch: field gets the scratchpad's ## Branch, only when that branch exists in git
         for pad_branch, make, wrote in (("feat/a", True, True), ("none", False, False), ("feat/gone", False, False)):
             d = repo(board_text("running", A, "", ""))

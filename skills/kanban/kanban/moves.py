@@ -5,9 +5,11 @@ import re
 import shutil
 import tempfile
 
-from .base import BoardError, INFLIGHT, card_block, card_slug, common_file, git
+from .base import BoardError, INFLIGHT, card_block, card_slug, common_file, git, git_retry, read_text, write_atomic
 from .model import Board, board_locked, save_board
 from .scratchpad import scratchpad_sections
+from .state import state_rel, write_state
+from .steps import _steps_lock
 
 
 COLUMN_ARGS = {"doing": "Doing", "review": "Ready for review", "qa": "QA"}
@@ -96,7 +98,7 @@ def move(root, slug, column):
     board = Board(root)
     column = next((k for k, v in COLUMN_ARGS.items() if v == column), column)
     new = move_inflight(board, slug, column)
-    title = None
+    title = phase = None
     taken = set()
     for sec in INFLIGHT:
         for c in board.cards(sec):
@@ -119,7 +121,20 @@ def move(root, slug, column):
     with open(board.path, "rb") as f:
         original = f.read()
     try:
-        save_board(root, new, 'board: "%s" to %s' % (title, column))
+        with _steps_lock(root, slug):
+            state = os.path.join(root, state_rel(slug))
+            was_state = read_text(state)
+            try:
+                if phase:
+                    write_state(root, slug, phase=phase)
+                save_board(root, new, 'board: "%s" to %s' % (title, column), also=[state_rel(slug)])
+            except BaseException:
+                git_retry(root, "reset", "-q", "--", state_rel(slug))
+                if was_state:
+                    write_atomic(state, was_state)
+                elif os.path.exists(state):
+                    os.remove(state)
+                raise
     except BaseException:
         fd, temp = tempfile.mkstemp(dir=root, prefix=".backlog-")
         with os.fdopen(fd, "wb") as f:

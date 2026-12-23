@@ -32,7 +32,8 @@ Dispatch one Agent with the type on the first line of its brief (`subagent_type:
 - Accept line: `  Accept: <a>; <b>; <c>` (1-3 checkable items), judged against the board's `Goal:` and `Run goal:` lines when present (`board.py brief` names them).
 - Follow-up card: read the `Follow-up of:` story first.
 - Isolate: from up-to-date main, `git worktree add -b <branch> .claude/worktrees/<slug> main`; `board.py move` writes the card's `Branch:` from the scratchpad's `## Branch`.
-- Done lines: `- [x] <item> — <commit>` / `- [ ] <item>`; project cards `- [ ] Task <n> <name>` (the only lines counted for task k of N).
+- Done lines: `- [x] <item> — <commit>` / `- [ ] <item>`; a project card's tasks go in with `board.py task <slug> "<name>"` and are ticked with `board.py task <slug> <n> done <commit>`, which the board counts as task k of N.
+- `<slug>.json` beside the scratchpad holds the phase, tasks, Accept proofs and last test run; `board.py` writes it, so read it and leave it alone.
 - Commit card+scratchpad on main only at: intake, pick, spec+plan, build done (before move review), review done (before move qa), ship, and before any long wait.
 - Ship gates: `board.py approval <slug> dependency|migration|ship`.
 - `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]`, one `--check` per Accept item; the proof says what you saw when you used it ("tests pass" is refused). No browser for a UI item: say so in the proof and name what you checked instead.

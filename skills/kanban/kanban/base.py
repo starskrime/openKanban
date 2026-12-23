@@ -26,6 +26,7 @@
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
   board.py step <slug> <name> [--note T] [--skip WHY] [--red] [--adopt a,b] [--skip-planning WHY]  log a framework step in the scratchpad's ## Steps (order, proofs, skips)
   board.py brief <slug> [--restart]             the brief for the card's next agent, named on its first line (--restart: stricter context rules after a thrash)
+  board.py task <slug> ["<name>" | <n> done [<commit>]]  a larger card's tasks: list, add one, tick one off; kept in the card's state file
   board.py reviewed <slug>     the reviewer's saved report into the scratchpad's Open findings, the card on to its fixes (one commit)
   board.py brief <slug> <step> [--role <role>]  the filled header for a subagent brief (framework, step, role, skill to invoke first, the card's words)
   board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count
@@ -149,6 +150,12 @@ def git_retry(root, *args, env=None, stdin=None):
         if not done.returncode or "index.lock" not in done.stderr or n == 19:
             return done
         time.sleep(0.25)
+
+
+def committable(root, paths):
+    """The paths a commit can name: those that exist and git does not ignore (a project may ignore scratchpads or *.json)."""
+    paths = [p for p in paths if os.path.exists(os.path.join(root, p))]
+    return [p for p in paths if git(root, "check-ignore", "-q", "--", p).returncode]
 
 
 def warn(message):
