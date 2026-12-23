@@ -155,7 +155,7 @@ def _resume(board, repaired, slug=None, cards=None, goal=None):
         print("Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets)
               + ' Still %s: "%s".' % (kind, '", "'.join(left)))
         return 0
-    if not running:
+    if not running and not cards:  # with a budget, _budget's one commit starts the run
         board.set("running", "board running")
     said = "Running." + "".join(' Resume "%s"%s.' % (c.title, " from " + c.scratchpad if c.scratchpad else "") for c in targets) \
         + (_budget(board, cards) if cards else "")
@@ -247,7 +247,10 @@ def _pick(board):
         with open(board.path, "rb") as f:
             original = f.read()
         try:
-            save_board(board.root, _move_block(board, "Backlog", k, "Doing"), 'board: "%s" to Doing' % first.title)
+            text = _move_block(board, "Backlog", k, "Doing")
+            if board.cards_left is not None:  # a run budget: each card started takes one off, in the same commit; at 0 the board stays running until its cards leave flight, then pick pauses it
+                text = text.replace("Board: " + board.line, "Board: running (%s) \u2014 cards left: %d" % (date.today().isoformat(), board.cards_left - 1), 1)
+            save_board(board.root, text, 'board: "%s" to Doing' % first.title)
         except BaseException:
             fd, temp = tempfile.mkstemp(dir=board.root, prefix=".backlog-")
             with os.fdopen(fd, "wb") as f:
@@ -257,8 +260,6 @@ def _pick(board):
             raise
         board.__init__(board.root)
         picked += 1
-        if board.cards_left is not None:  # a run budget: each card started takes one off; at 0 the board stays running until its cards leave flight, then pick pauses it
-            board.set("running (%s) \u2014 cards left: %d" % (date.today().isoformat(), board.cards_left - 1), "board cards left")
         if first.field("Branch") or phase not in ("", "intake"):
             print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
         else:

@@ -159,6 +159,10 @@ def selftest_move():
         git(d, "add", "-A")
         git(d, "commit", "-qm", "pad")
         assert cap(["move", "alpha", "review"], d)[0] == 0 and read_state(d, "alpha") == {"phase": "review"}
+        with open(state[:-4] + "md", "a") as f:
+            f.write("\n## Step\n\nnotes since the last commit\n")
+        assert cap(["move", "alpha", "doing"], d)[0] == 0 and not git(d, "status", "--porcelain").stdout.strip(), "the notes go in the move's commit"
+        assert cap(["move", "alpha", "review"], d)[0] == 0
         assert not git(d, "status", "--porcelain").stdout.strip() and "alpha.json" in git(d, "show", "--name-only", "--format=", "HEAD").stdout
         with open(hook, "w") as f:
             f.write("#!/bin/sh\nexit 1\n")

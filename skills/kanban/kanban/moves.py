@@ -94,7 +94,7 @@ def _pad_branch(root, slug):
 
 @board_locked
 def move(root, slug, column):
-    """Move an in-flight card to another column and commit; the file goes back to its old bytes if that fails."""
+    """Move an in-flight card to another column and commit, with what its scratchpad says now; the file goes back to its old bytes if that fails."""
     board = Board(root)
     column = next((k for k, v in COLUMN_ARGS.items() if v == column), column)
     new = move_inflight(board, slug, column)
@@ -127,9 +127,9 @@ def move(root, slug, column):
             try:
                 if phase:
                     write_state(root, slug, phase=phase)
-                save_board(root, new, 'board: "%s" to %s' % (title, column), also=[state_rel(slug)])
+                save_board(root, new, 'board: "%s" to %s' % (title, column), also=[state_rel(slug), "docs/superpowers/scratchpads/%s.md" % slug])
             except BaseException:
-                git_retry(root, "reset", "-q", "--", state_rel(slug))
+                git_retry(root, "reset", "-q", "--", state_rel(slug), "docs/superpowers/scratchpads/%s.md" % slug)
                 if was_state:
                     write_atomic(state, was_state)
                 elif os.path.exists(state):

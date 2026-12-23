@@ -550,7 +550,9 @@ def selftest_parallel_run_n():
     try:
         # resume --cards 2: two picks, then the board pauses and pick refuses
         d = repo(1)
+        n = int(git(d, "rev-list", "--count", "HEAD").stdout)
         assert cap(["resume", "--cards", "2"], d) == (0, "Running. Runs 2 more cards, then pauses.\n")
+        assert int(git(d, "rev-list", "--count", "HEAD").stdout) == n + 1 and git(d, "log", "-1", "--format=%s").stdout.strip() == "backlog.md: board runs 2 cards", "a run starts in one commit"
         assert Board(d).state == "running" and Board(d).cards_left == 2
         assert cap(["pick"], d) == (0, 'Next: "A"\n') and Board(d).cards_left == 1, "N=1: A took one off the budget"
         ship(d, "A")
