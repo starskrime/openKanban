@@ -1,5 +1,11 @@
 # Scratchpad: QA checks each Accept item for real
 
+## Card line
+
+- **QA checks each Accept item for real** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/qa-checks-each-accept-item-for-real.md`. Branch: `feat/qa-checks-each-accept-item-for-real`.
+  Prompt: QA exercises each Accept item in the running product (a browser for UI cards, the real command for CLI cards) and records what it saw, instead of only rerunning tests.
+  Accept: board.py evidence refuses a proof that says only that it passed; the refusal names the item and the format, and a described check is written; the QA rule says to use each item as its user would
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 QA exercises each Accept item in the running product (a browser for UI cards, the real command for CLI cards) and records what it saw, instead of only rerunning tests.
-
-## Branch
-
-feat/qa-checks-each-accept-item-for-real
-
-## Worktree
-
-.claude/worktrees/qa-checks-each-accept-item-for-real
-
-## Head
-
-037df2a2e83babadaa53b04be07ee6caea02ccff
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship qa-checks-each-accept-item-for-real
 
 ## Decisions
 
@@ -84,7 +66,3 @@ none
 ## Release
 
 QA has to show the feature working. For each Accept item the agent now uses it the way you would and writes down what it saw; `board.py evidence` refuses proofs like "tests pass" or "OK".
-
-## Ledger
-
-none
