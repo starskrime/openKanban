@@ -18,11 +18,11 @@ feat/claude-can-add-a-card-itself
 
 ## Head
 
-none
+25733033d06548601cdd113d6bd842ef8a65d78b
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 2573303
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,20 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship claude-can-add-a-card-itself
 
 ## Decisions
 
-none
+- my call: the skill that runs the board stays the user's alone, because a start approves releases; only adding a card is open to Claude
+- my call: web Start runs the real command through the mod, since the user pressed the button
 
 ## Open findings
 
-none
+I read the diff myself and tested it live; no separate reviewer. The first live run paraphrased the user's words; the skill now says to copy them, and three more runs did.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest board && claude plugin test . -> board.py: selftest passed (board); 38 pass, 0 fail
 
 ## External state
 
@@ -62,11 +63,11 @@ none
 
 ## Notes
 
-none
+An older project gets the new rule from /kanban update.
 
 ## Release
 
-none
+Claude can now put a task on the board itself. Ask for a change in chat, and with the board's CLAUDE.md rule in place Claude adds it as a card in your exact words with the new `openkanban:add` skill. Starting the board stays yours. Start on the web board now runs `/openkanban:kanban start` directly; before, it asked Claude to run a skill Claude may not run, so the button could do nothing. `/kanban update` brings an older CLAUDE.md rule up to date.
 
 ## Ledger
 
