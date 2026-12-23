@@ -18,11 +18,11 @@ feat/shipped-history-in-its-own-file
 
 ## Head
 
-none
+9500b37e2cbe55431fd325ee0cd55d62eb097aa2
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 9500b37
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,20 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship shipped-history-in-its-own-file
 
 ## Decisions
 
-none
+- my call: the loader joins both files, so no reader had to change
+- my call: the move happens at the next ship, so there is no separate migration to run
 
 ## Open findings
 
-none
+One review by a separate agent: 3 findings, all fixed with a test each (an unreadable shipped.md was overwritten, hand-added text in it was dropped, details under an entry were left behind). The fixes were checked by tests, not by a second review.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest ship & a=$!; python3 skills/kanban/board.py selftest web gates scrum & b=$!; wait $a && wait $b -> board.py: selftest passed (ship); board.py: selftest passed (gates scrum web)
 
 ## External state
 
@@ -62,11 +63,11 @@ none
 
 ## Notes
 
-none
+Entries written by hand in another format stay in backlog.md. The ship tests now have their own selftest group.
 
 ## Release
 
-none
+backlog.md stays short: it keeps the 8 newest shipped cards, and each ship moves older ones, word for word, to docs/superpowers/shipped.md. The web board, metrics, follow-ups and `After` still see the whole history. Your session reads backlog.md on every run, so on this project's board that is about half as much to read. Nothing to do on your side: the first ship after the update moves the old entries.
 
 ## Ledger
 
