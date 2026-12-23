@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Metrics as one line on the web board** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/metrics-as-one-line-on-the-web-board.md`. Branch: `feat/metrics-as-one-line-on-the-web-board`.
-  Prompt: The flow metrics take a large strip above the board; show one line that opens on click and remembers the choice.
-  Accept: the metrics take one line and open to all of them; the choice is remembered
-
 ## QA
 
+- **Metrics as one line on the web board** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/metrics-as-one-line-on-the-web-board.md`. Branch: `feat/metrics-as-one-line-on-the-web-board`.
+  Prompt: The flow metrics take a large strip above the board; show one line that opens on click and remembers the choice.
+  Accept: the metrics take one line and open to all of them; the choice is remembered
 
 ## Backlog
 
