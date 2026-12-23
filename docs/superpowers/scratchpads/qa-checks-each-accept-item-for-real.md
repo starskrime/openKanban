@@ -18,11 +18,11 @@ feat/qa-checks-each-accept-item-for-real
 
 ## Head
 
-none
+037df2a2e83babadaa53b04be07ee6caea02ccff
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 037df2a
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship qa-checks-each-accept-item-for-real
 
 ## Decisions
 
-none
+- my call: only empty phrases are refused; whether a described check is true is still the agent's word
 
 ## Open findings
 
-- Separate read-only review: `it works` and `12 passed` still counted as proof. Fixed, with a test for each.
-- Verdict: ship after that fix.
+One finding from the separate review (weak phrases still accepted), fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest archive -> board.py: selftest passed (archive)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+QA has to show the feature working. For each Accept item the agent now uses it the way you would and writes down what it saw; `board.py evidence` refuses proofs like "tests pass" or "OK".
 
 ## Ledger
 
