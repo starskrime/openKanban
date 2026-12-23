@@ -1,3 +1,18 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest web",
+  "result": "board.py: selftest passed (web)",
+  "commit": "c71355b"
+ },
+ "accept": [
+  {
+   "item": "a card shows one main button and a More menu",
+   "proof": "opened the board: each card shows one main button and More"
+  },
+  {
+   "item": "the menu works from the keyboard and gives the focus back",
+   "proof": "used the menu in Chromium with the keyboard only: arrows, End and Escape work, a form opened from it takes the focus and gives it back to More, also after saving an edit"
+  }
+ ]
 }
