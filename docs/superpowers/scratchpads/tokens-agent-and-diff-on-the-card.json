@@ -1,3 +1,18 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest web",
+  "result": "board.py: selftest passed (web)",
+  "commit": "39a02b6"
+ },
+ "accept": [
+  {
+   "item": "a card being worked shows its agent and the tokens used so far",
+   "proof": "opened a card in Doing: it showed its agent and 1.2M tokens so far, the number in its agent's transcript"
+  },
+  {
+   "item": "its window shows the branch diff, kept up to date",
+   "proof": "opened the Diff tab, then changed one file and added another in the card's worktree: both appeared at the next refresh"
+  }
+ ]
 }
