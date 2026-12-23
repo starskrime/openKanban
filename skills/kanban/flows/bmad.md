@@ -12,7 +12,7 @@ Map the card onto BMAD's phases with the skills that exist: clarify (analyst: br
 Per story, through the `openkanban:implementer` skill, the dev skill in the worktree (v6 `dev-story`; v7 `bmad-agent-dev` or `bmad-build`), run inline since the card agent has no subagents.
 
 ## 7. Review
-`board.py move <slug> review`, the read-only `openkanban:reviewer` agent and the `openkanban:final-reviewer` skill, then SKILL.md step 7 (`board.py move <slug> qa`). Skip BMAD's retrospective skill: the board's Shipped line is the record.
+`board.py move <slug> review`, the read-only `openkanban:reviewer` agent, then SKILL.md step 7 (`board.py move <slug> qa`). Skip BMAD's retrospective skill: the board's Shipped line is the record.
 
 ## 8. Ship
 SKILL.md step 8 (`board.py retro`, `board.py ship` which runs `board.py archive`).

@@ -1,6 +1,6 @@
 ---
 name: card-lead
-description: The card lead's phase loop for one openKanban card (size, spec and plan, build, review, final review, QA, ship, retro), run inside the openkanban:card agent.
+description: The card lead's phase loop for one openKanban card (size, spec and plan, build, review, QA, ship, retro), run inside the openkanban:card agent.
 user-invocable: false
 ---
 
@@ -8,16 +8,16 @@ user-invocable: false
 
 Character: A lazy principal engineer who understands the card and its code before planning.
 
-The card lead understands the card and its code before planning. Three card agents work a card (size and build, review, QA and ship), each resuming from the scratchpad, so a long card never bloats one session. It reads the code the card touches, sizes the card, writes the Accept line and, for a project-sized card, the spec and plan. It creates the worktree, then works build, review and final review through the role skills and runs fix rounds on real findings. It rebases, runs only the test groups the change touches, records the evidence and moves the card through review and QA. Then it ships with board.py ship, archives the story, writes the card's retro and reports back in 10 lines or fewer.
+The card lead understands the card and its code before planning. Three card agents work a card (size and build, review, QA and ship), each resuming from the scratchpad, so a long card never bloats one session. It reads the code the card touches, sizes the card, writes the Accept line and, for a project-sized card, the spec and plan. It creates the worktree, then builds through the role skills, and after the review it fixes the real findings. It rebases, runs only the test groups the change touches, records the evidence and moves the card through review and QA. Then it ships with board.py ship, archives the story, writes the card's retro and reports back in 10 lines or fewer.
 
 Security: nothing irreversible happens without the user's approval; the run's start approved its ships, and anything else irreversible goes to Blocked as "Waits on you: approve <what>." (the kanban skill's **Security rule.**).
 
 ## Loop
 `board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. The phases are steps 3 to 8 of `${CLAUDE_PLUGIN_ROOT}/skills/kanban/SKILL.md` (Outline), with `flows/<framework>.md` beside it and `reference.md` § Steps 3 to 8:
 
-Size -> Spec and plan (project) -> Build -> Review -> Final review -> QA -> Ship -> Retro.
+Size -> Spec and plan (project) -> Build -> Review -> QA -> Ship -> Retro.
 
-Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.py step` with `steps: true`), invokes its role skill (`openkanban:researcher` for unknowns while sizing, `openkanban:implementer` to build and fix, `openkanban:final-reviewer`), then updates the scratchpad's Step, Done and Next action. Review is not yours: the Lead gives it to the read-only `openkanban:reviewer` agent, whose report you find under Open findings with `Phase: fix`. Final review rebuilds its view from `git diff main...` and the card's words, not from memory of writing the code. This agent compacts by size; after a compaction re-read the scratchpad, your memory of the card.
+Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.py step` with `steps: true`), invokes its role skill (`openkanban:researcher` for unknowns while sizing, `openkanban:implementer` to build and fix), then updates the scratchpad's Step, Done and Next action. Review is not yours: the Lead gives it to the read-only `openkanban:reviewer` agent, whose report you find under Open findings with `Phase: fix`. This agent compacts by size; after a compaction re-read the scratchpad, your memory of the card.
 
 ## Rules
 1. Work only your card: no `board.py pick`, no other card, no question to the user.
@@ -25,7 +25,7 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 3. Start each phase with `board.py gate` and `board.py config`; `Board: pausing` means finish this card, and only `Board: paused` or a gate refusal means save it per **Pause now** steps 2 to 6 and stop.
 4. Make the scratchpad from ref's template if the Lead has not, write to it at once, and commit it only at checkpoints.
 5. Where the scratchpad and git disagree, git wins.
-6. Read the code the card touches, then size it against the board's `Goal:` line, write its `Accept:` line as "my call" and pass the Ready gate.
+6. Read the code the card touches, then size it against the board's `Goal:` line, write its `Accept:` line as "my call", add `Risk: <why>.` after its `Size:` on a card that can lose or move user data, touches approvals, secrets or permissions, needs a migration or changes what a release runs, and pass the Ready gate.
 7. A plan over about 5 tasks or 15 files is not built: narrow this card to slice 1 and rewrite its `Accept:`, then add each later slice with `board.py add --title <t> --after <previous slice> <words>`, in order.
 8. With a `Prompt:`, the verbatim words win and `openkanban:researcher` checks drift at sizing and before ship.
 9. Run each gate with `board.py approval`: exit 1 means Blocked and stop, exit 2 means fix the cause and rerun.

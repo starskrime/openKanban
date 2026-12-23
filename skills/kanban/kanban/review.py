@@ -19,6 +19,13 @@ def _words(card):
     return " ".join([found.group(1) if found else card.title] + ['Note: "%s"' % n for n in card.notes])
 
 
+def _risk(card):
+    """Why the card needs two reviewers: its `Risk: <why>.` field, or a `Risk:` line of its own like `Accept:`; never the user's words."""
+    found = re.search(r"\bRisk: ?([^.\n]+)", card.fields) or re.search(r"^\s+Risk: ?([^.\n]+)", card.text, re.M)
+    risk = found.group(1).strip() if found else ""
+    return "" if risk.lower() in ("none", "no", "low") else risk
+
+
 def review_brief(board, card, slug):
     """The brief for the read-only openkanban:reviewer agent. It has no Bash, so the branch diff is written to a file in the git dir."""
     root, branch = board.root, card.field("Branch") or "feat/" + slug
@@ -28,9 +35,11 @@ def review_brief(board, card, slug):
     path = common_file(root, os.path.join("kanban-review", slug + ".diff"))
     write_atomic(path, done.stdout)
     pad = scratchpad_sections(read_text(os.path.join(root, card.scratchpad)))
-    return ('Agent: openkanban:reviewer\nReview the branch of the card "%s" (slug `%s`), which you did not write. Its diff is in `%s` (%d lines: Read it by line range when it is long). '
+    risk = _risk(card)
+    twice = " (two of them at once, each with this brief, because of Risk: %s)" % risk if risk else ""
+    return ('Agent: openkanban:reviewer%s\nReview the branch of the card "%s" (slug `%s`), which you did not write. Its diff is in `%s` (%d lines: Read it by line range when it is long). '
             "The code is in `%s`.\nThe user's words: %s\n%sAccept: %s\n%sTests the builder ran: %s\nReply with the findings and a verdict, <=15 lines."
-            % (card.title, slug, path, done.stdout.count("\n"), worktree_of(root, branch) or root, _words(card),
+            % (twice, card.title, slug, path, done.stdout.count("\n"), worktree_of(root, branch) or root, _words(card),
                "Prompt: %s\n" % card.prompt if card.prompt else "", "; ".join(card.accept) or "none written",
                "".join("%s: %s\n" % kv for kv in (("Spec", card.field("Spec").strip("` ")), ("Plan", card.field("Plan").strip("` ")), ("Product Goal", board.goal), ("Run goal", board.run_goal)) if kv[1]),
                " ".join(pad.get("Tests", "").split())[:600] or "none recorded"))
@@ -52,6 +61,8 @@ def reviewed(root, slug):
     reports = [read_text(os.path.join(folder, n)) for n in sorted(os.listdir(folder))] if os.path.isdir(folder) else []
     reports = [r for r in reports if is_report(r)]
     lines = [l.strip().lstrip("#").strip() for r in reports for l in r.split("\n") if l.strip()]
+    if lines and _risk(card) and len(reports) < 2:
+        raise BoardError("%s has a Risk: and one report; dispatch a second reviewer with the same brief, or write its report to %s with the Write tool" % (slug, os.path.join(folder, "second.md")))
     if not lines:
         raise BoardError("no report is saved for %s: dispatch the agent `board.py brief %s` names, or write its report, verdict line included, to %s with the Write tool" % (slug, slug, os.path.join(folder, "report.md")))
     text = _section_add(old, "Open findings", ["- " + l.lstrip("-* ") for l in lines])

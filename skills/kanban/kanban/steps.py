@@ -315,13 +315,13 @@ INVOKE = {
         "verification": LEAD + " (run the checks the card promised)"},
     "none": {
         "plan": "write the plan in the scratchpad's ## Plan", "using-git-worktrees": "git worktree add", "implement": "the plan's tasks, tests first",
-        "tests": "the project's tests", "final-review": "the openkanban:final-reviewer skill", "verification": LEAD + " (run the checks the card promised)"},
+        "tests": "the project's tests", "final-review": "the read-only openkanban:reviewer agent (the Lead dispatches it)", "verification": LEAD + " (run the checks the card promised)"},
 }
 ROLE_OF = {"tests": "tests", "requesting-code-review": "final_review", "code-review": "review", "final-review": "final_review",
            "brainstorming": "research", "specify": "research", "clarify": "research", "analyze": "research", "analyze-final": "research",
            "analyst": "research", "pm": "research", "architect": "research", "po": "research", "plan": "research", "builder-check": "research"}
 BRIEF_ROLES = ("implement", "tests", "review", "final_review", "research")
-ROLE_ALIASES = {"implementer": "implement", "reviewer": "review", "final-reviewer": "final_review", "researcher": "research"}  # the role skills' names
+ROLE_ALIASES = {"implementer": "implement", "reviewer": "review", "researcher": "research"}  # the role skills' names
 
 
 def step_brief(root, slug, step_name, role=None):

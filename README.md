@@ -50,11 +50,15 @@ A run is autonomous: it asks no questions, records each assumption as "my call",
 
 ## How it works
 
-Your session is the Lead. It keeps the board, never the code: `board.py pick` chooses the next card, and the Lead dispatches one `openkanban:card` agent per card (`agents/card.md`) and reads only its short report.
+Your session is the Lead. It keeps the board, never the code: `board.py pick` chooses the next card, and the Lead dispatches that card's agents one after another and reads only their short reports.
 
-That card agent works the whole card through the SDLC: size, spec and plan, build, review, final review, QA, ship, retro. Each step is a role skill it runs itself: `openkanban:card-lead`, `openkanban:researcher`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:final-reviewer`. It has no Agent, Task or Workflow tool, so it starts no nested agents, and its auto-compact window is 200k tokens; its scratchpad (`docs/superpowers/scratchpads/<slug>.md`) carries the card across compactions and pauses. The prompt optimizer (`openkanban:optimizer`) and the drift check run in your session when a card is added.
+1. **Size and build** (`openkanban:card`): sizes the card, writes what "done" means (`Accept:`), plans a larger one, and builds it test first.
+2. **Review** (`openkanban:reviewer`): judges the branch with fresh eyes. It can only read, so it cannot change the code it judges. A risky card (your data, approvals, secrets, a migration, the release itself) gets two reviewers at once.
+3. **Fix and ship** (`openkanban:card`): fixes the real findings, checks each `Accept:` item, ships, and writes one line on what slowed the card.
 
-Each card gets its own branch (`feat/<slug>` or `fix/<slug>`) and worktree. Reviews run once each, with at most one fix round, and only the test groups the change touches run until release. `board.py ship <slug>` rebases, retests, merges fast-forward, bumps the version (minor, or patch for a fix), writes the CHANGELOG, releases and archives the card's story to `docs/superpowers/cards/`. `backlog.md` keeps the 8 newest shipped cards; older ones move to `docs/superpowers/shipped.md`. The default release, with no `release` steps and no `scripts/release.sh`, runs your tests, tags `v<version>` and pushes main and the tag. `board.py cleanup <branch>` then removes the merged worktree and branches.
+The card's scratchpad (`docs/superpowers/scratchpads/<slug>.md`) carries it from one agent to the next, and across pauses and compactions. An agent starts with it in front of it and cannot hand over a stale one. The roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:researcher`); the prompt optimizer (`openkanban:optimizer`) and the drift check run in your session when a card is added.
+
+Each card gets its own branch (`feat/<slug>` or `fix/<slug>`) and worktree. There is at most one fix round, and only the test groups the change touches run until release. `board.py ship <slug>` rebases, retests, merges fast-forward, bumps the version (minor, or patch for a fix), writes the CHANGELOG, releases and archives the card's story to `docs/superpowers/cards/`. `backlog.md` keeps the 8 newest shipped cards; older ones move to `docs/superpowers/shipped.md`. The default release, with no `release` steps and no `scripts/release.sh`, runs your tests, tags `v<version>` and pushes main and the tag. `board.py cleanup <branch>` then removes the merged worktree and branches.
 
 ## Goals, review and retro
 
@@ -108,7 +112,7 @@ In Claude Code builds with mods (tested on 2.1.332), a band above the prompt sho
 - **Superpowers**: brainstorming, writing-plans, worktrees, executing-plans, code review, finishing a branch.
 - **Spec Kit**: `/speckit-specify`, `-clarify`, `-plan`, `-tasks`, `-analyze`, `-implement`; specs in `specs/NNN-*/`.
 - **BMAD**: clarify, PRD, architecture, story, dev, code review, with the skills your installed version has.
-- **None**: a short plan, a build with the `openkanban:implementer` skill, review and final review, ship.
+- **None**: a short plan, a build with the `openkanban:implementer` skill, one review, ship.
 
 Each framework's required steps are logged with `board.py step`; evidence, the ship gate and archive refuse while one is missing (`--skip "<why>"` is the recorded escape).
 

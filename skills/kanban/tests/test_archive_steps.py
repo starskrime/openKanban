@@ -584,9 +584,21 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         assert cap(["reviewed", "fx"], d)[0] == 1 and before == (read_text(path), read_text(os.path.join(d, "backlog.md"))), "a failed commit leaves both files"
         assert not git(d, "status", "--porcelain").stdout.strip(), "nothing staged either"
         os.remove(stop)
+        # a risky card: two reviewers, two reports
+        text = read_text(os.path.join(d, "backlog.md"))
+        assert "two of them" not in cap(["brief", "fx"], d)[1]
+        write(text.replace("Phase: Review", "Risk: none. Phase: Review"), os.path.join(d, "backlog.md"))
+        assert "two of them" not in cap(["brief", "fx"], d)[1], "no risk is no risk"
+        for risky in (text.replace("Phase: Review", "Risk: moves user data. Phase: Review"), re.sub(r"(\*\*Fx card\*\*[^\n]*\n)", r"\1  Risk: moves user data\n", text)):
+            write(risky, os.path.join(d, "backlog.md"))
+            git(d, "commit", "-qam", "risk")
+            first = cap(["brief", "fx"], d)[1].split("\n")[0]
+            code, out = cap(["reviewed", "fx"], d)
+            assert "two of them" in first and "moves user data" in first and code == 1 and "second reviewer" in out, (first, code, out)
+        write("b.py:1 second opinion\nVerdict: ship", os.path.join(folder, "a2.md"))
         code, out = cap(["reviewed", "fx"], d)
         parts = scratchpad_sections(read_text(path))
-        assert code == 0 and "a.py:3 doesn't handle `empty`" in parts["Open findings"] and "Not a heading" in parts["Open findings"], (code, out, parts)
+        assert code == 0 and "a.py:3 doesn't handle `empty`" in parts["Open findings"] and "second opinion" in parts["Open findings"] and "Not a heading" in parts["Open findings"], (code, out, parts)
         now = read_text(os.path.join(d, "backlog.md"))
         assert "Phase: fix" in now and "Phase: Review" not in now and now.count("x Phase: review y") == before[1].count("x Phase: review y"), "the card's own Phase, never the user's words: " + now
         assert not git(d, "status", "--porcelain").stdout.strip() and not os.path.isdir(folder), "one commit, the report used up"
@@ -602,7 +614,7 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         assert "slug fx" in said.getvalue() and "Phase:" in said.getvalue() and "scratchpad" in said.getvalue(), said.getvalue()
         code, out = cap(["brief", "fx", "tests"], d)
         assert code == 0 and "Role: tests" in out and 'board.py step fx tests --note "' in out, (code, out)
-        for skill, role in (("implementer", "implement"), ("reviewer", "review"), ("final-reviewer", "final_review"), ("researcher", "research")):
+        for skill, role in (("implementer", "implement"), ("reviewer", "review"), ("researcher", "research")):
             code, out = cap(["brief", "fx", "test-driven-development", "--role", skill], d)  # the role skills' own names work too
             assert code == 0 and "Role: %s\n" % role in out, (skill, code, out)
         assert cap(["brief", "fx", "test-driven-development", "--role", "bogus"], d)[0] == 1

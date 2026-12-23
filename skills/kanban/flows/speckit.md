@@ -12,7 +12,7 @@ A `small` card skips step 4 and builds as the plain flow's step 6.
 `/speckit-implement` in the worktree, driven by `specs/NNN-*/tasks.md`, through the `openkanban:implementer` skill; if `/speckit-converge` exists, repeat implement and converge until it says "Converged".
 
 ## 7. Review
-Run `/speckit-analyze` once more for spec, plan and tasks consistency and fix what it flags, then `board.py move <slug> review`; next come the read-only `openkanban:reviewer` agent and the `openkanban:final-reviewer` skill, then SKILL.md step 7 (`board.py move <slug> qa`).
+Run `/speckit-analyze` once more for spec, plan and tasks consistency and fix what it flags, then `board.py move <slug> review`; the read-only `openkanban:reviewer` agent reviews it, then SKILL.md step 7.
 
 ## 8. Ship
 SKILL.md step 8 (`board.py retro`, `board.py ship` which runs `board.py archive`); also clean the original `feat/<slug>` if Spec Kit switched branches. The `specs/` folder stays.
