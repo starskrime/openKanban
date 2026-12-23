@@ -5,11 +5,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
+## Ready for review
+
 - **Claude can add a card itself** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/claude-can-add-a-card-itself.md`. Branch: `feat/claude-can-add-a-card-itself`.
   Prompt: The CLAUDE.md rule sends dev tasks to /kanban backlog add, but disable-model-invocation stops Claude running that skill; add a small model-invocable skill that only adds a card, point the rule at it, and check the web Start prompt has a path that works.
   Accept: asked in chat, Claude adds a card with the user's exact words and starts nothing; the CLAUDE.md rule names that skill and an older rule is brought up to date; Start on the web board runs the start command in a live session
-
-## Ready for review
 
 ## QA
 
