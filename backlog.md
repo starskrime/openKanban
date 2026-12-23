@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **One release per run as an option** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/one-release-per-run-as-an-option.md`. Branch: `feat/one-release-per-run-as-an-option`.
-  Prompt: A setting groups the cards of one run into one release with one changelog section; the default stays one release per card.
-  Accept: with the setting on, a run's cards are tested and merged one by one and go out in one release with one changelog section; the default stays one release per card
-
 ## QA
 
+- **One release per run as an option** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/one-release-per-run-as-an-option.md`. Branch: `feat/one-release-per-run-as-an-option`.
+  Prompt: A setting groups the cards of one run into one release with one changelog section; the default stays one release per card.
+  Accept: with the setting on, a run's cards are tested and merged one by one and go out in one release with one changelog section; the default stays one release per card
 
 ## Backlog
 
