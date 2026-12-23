@@ -5,11 +5,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Evals for the plugin's prompts** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/evals-for-the-plugin-s-prompts.md`. Branch: `feat/evals-for-the-plugin-s-prompts`.
+## Ready for review
+
+- **Evals for the plugin's prompts** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/evals-for-the-plugin-s-prompts.md`. Branch: `feat/evals-for-the-plugin-s-prompts`.
   Prompt: Add a small claude plugin eval suite for the main journeys (add a card, status, a paused board, size a card, review finds a planted bug), with its cost stated; it runs only when asked, since each run costs model calls.
   Accept: the five journeys run and score 1.00; it runs only when asked and the README states the cost
-
-## Ready for review
 
 ## QA
 
