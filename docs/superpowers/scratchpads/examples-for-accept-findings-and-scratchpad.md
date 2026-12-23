@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on 7c0a583)
+- Diff: 3 files changed, 27 insertions(+), 2 deletions(-)
+- Commits: 7c0a583 feat: examples for Accept, findings and the scratchpad
+- Open findings: none
+- Note: branch not rebased on main
+- [x] the instructions show one good Accept line, one good finding and a scratchpad in mid-card — read card.md and the reviewer skill: a good and a weak Accept line, a scratchpad in mid-card and one good finding are there
+- [x] the scratchpad example cannot drift from the template — the test that ties the scratchpad example to the template's headings passes
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 
 The instructions now show an example of a good Accept line, a good review finding and a scratchpad in mid-card.
