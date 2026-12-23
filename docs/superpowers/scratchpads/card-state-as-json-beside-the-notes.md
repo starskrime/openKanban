@@ -22,7 +22,7 @@ none
 
 ## Step
 
-6 Build
+7 Review: report in
 
 ## Steps
 
@@ -42,7 +42,7 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 
@@ -50,7 +50,8 @@ none
 
 ## Open findings
 
-none
+- Separate read-only review, all reproduced: `board.py task` could break another card's ship; a Blocked card's state file blocked other ships; an Accept item containing `::` could not ship; a git-ignored state file stopped a move; a rollback read the old state outside its lock. All fixed, with tests for the first four.
+- Verdict: ship after those fixes.
 
 ## Tests
 
