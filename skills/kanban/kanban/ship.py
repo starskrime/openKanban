@@ -270,6 +270,13 @@ def _shipped_entry(root, slug, version):
     write_atomic(board.path, head + sep + "\n" + entry + "\n" + body.lstrip("\n") + sep2 + tail)
 
 
+def _evidence_command(root, slug):
+    """The test command in the card's `## Evidence` block, or "": with an empty tests setting the agent took it from CLAUDE.md."""
+    pad = read_text(os.path.join(root, "docs/superpowers/scratchpads/%s.md" % slug))
+    found = re.search(r"^- Tests: `([^`\n]+)` -> ", scratchpad_sections(pad or "").get("Evidence", ""), re.M)
+    return found.group(1).strip() if found else ""
+
+
 def ship(root, slug, tests_cmd=None, release_cmd=None):
     """Land a QA card: rebase on main, retest, merge fast-forward, version, CHANGELOG, release, archive. Holds the ship lock and
     the board lock for the whole window. Writes the Shipped entry and pushes the archive; leaves evidence, retro, cleanup and notify to the lead."""
@@ -277,7 +284,12 @@ def ship(root, slug, tests_cmd=None, release_cmd=None):
         raise BoardError("not a card slug: %s" % slug)
     tests_cmd = tests_cmd or load_config(root).get("tests")
     if not isinstance(tests_cmd, str) or not tests_cmd.strip():
-        raise BoardError("no tests command: set tests in .claude/kanban.json or pass --tests (ship never skips the retest)")
+        tests_cmd = _evidence_command(root, slug)
+        if tests_cmd:
+            print("Retest command from the card's evidence: %s" % tests_cmd)
+    if not tests_cmd:
+        raise BoardError("no tests command: record it on the card (board.py evidence %s --tests \"<cmd>\" --result \"<last line>\"), pass --tests, or set it "
+                         "for the project (tests in .claude/kanban.json, or Configuration on the web board); ship never skips the retest" % slug)
     card, _ = _flight_card(Board(root), slug)
     with ship_lock(root, title=card.title if card else slug):
         with board_lock(root):

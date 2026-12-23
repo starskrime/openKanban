@@ -834,7 +834,22 @@ def selftest_parallel_ship():
         # an empty tests setting and no argument refuses before touching anything
         rc, out = run_cli(d, "ship", "feat-y", "--release", "true")
         assert rc != 0 and "no tests command" in out, (rc, out)
+        assert "kanban.json" in out and "board.py evidence" in out and "Configuration" in out, ("the refusal says how to go on", out)
         assert where(d, "Fy") == ["QA"] and not os.path.exists(common_file(d, "kanban-shipping"))
+
+        # an empty tests setting ships with the command the card's evidence recorded, and still retests with it; a red one goes back to Doing
+        for slug, cmd, landed in (("feat-y", "sh " + os.path.join(tools, "tests.sh"), True), ("fix-x", "false", False)):
+            pad = os.path.join(d, "docs/superpowers/scratchpads/%s.md" % slug)
+            os.makedirs(os.path.dirname(pad), exist_ok=True)
+            with open(pad, "w") as f:
+                f.write("# Scratchpad: x\n\n## Evidence\n\n- Tests: `%s` -> 1 passed (on abc1234)\n\n## Release\n\nDid it.\n" % cmd)
+            git(d, "add", "-A")
+            git(d, "commit", "-qm", "evidence")
+            assert git(wts[slug], "rebase", "-q", "-X", "ours", "main").returncode == 0
+            rc, out = run_cli(d, "ship", slug, "--release", "sh " + os.path.join(tools, "release.sh"))
+            assert (rc == 0) == landed and "from the card's evidence" in out and cmd in out, (rc, out)
+            assert where(d, {"feat-y": "Fy", "fix-x": "Fx"}[slug]) == (["Shipped"] if landed else ["Doing"]), out
+        assert [e[0] for e in events(log)] == ["ts", "te", "rs", "re"], "the recorded command ran once, before the one release"
 
         # two ships started together: one after the other, distinct ascending versions, each retested on its rebased sha
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
