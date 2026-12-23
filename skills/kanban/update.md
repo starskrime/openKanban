@@ -15,6 +15,6 @@ Updates the plugin, then this project's framework and tools. Run from the projec
 
 3. **Automatic updates, offered once.** If `board.py config` has no `auto_update_offered: true`, explain: third-party marketplaces do not auto-update by default; the user can turn it on in `/plugin` > Marketplaces > `openkanban` > enable auto-update, or set `"autoUpdate": true` on `openkanban` in `extraKnownMarketplaces` in their settings. Ask whether they want it on (do not edit their settings yourself; give the steps). Either way set `"auto_update_offered": true` in `.claude/kanban.json` (keep other keys) so it is not asked again.
 
-4. **Gitignore.** Run `board.py gitignore <framework> [--graphify]` (values from `board.py config`; it is idempotent) so an older project gets the newer lines; if `.gitignore` changed, commit it alone.
+4. **Gitignore.** Run `board.py gitignore <framework> [--graphify]` (values from `board.py config`; it is idempotent) so an older project gets the newer lines; if `.gitignore` changed, commit it alone. If `CLAUDE.md` holds `<!-- openKanban -->`, run `board.py claude-md` too (it updates an older rule in place) and commit a change alone.
 
 5. **End.** Tell the user to run `/reload-plugins` (or start a new session): the running session does not see updated plugins until then.

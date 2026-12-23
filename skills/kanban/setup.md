@@ -27,7 +27,7 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 
 5d. **Notifications.** Optional, default all off: terminal bell, desktop message, and a command. Ask which to turn on (multi-select, default none) and write them as `notify`: `{"bell": false, "desktop": false, "command": ""}`. If the user wants a command, take their exact words as `command` and tell them it runs as a shell command on their machine, like the release commands; card text reaches it only as KANBAN_EVENT, KANBAN_TITLE and KANBAN_DETAIL. Never invent a command yourself.
 
-5e. **Chat rule.** Ask (default yes): add a short rule to this project's `CLAUDE.md` so Claude sends dev tasks to the board (`/kanban backlog add`) instead of doing them in chat? On yes run `board.py claude-md` (a marked `<!-- openKanban -->` block, added once; delete the block to remove it). Never touch `~/.claude/CLAUDE.md`.
+5e. **Chat rule.** Ask (default yes): add a short rule to this project's `CLAUDE.md` so Claude sends dev tasks to the board (the `openkanban:add` skill) instead of doing them in chat? On yes run `board.py claude-md` (a marked `<!-- openKanban -->` block, added once; delete the block to remove it). Never touch `~/.claude/CLAUDE.md`.
 
 6. **Write `.claude/kanban.json`** (keep other keys if the file exists; `graphify` is true when the user took the graphify default):
 ```json

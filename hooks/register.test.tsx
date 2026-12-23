@@ -244,6 +244,8 @@ function stubStart(on: any, files: Record<string, string>, opts: { board?: strin
   on('store.get', (_: any, e: any) => ({ value: kv[e.key] }))
   on('store.set', (_: any, e: any) => { kv[e.key] = e.value; return { value: undefined } })
   on('prompt.submit', (_: any, e: any) => { submits.push(e); return { text: e.text } })
+  on('command.list', () => ({ value: opts.noCommand ? [] : [{ name: 'other:kanban', description: '', source: 'plugin' }, { name: 'openkanban:kanban', description: '', source: 'plugin' }] }))
+  on('command.run', (_: any, e: any) => { submits.push({ text: `/${e.command} ${e.args}` }); return {} })
   return { writes, submits, cur }
 }
 
@@ -261,8 +263,15 @@ test('a new web start event, idle board: submits once and beats the heartbeat', 
   await clock.advance(300)
   await clock.settle()
   expect(submits.length).toBe(1)
-  expect(submits[0].text).toBe('The user pressed Start on the web board. If no card is in flight (Doing, Ready for review, QA), run the kanban skill with start; otherwise ignore this.')
+  expect(submits[0].text).toBe('/openkanban:kanban start') // the command itself: Claude may not run that skill
   expect(JSON.parse(writes[BEAT]!).ts).toBeGreaterThan(0)
+})
+
+test('a session without the command asks the user to type it', async ($, on) => {
+  const submits = await ignored($, on, { [START]: fresh('n1') }, { noCommand: true })
+  expect(submits.length).toBe(1)
+  expect(submits[0].text).toContain('/openkanban:kanban start')
+  expect(submits[0].text).toContain('Ask the user')
 })
 
 test('the heartbeat carries busy while the main loop runs a turn, so the web board shows Pause, not Start', async ($, on) => {

@@ -11,7 +11,7 @@ import tempfile
 
 from kanban.base import HEADINGS, USAGE, git
 from kanban.cli import run
-from kanban.config import DEFAULTS, uses_board, write_config
+from kanban.config import CLAUDE_MD, CLAUDE_MD_OLD, DEFAULTS, claude_md, uses_board, write_config
 from kanban.flow import hold_reason, shipped_versions
 from kanban.hooks import hook
 from kanban.model import Board, Card
@@ -288,6 +288,15 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         with contextlib.redirect_stdout(io.StringIO()):
             run(["gitignore", "speckit"], fresh)
         assert read(os.path.join(fresh, ".gitignore")) == block, "nothing new to add"
+        # Claude may run the add skill, which only adds; the board-running skill stays the user's; the CLAUDE.md rule names the one Claude can run
+        add_skill = open(os.path.join(os.path.dirname(os.path.dirname(here)), "add", "SKILL.md"), encoding="utf-8").read()
+        assert "disable-model-invocation" not in add_skill and "board.py" in add_skill and "openkanban:add" in CLAUDE_MD and "/kanban backlog add" not in CLAUDE_MD
+        old_rule = os.path.join(root, "oldrule")
+        write("# Mine\n\n" + CLAUDE_MD_OLD + "\nafter\n", os.path.join(old_rule, "CLAUDE.md"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            claude_md(old_rule)
+        assert read(os.path.join(old_rule, "CLAUDE.md")) == "# Mine\n\n" + CLAUDE_MD + "\nafter\n", "an older rule is brought up to date in place"
+        shutil.rmtree(old_rule)
         # claude-md: one short marked block, kept text untouched, a second run adds nothing
         write("# Mine\n", os.path.join(fresh, "CLAUDE.md"))
         with contextlib.redirect_stdout(io.StringIO()):
@@ -295,7 +304,7 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
                 run(["claude-md"], fresh)
         md = read(os.path.join(fresh, "CLAUDE.md"))
         assert md.startswith("# Mine\n") and md.count("<!-- openKanban -->") == 1 and md.count("<!-- /openKanban -->") == 1, md
-        assert "/kanban backlog add" in md and len(md.split("<!-- openKanban -->")[1].split("<!-- /openKanban -->")[0].strip().split("\n")) <= 3, md
+        assert "openkanban:add" in md and len(md.split("<!-- openKanban -->")[1].split("<!-- /openKanban -->")[0].strip().split("\n")) <= 3, md
         shutil.rmtree(fresh)
         # a repo that already has the old # claude-kanban block gets no second block
         legacy = tempfile.mkdtemp()

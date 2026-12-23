@@ -35,7 +35,7 @@ Add `-s project` (or `-s local`) to the uninstall if you installed it at that sc
 | Command | Does |
 |---|---|
 | `/kanban setup` | Per-project setup (above). |
-| `/kanban backlog add <task>` | Adds a card to Backlog; starts nothing. |
+| `/kanban backlog add <task>` | Adds a card to Backlog; starts nothing. Claude can do the same from chat with the `openkanban:add` skill. |
 | `/kanban start` | Works the board through to ship, up to `parallel` cards at once. |
 | `/kanban resume <N> [goal]` | Runs N more cards, with an optional run goal. |
 | `/kanban pause` / `pause now` | Pause after the current card / at once (work saved to its scratchpad). |

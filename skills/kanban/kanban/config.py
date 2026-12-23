@@ -143,14 +143,22 @@ def gitignore(root, framework, graphify):
 
 
 CLAUDE_MD = ("<!-- openKanban -->\n"
-             "Development tasks (code changes, fixes, features) go to the board: `/kanban backlog add <task>`, then the board works them; do not do them directly in chat.\n"
+             "Development tasks (code changes, fixes, features) go to the board: add them with the `openkanban:add` skill, then the user starts the board with `/kanban start`; do not do them directly in chat.\n"
              "<!-- /openKanban -->\n")
+CLAUDE_MD_OLD = ("<!-- openKanban -->\n"  # up to v0.60: it named a command Claude cannot run
+                 "Development tasks (code changes, fixes, features) go to the board: `/kanban backlog add <task>`, then the board works them; do not do them directly in chat.\n"
+                 "<!-- /openKanban -->\n")
 
 
 def claude_md(root):
     """Adds the openKanban rule to the project's CLAUDE.md once; delete the marked block to remove it."""
     path = os.path.join(root, "CLAUDE.md")
     text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+    if CLAUDE_MD_OLD in text:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text.replace(CLAUDE_MD_OLD, CLAUDE_MD))
+        print("CLAUDE.md: rule brought up to date.")
+        return
     if "<!-- openKanban -->" in text:
         print("CLAUDE.md: rule already there.")
         return

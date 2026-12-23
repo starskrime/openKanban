@@ -111,7 +111,10 @@ async function listen($: Api) {
     const now = JSON.parse(await $.fs.read(file)) as { id?: string; claimed?: string }
     if (now.id !== ev.id || now.claimed !== me) return
     await $.store.set('startSeen', ev.id)
-    void $.prompt.submit({ text: 'The user pressed Start on the web board. If no card is in flight (Doing, Ready for review, QA), run the kanban skill with start; otherwise ignore this.' + ((data.limit ?? 1) > 1 ? ` Up to ${data.limit} cards may run at once: start one if fewer are in flight.` : '') }).catch(() => {})
+    // The kanban skill is the user's to run (disable-model-invocation), so run the command, as if typed; a prompt asking Claude to run it is refused.
+    const command = 'openkanban:kanban'
+    if ((await $.command.list()).some(c => c.name === command)) void $.command.run({ command, args: 'start' }).catch(() => {})
+    else void $.prompt.submit({ text: 'The user pressed Start on the web board, but this session has no /openkanban:kanban command. Ask the user to run /reload-plugins, then type /openkanban:kanban start.' }).catch(() => {})
   } catch {}
 }
 
