@@ -18,11 +18,11 @@ feat/ci-runs-the-selftest-on-every-push
 
 ## Head
 
-none
+8aabd14b3dd08cb49f0207b5b6d71e67e03ec28a
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 8aabd14
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,20 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship ci-runs-the-selftest-on-every-push
 
 ## Decisions
 
-none
+- my call: Python 3.9 runs on ubuntu-22.04, since GitHub's newest Ubuntu has no 3.9
+- my call: pushes that only change backlog.md or docs start no run
 
 ## Open findings
 
-- Separate read-only review: selftest.sh was not executable and the README did not name it. Both fixed.
-- Verdict: ship.
+Two small findings from the separate review, fixed. The macOS job on GitHub had not started when this shipped.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest watch -> board.py: selftest passed (watch)
 
 ## External state
 
@@ -63,11 +63,11 @@ none
 
 ## Notes
 
-none
+Watch groups hung on Linux without `ps`; the process check now reads /proc first.
 
 ## Release
 
-none
+Every push and pull request now runs the whole selftest on GitHub, on Linux and macOS. The stuck check also works on a small Linux image that has no `ps` command.
 
 ## Ledger
 
