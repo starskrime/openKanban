@@ -22,7 +22,7 @@ none
 
 ## Step
 
-6 Build
+7 Review: report in
 
 ## Steps
 
@@ -42,7 +42,7 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 
@@ -50,7 +50,8 @@ none
 
 ## Open findings
 
-none
+- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: the review covered the web board it describes; I checked the README's claims against the code myself.
+- Verdict: ship.
 
 ## Tests
 
