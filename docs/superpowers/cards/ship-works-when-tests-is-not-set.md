@@ -1,5 +1,11 @@
 # Scratchpad: Ship works when tests is not set
 
+## Card line
+
+- **Ship works when tests is not set** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/ship-works-when-tests-is-not-set.md`. Branch: `fix/ship-works-when-tests-is-not-set`.
+  Prompt: setup says an empty tests setting means ask CLAUDE.md, but board.py ship refuses without a test command; make the documented path work: ship uses the command recorded in the card's evidence when tests is empty, and the message says how to set it; ship still never skips the retest.
+  Accept: with tests empty, ship retests with the command recorded in the card's evidence and says so; a red recorded command stops the ship and the card goes back to Doing; with nothing recorded the refusal names every place to set a command
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 setup says an empty tests setting means ask CLAUDE.md, but board.py ship refuses without a test command; make the documented path work: ship uses the command recorded in the card's evidence when tests is empty, and the message says how to set it; ship still never skips the retest.
-
-## Branch
-
-fix/ship-works-when-tests-is-not-set
-
-## Worktree
-
-.claude/worktrees/ship-works-when-tests-is-not-set
-
-## Head
-
-ae1fae322ed991ded8878a4445bc63a52b8e9b6f
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship ship-works-when-tests-is-not-set
 
 ## Decisions
 
@@ -85,7 +67,3 @@ Lesson candidate: When setup or the README promises a default, add one test that
 ## Release
 
 A card now ships when the project has no `tests` setting. Setup always said you could leave it empty, but the ship then refused. It now retests with the command recorded in the card's evidence and says so. With no command recorded it still refuses, and tells you the three places to set one.
-
-## Ledger
-
-none

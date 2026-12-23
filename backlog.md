@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Ship works when tests is not set** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/ship-works-when-tests-is-not-set.md`. Branch: `fix/ship-works-when-tests-is-not-set`.
-  Prompt: setup says an empty tests setting means ask CLAUDE.md, but board.py ship refuses without a test command; make the documented path work: ship uses the command recorded in the card's evidence when tests is empty, and the message says how to set it; ship still never skips the retest.
-  Accept: with tests empty, ship retests with the command recorded in the card's evidence and says so; a red recorded command stops the ship and the card goes back to Doing; with nothing recorded the refusal names every place to set a command
 
 ## Backlog
 
@@ -85,6 +82,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Ship works when tests is not set** — v0.60.2 (2026-12-22): A card now ships when the project has no `tests` setting. Setup always said you could leave it empty, but the ship then refused. It now retests with the command recorded in the card's evidence and says so. With no command recorded it still refuses, and tells you the three places to set one. Story: `docs/superpowers/cards/ship-works-when-tests-is-not-set.md`.
 - **Old kanban role names left in card-lead** — v0.60.1 (2026-12-22): The card lead's instructions now name the role skills by their current name, openkanban:<role>. The old kanban:<role> form was left in one place, and a card agent following it would have asked for a skill that no longer exists. Story: `docs/superpowers/cards/old-kanban-role-names-left-in-card-lead.md`.
 - **Release runs the test groups side by side** — v0.60.0 (2026-12-22): Releasing this plugin is faster: scripts/release.sh runs every selftest group side by side, six at a time, about a minute in all. Every group still runs, and one red group still stops the release before anything is tagged or pushed. Story: `docs/superpowers/cards/release-runs-the-test-groups-side-by-side.md`.
 - **Only the user approves a gate** — v0.59.1 (2026-12-22): Only you can approve a gate now. Claude's hook refuses `board.py approve`, the web board's approve address, and writing the Approved line into backlog.md, and tells you the two ways to approve: the web board, or your own terminal. Git also says where an approval came from: (terminal) or (web). Story: `docs/superpowers/cards/only-the-user-approves-a-gate.md`.
