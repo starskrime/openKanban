@@ -64,6 +64,23 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest archive` -> board.py: selftest passed (archive) (on 8515d20)
+- Diff: 4 files changed, 12 insertions(+), 3 deletions(-)
+- Commits: 8515d20 feat: QA records what was seen for each Accept item
+- Open findings: One finding from the separate review (weak phrases still accepted), fixed.
+- Note: branch not rebased on main
+- [x] board.py evidence refuses a proof that says only that it passed — ran board.py evidence with `tests pass`, `OK`, `it works`, `12 passed` and an empty proof: each was refused with the item named and the format to use
+- [x] the refusal names the item and the format, and a described check is written — ran board.py evidence by hand: the refusal names the item with no proof, and a described check is written to the card
+- [x] the QA rule says to use each item as its user would — the card lead's QA rule now says to use the item as its user would, browser or command, and why
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: One finding from the separate review (weak phrases still accepted), fixed.
+
 ## Release
 
 QA has to show the feature working. For each Accept item the agent now uses it the way you would and writes down what it saw; `board.py evidence` refuses proofs like "tests pass" or "OK".
