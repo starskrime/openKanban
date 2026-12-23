@@ -65,6 +65,24 @@ none
 
 An older project gets the new rule from /kanban update.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest board && claude plugin test .` -> board.py: selftest passed (board); 38 pass, 0 fail (on 4b8453b)
+- Diff: 8 files changed, 49 insertions(+), 8 deletions(-)
+- Commits: 4b8453b Claude can add a card itself; web Start runs the start command
+- Open findings: I read the diff myself and tested it live; no separate reviewer. The first live run paraphrased the user's words; the skill now says to copy them, and three more runs did.
+- Note: branch not rebased on main
+- [x] asked in chat, Claude adds a card with the user's exact words and starts nothing — live claude -p runs in a demo project: one chat request became one card with the exact words, two requests in one message became two cards, a plain question added none, and nothing was started
+- [x] the CLAUDE.md rule names that skill and an older rule is brought up to date — the CLAUDE.md rule names openkanban:add; selftest board: an older rule is replaced in place and the text around it is kept
+- [x] Start on the web board runs the start command in a live session — live session on a demo board: a web Start ran /openkanban:kanban start by itself; before, an earlier session of this project shows the same prompt refused because of disable-model-invocation
+
+## Retro
+
+- Slowed us: Both paths told Claude to run a skill it is not allowed to run; unit tests with stubs could not show that, one live session did.
+- Fix waves: 0
+- Open findings at ship: I read the diff myself and tested it live; no separate reviewer. The first live run paraphrased the user's words; the skill now says to copy them, and three more runs did.
+Lesson candidate: A prompt that tells Claude to use a skill needs one live check that Claude is allowed to run it.
+
 ## Release
 
 Claude can now put a task on the board itself. Ask for a change in chat, and with the board's CLAUDE.md rule in place Claude adds it as a card in your exact words with the new `openkanban:add` skill. Starting the board stays yours. Start on the web board now runs `/openkanban:kanban start` directly; before, it asked Claude to run a skill Claude may not run, so the button could do nothing. `/kanban update` brings an older CLAUDE.md rule up to date.
