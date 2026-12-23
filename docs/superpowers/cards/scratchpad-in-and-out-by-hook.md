@@ -1,5 +1,11 @@
 # Scratchpad: Scratchpad in and out by hook
 
+## Card line
+
+- **Scratchpad in and out by hook** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/scratchpad-in-and-out-by-hook.md`. Branch: `feat/scratchpad-in-and-out-by-hook`.
+  Prompt: A SubagentStart hook puts the card's scratchpad into its card agent, and a SubagentStop hook refuses the finish while Step, Done or Next action is stale, without ever looping forever.
+  Accept: a card agent starts with its card's scratchpad in its context; its report is sent back while Step, Done or Next action is empty, untouched or uncommitted; an agent is sent back at most once
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 A SubagentStart hook puts the card's scratchpad into its card agent, and a SubagentStop hook refuses the finish while Step, Done or Next action is stale, without ever looping forever.
-
-## Branch
-
-feat/scratchpad-in-and-out-by-hook
-
-## Worktree
-
-.claude/worktrees/scratchpad-in-and-out-by-hook
-
-## Head
-
-75578aa5f1668f392201fed27466eb04d51470ad
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship scratchpad-in-and-out-by-hook
 
 ## Decisions
 
@@ -86,7 +68,3 @@ Lesson candidate: A hook is done when a live session shows it firing, not when i
 ## Release
 
 A card agent now starts with its scratchpad already in front of it, and it cannot hand over a stale one. If Step, Done or Next action is empty, the file was not touched, or it is not committed, its report is sent back once with what is missing. The second try always goes through, so an agent is never held in a loop.
-
-## Ledger
-
-none
