@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **QA checks each Accept item for real** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+- **QA checks each Accept item for real** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/qa-checks-each-accept-item-for-real.md`. Branch: `feat/qa-checks-each-accept-item-for-real`.
   Prompt: QA exercises each Accept item in the running product (a browser for UI cards, the real command for CLI cards) and records what it saw, instead of only rerunning tests.
+  Accept: board.py evidence refuses a proof that says only that it passed; the refusal names the item and the format, and a described check is written; the QA rule says to use each item as its user would
 
 ## Ready for review
 
