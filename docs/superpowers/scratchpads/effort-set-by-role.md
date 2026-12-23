@@ -18,11 +18,11 @@ feat/effort-set-by-role
 
 ## Head
 
-none
+e5db8566f2597eaeb3d124e0e2afba7c2b8ebee8
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — e5db856
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship effort-set-by-role
 
 ## Decisions
 
-none
+- my call: the Lead keeps your session's effort
 
 ## Open findings
 
-- Separate read-only review: no finding.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest git -> board.py: selftest passed (git)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+Not measured: how this changes quality or cost on a whole card.
 
 ## Release
 
-none
+The card agent works at medium effort and the reviewer at high effort, whatever your session is set to.
 
 ## Ledger
 
