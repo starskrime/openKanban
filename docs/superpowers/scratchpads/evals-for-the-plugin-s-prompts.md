@@ -18,11 +18,11 @@ feat/evals-for-the-plugin-s-prompts
 
 ## Head
 
-none
+ef6bbc4bbbdf9910e7415651fe2e60cb8f7bc8d9
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — ef6bbc4
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,20 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship evals-for-the-plugin-s-prompts
 
 ## Decisions
 
-none
+- my call: files, not a scheduled job, since each run costs model calls
+- my call: Sonnet and a $3 ceiling in the documented command
 
 ## Open findings
 
-- Separate read-only review: the add-a-card case would pass if code was written with Write or Bash. Fixed: it now checks that orders.py is unchanged and no code file appears.
-- Verdict: ship.
+One finding from the separate review (a weak grader), fixed; the changed grader was checked by reading, not by another paid run.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest git -> board.py: selftest passed (git)
 
 ## External state
 
@@ -63,11 +63,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The plugin's prompts can now be tested. `evals/` has Claude do five real jobs on a small sample board: add a card, say what is going on, respect a pause, size a card, and review a branch with a planted bug. One run of each costs about $0.45; it runs only when you start it (the command is in the README).
 
 ## Ledger
 
