@@ -1,5 +1,11 @@
 # Scratchpad: Metrics as one line on the web board
 
+## Card line
+
+- **Metrics as one line on the web board** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/metrics-as-one-line-on-the-web-board.md`. Branch: `feat/metrics-as-one-line-on-the-web-board`.
+  Prompt: The flow metrics take a large strip above the board; show one line that opens on click and remembers the choice.
+  Accept: the metrics take one line and open to all of them; the choice is remembered
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 The flow metrics take a large strip above the board; show one line that opens on click and remembers the choice.
-
-## Branch
-
-feat/metrics-as-one-line-on-the-web-board
-
-## Worktree
-
-.claude/worktrees/metrics-as-one-line-on-the-web-board
-
-## Head
-
-d474dc9493e7905451e54e24700184ba73f2505b
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship metrics-as-one-line-on-the-web-board
 
 ## Decisions
 
@@ -83,7 +65,3 @@ none
 ## Release
 
 The flow metrics are now one line on the web board that you can open; the board remembers your choice.
-
-## Ledger
-
-none
