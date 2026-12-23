@@ -84,6 +84,8 @@ Board: RUNNING
 
 ## Shipped
 """
+SHIPPED_FILE = "docs/superpowers/shipped.md"  # older Shipped entries, so that backlog.md stays short to read
+SHIPPED_KEPT = 8  # the newest entries that stay in backlog.md
 INFLIGHT = ("Doing", "Ready for review", "QA")  # columns where a card is being worked, in flow order
 OPTIONAL_SECTIONS = ("Ready for review", "QA")  # boards made before these columns lack them: read as empty
 

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from .base import INFLIGHT, git, write_atomic
 from .lessons import FIX_WAVE
-from .model import Board
+from .model import Board, older_shipped
 
 
 METRICS_FEW = 5
@@ -122,7 +122,7 @@ def flow_metrics(root, days=30, now=None):
     text = ""
     try:
         with open(os.path.join(root, "backlog.md"), encoding="utf-8") as f:
-            text = f.read()
+            text = f.read() + older_shipped(root)
     except OSError:
         pass
     stories = {}

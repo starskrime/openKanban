@@ -8,10 +8,11 @@ import subprocess
 import tempfile
 from datetime import date
 
-from .base import BoardError, LEGACY, card_slug, git, read_text, write_atomic
+from .base import BoardError, LEGACY, SHIPPED_FILE, SHIPPED_KEPT, card_slug, git, read_text, write_atomic
 from .config import load_config
+from .flow import shipped_entries
 from .hooks import drop_lead
-from .model import Board, board_lock, board_locked, card_slugs, ship_lock
+from .model import Board, board_lock, board_locked, card_slugs, older_shipped, ship_lock
 from .moves import move
 from .scratchpad import scratchpad_sections, worktree_of
 from .steps import STEPS_NONE, _section_add, _steps_branch, _steps_card, _steps_label, _steps_lock, _steps_missing_in, _steps_warning, branch_tip_ok, done_message, done_missing, read_steps, red_unresolved, steps_ship_check
@@ -241,7 +242,7 @@ def _ship_archive(root, slug, version):
     except BoardError as e:
         raise BoardError("released v%s; archive failed: %s; run board.py archive %s" % (version, e, slug))
     _shipped_entry(root, slug, version)
-    for rel in ("backlog.md", "docs/superpowers/cards/%s.md" % slug, "docs/superpowers/scratchpads/%s.md" % slug):
+    for rel in ("backlog.md", SHIPPED_FILE, "docs/superpowers/cards/%s.md" % slug, "docs/superpowers/scratchpads/%s.md" % slug):
         git(root, "add", "-A", "--", rel)
     if git(root, "diff", "--cached", "--name-only").stdout.strip():
         git(root, "commit", "-q", "-m", "ship: archive %s" % slug)
@@ -267,7 +268,30 @@ def _shipped_entry(root, slug, version):
     head, sep, lines, runs, sep2, tail = shipped_runs(text)
     body = "\n".join(lines)
     entry = "- **%s** \u2014 v%s (%s): %s. Story: `%s`." % (card.title, version, date.today().isoformat(), summary, story)
-    write_atomic(board.path, head + sep + "\n" + entry + "\n" + body.lstrip("\n") + sep2 + tail)
+    kept, moved, n, full = [entry], [], 1, False
+    for line in body.lstrip("\n").split("\n"):
+        if shipped_entries(line):
+            full, n = n >= SHIPPED_KEPT, n + 1
+            if full:
+                moved.append([])
+        elif not line.startswith("  "):  # an entry's indented lines go with it; prose stays
+            full = False
+        (moved[-1] if full else kept).append(line)
+    if moved:  # the history file first: a crash in between leaves an entry twice, not lost
+        path = os.path.join(root, SHIPPED_FILE)
+        try:
+            old = "# Shipped\n\nThe older shipped cards, newest first. `board.py ship` moves them here from backlog.md.\n\n"
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as f:
+                    old = f.read()
+            at = old.find("\n- **") + 1 or len(old)  # new rows go above the first entry; every other line stays as it is
+            rows = [r for r in ("\n".join(block) + "\n" for block in moved) if r not in old]
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_atomic(path, old[:at] + "".join(rows) + old[at:])
+        except (OSError, ValueError) as e:
+            print("WARNING: %s cannot be read or written (%s); the older entries stay in backlog.md" % (SHIPPED_FILE, e))
+            kept = [entry] + body.lstrip("\n").split("\n")
+    write_atomic(board.path, head + sep + "\n" + "\n".join(kept) + sep2 + tail)
 
 
 def _evidence_command(root, slug):

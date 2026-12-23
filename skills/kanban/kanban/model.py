@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 
-from .base import BoardError, INFLIGHT, MAX_PARALLEL, OPTIONAL_SECTIONS, card_block, card_slug, common_file, git, git_retry, top_part, warn
+from .base import BoardError, INFLIGHT, MAX_PARALLEL, OPTIONAL_SECTIONS, SHIPPED_FILE, card_block, card_slug, common_file, git, git_retry, read_text, top_part, warn
 from .config import load_config
 
 
@@ -315,6 +315,12 @@ class Card:
         return [m.strip()[:1000] for m in re.findall(r"^  Note \(you, [\d-]+\): ?(.*)", self.text, re.M)]
 
 
+def older_shipped(root):
+    """The entry lines of docs/superpowers/shipped.md, newest first, with a blank line before them; "" when there is none."""
+    lines = [l for l in read_text(os.path.join(root, SHIPPED_FILE)).split("\n") if l.startswith("- **")]
+    return "\n" + "\n".join(lines) + "\n" if lines else ""
+
+
 class Board:
     def __init__(self, root):
         self.root = root
@@ -337,6 +343,8 @@ class Board:
         for part in re.split(r"^## ", self.text, flags=re.M)[1:]:
             name, _, body = part.partition("\n")
             self.sections[name.strip()] = body
+        if "Shipped" in self.sections:  # one history for every reader, wherever an entry's line is kept
+            self.sections["Shipped"] += older_shipped(self.root)
         intro = top_part(self.text)
         found = re.search(r"^Board: (.*)$", intro, re.M)
         self.line = found.group(1).strip() if found else ""

@@ -15,11 +15,12 @@ from datetime import date
 from kanban.base import BoardError, HEADINGS, common_file, git, read_text, write_atomic
 from kanban.cards import digest, notify_log
 from kanban.cli import run
-from kanban.flow import pane_data
+from kanban.flow import pane_data, shipped_all
 from kanban.hooks import drop_lead, hook, read_leads, write_lead
+from kanban.metrics import flow_metrics
 from kanban.model import Board, shipping_title
 from kanban.moves import COLUMN_ARGS
-from kanban.ship import ship_version
+from kanban.ship import _shipped_entry, ship_version
 from kanban.steps import step_brief
 from kanban.web import make_server
 from .support import BOARD_PY, KANBAN_DIR
@@ -850,6 +851,59 @@ def selftest_parallel_ship():
             assert (rc == 0) == landed and "from the card's evidence" in out and cmd in out, (rc, out)
             assert where(d, {"feat-y": "Fy", "fix-x": "Fx"}[slug]) == (["Shipped"] if landed else ["Doing"]), out
         assert [e[0] for e in events(log)] == ["ts", "te", "rs", "re"], "the recorded command ran once, before the one release"
+
+        # a ship moves the older Shipped entries to docs/superpowers/shipped.md, word for word; everything that reads Shipped still sees all of them
+        d, tools, log, wts = repo([("New", "new", "feat/new", "")])
+        old = ["- **Old %d** \u2014 v0.%d.0 (2026-01-%02d): did `it` %d. Story: `docs/superpowers/cards/old-%d.md`." % (i, i, i, i, i) for i in range(20, 0, -1)]
+        prose = "v0.0.9 (2025-12-01): the first one, in prose"
+        with open(os.path.join(d, "backlog.md"), encoding="utf-8") as f:
+            text = f.read()
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write(text.rstrip("\n") + "\n\n" + "\n".join(old) + "\n\n" + prose + "\n")
+        os.makedirs(os.path.join(d, "docs/superpowers/cards"))
+        with open(os.path.join(d, "docs/superpowers/cards/old-2.md"), "w") as f:
+            f.write("# Old 2\n")
+        git(d, "add", "-A")
+        git(d, "commit", "-qam", "history")
+        before = [(e["title"], e["version"], e["clause"]) for e in shipped_all(Board(d).sections["Shipped"], None)]
+        rc, out = run_cli(d, *ship_args(d, tools, "new"))
+        assert rc == 0, out
+        kept = read_text(os.path.join(d, "backlog.md"))
+        moved = read_text(os.path.join(d, "docs/superpowers/shipped.md"))
+        assert "**New**" in kept and [l for l in old if l in kept] == old[:7] and prose in kept, kept
+        assert [l for l in moved.split("\n") if l.startswith("- ")] == old[7:], moved
+        after = [(e["title"], e["version"], e["clause"]) for e in shipped_all(Board(d).sections["Shipped"], None)]
+        assert after[0][:2] == ("New", "0.29.0") and after[1:] == before, after
+        assert git(d, "status", "--porcelain").stdout == "", "both files are in the archive commit"
+        rc, out = run_cli(d, "add", "--title", "Old 3", "again")
+        assert rc == 1 and "already has that title" in out, "a moved title is still taken: " + out
+        rc, out = run_cli(d, "add", "--title", "Next", "--after", "old-2", "more")
+        assert rc == 0 and "After: `Old 2`" in read_text(os.path.join(d, "backlog.md")), out
+        rc, out = run_cli(d, "add", "--follow-up", "old-2", "--kind", "bug", "it broke")
+        assert rc == 0 and "Follow-up of: `docs/superpowers/cards/old-2.md`" in read_text(os.path.join(d, "backlog.md")), out
+        assert flow_metrics(d, 36500)["all"]["reopened"]["count"] == 1, "metrics still tie a moved entry to its follow-up"
+
+        # hand edits survive a move: details under an entry go with it, prose in shipped.md stays, an unreadable shipped.md is left alone
+        hist = os.path.join(d, "docs/superpowers/shipped.md")
+
+        def land(name, entries, history):
+            for path, body in ((os.path.join(d, "backlog.md"), "# P\n\nBoard: running\n\n## Doing\n\n## QA\n\n- **%s** (asked 2026-01-01) — user: \"x\". Size: small. Scratchpad: `docs/superpowers/scratchpads/%s.md`.\n\n## Backlog\n\n## Blocked\n\n## Shipped\n\n%s\n" % (name, name.lower(), "\n".join(entries))),
+                               (hist, history)):
+                with open(path, "wb") as f:
+                    f.write(body if isinstance(body, bytes) else body.encode("utf-8"))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                _shipped_entry(d, name.lower(), "0.40.0")
+            with open(hist, "rb") as f:
+                return read_text(os.path.join(d, "backlog.md")), f.read(), out.getvalue()
+        detailed = [l for e in old[:9] for l in (e, "  detail of " + e[4:10])]
+        kept, moved, said = land("Pa", detailed, "# Shipped\n\nv0.0.9 (2025-12-01): prose\n\n" + old[15] + "\n  its detail\n")
+        assert moved.decode("utf-8") == "# Shipped\n\nv0.0.9 (2025-12-01): prose\n\n" + "\n".join(detailed[14:]) + "\n" + old[15] + "\n  its detail\n", moved.decode("utf-8")
+        assert [l for l in kept.split("\n") if l in detailed] == detailed[:14], kept
+        bad = b"# Shipped\n\n- **Old \xff**\n"
+        kept, moved, said = land("Pb", old, bad)
+        assert moved == bad and all(l in kept for l in old) and "**Pb**" in kept and "WARNING" in said, (moved, said)
+        git(d, "checkout", "-q", "--", ".")
 
         # two ships started together: one after the other, distinct ascending versions, each retested on its rebased sha
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])
