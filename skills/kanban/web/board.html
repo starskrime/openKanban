@@ -28,11 +28,6 @@
     <div class="digest__head"><h2 id="digest-title">Since you last looked</h2><button type="button" id="digest-dismiss" class="btn btn--secondary btn--sm">Dismiss</button></div>
     <ul id="digest-list" class="digest__list"></ul>
   </section>
-  <details id="flow" class="flow" open hidden>
-    <summary id="flow-title">Flow, last 30 days</summary>
-    <ul id="flow-list" class="flow__list"></ul>
-    <p id="flow-note" class="status"></p>
-  </details>
   <p id="sentence" role="status" aria-live="polite"></p>
   <p class="status"><span id="alert" role="status"></span> <span id="updated"></span> <span id="start-note"></span></p>
   <div id="confirm"></div>
@@ -42,6 +37,11 @@
       <h2 id="needs-h" tabindex="-1">Needs you</h2>
       <ul id="needs-list" class="needs__list"></ul>
     </section>
+    <details id="flow" class="flow" hidden>
+      <summary id="flow-title">Last 30 days</summary>
+      <ul id="flow-list" class="flow__list"></ul>
+      <p id="flow-note" class="status"></p>
+    </details>
     <p class="empty" id="loading">Loading board…</p>
     <div class="cols" id="cols" hidden>
       <section class="col" data-col="backlog" aria-labelledby="backlog-h"><div class="col__head"><h2 id="backlog-h" tabindex="-1">Backlog</h2><button type="button" class="btn btn--secondary btn--sm col__add" id="add-card" aria-label="Add a card to Backlog"><span aria-hidden="true">+</span> Add</button></div><ol class="col__list"></ol></section>

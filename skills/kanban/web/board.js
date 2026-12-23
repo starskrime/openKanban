@@ -60,7 +60,7 @@
   }
 
   // ---- flow metrics strip (read-only numbers; no scores, no judging colours)
-  var FLOW_KEY = "kanban-flow-open", flowHead = "";
+  var FLOW_KEY = "kanban-flow-shown", flowHead = "";
   function span(sec) {
     if (sec == null) return "–";
     if (sec < 3600) return Math.round(sec / 60) + " min";
@@ -80,8 +80,12 @@
   function drawFlow(m) {
     var box = $("flow"), list = $("flow-list");
     list.textContent = "";
-    $("flow-title").textContent = "Flow, last " + m.days + " days";
-    flowItems(m.window, m.days).forEach(function (it) {
+    var w = m.window;
+    $("flow-title").textContent = "Last " + m.days + " days: " + [w.shipped.n + " shipped",
+      w.cycle.median == null ? "" : "median cycle " + span(w.cycle.median),
+      w.blocked.share == null ? "" : pct(w.blocked.share) + " of the time blocked",
+      w.fix_rounds.rate == null ? "" : pct(w.fix_rounds.rate) + " needed fixes"].filter(Boolean).join(" \u00b7 ");
+    flowItems(w, m.days).forEach(function (it) {
       var li = el("li", "flow__item");
       li.title = it[4];
       li.appendChild(el("span", "flow__label", it[0]));
@@ -102,7 +106,7 @@
   }
   (function () {
     var box = $("flow");
-    try { if (localStorage.getItem(FLOW_KEY) === "0") box.open = false; } catch (e) {}
+    try { if (localStorage.getItem(FLOW_KEY) === "1") box.open = true; } catch (e) {}
     box.addEventListener("toggle", function () { try { localStorage.setItem(FLOW_KEY, box.open ? "1" : "0"); } catch (e) {} });
     loadFlow();
     setInterval(loadFlow, 60000);
