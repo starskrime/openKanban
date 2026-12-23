@@ -22,7 +22,7 @@ none
 
 ## Step
 
-6 Build
+7 Review: report in
 
 ## Steps
 
@@ -42,7 +42,7 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 
@@ -50,7 +50,10 @@ none
 
 ## Open findings
 
-none
+- Two separate read-only reviews covered this change together with card 12.
+- First: Risk: on its own line was missed, the old role was still named in steps.py, instructions contradicted each other. Fixed.
+- Second: `Risk: none` asked for two reviewers. Fixed.
+- Verdict: ship after those fixes; the full test groups pass on the fixed branch.
 
 ## Tests
 
