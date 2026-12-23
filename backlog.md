@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Fewer board commits** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/fewer-board-commits.md`. Branch: `feat/fewer-board-commits`.
-  Prompt: About 530 commits only update the board; combine board bookkeeping per phase without losing the pause and resume safety or the flow metrics that read this history.
-  Accept: a card needs fewer bookkeeping commits, counted before and after; pause, resume and the metrics that read git history work as before
-
 ## QA
 
+- **Fewer board commits** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/fewer-board-commits.md`. Branch: `feat/fewer-board-commits`.
+  Prompt: About 530 commits only update the board; combine board bookkeeping per phase without losing the pause and resume safety or the flow metrics that read this history.
+  Accept: a card needs fewer bookkeeping commits, counted before and after; pause, resume and the metrics that read git history work as before
 
 ## Backlog
 
