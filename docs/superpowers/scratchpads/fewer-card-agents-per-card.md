@@ -65,6 +65,23 @@ none
 
 The saving is worked out from measured start sizes. No card had run on the old five-agent flow, so there is no whole-card before figure; the next larger card is to be run with card agents and measured.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest archive & a=$!; python3 skills/kanban/board.py selftest git & b=$!; wait $a && wait $b` -> board.py: selftest passed (archive); board.py: selftest passed (git) (on 3f37044)
+- Diff: 6 files changed, 27 insertions(+), 12 deletions(-)
+- Commits: 3f37044 Three card agents per card instead of one per phase
+- Open findings: I read the diff myself; no separate reviewer. No open findings.
+- Note: branch not rebased on main
+- [x] the brief names the card agent's stage: size and build, review, or QA and ship — selftest archive: the brief for each Phase names its stage: size and build, review, or QA and ship
+- [x] every instruction file says the same three stages — SKILL.md, card-lead, agents/card.md and the brief all say three stages; selftest git holds card-lead to the spec's wording, which was changed with it
+- [x] the saving is stated from measured agent starts — 14 real card agents started at 39k to 40k tokens each, so two starts fewer is about 78k tokens less per card
+
+## Retro
+
+- Slowed us: The one-agent-per-phase split was a cure for compaction thrash that the 100k window caused.
+- Fix waves: 0
+- Open findings at ship: I read the diff myself; no separate reviewer. No open findings.
+
 ## Release
 
 Each card now takes three card agents instead of about five: size and build, review, then QA and ship. Every agent starts by reading about 39k tokens of instructions and context, so this saves roughly 78k tokens a card. Review keeps its own agent, so the code is still judged with fresh eyes.
