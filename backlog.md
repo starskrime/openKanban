@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Release runs the test groups side by side** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/release-runs-the-test-groups-side-by-side.md`. Branch: `feat/release-runs-the-test-groups-side-by-side`.
-  Prompt: My call, not the user's words: about 30 releases are ahead and each waits minutes for a serial selftest; run every group side by side and still stop on a red one.
-  Accept: release.sh runs every selftest group, six at a time, each in its own process; one red group stops the release before anything is tagged or pushed; the full run takes under half the time it took
 
 ## Backlog
 
@@ -89,6 +86,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Release runs the test groups side by side** — v0.60.0 (2026-12-22): Releasing this plugin is faster: scripts/release.sh runs every selftest group side by side, six at a time, about a minute in all. Every group still runs, and one red group still stops the release before anything is tagged or pushed. Story: `docs/superpowers/cards/release-runs-the-test-groups-side-by-side.md`.
 - **Only the user approves a gate** — v0.59.1 (2026-12-22): Only you can approve a gate now. Claude's hook refuses `board.py approve`, the web board's approve address, and writing the Approved line into backlog.md, and tells you the two ways to approve: the web board, or your own terminal. Git also says where an approval came from: (terminal) or (web). Story: `docs/superpowers/cards/only-the-user-approves-a-gate.md`.
 - **Card agent context window to 200k** — v0.59.0 (2026-12-22): Card agents get a 200k auto-compact window instead of 100k, so they stop compacting every few minutes. Story: `docs/superpowers/cards/card-agent-context-window-to-200k.md`.
 - **Context limit: one card agent per phase** — v0.58.0 (2026-12-06): Changed: the card agent now works one phase per dispatch, and the Lead dispatches a fresh card agent from the scratchpad for the next phase. Story: `docs/superpowers/cards/context-limit-one-card-agent-per-phase.md`.
