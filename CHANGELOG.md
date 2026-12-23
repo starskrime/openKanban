@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.80.0] - 2026-12-22
+
+### Added
+- What waits on you now comes first on the web board: a Needs you panel lists each card with the button that moves it on.
+
 ## [0.79.0] - 2026-12-22
 
 ### Added
