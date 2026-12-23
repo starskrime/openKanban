@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Scratchpad in and out by hook** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+- **Scratchpad in and out by hook** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/scratchpad-in-and-out-by-hook.md`. Branch: `feat/scratchpad-in-and-out-by-hook`.
   Prompt: A SubagentStart hook puts the card's scratchpad into its card agent, and a SubagentStop hook refuses the finish while Step, Done or Next action is stale, without ever looping forever.
+  Accept: a card agent starts with its card's scratchpad in its context; its report is sent back while Step, Done or Next action is empty, untouched or uncommitted; an agent is sent back at most once
 
 ## Ready for review
 
