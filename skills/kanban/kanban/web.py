@@ -290,7 +290,12 @@ def live_pid(root):
     """The pid of this repo's running board server; ValueError or OSError when there is none."""
     with open(pid_file(root)) as f:
         pid = int(f.read())
-    if "board.py" not in subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout:
+    try:
+        with open("/proc/%d/cmdline" % pid) as f:  # Linux: a small container has no ps
+            command = f.read()
+    except OSError:
+        command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
+    if "board.py" not in command:
         raise ValueError("stale pid")
     return pid
 

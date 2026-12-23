@@ -1,0 +1,31 @@
+# The plugin's selftest: every group in its own process, on the oldest Python macOS ships and a recent one.
+name: selftest
+on:
+  push:
+    paths-ignore: [backlog.md, "docs/**"]  # board bookkeeping
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: selftest-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, python: "3.9"}
+          - {os: ubuntu-latest, python: "3.13"}
+          - {os: macos-latest, python: "3.13"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: git config --global user.name ci && git config --global user.email ci@example.com && git config --global init.defaultBranch main
+      - run: bash scripts/selftest.sh

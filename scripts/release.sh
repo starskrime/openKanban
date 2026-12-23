@@ -11,9 +11,7 @@ cur="$(python3 -c 'import json; print(json.load(open(".claude-plugin/plugin.json
 [[ "$(printf '%s\n%s\n' "$cur" "$v" | sort -V | tail -1)" == "$v" && "$cur" != "$v" ]] || { echo "$v is not higher than $cur" >&2; exit 1; }
 section="$(awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md)"
 [[ -n "${section//[[:space:]]/}" ]] || { echo "CHANGELOG.md has no [$v] section" >&2; exit 1; }
-# Every group, each in its own process, six at a time; xargs fails when one is red, and set -e stops the release here.
-python3 skills/kanban/board.py selftest list | awk '{print $1}' | xargs -P 6 -n 1 sh -c \
-  'out="$(python3 skills/kanban/board.py selftest "$0" 2>&1)" || { echo "$out"; echo "selftest $0: red" >&2; exit 1; }; echo "selftest $0: passed"'
+bash scripts/selftest.sh  # every group; a red one stops the release here
 python3 - "$v" <<'PY'
 import json, sys
 p = ".claude-plugin/plugin.json"
