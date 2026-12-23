@@ -18,11 +18,11 @@ fix/only-the-user-approves-a-gate
 
 ## Head
 
-none
+10513ce3bc827d3d4279022759ce36a5b0976384
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 10513ce
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,20 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship only-the-user-approves-a-gate
 
 ## Decisions
 
-none
+- my call: the guard reads shell words, so prose in commit messages and greps passes
+- my call: Edit and Write of backlog.md are hooked too, filtered by the hook's if field so other edits cost nothing
 
 ## Open findings
 
-none
+One review by a separate agent: 5 findings, all fixed (prose refused, read-only greps refused, line continuation missed, tool names near /api/approve, Edit and Write not covered). The fixes were checked by tests, not by a second review.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest board gates git paths web -> board.py: selftest passed (board, gates, git, paths, web)
 
 ## External state
 
@@ -62,11 +63,11 @@ none
 
 ## Notes
 
-none
+It is a guard against a well-meaning agent, not a sandbox.
 
 ## Release
 
-none
+Only you can approve a gate now. Claude's hook refuses `board.py approve`, the web board's approve address, and writing the Approved line into backlog.md, and tells you the two ways to approve: the web board, or your own terminal. Git also says where an approval came from: (terminal) or (web).
 
 ## Ledger
 
