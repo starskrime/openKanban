@@ -5,6 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
+- **Scratchpad in and out by hook** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+  Prompt: A SubagentStart hook puts the card's scratchpad into its card agent, and a SubagentStop hook refuses the finish while Step, Done or Next action is stale, without ever looping forever.
+
 ## Ready for review
 
 ## QA
@@ -18,8 +21,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Idea: Release notes, version bump and rollback plan** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 8 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Requirement traceability: words to criteria to commits to tests** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 9 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Provenance and audit trail per card** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 10 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
-- **Scratchpad in and out by hook** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
-  Prompt: A SubagentStart hook puts the card's scratchpad into its card agent, and a SubagentStop hook refuses the finish while Step, Done or Next action is stale, without ever looping forever.
 - **Wake the Lead only for a stuck card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
   Prompt: Replace the Lead's watch check every few minutes, which re-reads its whole context, with a background watcher that speaks only when a card is stuck.
 - **Fewer tools for the card agent** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
