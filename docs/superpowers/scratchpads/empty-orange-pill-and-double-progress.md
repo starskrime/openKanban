@@ -18,11 +18,11 @@ fix/empty-orange-pill-and-double-progress
 
 ## Head
 
-none
+2e6325df6970e934b8e15445a56ae05c60936b86
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 2e6325d
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship empty-orange-pill-and-double-progress
 
 ## Decisions
 
-none
+
 
 ## Open findings
 
-- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: no finding on the board page; the reviewer did not open the setup page, so I did: nothing hidden shows and it saves.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest web -> board.py: selftest passed (web)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The empty pill in the header is gone, and a card shows its progress once.
 
 ## Ledger
 
