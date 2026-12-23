@@ -45,6 +45,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }  /* a class that sets display must not bring a hidden element back */
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--surface); color: var(--ink);
@@ -146,7 +147,6 @@ summary { cursor: pointer; }
 .inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); margin-top: var(--s3); }
 .inline-form .field { flex: 1 1 220px; margin: 0; }
 .header .card__actions { margin-top: 0; }
-.btn[hidden] { display: none; }
 .btn svg { width: 12px; height: 12px; fill: currentColor; flex: none; }
 .now .meta, .card .meta { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0; }
 .now p { margin: var(--s2) 0; }
@@ -214,7 +214,6 @@ main > section { margin-bottom: var(--s5); }
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   padding: var(--s3); margin-bottom: var(--s2);
 }
-.tile[hidden] { display: none; }
 .tile--doing { border: 2px solid var(--accent); }
 .tile__title { margin: 0 0 var(--s1); font-size: var(--t-md); }
 .tile__open {
@@ -307,9 +306,7 @@ main > section { margin-bottom: var(--s5); }
 .dm__close:hover { color: var(--ink); border-color: var(--muted); }
 .dm__close:focus-visible, .dm__body:focus-visible, .dm pre:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dm__body { padding: var(--s5); overflow-y: auto; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
-.dm__body > [role="tabpanel"][hidden] { display: none; }
 .dm__tabs { display: flex; gap: var(--s1); flex: none; overflow-x: auto; overscroll-behavior-x: contain; padding: 0 var(--s5); border-bottom: 1px solid var(--line); background: var(--surface); }
-.dm__tabs[hidden] { display: none; }
 .dm__tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .dm__body > [role="tabpanel"] { max-width: 72ch; }
 .dm__tab {
@@ -420,7 +417,6 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 #lessons-btn .chip { margin-left: var(--s1); }
 @media (max-width: 599px) { .lesson input[type="text"] { min-height: 44px; } }
 .needs { border-color: var(--warn); background: var(--warn-bg); padding: var(--s3) var(--s4); }
-.needs[hidden] { display: none; }
 .needs h2 { font-size: var(--t-md); color: var(--warn); }
 .needs__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .needs__item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s4); }

@@ -452,13 +452,13 @@
   function renderInflight(list, d) {
     var li = tile(d, cardHay(d)); li.classList.add("tile--doing");
     chips(li, d);
-    if (d.plan_done > 0) {
-      var p = el("progress", "progress"); p.max = d.plan_total; p.value = d.plan_done;
-      p.setAttribute("aria-label", "Plan progress");
+    var total = d.plan_total || d.done_total, done = d.plan_total ? d.plan_done : d.done_checked;  // the plan's tasks when it has them, else the card's own list
+    if (total > 0) {
+      var p = el("progress", "progress"); p.max = total; p.value = done;
+      p.setAttribute("aria-label", "Progress");
       li.appendChild(p);
-      li.appendChild(el("p", "status", d.plan_done + " of " + d.plan_total + " tasks"));
-    } else if (d.plan_total > 0) li.appendChild(el("p", "status", d.plan_total + " tasks planned"));
-    if (d.done_total > 0) li.appendChild(el("p", "status", d.done_checked + " of " + d.done_total + " done"));
+      li.appendChild(el("p", "status", done + " of " + total + (d.plan_total ? " tasks" : " steps") + " done"));
+    }
     if (d.step) { var s = el("p"); s.appendChild(el("strong", null, "Step: ")); s.appendChild(document.createTextNode(d.step)); li.appendChild(s); }
     if (d.next_action) { var n = el("p"); n.appendChild(el("strong", null, "Next action: ")); n.appendChild(document.createTextNode(d.next_action)); li.appendChild(n); }
     if (d.last_activity != null || d.stuck) {
