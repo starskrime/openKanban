@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest board` -> board.py: selftest passed (board) (on 200bb31)
+- Diff: 7 files changed, 35 insertions(+), 20 deletions(-)
+- Commits: 200bb31 feat: a faster hook on Read and Bash
+- Open findings: Two findings from the separate review, fixed.
+- Note: branch not rebased on main
+- [x] the hook takes less time on each Bash and Read, measured before and after — timed the hook on this Mac: a Bash call went from 116 to 81 ms and a Read from 124 to 80 ms, of which about 40 ms is Python starting
+- [x] every guard still blocks what it blocked — the tests for every guard (paused board, big reads, lessons, approvals) pass unchanged
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: Two findings from the separate review, fixed.
+
 ## Release
 
 The hook that runs before each Read and Bash is about 40 ms faster, because it loads only what it needs and starts git less often.
