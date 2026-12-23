@@ -2,7 +2,7 @@
 
 ## Card
 
-user: "make slow commands finish sooner. Still run every test" Asked 2026-12-22. Size: small. Spec and plan: none.
+user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
 
 ## Prompt
 
