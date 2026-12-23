@@ -344,7 +344,7 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         # a card in Doing needs its scratchpad before any subagent starts
         assert do("gate")[0] == 1 and "scratchpad" in do("gate")[1] and denies(description="x")
         assert not denies(command="git push"), "only subagents wait for the scratchpad"
-        assert do("recall") == (0, "")
+        assert "no scratchpad yet" in do("recall")[1]
         pad = "docs/superpowers/scratchpads/alpha.md"
         linked = "Branch: alpha. Scratchpad: `%s`." % pad
         unlinked, sample = sample, sample.replace("Branch: alpha.", linked)
@@ -357,7 +357,7 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         code, out = do("recall")
         hook_out = json.loads(out)["hookSpecificOutput"]
         context = hook_out["additionalContext"]
-        assert code == 0 and "keep this" in context and "long" not in context and pad in context, "recall gives the pad without the ledger"
+        assert code == 0 and "keep this" not in context and "long" not in context and pad in context, "recall gives a line, not the pad"
         assert hook_out["sessionTitle"] == "Kanban · Alpha · build", "the session is named for the Doing card"
 
         # json and title: the pane's data and the session title read the Doing card, its plan and its scratchpad

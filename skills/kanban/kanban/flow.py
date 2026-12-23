@@ -261,15 +261,17 @@ def _pick(board):
 
 
 def recall(board):
-    """Puts the card back in front of a lead whose context was compacted. The ledger is long: read it where it is."""
-    card = board.doing
-    path = os.path.join(board.root, card.scratchpad) if card and card.scratchpad else ""
-    if not os.path.isfile(path):
+    """Puts every in-flight card back in front of a lead whose context was compacted: one line each; the scratchpad is read when its card is acted on."""
+    rows = []
+    for card, column, slug in card_slugs(board):
+        pad = read_text(os.path.join(board.root, card.scratchpad)) if card.scratchpad else ""
+        nxt = " ".join(scratchpad_sections(pad).get("Next action", "").split())[:200]
+        rows.append('- "%s" (slug %s, %s, Phase: %s). %s' % (card.title, slug, column, card.field("Phase") or "?",
+                    "Next: %s Scratchpad: %s" % (nxt or "see it.", card.scratchpad) if pad else "It has no scratchpad yet."))
+    if not rows:
         return
-    with open(path, encoding="utf-8") as f:
-        pad = f.read().partition("\n## Ledger\n")[0]
-    context = ("The Kanban board is %s. The card in %s is \"%s\"; its scratchpad (%s) is your memory of it, "
-               "over your own recollection:\n\n%s" % (board.state, board.inflight()[1], card.title, card.scratchpad, pad.strip()))
+    context = ("The Kanban board is %s. In flight now; read a card's scratchpad before you act on that card, and trust it over your own recollection:\n%s"
+               % (board.state, "\n".join(rows)))
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context,
                                              "sessionTitle": session_title(board)}}))
 

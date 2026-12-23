@@ -260,6 +260,32 @@ def selftest_parallel_pause():
             shutil.rmtree(d, ignore_errors=True)
 
 
+def selftest_parallel_recall():
+    """After a compaction the lead gets one short line per in-flight card, not the first card's whole scratchpad."""
+    from kanban.flow import recall
+    d = tempfile.mkdtemp()
+    try:
+        card = "- **%s** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Phase: %s. Branch: feat/%s. Scratchpad: `docs/%s.md`.\n"
+        with open(os.path.join(d, "backlog.md"), "w", encoding="utf-8") as f:
+            f.write("# P\n\nBoard: running\n\n## Doing\n\n" + card % ("One", "build", "one", "one") + "\n## Ready for review\n\n"
+                    + card % ("Two", "review", "two", "two") + "\n## QA\n\n" + card % ("Three", "qa", "three", "three") + "\n## Backlog\n\n## Blocked\n\n## Shipped\n")
+        os.makedirs(os.path.join(d, "docs"))
+        for name in ("one", "two"):  # Three's scratchpad is missing
+            with open(os.path.join(d, "docs", name + ".md"), "w", encoding="utf-8") as f:
+                f.write("# Scratchpad\n\n## Next action\n\nDo the %s thing.\n\n## Notes\n\n%s\n" % (name, "long " * 3000))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            recall(Board(d))
+        said = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"]
+        rows = [l for l in said.split("\n") if l.startswith("- ")]
+        assert len(rows) == 3 and len(said) < 1200, (len(said), said[:400])
+        for row, want in zip(rows, (("One", "slug one", "Doing", "Phase: build", "Do the one thing.", "docs/one.md"),
+                                    ("Two", "slug two", "Ready for review", "Phase: review", "Do the two thing.", "docs/two.md"), ("Three", "QA", "no scratchpad yet"))):
+            assert all(w in row for w in want), (row, want)
+    finally:
+        shutil.rmtree(d)
+
+
 def selftest_parallel_pick():
     """pick fills up to N in-flight cards under the board lock; the S2 refusal applies only above N."""
     import io, contextlib, shutil, subprocess
