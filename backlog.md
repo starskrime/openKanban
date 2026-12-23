@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Fewer card agents per card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake. After: `Card agent context window to 200k`.
+- **Fewer card agents per card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/fewer-card-agents-per-card.md`. Branch: `feat/fewer-card-agents-per-card`. After: `Card agent context window to 200k`.
   Prompt: Replace one agent per phase (about five, each paying the 39k start) with three: size and build, review, ship; measure tokens, compactions and minutes on real cards before and after, and keep the cheaper one that holds quality.
+  Accept: the brief names the card agent's stage: size and build, review, or QA and ship; every instruction file says the same three stages; the saving is stated from measured agent starts
 
 ## Ready for review
 
