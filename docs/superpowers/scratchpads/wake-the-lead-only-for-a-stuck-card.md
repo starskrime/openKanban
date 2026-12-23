@@ -18,11 +18,11 @@ feat/wake-the-lead-only-for-a-stuck-card
 
 ## Head
 
-none
+daf174c7f3791665c3b7d96c85533979d1046072
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — daf174c
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,19 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship wake-the-lead-only-for-a-stuck-card
 
 ## Decisions
 
-none
+- my call: over SLE does not wake the Lead, since there is nothing to nudge; board.py watch and the web board still show it
 
 ## Open findings
 
-none
+I read the diff myself; no separate reviewer. No open findings.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest watch git -> board.py: selftest passed (git watch)
 
 ## External state
 
@@ -62,11 +62,11 @@ none
 
 ## Notes
 
-none
+An agent that died before its first tool call used to read ok for ever; it now counts as idle.
 
 ## Release
 
-none
+Your session no longer checks on its agents every few minutes. `board.py watch --until-stuck` waits in the background and speaks only when a card is idle or looping. Each of the old checks made the session re-read its whole context, about 150k tokens on this project. An agent that dies before its first step is now noticed too.
 
 ## Ledger
 
