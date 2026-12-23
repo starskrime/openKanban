@@ -64,6 +64,23 @@ none
 
 none
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest parallel & a=$!; python3 skills/kanban/board.py selftest board & b=$!; wait $a && wait $b` -> board.py: selftest passed (parallel); board.py: selftest passed (board) (on 683fb93)
+- Diff: 4 files changed, 40 insertions(+), 12 deletions(-)
+- Commits: 683fb93 Recall every in-flight card after a compaction
+- Open findings: I read the diff myself; no separate reviewer. No open findings.
+- Note: branch not rebased on main
+- [x] after a compaction every in-flight card comes back as one short line with title, slug, column, phase, next action and scratchpad path — selftest parallel: three cards in three columns give three lines with title, slug, column, phase, next action and path
+- [x] the text stays short however long the scratchpads are — selftest parallel: two scratchpads of 15,000 characters give a recall under 1,200 in all; before, it was 15,195 for one card
+- [x] a card without a scratchpad is still listed — selftest parallel: the card without a scratchpad is listed and says so
+
+## Retro
+
+- Slowed us: recall was written when only one card could be in flight and was never revisited when parallel came.
+- Fix waves: 0
+- Open findings at ship: I read the diff myself; no separate reviewer. No open findings.
+
 ## Release
 
 After a compaction your session remembers every card in flight. It used to get back only the first card, with that card's whole scratchpad. It now gets one short line per card: title, column, phase, next action and where its scratchpad is.
