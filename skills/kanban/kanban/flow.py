@@ -285,19 +285,31 @@ def compact_instructions(board):
         print("- %s (slug %s, %s, Phase: %s), scratchpad %s" % (card.title, slug, column, card.field("Phase") or "?", card.scratchpad or "none"))
 
 
+def card_stage(phase):
+    """(stage, where it ends) for a card's Phase: three card agents work a card. Each start costs about 39k tokens, so size and build share one,
+    and QA and ship another; review stays alone because a fresh context judges the diff without memory of writing it."""
+    phase = phase.strip().lower()
+    if phase == "review":
+        return "review", "when the card is in QA (`Phase: qa`)"
+    if phase in ("qa", "ship"):
+        return "QA and ship", "after ship"
+    return "size and build", "when the card is in Ready for review (`Phase: review`)"
+
+
 def card_brief(board, slug, restart=False):
     """The brief for one openkanban:card agent (reference.md § Card lead)."""
     found = next((c for c, _, sl in card_slugs(board) if sl == slug), None)
     if not found:
         raise BoardError("no in-flight card with the slug %s" % slug)
+    stage, end = card_stage(found.field("Phase"))
     bp = 'python3 "%s"' % os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board.py")
     return ('You are the card agent for "%s" (slug `%s`, scratchpad `%s`). Run the `openkanban:card-lead` loop for this card only, '
-            "for one phase, from its scratchpad's Step (Phase: %s), invoking the role skills, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
-            "Work this card only: no `board.py pick`, no other card, no question to the user. Stop at the phase's end (size, build, review, QA) "
+            "for one stage, %s, from its scratchpad's Step (Phase: %s), invoking the role skills, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
+            "Work this card only: no `board.py pick`, no other card, no question to the user. Stop %s, "
             "once the scratchpad's Step, Done and Next action name the next phase and the card and scratchpad are committed on main, replying "
-            "\"Phase done: <next phase>\"; stop after ship, after Blocked, or when a gate or hook says the board is paused (save the card per "
+            "\"Phase done: <next phase>\"; stop also after Blocked, or when a gate or hook says the board is paused (save the card per "
             "**Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings."
-            % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, found.field("Phase") or "?", bp)
+            % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, stage, found.field("Phase") or "?", bp, end)
             + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1])
             + (" Restart: the last card agent failed with `Autocompact is thrashing`; resume from the scratchpad, read files only by line range "
                "(offset/limit, `graphify explain` first), pipe long Bash output through `| tail -20` or into a file, and never read a whole large file." if restart else ""))
