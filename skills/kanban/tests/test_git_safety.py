@@ -541,7 +541,9 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
             assert all(n_sent(t) == 1 for _, t in rules), (name, [t for _, t in rules if n_sent(t) != 1])
         # the card agent: no nested subagents (engine-enforced), compacts by size, preloads the card-lead loop
         card_md = read(os.path.join(root_dir, "agents", "card.md")).split("---\n")[1]
-        assert re.search(r"^disallowedTools: Agent, Task, Workflow$", card_md, re.M) and re.search(r"^autoCompactWindow: 100000$", card_md, re.M), card_md
+        assert re.search(r"^disallowedTools: Agent, Task, Workflow$", card_md, re.M), card_md
+        window = re.search(r"^autoCompactWindow: (\d+)$", card_md, re.M)  # at 100000 card agents, which start near 39k, compacted at 66k and thrashed
+        assert window and int(window.group(1)) >= 200000, card_md
         assert re.search(r"^skills:\n  - openkanban:card-lead$", card_md, re.M) and re.search(r"^model: \w+$", card_md, re.M), card_md
         assert "PreCompact" in read(os.path.join(root_dir, "hooks", "hooks.json")) and "recall --compact-instructions" in read(os.path.join(root_dir, "hooks", "hooks.json"))
         # outline: SKILL.md stays short; reference.md holds the detail, with the scratchpad template and the card-agent dispatch

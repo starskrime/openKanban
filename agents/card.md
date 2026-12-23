@@ -3,7 +3,7 @@ name: card
 description: Works one phase of one openKanban card (size, build, review, QA or ship) from its scratchpad with the kanban role skills, in one agent with no nested subagents.
 model: opus
 disallowedTools: Agent, Task, Workflow
-autoCompactWindow: 100000
+autoCompactWindow: 200000
 skills:
   - openkanban:card-lead
 ---
