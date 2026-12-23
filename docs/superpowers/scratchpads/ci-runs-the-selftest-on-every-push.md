@@ -65,6 +65,22 @@ none
 
 Watch groups hung on Linux without `ps`; the process check now reads /proc first.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest watch` -> board.py: selftest passed (watch) (on f2265a5)
+- Diff: 5 files changed, 45 insertions(+), 4 deletions(-)
+- Commits: f2265a5 feat: GitHub runs the selftest on every push
+- Open findings: Two small findings from the separate review, fixed. The macOS job on GitHub had not started when this shipped.
+- Note: branch not rebased on main
+- [x] GitHub runs the whole selftest on every push and pull request, on Linux and macOS — pushed the workflow to a trial branch: GitHub started it by itself, and both Linux jobs (Python 3.9 and 3.13) ran every group and passed in 20 and 33 seconds; the macOS job was still waiting for a machine at GitHub, so macOS is proven only on this Mac
+- [x] a release and GitHub run the same script, and a red group stops both — release.sh and the workflow both call scripts/selftest.sh; it ran here with no red group, and it exits 1 and prints the failed group's output when one is red
+
+## Retro
+
+- Slowed us: GitHub's macOS machines kept the trial waiting
+- Fix waves: 0
+- Open findings at ship: Two small findings from the separate review, fixed. The macOS job on GitHub had not started when this shipped.
+
 ## Release
 
 Every push and pull request now runs the whole selftest on GitHub, on Linux and macOS. The stuck check also works on a small Linux image that has no `ps` command.
