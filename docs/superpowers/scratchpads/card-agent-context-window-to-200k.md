@@ -18,11 +18,11 @@ feat/card-agent-context-window-to-200k
 
 ## Head
 
-none
+f926e8479e6773a590ec9dc96a87a539c989e61f
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — f926e84
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,19 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship card-agent-context-window-to-200k
 
 ## Decisions
 
-none
+- my call: 200000, not unset — why: unset means about 400k on a 1M model, so every late call costs more; 200k leaves over 100k of room above the 39k start.
 
 ## Open findings
 
-none
+none (lead read the 3-file diff; no separate reviewer for a config value)
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest git -> board.py: selftest passed (git)
 
 ## External state
 
@@ -62,11 +62,11 @@ none
 
 ## Notes
 
-none
+Measured 2026-12-22 on 14 openkanban:card transcripts: 65 compactions, trigger 66-72k, first call after compaction 45-66k (median 53k).
 
 ## Release
 
-none
+Card agents get a 200k auto-compact window instead of 100k, so they stop compacting every few minutes.
 
 ## Ledger
 
