@@ -64,6 +64,22 @@ none
 
 none
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on cb4e454)
+- Diff: 2 files changed, 3 insertions(+), 3 deletions(-)
+- Commits: cb4e454 card-lead: the role skills by their current name
+- Open findings: I read the two-line diff myself; no separate reviewer. No open findings.
+- Note: branch not rebased on main
+- [x] card-lead names the role skills openkanban:<role> — card-lead now says openkanban:<role>, the name the Skill tool accepts
+- [x] a selftest fails on any old kanban:<role> name, placeholder included — selftest git was red on card-lead's old placeholder name and is green after the fix
+
+## Retro
+
+- Slowed us: The rename check listed the role names one by one, so the placeholder form slipped through.
+- Fix waves: 0
+- Open findings at ship: I read the two-line diff myself; no separate reviewer. No open findings.
+
 ## Release
 
 The card lead's instructions now name the role skills by their current name, openkanban:<role>. The old kanban:<role> form was left in one place, and a card agent following it would have asked for a skill that no longer exists.
