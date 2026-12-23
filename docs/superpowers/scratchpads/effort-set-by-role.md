@@ -64,6 +64,21 @@ none
 
 Not measured: how this changes quality or cost on a whole card.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on 93761f6)
+- Diff: 3 files changed, 3 insertions(+)
+- Commits: 93761f6 feat: effort set by role
+- Open findings: none
+- Note: branch not rebased on main
+- [x] the card agent runs at medium effort and the reviewer at high, whatever the session uses — both agent files carry it: `effort: medium` for the card agent, `effort: high` for the reviewer, and a test keeps it so
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 
 The card agent works at medium effort and the reviewer at high effort, whatever your session is set to.
