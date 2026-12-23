@@ -15,7 +15,7 @@ from .lessons import lessons_command
 from .metrics import metrics_command
 from .model import Board, card_slugs, main_checkout
 from .moves import move
-from .watch import watch_command
+from .watch import agent_start, agent_stop, watch_command
 from .retro import retro
 from .run import run_retro, run_review
 from .scratchpad import gaps, worktree_of
@@ -377,6 +377,17 @@ def main(args):
             return 2
         if denied:
             print(json.dumps(denied))
+        return 0
+    if args in (["agent-start"], ["agent-stop"]):
+        # Fails open: a lost hand-over is never worth holding an agent.
+        try:
+            root = main_checkout()
+            call = json.load(sys.stdin)
+            said = (agent_start(root) if args == ["agent-start"] else agent_stop(root, call)) if uses_board(root) else None
+            if said:
+                print(json.dumps(said))
+        except Exception:
+            pass
         return 0
     if args == ["update-check"]:
         msg = update_check()

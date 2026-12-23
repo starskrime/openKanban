@@ -12,7 +12,7 @@ from kanban.cli import run
 from kanban.flow import pane_data
 from kanban.hooks import hook
 from kanban.model import Board
-from kanban.watch import heartbeat, watch_rows
+from kanban.watch import agent_start, agent_stop, heartbeat, watch_rows
 
 from .support import patch
 
@@ -24,6 +24,78 @@ def selftest_watch():
     d = os.path.realpath(tempfile.mkdtemp())
     try:
         _watch(d)
+    finally:
+        shutil.rmtree(d)
+
+
+def selftest_agent_hooks():
+    """The scratchpad goes in with a card agent, and the agent is sent back once when it stops with the scratchpad behind."""
+    d = os.path.realpath(tempfile.mkdtemp())
+    pad = os.path.join(d, "docs", "one.md")
+    good = "# Scratchpad\n\n## Step\n\n6 Build\n\n## Done\n\n- [x] size\n\n## Next action\n\nReview.\n"
+
+    def save(text, path=pad):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "x")
+    try:
+        git(d, "init", "-q", "-b", "main")
+        git(d, "config", "user.email", "t@example.com")
+        git(d, "config", "user.name", "t")
+        os.makedirs(os.path.join(d, "docs"))
+        os.makedirs(os.path.join(d, ".claude"))
+        save('{"parallel": 2, "steps": false}', os.path.join(d, ".claude", "kanban.json"))
+        card = CARD.rstrip("\n") + " Scratchpad: `docs/%s.md`.\n"
+        board = "# P\n\nBoard: running\n\n## Doing\n\n" + card % ("One", "one") + card % ("Two", "two") + "\n## Backlog\n\n## Blocked\n\n## Shipped\n"
+        save(board, os.path.join(d, "backlog.md"))
+        save(good)
+        save(good, os.path.join(d, "docs", "two.md"))
+        go = lambda slug, kind="openkanban:card": hook(d, {"tool_name": "Agent", "session_id": "s", "tool_input": {"description": "card:%s: lead" % slug, "prompt": "p", "subagent_type": kind}})
+        # in: one waiting dispatch gets its scratchpad, once; two waiting at the same time are not guessed at
+        assert agent_start(d, now=T) is None, "no dispatch waits"
+        go("one")
+        out = agent_start(d)
+        assert "docs/one.md" in out["hookSpecificOutput"]["additionalContext"] and "Review." in out["hookSpecificOutput"]["additionalContext"], out
+        assert agent_start(d) is None, "given once"
+        go("one")
+        go("two")
+        assert agent_start(d) is None and agent_start(d) is None, "two wait: neither is guessed"
+        go("one", "Explore")
+        assert agent_start(d) is None, "only card agents"
+        go("two")
+        save(good + "x" * 10000, os.path.join(d, "docs", "two.md"))
+        assert agent_start(d) is None, "over the hook's text limit: the agent reads it itself"
+        # out: refused once while the scratchpad is behind, then let go
+        subs = os.path.join(d, ".git", "log", "subagents")
+        os.makedirs(subs)
+        n = [0]
+
+        def stop(card="one", again=False, **k):  # a new agent each time, unless `again`
+            n[0] += 0 if again else 1
+            name = os.path.join(subs, "agent-a%d" % n[0])
+            with open(name + ".jsonl", "w", encoding="utf-8") as f:
+                f.write(json.dumps({"timestamp": "2026-11-01T00:00:00.000Z"}) + "\n")
+            with open(name + ".meta.json", "w", encoding="utf-8") as f:
+                json.dump({"description": "card:%s: lead" % card}, f)
+            return agent_stop(d, dict({"agent_id": "a%d" % n[0], "transcript_path": os.path.join(d, ".git", "log.jsonl"), "hook_event_name": "SubagentStop"}, **k))
+        assert stop() is None, "written since the agent began, committed, complete"
+        os.utime(pad, (T - 60, T - 60))
+        assert "not updated" in stop()["reason"], stop()
+        assert stop(again=True) is None, "one refusal per agent"
+        assert stop(stop_hook_active=True) is None, "never twice in a row"
+        out = stop(hook_event_name="PreToolUse")["hookSpecificOutput"]
+        assert out["permissionDecision"] == "deny" and "not updated" in out["permissionDecisionReason"], out
+        save(good.replace("Review.", ""))
+        assert "Next action" in stop()["reason"]
+        with open(pad, "w", encoding="utf-8") as f:
+            f.write(good + "more\n")
+        assert "commit" in stop()["reason"]
+        assert stop("other") is None and agent_stop(d, {"agent_id": "zz"}) is None, "not a known card: let go"
+        save(good)
+        save(board.replace("## Doing\n\n" + card % ("One", "one"), "## Doing\n\n"), os.path.join(d, "backlog.md"))
+        os.utime(pad, (T - 60, T - 60))
+        assert stop() is None, "a shipped or blocked card has nothing to hand on"
     finally:
         shutil.rmtree(d)
 

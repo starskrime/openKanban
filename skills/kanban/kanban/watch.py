@@ -5,12 +5,14 @@ import json
 import os
 import re
 import time
+from datetime import datetime
 
-from .base import _read_json, common_file, git
+from .base import _read_json, common_file, git, read_text, write_atomic
 from .config import load_config
 from .hooks import CARD_PREFIX
 from .metrics import flow_metrics
 from .model import Board, card_slugs
+from .scratchpad import scratchpad_sections
 
 KEEP = 10  # hashes kept per card
 
@@ -106,3 +108,65 @@ def watch_command(root, args):
     rows = watch_rows(root)
     print(json.dumps(rows) if "--json" in args else watch_text(rows))
     return 0
+
+
+def _dispatches(root):
+    return common_file(root, "kanban-dispatch.json")
+
+
+def note_dispatch(root, slug):
+    """The hook let a card agent start for this card: agent_start hands it the card's scratchpad. Never raises."""
+    try:
+        path = _dispatches(root)
+        write_atomic(path, json.dumps(dict(_read_json(path) or {}, **{slug: time.time()})))
+    except OSError:
+        pass
+
+
+def agent_start(root, now=None):
+    """SubagentStart for a card agent: its scratchpad as context. The event does not say which card, so it answers only when exactly one
+    dispatch from the last 30 s waits; with several, or a scratchpad over the hook's 10,000 character limit, the agent reads the file itself."""
+    now = time.time() if now is None else now
+    path = _dispatches(root)
+    waiting = [s for s, ts in (_read_json(path) or {}).items() if 0 <= now - ts < 30]
+    if len(waiting) != 1:
+        return None
+    os.remove(path)
+    card = next((c for c, _, sl in card_slugs(Board(root)) if sl == waiting[0]), None)
+    pad = read_text(os.path.join(root, card.scratchpad)).partition("\n## Ledger\n")[0].strip() if card and card.scratchpad else ""
+    if not pad or len(pad) > 9000:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": "Your card's scratchpad (%s), as it is now; no need to read it again:\n\n%s" % (card.scratchpad, pad)}}
+
+
+def agent_stop(root, call):
+    """A card agent is about to report (PreToolUse on SubagentHandback, which ends its run in auto mode) or to stop (SubagentStop): one refusal
+    per agent while the scratchpad the next agent starts from is behind; after that it always passes."""
+    who = str(call.get("agent_id") or "")
+    log = os.path.join(str(call.get("transcript_path") or "")[:-len(".jsonl")], "subagents", "agent-%s" % who)
+    named = CARD_PREFIX.match(str((_read_json(log + ".meta.json") or {}).get("description") or ""))
+    card = next((c for c, _, sl in card_slugs(Board(root)) if named and sl == named.group(1)), None)
+    told = common_file(root, "kanban-sent-back.json")
+    sent = _read_json(told) or {}
+    if not card or not card.scratchpad or call.get("stop_hook_active") or who in sent:
+        return None  # shipped, blocked, not a board agent, or sent back already
+    path = os.path.join(root, card.scratchpad)
+    parts = scratchpad_sections(read_text(path))
+    behind = ['"## %s" is empty' % h for h in ("Step", "Done", "Next action") if not parts.get(h)]
+    try:
+        with open(log + ".jsonl", encoding="utf-8") as f:
+            began = re.search(r'"timestamp":\s*"([^"]+)"', f.readline())
+        if began and os.path.getmtime(path) < datetime.fromisoformat(began.group(1).replace("Z", "+00:00")).timestamp():
+            behind.append("it was not updated since you began")
+    except (OSError, ValueError):
+        pass
+    if git(root, "status", "--porcelain", "--", card.scratchpad, "backlog.md").stdout.strip():
+        behind.append("it or backlog.md is not committed on main")
+    if not behind:
+        return None
+    write_atomic(told, json.dumps(dict([(a, ts) for a, ts in sent.items() if time.time() - ts < 86400], **{who: time.time()})))
+    why = ("The next card agent starts from %s, and it is behind: %s. Update Step, Done and Next action, commit it with backlog.md on main, then give your report again."
+           % (card.scratchpad, "; ".join(behind)))
+    if call.get("hook_event_name") == "PreToolUse":
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}
+    return {"decision": "block", "reason": why}
