@@ -11,7 +11,7 @@ from datetime import date
 from .base import BoardError, COLUMN, LEGACY, asked, card_slug, read_text
 from .config import GATES, load_config
 from .hooks import drop_lead
-from .model import board_lock, card_slugs, save_board
+from .model import board_lock, card_slugs, open_version, save_board
 from .moves import COLUMN_ARGS, _move_block
 from .scratchpad import gaps, scratchpad_sections, worktree_of
 from .state import tasks as listed_tasks
@@ -70,6 +70,8 @@ def status(board, width=None):
         adopted = sum(e["state"] == "adopted" for e in steps)
         if adopted:
             out.append("adopted steps: %d" % adopted)
+    if open_version(board.root):
+        out += ["", "Merged, not released yet: v%s (board.py release)" % open_version(board.root)]
     if state.startswith("PAUS"):
         out += ["", "/kanban resume to continue"]
     print("\n".join(out))
@@ -188,22 +190,35 @@ def pick(board):
         return _pick(board)
 
 
+def _unreleased(board):
+    """What a stopped board must not hide: cards merged for a release that has not run."""
+    v = open_version(board.root)
+    return " Merged and not released: v%s; `board.py release` puts it out." % v if v else ""
+
+
+def _release_next(board):
+    print("Release: every card of the run is merged and none is in flight. Run `board.py release` (v%s), then pick again." % open_version(board.root))
+    return 0
+
+
 def _pick(board):
     if _stale_pausing(board):
         last = board.last_card
         board.set("paused (%s)" % date.today().isoformat(), "board paused")
         if board.doing:
-            print('Paused: "%s" is now in %s (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, board.inflight()[1], last))
+            print('Paused: "%s" is now in %s (the card "%s" was renamed or replaced). Stop here; /kanban pause now or resume to go on.' % (board.doing.title, board.inflight()[1], last) + _unreleased(board))
         else:
-            print('Paused: "%s" is done. Stop here.' % last)
+            print('Paused: "%s" is done. Stop here.' % last + _unreleased(board))
         return 1
     if board.state == "running" and board.cards_left == 0 and not board.doing_all:
+        if open_version(board.root):
+            return _release_next(board)
         board.set("paused (%s)" % date.today().isoformat(), "board paused")
         print("Paused: the run's cards are done. Stop here.")
         return 1
     reason = board.stop_reason()
     if reason:
-        print(reason + " Stop here.")
+        print(reason + " Stop here." + _unreleased(board))
         return 1
     picked, skipped = 0, []
     while board.state == "running" and board.cards_left != 0 and len(board.inflight_all()) < board.limit:
@@ -257,6 +272,8 @@ def _pick(board):
         for card, column in flight:
             print('%s: "%s"' % (column, card.title))
         return 0
+    if open_version(board.root):
+        return _release_next(board)
     print("Nothing to pick: Backlog is empty or on HOLD.")
     return 1
 

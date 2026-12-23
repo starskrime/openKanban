@@ -105,6 +105,7 @@
     $("tests").value = c.tests || "";
     $("ship").value = (c.release || []).join("\n");
     $("block").value = (c.release_commands || []).join("\n");
+    $("per-run").checked = c.release_per === "run";
     $("opt").checked = !!c.prompt_optimizer;
     $("parallel").value = c.parallel || 1;
     var nt = c.notify || {};
@@ -164,7 +165,7 @@
       framework: f ? f.value : "none", models: models,
       tools: Array.prototype.map.call(document.querySelectorAll("#tools input:checked"), function (b) { return b.value; }),
       prompt_optimizer: $("opt").checked, parallel: Number($("parallel").value), tests: $("tests").value.trim(),
-      release: lines("ship"), release_commands: lines("block"),
+      release: lines("ship"), release_commands: lines("block"), release_per: $("per-run").checked ? "run" : "card",
       gates: Array.prototype.map.call(document.querySelectorAll("#gates input:checked"), function (b) { return b.value; }),
       ready: Array.prototype.map.call(document.querySelectorAll("#ready-list input:checked"), function (b) { return b.value; }),
       done: Array.prototype.map.call(document.querySelectorAll("#done-list input:checked"), function (b) { return b.value; }),
@@ -285,6 +286,7 @@
       "Tools: " + (cfg.tools.length ? cfg.tools.join(", ") : "none"),
       "Test command: " + (cfg.tests || "from CLAUDE.md"),
       "Ship steps: " + (cfg.release.length ? cfg.release.join("; ") : "merge fast-forward to main and push"),
+      "Release: " + (cfg.release_per === "run" ? "once per run" : "with every card"),
       "Blocked while paused: " + (cfg.release_commands.length ? cfg.release_commands.length + " pattern" + (cfg.release_commands.length > 1 ? "s" : "") : "git push, git merge and gh pr merge only"),
       "Approval gates: " + ((cfg.gates || []).length ? cfg.gates.join(", ") : "none"),
       "Ready checks: " + ((cfg.ready || []).length ? cfg.ready.join(", ") : "off"),

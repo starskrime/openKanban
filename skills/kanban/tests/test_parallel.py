@@ -15,10 +15,10 @@ from datetime import date
 from kanban.base import BoardError, HEADINGS, common_file, git, read_text, write_atomic
 from kanban.cards import digest, notify_log
 from kanban.cli import run
-from kanban.flow import pane_data, shipped_all
+from kanban.flow import pane_data, shipped_all, shipped_entries
 from kanban.hooks import drop_lead, hook, read_leads, write_lead
 from kanban.metrics import flow_metrics
-from kanban.model import Board, shipping_title
+from kanban.model import Board, open_version, shipping_title
 from kanban.moves import COLUMN_ARGS
 from kanban.ship import _shipped_entry, ship_version
 from kanban.steps import step_brief
@@ -1082,6 +1082,118 @@ def selftest_parallel_ship():
         rc, out = run_cli(d, *ship_args(d, tools, "ann"))
         assert rc == 0 and "Shipped ann as v0.29.0" in out, (rc, out)
         assert git(d, "tag", "--list", "v*").stdout.split() == ["v0.28.0", "v0.29.0"] and [e[0] for e in events(log)] == ["ts", "te"], "released twice"
+
+        # one release per run: each card is tested and merged, the notes gather under one open version, and one release puts them out
+        d, tools, log, wts = repo([("Ann", "ann", "fix/ann", ""), ("Bob", "bob", "feat/bob", "")])
+        cfg = os.path.join(d, ".claude/kanban.json")
+        with open(cfg, encoding="utf-8") as f:
+            conf = dict(json.load(f), release_per="run")
+        with open(cfg, "w", encoding="utf-8") as f:
+            json.dump(conf, f)
+        git(d, "commit", "-qam", "one release per run")
+        assert "Nothing to release" in run_cli(d, "release")[1]
+        for slug in ("ann", "bob"):
+            rc, out = run_cli(d, *ship_args(d, tools, slug))
+            assert rc == 0 and "Merged %s for v0.29.0" % slug in out, (rc, out)
+            assert "Release: " not in run_cli(d, "pick")[1] or slug == "bob", "not while a card is in flight"
+        assert [e[0] for e in events(log)] == ["ts", "te"] * 2 and git(d, "tag", "--list", "v0.29*").stdout == "", "tested each, released none"
+        with open(os.path.join(d, "CHANGELOG.md"), encoding="utf-8") as f:
+            text = f.read()
+        assert text.count("## [0.29.0]") == 1 and text.index("Did the ann") < text.index("Did the bob") < text.index("## [0.28.0]"), text
+        assert [e["version"] for e in shipped_entries(Board(d).sections["Shipped"])] == ["0.29.0", "0.29.0"]
+        rc, out = run_cli(d, "pick")
+        assert rc == 0 and out.startswith("Release: ") and "v0.29.0" in out and "Merged, not released yet: v0.29.0" in run_cli(d, "status")[1], out
+        rc, out = run_cli(d, "release", "--release", "false")
+        assert rc == 1 and "run board.py release again" in out and git(d, "tag", "--list", "v0.29*").stdout == "", out
+        # neither a pause nor going back to one release per card hides what is merged
+        assert run_cli(d, "pause", "now")[0] == 0 and "Merged and not released: v0.29.0" in run_cli(d, "pick")[1] and run_cli(d, "resume")[0] == 0
+        for per in ("card", "run"):
+            with open(cfg, "w", encoding="utf-8") as f:
+                json.dump(dict(conf, release_per=per), f)
+            assert "Merged, not released yet: v0.29.0" in run_cli(d, "status")[1], per
+        # origin does not answer: the tag may be there, so it stays and the way to finish is named
+        git(d, "remote", "add", "origin", os.path.join(d, "nowhere.git"))
+        rc, out = run_cli(d, "release")
+        assert rc == 1 and "git push --atomic origin main v0.29.0" in out and git(d, "tag", "--list", "v0.29*").stdout.strip() == "v0.29.0", out
+        git(d, "tag", "-d", "v0.29.0")
+        # origin refuses the push and has no such tag: the tag is taken back, so the release can run again
+        bare = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(bare)
+        git(bare, "init", "-q", "--bare", "-b", "main")
+        with open(os.path.join(bare, "hooks", "pre-receive"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(os.path.join(bare, "hooks", "pre-receive"), 0o755)
+        git(d, "remote", "set-url", "origin", bare)
+        rc, out = run_cli(d, "release")
+        assert rc == 1 and "run board.py release again" in out and git(d, "tag", "--list", "v0.29*").stdout == "", out
+        git(d, "remote", "remove", "origin")
+        rc, out = run_cli(d, "release", "--release", "sh " + os.path.join(tools, "release.sh"))
+        assert rc == 0 and "Released v0.29.0" in out and git(d, "tag", "--list", "v0.29*").stdout.strip() == "v0.29.0", out
+        assert "Nothing to release" in run_cli(d, "release")[1] and "Nothing to pick" in run_cli(d, "pick")[1]
+        assert not git(d, "status", "--porcelain").stdout.strip()
+
+        def commit_all(d, message):
+            git(d, "add", "-A")
+            git(d, "commit", "-qm", message)
+
+        def run_repo(cards, tests="true"):
+            d, tools, log, wts = repo(cards, tests=tests)
+            cfg = os.path.join(d, ".claude/kanban.json")
+            write_atomic(cfg, json.dumps(dict(json.loads(read_text(cfg)), release_per="run")))
+            commit_all(d, "one release per run")
+            return d, tools, log, wts
+
+        # a release that makes no tag here (npm publish) runs once; in the default mode it is not asked for at all
+        d, tools, log, wts = run_repo([("Ann", "ann", "feat/ann", "")])
+        assert run_cli(d, *ship_args(d, tools, "ann"))[0] == 0
+        once = "sh -c 'echo published >> %s'" % log
+        assert run_cli(d, "release", "--release", once)[0] == 0 and "Nothing to release" in run_cli(d, "release", "--release", once)[1]
+        assert read_text(log).count("published") == 1
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])
+        assert run_cli(d, *ship_args(d, tools, "ann", release="true"))[0] == 0 and "Nothing to pick" in run_cli(d, "pick")[1]
+
+        # no test command: no default release; a tag that never reached origin is said, not called released
+        d, tools, log, wts = run_repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")], tests="")
+        origin = os.path.realpath(tempfile.mkdtemp())
+        dirs.append(origin)
+        git(origin, "init", "-q", "--bare", "-b", "main")
+        assert run_cli(d, *ship_args(d, tools, "ann"))[0] == 0
+        rc, out = run_cli(d, "release")
+        assert rc == 1 and "--tests" in out and git(d, "tag", "--list", "v0.29*").stdout == "", out
+        # a card merged for the run and then changed again is tested and merged again, never archived with commits left behind
+        text = read_text(os.path.join(d, "backlog.md"))
+        entry = next(l for l in text.split("\n") if l.startswith("- **Ann**"))
+        card = '- **Ann** (asked 2026-01-01) — user: "x". Size: small. Branch: feat/ann. Scratchpad: `docs/superpowers/scratchpads/ann.md`.'
+        write_atomic(os.path.join(d, "backlog.md"), text.replace(entry + "\n", "").replace("## QA\n\n", "## QA\n\n%s\n" % card))
+        os.remove(os.path.join(d, "docs/superpowers/cards/ann.md"))
+        commit_all(d, "ann is back in QA")
+        git(wts["ann"], "rebase", "-q", "main")
+        os.makedirs(os.path.join(wts["ann"], "docs/superpowers/scratchpads"), exist_ok=True)
+        write_atomic(os.path.join(wts["ann"], "docs/superpowers/scratchpads/ann.md"), "# Scratchpad: Ann\n\n## Release\n\nAnn again.\n")
+        write_atomic(os.path.join(wts["ann"], "more.txt"), "more\n")
+        commit_all(wts["ann"], "more work")
+        rc, out = run_cli(d, *ship_args(d, tools, "ann"))
+        assert rc == 0 and os.path.exists(os.path.join(d, "more.txt")), (rc, out)
+        # a section written on top meanwhile does not take the next card's notes
+        path = os.path.join(d, "CHANGELOG.md")
+        write_atomic(path, read_text(path).replace("## [0.29.0]", "## [Unreleased]\n\n- mine\n\n## [0.29.0]", 1))
+        commit_all(d, "notes of my own")
+        rc, out = run_cli(d, *ship_args(d, tools, "bob"))
+        text = read_text(path)
+        assert rc == 0 and text.count("## [0.29.0]") == 1 and text.index("## [0.29.0]") < text.index("Did the bob"), (out, text)
+        git(d, "remote", "add", "origin", origin)
+        rc, out = run_cli(d, "release", "--release", "sh -c 'git tag -a v$1 -m x; exit 1' x")
+        assert rc == 1 and "git push --atomic origin main v0.29.0" in out, out
+        rc, out = run_cli(d, "release")
+        assert rc == 1 and "origin does not have the tag" in out and "Nothing to release" not in out, out
+        git(d, "push", "-q", "--atomic", "origin", "main", "v0.29.0")
+        assert "Nothing to release" in run_cli(d, "release")[1]
+
+        # a CHANGELOG whose newest section ship did not write (its tag has no v) is not an open release
+        d, tools, log, wts = repo([("Ann", "ann", "feat/ann", "")])
+        git(d, "tag", "-d", "v0.28.0")
+        git(d, "tag", "0.28.0")
+        assert open_version(d) == "" and "Nothing to release" in run_cli(d, "release")[1]
 
         # a mutator during a ship waits for it
         d, tools, log, wts = repo([("Ann", "ann", "feat/ann", ""), ("Bob", "bob", "feat/bob", "")])

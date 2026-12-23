@@ -20,7 +20,7 @@ from .retro import retro
 from .run import run_retro, run_review
 from .scratchpad import gaps, worktree_of
 from .review import reviewed
-from .ship import archive, default_branch, evidence, ship
+from .ship import archive, default_branch, evidence, release_run, ship
 from .state import task
 from .steps import ready_missing, step, step_brief, steps_gate_message
 from .tokens import last_kanban_session, tokens
@@ -127,6 +127,14 @@ def run(args, root):
         opts = dict(zip(args[2::2], args[3::2]))
         try:
             ship(root, args[1], opts.get("--tests"), opts.get("--release"))
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "release" and len(args) in (1, 3, 5) and all(a in ("--tests", "--release") for a in args[1::2]) and len(set(args[1::2])) == len(args[1::2]):
+        opts = dict(zip(args[1::2], args[2::2]))
+        try:
+            release_run(root, opts.get("--release"), opts.get("--tests"))
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1

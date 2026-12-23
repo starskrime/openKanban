@@ -13,7 +13,7 @@ from .base import BoardError, MAX_PARALLEL, RELEASE, SKELETON, top_part, write_a
 FRAMEWORKS = ("superpowers", "speckit", "bmad", "none")
 DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False, "prompt_optimizer": False, "parallel": 1,
             "models": {"orchestrator": {"model": "opus"}},  # the session and each openkanban:card agent; the other roles are skills
-            "tests": "", "release": [], "release_commands": [], "gates": [],
+            "tests": "", "release": [], "release_commands": [], "release_per": "card", "gates": [],
             "ready": ["size", "accept"], "done": ["tests", "checks", "release"],
             "notify": {"desktop": False, "bell": False, "command": ""},
             "watch": {"idle_minutes": 10, "loop_count": 3}}
@@ -259,6 +259,8 @@ def check_setup(body):
     parallel = body.get("parallel", DEFAULTS["parallel"])
     if type(parallel) is not int or not 1 <= parallel <= MAX_PARALLEL:
         raise BoardError("parallel must be a whole number from 1 to %d" % MAX_PARALLEL)
+    if body.get("release_per", "card") not in ("card", "run"):
+        raise BoardError('release_per must be "card" or "run"')
     gates = body.get("gates", [])
     if not isinstance(gates, list) or any(g not in GATES for g in gates):
         raise BoardError("gates must be a list of: " + ", ".join(GATES))
@@ -279,6 +281,8 @@ def check_setup(body):
               "gates": [g for g in GATES if g in gates], **lists,
               "notify": {"desktop": notify_in.get("desktop", False), "bell": notify_in.get("bell", False),
                          "command": notify_in.get("command", "").strip()[:500]}}
+    if "release_per" in body:
+        config["release_per"] = body["release_per"]
     if "release_commands" in body:
         patterns = body["release_commands"]
         if not isinstance(patterns, list) or not all(isinstance(p, str) for p in patterns):

@@ -10,7 +10,7 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py" *)
 
 openKanban is a factory that drives the development process; the roles below are its stations.
 
-**Security rule.** Nothing irreversible happens without the user's approval, and only the user gives it: starting a run (`start`, `resume`, `continue`, or Start on the web board) approves that run's ships (the push, tag and release of `board.py ship`); any other irreversible act (deleting data or work, force-push, rewriting pushed history, publishing a secret or anything outside the repo, editing files outside it, changing what a ship runs: `notify`, `tests`, `release` in kanban.json) sends the card to Blocked as "Waits on you: approve <what>."
+**Security rule.** Nothing irreversible happens without the user's approval, and only the user gives it: starting a run (`start`, `resume`, `continue`, or Start on the web board) approves that run's ships (the push, tag and release of `board.py ship` or `board.py release`); any other irreversible act (deleting data or work, force-push, rewriting pushed history, publishing a secret or anything outside the repo, editing files outside it, changing what a ship runs: `notify`, `tests`, `release` in kanban.json) sends the card to Blocked as "Waits on you: approve <what>."
 
 You are the lead: you dispatch the agents that work each card (`openkanban:card` builds and ships, the read-only `openkanban:reviewer` reviews), guided by **Role rules** below; the other roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:researcher`, `openkanban:optimizer`); only `/kanban setup` is interactive, plus the start-now question after `backlog add` on an idle board.
 
@@ -91,5 +91,5 @@ The Lead is a lazy principal engineer who understands the board before deciding.
 8. At intake quote the user verbatim, add nothing and start nothing; the optimizer and drift check run as skills in this session (ref § Intake).
 9. A card's `Note (you, …)` lines and web board events are the user's instructions for it.
 10. Read only card-agent reports, not diffs or card files.
-11. After a ship check that main matches origin, the tag is pushed and no worktree is left.
+11. After a ship (with `release_per: "run"`, after `board.py release`) check that main matches origin, the tag is pushed and no worktree is left.
 12. With card agents running keep one `board.py watch --until-stuck` in the background, start it again after acting on what it says, and check on nothing in between, because each check re-reads your whole context: a card's first stuck verdict gets a `SendMessage` nudge, its second a `TaskStop` and a fresh card agent from the scratchpad, its third Blocked with `Waits on you: stuck in <phase>`; a card agent that fails with `Autocompact is thrashing` gets a fresh one briefed with `board.py brief <slug> --restart`, and a second thrash splits the card or sends it to Blocked.

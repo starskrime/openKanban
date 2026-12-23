@@ -21,6 +21,7 @@ Several tasks become several cards, each quoting its own part. Commit: `git comm
 ## Pick
 - `Doing:`, `Ready for review:`, `QA:` → resume at its `Phase` via its Branch, Spec, Plan, Scratchpad links.
 - `Next:` → step 3.
+- `Release:` (config `release_per: "run"`) → run `board.py release` in its own call, check the tag on origin, then pick again; an error: do what it says.
 - `Resume: "<title>" (Phase: <phase>)` → move back (`review`: `board.py move <slug> review`; `qa`: `board.py move <slug> qa`), resume at its Phase, no re-size or isolate; missing worktree: `git worktree add <path> <branch>`.
 - Refuses → print `board.py status`, stop.
 

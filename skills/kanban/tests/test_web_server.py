@@ -764,6 +764,7 @@ def check_08_setup(call, raw, read, shutil, web, write):
                         "models": {"orchestrator": {"model": "haiku"}}}
                 bad_fw = dict(good, framework="rails")
                 bad_model = dict(good, models={"orchestrator": {"model": "gpt"}})
+                assert check_setup(dict(good, release_per="run"))[0]["release_per"] == "run" and "release_per" not in check_setup(good)[0]
                 bad_pattern = dict(good, release_commands=["("])
                 for bad in (bad_fw, bad_model, dict(good, models={"orchestrator": {"model": "opus"}, "review": {"model": "haiku", "mode": "native"}})):
                     assert call(srv, tok, "/api/save", bad)[0] == 400 and not os.path.exists(os.path.join(web, ".claude", "kanban.json"))

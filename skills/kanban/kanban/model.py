@@ -500,6 +500,18 @@ class Board:
             self.__init__(self.root)
 
 
+def run_version(root):
+    """The newest version `ship` merged cards for without releasing them (its `unreleased vX.Y.Z (<slug>)` commits, written only with `release_per: "run"`), released since or not."""
+    found = re.match(r"unreleased v(\d+\.\d+\.\d+) \(", git(root, "log", "-1", "-E", "--format=%s", r"--grep=^unreleased v[0-9.]+ \(").stdout)
+    return found.group(1) if found else ""
+
+
+def open_version(root):
+    """run_version while it has no tag, else "". Whatever `release_per` says now, so merged work is not forgotten when the setting changes."""
+    v = run_version(root)
+    return v if v and git(root, "rev-parse", "-q", "--verify", "refs/tags/v" + v).returncode else ""
+
+
 def card_slugs(board):
     """[(card, column, slug)] for every in-flight card, slugs from card_slug with one shared taken set (as step briefs and move do)."""
     taken = set()

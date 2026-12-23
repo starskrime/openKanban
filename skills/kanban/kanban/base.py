@@ -27,6 +27,7 @@
   board.py step <slug> <name> [--note T] [--skip WHY] [--red] [--adopt a,b] [--skip-planning WHY]  log a framework step in the scratchpad's ## Steps (order, proofs, skips)
   board.py brief <slug> [--restart]             the brief for the card's next agent, named on its first line (--restart: stricter context rules after a thrash)
   board.py task <slug> ["<name>" | <n> done [<commit>]]  a larger card's tasks: list, add one, tick one off; kept in the card's state file
+  board.py release [--tests "<cmd>"] [--release "<cmd>"]  with release_per "run": one release for every card merged since the last one
   board.py reviewed <slug>     the reviewer's saved report into the scratchpad's Open findings, the card on to its fixes (one commit)
   board.py brief <slug> <step> [--role <role>]  the filled header for a subagent brief (framework, step, role, skill to invoke first, the card's words)
   board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count

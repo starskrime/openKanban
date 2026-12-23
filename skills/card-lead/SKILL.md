@@ -36,7 +36,7 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 14. Run only the touched test groups; the full suite runs once, at release.
 15. Claim green only with the command and its output in hand.
 16. In QA use each Accept item the way its user would (a browser for a UI card, the real command for a CLI card) and record what you saw with `board.py evidence`, one `--check "<item> :: <what you saw>"` each, because a green test shows the code agrees with the test, not that the feature works; then write `## Release` and `board.py retro`.
-17. Run `board.py ship <slug>` in its own Bash call and check its `Shipped` line, the card's Shipped entry and the merge on main (ship pushes them).
+17. Run `board.py ship <slug>` in its own Bash call and check its `Shipped` line, the card's Shipped entry and the merge on main (ship pushes them; after `Merged <slug> for v…` nothing is tagged or pushed yet, and the Lead releases the run).
 18. Ship each card once done, not in a batch.
 19. A card waiting on the user or a third party goes to Blocked with "Waits on <who>: <action>." and `board.py notify blocked`.
 20. Work only the stage your brief names (size and build, or fixes, QA and ship): at its end write Step, Done and Next action, commit the card and scratchpad on main, and reply "Phase done: <next phase>"; otherwise reply to the Lead in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings.

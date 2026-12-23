@@ -49,6 +49,7 @@
           <span class="help" id="help-ship2">One step per line, for example <code>git push</code> or <code>npm publish</code>. Leave empty to merge fast-forward to main and push.</span>
           <span class="form-error" id="err-ship" role="alert"></span>
         </div>
+        <label class="choice" for="per-run"><input type="checkbox" id="per-run" aria-describedby="help-per-run"><span><strong>One release per run</strong> <span class="choice__desc" id="help-per-run">Each card is still tested and merged on its own; tag, push and release happen once, when the run's cards are done. Off: every card is its own release.</span></span></label>
         <div class="field">
           <label for="block">Commands to block while paused</label>
           <textarea id="block" rows="3" autocomplete="off" spellcheck="false" aria-describedby="help-block err-block suggest-note"></textarea>
