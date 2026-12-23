@@ -5,11 +5,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
+## Ready for review
+
 - **Release runs the test groups side by side** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/release-runs-the-test-groups-side-by-side.md`. Branch: `feat/release-runs-the-test-groups-side-by-side`.
   Prompt: My call, not the user's words: about 30 releases are ahead and each waits minutes for a serial selftest; run every group side by side and still stop on a red one.
   Accept: release.sh runs every selftest group, six at a time, each in its own process; one red group stops the release before anything is tagged or pushed; the full run takes under half the time it took
-
-## Ready for review
 
 ## QA
 
