@@ -5,11 +5,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
+## Ready for review
+
 - **Only the user approves a gate** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/only-the-user-approves-a-gate.md`. Branch: `fix/only-the-user-approves-a-gate`.
   Prompt: The PreToolUse hook refuses board.py approve and /api/approve from an agent, as it does for lessons, and a CLI approval is not labelled (web) in git; done when a selftest shows the hook refusing both and the user's own terminal still working.
   Accept: the hook refuses board.py approve and /api/approve from any agent and says how the user approves; the same command in the user's own terminal still approves; git names a CLI approval (terminal) and a web one (web)
-
-## Ready for review
 
 ## QA
 
