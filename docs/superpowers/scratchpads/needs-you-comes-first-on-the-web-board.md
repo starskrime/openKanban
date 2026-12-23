@@ -18,11 +18,11 @@ feat/needs-you-comes-first-on-the-web-board
 
 ## Head
 
-none
+0e5756272d6e57439c9f6de8b19711e99f19924f
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 0e57562
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship needs-you-comes-first-on-the-web-board
 
 ## Decisions
 
-none
+
 
 ## Open findings
 
-- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: closing a card opened from the panel jumped down the page. Fixed.
-- Verdict: ship.
+One finding from the separate review, fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest web -> board.py: selftest passed (web)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+What waits on you now comes first on the web board: a Needs you panel lists each card with the button that moves it on.
 
 ## Ledger
 
