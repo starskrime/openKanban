@@ -18,11 +18,11 @@ feat/one-main-button-per-card
 
 ## Head
 
-none
+dcec9e4c7e2ae59a4d88d1e4fdb0630180b4c90b
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — dcec9e4
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship one-main-button-per-card
 
 ## Decisions
 
-none
+- my call: the browser's own popover, so a scrolling column cannot cut the menu off; it needs a browser from 2024 or later
 
 ## Open findings
 
-- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: the focus was lost after saving an edit. Fixed.
-- Verdict: ship after that fix.
+One finding from the separate review, fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest web -> board.py: selftest passed (web)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+Each card on the web board has one main button; the rest sit under More, which works from the keyboard. The header's Pause menu uses the same code.
 
 ## Ledger
 
