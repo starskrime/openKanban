@@ -5,7 +5,8 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Release runs the test groups side by side** (asked 2026-12-22) — user: "make slow commands finish sooner. Still run every test". Size: ?. Phase: intake.
+- **Release runs the test groups side by side** (asked 2026-12-22) — user: "make slow commands finish sooner. Still run every test". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/release-runs-the-test-groups-side-by-side.md`. Branch: `feat/release-runs-the-test-groups-side-by-side`.
+  Accept: release.sh runs every selftest group, six at a time, each in its own process; one red group stops the release before anything is tagged or pushed; the full run takes under half the time it took
 
 ## Ready for review
 
