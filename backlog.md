@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Tokens, agent and diff on the card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/tokens-agent-and-diff-on-the-card.md`. Branch: `feat/tokens-agent-and-diff-on-the-card`.
-  Prompt: Show on a web board card the tokens used so far, the current agent and phase, and a way to see the branch diff; related to the held idea about a token budget.
-  Accept: a card being worked shows its agent and the tokens used so far; its window shows the branch diff, kept up to date
-
 ## QA
 
+- **Tokens, agent and diff on the card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/tokens-agent-and-diff-on-the-card.md`. Branch: `feat/tokens-agent-and-diff-on-the-card`.
+  Prompt: Show on a web board card the tokens used so far, the current agent and phase, and a way to see the branch diff; related to the held idea about a token budget.
+  Accept: a card being worked shows its agent and the tokens used so far; its window shows the branch diff, kept up to date
 
 ## Backlog
 
