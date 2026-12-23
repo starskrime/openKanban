@@ -5,11 +5,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Empty orange pill and double progress** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/empty-orange-pill-and-double-progress.md`. Branch: `fix/empty-orange-pill-and-double-progress`.
+## Ready for review
+
+- **Empty orange pill and double progress** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/empty-orange-pill-and-double-progress.md`. Branch: `fix/empty-orange-pill-and-double-progress`.
   Prompt: The header shows an empty orange pill when nothing needs the user (the hidden attribute loses to .badge), and a card shows its progress twice; fix both.
   Accept: no empty pill shows on the board; a card shows its progress once
-
-## Ready for review
 
 ## QA
 
