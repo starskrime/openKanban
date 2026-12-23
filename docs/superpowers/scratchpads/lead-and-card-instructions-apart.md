@@ -18,11 +18,11 @@ feat/lead-and-card-instructions-apart
 
 ## Head
 
-none
+001ad00960a2a718ace76355a04b71f55d1a96b8
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 001ad00
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship lead-and-card-instructions-apart
 
 ## Decisions
 
-none
+- my call: one new file, `card.md`, instead of one per step
 
 ## Open findings
 
-- Separate read-only review: the clause to commit at a pick was lost, the pause text missed two cases, and the hook still pointed at the old file. All fixed.
-- Verdict: ship.
+Three findings from the separate review, fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest git -> board.py: selftest passed (git)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The Lead and the card agent each get only their own instructions. A card agent is now sent about half as much text as before.
 
 ## Ledger
 
