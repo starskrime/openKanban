@@ -1,5 +1,11 @@
 # Scratchpad: Examples for Accept, findings and scratchpad
 
+## Card line
+
+- **Examples for Accept, findings and scratchpad** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/examples-for-accept-findings-and-scratchpad.md`. Branch: `feat/examples-for-accept-findings-and-scratchpad`.
+  Prompt: Add one good Accept line, one good review finding and one good scratchpad example, and drop the rules they make needless.
+  Accept: the instructions show one good Accept line, one good finding and a scratchpad in mid-card; the scratchpad example cannot drift from the template
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Add one good Accept line, one good review finding and one good scratchpad example, and drop the rules they make needless.
-
-## Branch
-
-feat/examples-for-accept-findings-and-scratchpad
-
-## Worktree
-
-.claude/worktrees/examples-for-accept-findings-and-scratchpad
-
-## Head
-
-83d2bb5bc6038f2a002be052f3929247add5f1bb
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship examples-for-accept-findings-and-scratchpad
 
 ## Decisions
 
@@ -83,7 +65,3 @@ none
 ## Release
 
 The instructions now show an example of a good Accept line, a good review finding and a scratchpad in mid-card.
-
-## Ledger
-
-none
