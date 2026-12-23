@@ -18,11 +18,11 @@ fix/readme-matches-how-cards-are-worked
 
 ## Head
 
-none
+f9af36304733739ec46d2b8b1173eac4084b9809
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — f9af363
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship readme-matches-how-cards-are-worked
 
 ## Decisions
 
-none
+- my call: shipped last, so it describes the finished board
 
 ## Open findings
 
-- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: the review covered the web board it describes; I checked the README's claims against the code myself.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest paths -> board.py: selftest passed (paths)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The README describes the board as it works now: three agents per card, the new web board, and the real default settings.
 
 ## Ledger
 
