@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Empty orange pill and double progress** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/empty-orange-pill-and-double-progress.md`. Branch: `fix/empty-orange-pill-and-double-progress`.
-  Prompt: The header shows an empty orange pill when nothing needs the user (the hidden attribute loses to .badge), and a card shows its progress twice; fix both.
-  Accept: no empty pill shows on the board; a card shows its progress once
 
 ## Backlog
 
@@ -34,6 +31,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Empty orange pill and double progress** — v0.83.1 (2026-12-22): The empty pill in the header is gone, and a card shows its progress once. Story: `docs/superpowers/cards/empty-orange-pill-and-double-progress.md`.
 - **Held ideas apart from ready work** — v0.83.0 (2026-12-22): Ideas on HOLD sit in their own closed group under the Backlog, so the list and its count show what can start now. Search still finds them. Story: `docs/superpowers/cards/held-ideas-apart-from-ready-work.md`.
 - **One main button per card** — v0.82.0 (2026-12-22): Each card on the web board has one main button; the rest sit under More, which works from the keyboard. The header's Pause menu uses the same code. Story: `docs/superpowers/cards/one-main-button-per-card.md`.
 - **Metrics as one line on the web board** — v0.81.0 (2026-12-22): The flow metrics are now one line on the web board that you can open; the board remembers your choice. Story: `docs/superpowers/cards/metrics-as-one-line-on-the-web-board.md`.
@@ -41,7 +39,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Web board shows the whole flow** — v0.79.0 (2026-12-22): The web board shows all six columns side by side on a laptop; empty columns shrink to make room. Story: `docs/superpowers/cards/web-board-shows-the-whole-flow.md`.
 - **Examples for Accept, findings and scratchpad** — v0.78.0 (2026-12-22): The instructions now show an example of a good Accept line, a good review finding and a scratchpad in mid-card. Story: `docs/superpowers/cards/examples-for-accept-findings-and-scratchpad.md`.
 - **Reasons beside the odd rules** — v0.77.1 (2026-12-22): Rules that looked arbitrary now say why in a few words, so the model can apply them sensibly in a new case. Story: `docs/superpowers/cards/reasons-beside-the-odd-rules.md`.
-- **Effort set by role** — v0.77.0 (2026-12-22): The card agent works at medium effort and the reviewer at high effort, whatever your session is set to. Story: `docs/superpowers/cards/effort-set-by-role.md`.
 
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
