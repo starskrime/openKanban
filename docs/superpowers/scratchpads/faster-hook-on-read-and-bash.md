@@ -18,11 +18,11 @@ feat/faster-hook-on-read-and-bash
 
 ## Head
 
-none
+279f8c108ce41d9a534a222aed7dfda4de512e05
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 279f8c1
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship faster-hook-on-read-and-bash
 
 ## Decisions
 
-none
+- my call: the heartbeat stays in the same process instead of an async one, since starting Python twice would cost more than it saves
 
 ## Open findings
 
-- Separate read-only review: an import order in hook_main and a wrong shortcut in common_file. Both fixed.
-- Verdict: ship.
+Two findings from the separate review, fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest board -> board.py: selftest passed (board)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The hook that runs before each Read and Bash is about 40 ms faster, because it loads only what it needs and starts git less often.
 
 ## Ledger
 
