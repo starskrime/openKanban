@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.84.0] - 2026-12-22
+
+### Added
+- A card being worked shows which agent has it, the tokens used so far and when it was last active. Its window has a Diff tab with everything changed so far, files not yet in git included.
+
 ## [0.83.1] - 2026-12-22
 
 ### Fixed
