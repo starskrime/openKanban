@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Old kanban role names left in card-lead** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+- **Old kanban role names left in card-lead** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/old-kanban-role-names-left-in-card-lead.md`. Branch: `fix/old-kanban-role-names-left-in-card-lead`.
   Prompt: card-lead rule 11 names the skills kanban:<role> though the plugin is openkanban; fix it and make the selftest catch the <role> placeholder form too.
+  Accept: card-lead names the role skills openkanban:<role>; a selftest fails on any old kanban:<role> name, placeholder included
 
 ## Ready for review
 
