@@ -299,7 +299,7 @@ INVOKE = {
         "writing-plans": "superpowers:writing-plans", "using-git-worktrees": "superpowers:using-git-worktrees",
         "test-driven-development": "superpowers:test-driven-development", "subagent-driven-development": "superpowers:executing-plans (inline, through the openkanban:implementer skill)",
         "tests": "superpowers:test-driven-development (only to write tests); superpowers:systematic-debugging when red",
-        "requesting-code-review": "superpowers:requesting-code-review", "receiving-code-review": LEAD + " (superpowers:receiving-code-review)",
+        "requesting-code-review": "the read-only openkanban:reviewer agent (the Lead dispatches it)", "receiving-code-review": LEAD + " (superpowers:receiving-code-review)",
         "verification-before-completion": LEAD + " (superpowers:verification-before-completion)",
         "finishing-a-development-branch": LEAD + " (superpowers:finishing-a-development-branch)",
         "systematic-debugging": "superpowers:systematic-debugging"},
@@ -307,11 +307,11 @@ INVOKE = {
         "using-git-worktrees": "superpowers:using-git-worktrees (or git worktree add)", "specify": "/speckit.specify", "clarify": "/speckit.clarify",
         "plan": "/speckit.plan", "tasks": "/speckit.tasks", "analyze": "/speckit.analyze", "implement": "/speckit.implement",
         "tests": "the project's tests; superpowers:test-driven-development only to write tests", "analyze-final": "/speckit.analyze",
-        "final-review": "superpowers:requesting-code-review", "verification": LEAD + " (run the checks the card promised)"},
+        "final-review": "the read-only openkanban:reviewer agent (the Lead dispatches it)", "verification": LEAD + " (run the checks the card promised)"},
     "bmad": {
         "analyst": "the BMAD analyst agent", "pm": "the BMAD pm agent", "architect": "the BMAD architect agent", "po": "the BMAD po agent",
         "using-git-worktrees": "superpowers:using-git-worktrees (or git worktree add)", "dev": "the BMAD dev agent",
-        "tests": "the project's tests; superpowers:test-driven-development only to write tests", "code-review": "the BMAD qa agent",
+        "tests": "the project's tests; superpowers:test-driven-development only to write tests", "code-review": "the read-only openkanban:reviewer agent (the Lead dispatches it)",
         "verification": LEAD + " (run the checks the card promised)"},
     "none": {
         "plan": "write the plan in the scratchpad's ## Plan", "using-git-worktrees": "git worktree add", "implement": "the plan's tasks, tests first",

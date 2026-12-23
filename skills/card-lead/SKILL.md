@@ -17,7 +17,7 @@ Security: nothing irreversible happens without the user's approval; the run's st
 
 Size -> Spec and plan (project) -> Build -> Review -> Final review -> QA -> Ship -> Retro.
 
-Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.py step` with `steps: true`), invokes its role skill (`openkanban:researcher` for unknowns while sizing, `openkanban:implementer` to build and fix, `openkanban:reviewer`, `openkanban:final-reviewer`), then updates the scratchpad's Step, Done and Next action. Review and Final review rebuild their view from `git diff main...` and the card's words, not from memory of writing the code. This agent compacts by size; after a compaction re-read the scratchpad, your memory of the card.
+Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.py step` with `steps: true`), invokes its role skill (`openkanban:researcher` for unknowns while sizing, `openkanban:implementer` to build and fix, `openkanban:final-reviewer`), then updates the scratchpad's Step, Done and Next action. Review is not yours: the Lead gives it to the read-only `openkanban:reviewer` agent, whose report you find under Open findings with `Phase: fix`. Final review rebuilds its view from `git diff main...` and the card's words, not from memory of writing the code. This agent compacts by size; after a compaction re-read the scratchpad, your memory of the card.
 
 ## Rules
 1. Work only your card: no `board.py pick`, no other card, no question to the user.
@@ -39,4 +39,4 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 17. Run `board.py ship <slug>` in its own Bash call and check its `Shipped` line, the card's Shipped entry and the merge on main (ship pushes them).
 18. Ship each card once done, not in a batch.
 19. A card waiting on the user or a third party goes to Blocked with "Waits on <who>: <action>." and `board.py notify blocked`.
-20. Work only the stage your brief names (size and build, review, or QA and ship): at its end write Step, Done and Next action, commit the card and scratchpad on main, and reply "Phase done: <next phase>"; otherwise reply to the Lead in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings.
+20. Work only the stage your brief names (size and build, or fixes, QA and ship): at its end write Step, Done and Next action, commit the card and scratchpad on main, and reply "Phase done: <next phase>"; otherwise reply to the Lead in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings.

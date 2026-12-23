@@ -8,7 +8,7 @@ import re
 import tempfile
 import threading
 
-from kanban.base import BoardError, git
+from kanban.base import BoardError, git, read_text
 from kanban.cli import run
 from kanban.config import DEFAULTS, load_config
 from kanban.flow import card_stage, compact_instructions, pane_data, shipped_entries
@@ -560,8 +560,40 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         assert code == 0 and "slug `fx`" in out and "`openkanban:card-lead` loop" in out and "board.py" in out and "<=10 lines" in out, (code, out)
         assert "Phase done:" in out and "steps 3 to 8" not in out, "the brief stops the card agent at its stage's end: " + out
         for phase, stage in (("intake", "size and build"), ("size", "size and build"), ("spec", "size and build"), ("build", "size and build"),
-                             ("review", "review"), ("qa", "QA and ship"), ("ship", "QA and ship"), ("anything new", "size and build")):
+                             ("review", "review"), ("fix", "fixes, QA and ship"), ("qa", "fixes, QA and ship"), ("ship", "fixes, QA and ship"), ("anything new", "size and build")):
             assert card_stage(phase)[0] == stage, (phase, card_stage(phase))
+        # review: a read-only agent gets the diff as a file, and one command records its report and hands the card on
+        was = read_text(os.path.join(d, "backlog.md"))
+        write(re.sub(r"(\*\*Fx card\*\*.*?Phase: )\w+", r"\1Review", was).replace('user: "x"', 'user: "x Phase: review y"', 1), os.path.join(d, "backlog.md"))
+        git(d, "commit", "-qam", "phase")
+        code, out = cap(["brief", "fx"], d)
+        diff = re.search(r"diff is in `([^`]+)`", out)
+        assert code == 0 and out.startswith("Agent: openkanban:reviewer") and diff and "card-lead" not in out, out
+        assert read_text(diff.group(1)) == git(d, "diff", "main...feat/fx").stdout and read_text(diff.group(1)).strip(), "the whole branch, nothing else"
+        assert not git(d, "status", "--porcelain").stdout.strip(), "the diff file is outside the working tree"
+        # the hook saved the report word for word; without one, or when the commit fails, nothing changes
+        path, folder = os.path.join(d, "docs/superpowers/scratchpads/fx.md"), os.path.join(d, ".git", "kanban-review", "fx")
+        before = read_text(path), read_text(os.path.join(d, "backlog.md"))
+        code, out = cap(["reviewed", "fx"], d)
+        assert code == 1 and "no report is saved" in out and cap(["reviewed", "nope"], d)[0] == 1, (code, out)
+        os.makedirs(folder)
+        write("a.py:3 doesn't handle `empty` input\n## Not a heading\nVerdict: fix 1", os.path.join(folder, "a1.md"))
+        stop = os.path.join(d, ".git", "hooks", "pre-commit")
+        write("#!/bin/sh\nexit 1\n", stop)
+        os.chmod(stop, 0o755)
+        assert cap(["reviewed", "fx"], d)[0] == 1 and before == (read_text(path), read_text(os.path.join(d, "backlog.md"))), "a failed commit leaves both files"
+        assert not git(d, "status", "--porcelain").stdout.strip(), "nothing staged either"
+        os.remove(stop)
+        code, out = cap(["reviewed", "fx"], d)
+        parts = scratchpad_sections(read_text(path))
+        assert code == 0 and "a.py:3 doesn't handle `empty`" in parts["Open findings"] and "Not a heading" in parts["Open findings"], (code, out, parts)
+        now = read_text(os.path.join(d, "backlog.md"))
+        assert "Phase: fix" in now and "Phase: Review" not in now and now.count("x Phase: review y") == before[1].count("x Phase: review y"), "the card's own Phase, never the user's words: " + now
+        assert not git(d, "status", "--porcelain").stdout.strip() and not os.path.isdir(folder), "one commit, the report used up"
+        assert cap(["brief", "fx"], d)[1].startswith("Agent: openkanban:card") and cap(["reviewed", "fx"], d)[0] == 1, "one report per review"
+        write(was, os.path.join(d, "backlog.md"))
+        git(d, "commit", "-qam", "back")
+        code, out = cap(["brief", "fx"], d)
         code, again = cap(["brief", "fx", "--restart"], d)  # after an `Autocompact is thrashing` failure: the same brief plus a stricter context line
         assert code == 0 and again.startswith(out.rstrip("\n")) and "Autocompact is thrashing" in again and "offset/limit" in again and "tail" in again, (code, again)
         assert cap(["brief", "no-such-card"], d)[0] == 1

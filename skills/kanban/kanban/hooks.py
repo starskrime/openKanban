@@ -243,6 +243,8 @@ def hook(root, call):
     asked = call.get("tool_input") or {}
     if call.get("tool_name") in ("Edit", "Write") and not approve_edit(asked):
         return None
+    if call.get("tool_name") in ("Grep", "Glob"):
+        return None  # hooked for the heartbeat of a reviewer, which has no Bash
     if call.get("tool_name") == "Read":
         why = read_guard(asked)
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}} if why else None

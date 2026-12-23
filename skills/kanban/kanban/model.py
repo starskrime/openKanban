@@ -277,6 +277,13 @@ class Card:
         found = re.search(r"\b%s: ?(?:`([^`]+)`|([^\s,;(]+))" % name, self.fields)
         return (found.group(1) or found.group(2)).rstrip(".") if found else ""
 
+    def with_phase(self, phase):
+        """The card's first line with `Phase:` set (added after Size when missing), never touching the user's quoted words."""
+        first, fields = self.text.split("\n")[0], self.fields
+        old = r"\bPhase: ?(?:`[^`]*`|[^\s,;(.]+)" if self.field("Phase") else r"^Size: ?[^\s.]*\.?"
+        new = "Phase: " + phase
+        return first[:len(first) - len(fields)] + re.sub(old, lambda m: new if m.group(0).startswith("Phase") else "%s. %s." % (m.group(0).rstrip("."), new), fields, count=1)
+
     @property
     def hold(self):
         return bool(re.search(r"\bHOLD:", self.fields))

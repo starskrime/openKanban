@@ -25,7 +25,8 @@
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
   board.py step <slug> <name> [--note T] [--skip WHY] [--red] [--adopt a,b] [--skip-planning WHY]  log a framework step in the scratchpad's ## Steps (order, proofs, skips)
-  board.py brief <slug> [--restart]             the brief for the card's openkanban:card agent (--restart: stricter context rules after a thrash)
+  board.py brief <slug> [--restart]             the brief for the card's next agent, named on its first line (--restart: stricter context rules after a thrash)
+  board.py reviewed <slug>     the reviewer's saved report into the scratchpad's Open findings, the card on to its fixes (one commit)
   board.py brief <slug> <step> [--role <role>]  the filled header for a subagent brief (framework, step, role, skill to invoke first, the card's words)
   board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count
   board.py lessons accept <id> [--text "<edited>"]  you accept a candidate into .claude/kanban-lessons.md (one commit); `lessons reject <id>` records it as rejected
@@ -113,7 +114,7 @@ class BoardError(Exception):
 def git(root, *args, timeout=None):
     try:
         return subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              universal_newlines=True, timeout=timeout)
+                              encoding="utf-8", errors="replace", timeout=timeout)
     except (subprocess.TimeoutExpired, OSError):
         return subprocess.CompletedProcess(["git"] + list(args), 1, "", "git failed or timed out")
 

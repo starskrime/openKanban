@@ -4,10 +4,11 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 
-from kanban.base import git
+from kanban.base import git, read_text
 from kanban.cli import run
 from kanban.flow import pane_data
 from kanban.hooks import hook
@@ -112,18 +113,29 @@ def selftest_agent_hooks():
         os.makedirs(subs)
         n = [0]
 
-        def stop(card="one", again=False, **k):  # a new agent each time, unless `again`
+        def stop(card="one", again=False, kind="openkanban:card", **k):  # a new agent each time, unless `again`
             n[0] += 0 if again else 1
             name = os.path.join(subs, "agent-a%d" % n[0])
             with open(name + ".jsonl", "w", encoding="utf-8") as f:
                 f.write(json.dumps({"timestamp": "2026-11-01T00:00:00.000Z"}) + "\n")
             with open(name + ".meta.json", "w", encoding="utf-8") as f:
-                json.dump({"description": "card:%s: lead" % card}, f)
+                json.dump({"agentType": kind, "description": "card:%s: lead" % card}, f)
             return agent_stop(d, dict({"agent_id": "a%d" % n[0], "transcript_path": os.path.join(d, ".git", "log.jsonl"), "hook_event_name": "SubagentStop"}, **k))
         assert stop() is None, "written since the agent began, committed, complete"
         os.utime(pad, (T - 60, T - 60))
         assert "not updated" in stop()["reason"], stop()
         assert stop(again=True) is None, "one refusal per agent"
+        seen = read_text(os.path.join(d, "backlog.md"))
+        kept = lambda: os.path.join(d, ".git", "kanban-review", "one", "a%d.md" % n[0])
+        report = "f.py:1 can't work\nVerdict: fix 1"
+        assert stop(kind="openkanban:reviewer", last_assistant_message=report) is None and not os.path.exists(kept()), "not in review: a late report is not kept"
+        save(re.sub(r"(\*\*One\*\*.*?Phase: )\w+", r"\1review", seen), os.path.join(d, "backlog.md"))
+        assert stop(kind="openkanban:reviewer", last_assistant_message="Stopped, no review done.") is None and not os.path.exists(kept()), "no verdict, no report"
+        assert stop(kind="openkanban:reviewer", hook_event_name="PreToolUse", tool_input={"message": report}) is None, "a read-only agent has no scratchpad to write"
+        assert stop(kind="openkanban:reviewer", again=True, last_assistant_message="bye, verdict given") is None
+        with open(kept(), encoding="utf-8") as f:
+            assert f.read() == report, "its report is kept word for word, and closing words do not replace it"
+        save(seen, os.path.join(d, "backlog.md"))
         assert stop(stop_hook_active=True) is None, "never twice in a row"
         out = stop(hook_event_name="PreToolUse")["hookSpecificOutput"]
         assert out["permissionDecision"] == "deny" and "not updated" in out["permissionDecisionReason"], out
@@ -177,6 +189,13 @@ def _watch(d):
     heartbeat(d, call("sleep 1200", timeout=30 * 60000), now=T)
     assert row(T + 20 * 60)["verdict"] == "ok", row(T + 20 * 60)
     assert row(T + 41 * 60)["verdict"] == "idle"
+    # reading three files is work, reading one place three times is a loop; a reviewer has only such calls
+    for n in range(3):
+        heartbeat(d, {"tool_name": "Read", "tool_input": {"file_path": os.path.join(wt, "f%d.py" % n)}}, now=T)
+    assert row(T + 60)["verdict"] == "ok", row(T + 60)
+    for n in range(3):
+        heartbeat(d, {"tool_name": "Read", "tool_input": {"file_path": os.path.join(wt, "f.py")}}, now=T)
+    assert row(T + 60)["verdict"] == "looping", row(T + 60)
     # a background command returns at once
     heartbeat(d, call("serve", run_in_background=True, timeout=600000), now=T)
     assert row(T + 11 * 60)["verdict"] == "idle"

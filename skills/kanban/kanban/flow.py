@@ -288,24 +288,27 @@ def compact_instructions(board):
 
 
 def card_stage(phase):
-    """(stage, where it ends) for a card's Phase: three card agents work a card. Each start costs about 39k tokens, so size and build share one,
-    and QA and ship another; review stays alone because a fresh context judges the diff without memory of writing it."""
+    """(stage, where it ends) for a card's Phase: three agents work a card. Each start costs about 39k tokens, so size and build share one,
+    and fixes, QA and ship another; review is the read-only openkanban:reviewer, which judges the diff without memory of writing it."""
     phase = phase.strip().lower()
     if phase == "review":
-        return "review", "when the card is in QA (`Phase: qa`)"
-    if phase in ("qa", "ship"):
-        return "QA and ship", "after ship"
+        return "review", "with your report"
+    if phase in ("fix", "qa", "ship"):
+        return "fixes, QA and ship", "after ship"
     return "size and build", "when the card is in Ready for review (`Phase: review`)"
 
 
 def card_brief(board, slug, restart=False):
     """The brief for one openkanban:card agent (reference.md § Card lead)."""
-    found = next((c for c, _, sl in card_slugs(board) if sl == slug), None)
+    found, column = next(((c, sec) for c, sec, sl in card_slugs(board) if sl == slug), (None, None))
     if not found:
         raise BoardError("no in-flight card with the slug %s" % slug)
-    stage, end = card_stage(found.field("Phase"))
+    stage, end = card_stage("qa" if column == "QA" else found.field("Phase"))
+    if stage == "review":
+        from .review import review_brief  # lazy: review imports flow
+        return review_brief(board, found, slug)
     bp = 'python3 "%s"' % os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board.py")
-    return ('You are the card agent for "%s" (slug `%s`, scratchpad `%s`). Run the `openkanban:card-lead` loop for this card only, '
+    return ('Agent: openkanban:card\nYou are the card agent for "%s" (slug `%s`, scratchpad `%s`). Run the `openkanban:card-lead` loop for this card only, '
             "for one stage, %s, from its scratchpad's Step (Phase: %s), invoking the role skills, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
             "Work this card only: no `board.py pick`, no other card, no question to the user. Stop %s, "
             "once the scratchpad's Step, Done and Next action name the next phase and the card and scratchpad are committed on main, replying "

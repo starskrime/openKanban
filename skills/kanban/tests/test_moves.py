@@ -68,8 +68,8 @@ def selftest_move():
         # the five legal transitions: one commit, backlog.md only, the card in the target alone, its lines intact
         for src, dst, arg in (("Doing", "Ready for review", "review"), ("Ready for review", "QA", "qa"),
                               ("Ready for review", "Doing", "doing"), ("QA", "Doing", "doing"), ("Doing", "QA", "qa")):
-            text = board_text("running", A if src == "Doing" else "", A if src == "Ready for review" else "",
-                              A if src == "QA" else "")
+            C = A.replace("Size: small.", "Size: small. Phase: fix.") if dst == "QA" else A
+            text = board_text("running", C if src == "Doing" else "", C if src == "Ready for review" else "", C if src == "QA" else "")
             d = repo(text)
             n = commits(d)
             code, out = cap(["move", "alpha", arg], d)
@@ -107,13 +107,26 @@ def selftest_move():
         assert cap(["move", "alpha", "doing"], d)[0] == 0 and cap(["move", "alpha", "review"], d)[0] == 0
         assert raw(d).decode().count("## Ready for review") == 1, "no duplicate section"
         # an old file straight to QA: ## QA comes after the previous in-flight section (Doing here)
-        d = repo(old)
+        F = A.replace("Size: small.", "Size: small. Phase: fix.")
+        d = repo(old.replace(A, F))
         assert cap(["move", "alpha", "qa"], d)[0] == 0
         assert list(Board(d).sections)[:2] == ["Doing", "QA"] and where(d, "Alpha") == ["QA"], list(Board(d).sections)
         # a file with Ready for review but no QA: ## QA goes after Ready for review
-        d = repo(board_text("running", "", A))
+        d = repo(board_text("running", "", F))
         assert cap(["move", "alpha", "qa"], d)[0] == 0
         assert list(Board(d).sections)[:3] == ["Doing", "Ready for review", "QA"], list(Board(d).sections)
+        # Phase follows the column, and nothing reaches QA unreviewed
+        d = repo(board_text("running", A.replace("Size: small.", "Size: small. Phase: build."), "", ""))
+        phase = lambda: Board(d).inflight_all()[0][0].field("Phase")
+        assert phase() == "build"
+        code, out = cap(["move", "alpha", "qa"], d)
+        assert code == 1 and "not been reviewed" in out and where(d, "Alpha") == ["Doing"], (code, out)
+        assert cap(["move", "alpha", "review"], d)[0] == 0 and phase() == "review"
+        assert cap(["move", "alpha", "qa"], d)[0] == 1 and cap(["move", "alpha", "doing"], d)[0] == 0 and phase() == "build"
+        d = repo(board_text("running", "", A, ""))  # an older card, no Phase on its first line, already in Ready for review
+        code, out = cap(["move", "alpha", "qa"], d)
+        assert code == 1 and "move alpha doing, then board.py move alpha review" in out, out
+        assert cap(["move", "alpha", "doing"], d)[0] == 0 and cap(["move", "alpha", "review"], d)[0] == 0 and phase() == "review", raw(d)
         # pause rules: pausing lets the card go forward; paused refuses forward and allows back to Doing
         d = repo(board_text('pausing (2026-01-01) — after "Alpha"', A, "", ""))
         assert cap(["move", "alpha", "review"], d)[0] == 0 and where(d, "Alpha") == ["Ready for review"], "pausing: forward ok"

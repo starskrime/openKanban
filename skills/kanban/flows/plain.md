@@ -9,7 +9,7 @@ Write a short plan in the card's scratchpad (goal, one-commit tasks, files, how 
 The `openkanban:implementer` skill once per plan task, in the worktree.
 
 ## 7. Review
-`board.py move <slug> review`, the `openkanban:reviewer` skill, then the `openkanban:final-reviewer` skill, rebase, `board.py move <slug> qa`; a finding or red run goes back with `board.py move <slug> doing`.
+`board.py move <slug> review`, the read-only `openkanban:reviewer` agent, then the `openkanban:final-reviewer` skill, rebase, `board.py move <slug> qa`; a finding or red run goes back with `board.py move <slug> doing`.
 
 ## 8. Ship
 As SKILL.md step 8: `board.py retro`, then `board.py ship` (which runs `board.py archive`).

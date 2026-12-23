@@ -2,9 +2,10 @@
 
 import os
 import re
+import shutil
 import tempfile
 
-from .base import BoardError, INFLIGHT, card_block, card_slug, git
+from .base import BoardError, INFLIGHT, card_block, card_slug, common_file, git
 from .model import Board, board_locked, save_board
 from .scratchpad import scratchpad_sections
 
@@ -93,6 +94,7 @@ def _pad_branch(root, slug):
 def move(root, slug, column):
     """Move an in-flight card to another column and commit; the file goes back to its old bytes if that fails."""
     board = Board(root)
+    column = next((k for k, v in COLUMN_ARGS.items() if v == column), column)
     new = move_inflight(board, slug, column)
     title = None
     taken = set()
@@ -103,6 +105,16 @@ def move(root, slug, column):
                 first = c.text.split("\n")[0].rstrip()
                 if not c.field("Branch") and first in new:
                     new = new.replace(first, first + _pad_branch(root, slug), 1)
+                was = c.field("Phase").lower()
+                reviewed = was in ("fix", "qa", "ship")
+                if column.lower() == "qa" and c.fields and not reviewed:  # no fields: a card older than Phase, let it through
+                    back = "board.py move %s doing, then " % slug if sec == "Ready for review" and was != "review" else ""
+                    raise BoardError('"%s" has not been reviewed (Phase: %s): %sboard.py move %s review, then dispatch the agent `board.py brief %s` names' % (title, was or "none", back, slug, slug))
+                phase = {"qa": "qa", "review": "fix" if reviewed else "review", "doing": "fix" if reviewed else "build"}.get(column.lower())
+                if phase:
+                    new = new.replace(c.text.split("\n")[0], c.with_phase(phase), 1)
+                if phase == "review":
+                    shutil.rmtree(common_file(root, os.path.join("kanban-review", slug)), ignore_errors=True)  # reports of an earlier review
     column = COLUMN_ARGS.get(column.lower(), column)
     with open(board.path, "rb") as f:
         original = f.read()

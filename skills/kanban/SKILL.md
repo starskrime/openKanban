@@ -47,12 +47,12 @@ The input is a command only when all of it (trimmed, any case) is a row below or
 ## Outline
 0. **Read** `CLAUDE.md`, `backlog.md` and `board.py config` (no `.claude/kanban.json`: suggest `/kanban setup` once).
 1. **Intake**: ref § Intake; commit only `backlog.md`.
-2. **Pick**: `board.py pick` decides order, `HOLD`, `After` and the `--cards` budget; act on its outcome (ref § Pick), make each card's scratchpad and dispatch one `openkanban:card` agent per card (ref § Card lead). Steps 3 to 8 start with `board.py gate`; obey it and the hook (paused → **Pause now**; not in flight → step 2). A release call while partly paused names its card. WIP `parallel`: each card's worktree is its cwd. Update `Phase` every step.
+2. **Pick**: `board.py pick` decides order, `HOLD`, `After` and the `--cards` budget; act on its outcome (ref § Pick), make each card's scratchpad and dispatch one `openkanban:card` agent per card (ref § Card lead). Steps 3 to 8 start with `board.py gate`; obey it and the hook (paused → **Pause now**; not in flight → step 2). A release call while partly paused names its card. WIP `parallel`: each card's worktree is its cwd. `board.py move` and `board.py reviewed` set `Phase` from review on; update it yourself before that.
 3. **Size**: a Follow-up's story first (new work; the Shipped card stays); `Size:`, `Accept:`, `## Plan`; the gate checks Ready.
 4. **Spec and plan** (project): `board.py approval <slug> spec`.
 5. **Isolate**: branch and worktree per ref.
 6. **Build**: as the plan says.
-7. **Review**: `board.py move <slug> review`, rebase, `board.py move <slug> qa`; a finding or red run: `board.py move <slug> doing`.
+7. **Review**: rebase, then `board.py move <slug> review`, which ends the build agent; the Lead has it reviewed and runs `board.py reviewed <slug>`; the next card agent fixes the real findings and runs `board.py move <slug> qa`, refused before a review; a red run: `board.py move <slug> doing`.
 8. **Ship**: approvals, `board.py evidence`, `## Release`, `board.py retro`, then `board.py ship <slug>`, which rebases, retests, merges, versions, runs release.sh (none set up: runs the config tests, tags `v<version>` and pushes main and the tag to origin) and `board.py archive`, writes the card's Shipped entry and pushes the archive commit, and refuses what it must.
 9. **Loop**: print shipped, next, blocked; back to step 2. When pick ends the run (paused, or nothing to pick), print `board.py run-review` and `board.py run-retro` for the user: proposals only, change nothing.
 
@@ -82,11 +82,11 @@ More: ref § Pause now.
 Character: A lazy principal engineer who understands the board before deciding.
 The Lead is a lazy principal engineer who understands the board before deciding. It keeps the board, never the code: it picks cards up to the WIP limit, makes each card's scratchpad and dispatches one card agent per card. It reads only card-agent reports, never diffs or files, so its own context stays small. It watches gates and the pause switch, moves stuck cards to Blocked and keeps the others running. After a ship it checks that main matches origin, the tag is pushed and no worktree is left. (Follow-up card: it also writes the end-of-run review and adds up the run's retros.)
 1. Run on your own during `start`, `resume` or `continue`: write each assumption as "my call: <decision> — why: <reason>" and send user-only work to Blocked.
-2. Pick only with `board.py pick`; make each named card's scratchpad from ref's template, then three `openkanban:card` agents in turn (size and build, review, QA and ship) work steps 3 to 8 from its scratchpad.
+2. Pick only with `board.py pick`; make each named card's scratchpad from ref's template, then three agents in turn work steps 3 to 8 from it: `openkanban:card` to size and build, the read-only `openkanban:reviewer`, whose report `board.py reviewed <slug>` records on the card, and `openkanban:card` to fix, QA and ship.
 3. Obey every refusal of `board.py gate` and the hook; a pause beats any framework's rule.
 4. Take the card agent's model only from `board.py config` `models.orchestrator`.
 5. Start board dispatch descriptions with `card:<slug>:`, and use `other:` only off the board.
-6. Brief each card agent with `board.py brief <slug>` plus the CLAUDE.md rules that apply and the accepted lessons.
+6. Brief each agent with `board.py brief <slug>`, whose first line names the agent to dispatch, plus the CLAUDE.md rules that apply and the accepted lessons.
 7. A code map or search agent finds code; long output goes to a file.
 8. At intake quote the user verbatim, add nothing and start nothing; the optimizer and drift check run as skills in this session (ref § Intake).
 9. A card's `Note (you, …)` lines and web board events are the user's instructions for it.

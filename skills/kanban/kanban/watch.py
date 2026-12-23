@@ -30,7 +30,8 @@ def _slug(root, call):
         m = CARD_PREFIX.match(str(asked.get(key) or ""))
         if m:
             found.append(m.group(1))
-    found += re.findall(r"\.claude/worktrees/([\w.-]+)", str(asked.get("command") or ""))
+    where = " ".join(str(asked.get(k) or "") for k in ("command", "file_path", "path"))
+    found += re.findall(r"\.claude/worktrees/([\w.-]+)", where) + re.findall(r"kanban-review/([\w-]+)\.diff", where)
     return next((s for s in found if s not in (".", "..") and os.path.isdir(os.path.join(base, s))), None)
 
 
@@ -42,7 +43,8 @@ def heartbeat(root, call, now=None):
             return
         now = time.time() if now is None else now
         asked = call.get("tool_input") or {}
-        what = "%s\n%s" % (call.get("tool_name") or "", asked.get("command") or asked.get("description") or asked.get("prompt") or "")
+        what = "%s\n%s" % (call.get("tool_name") or "", asked.get("command") or asked.get("description") or asked.get("prompt")
+                          or [asked.get(k) for k in ("file_path", "path", "pattern", "glob", "offset")])  # reading other files, or on in one, is no loop
         # shortcut: "same failing test" counts only as the same command repeated, upgrade when the PostToolUse result is recorded
         # shortcut: a background command is not counted as running, so a long one reads idle; upgrade when its end is recorded
         until = now if asked.get("run_in_background") else now + (asked.get("timeout") or 120000) / 1000.0
@@ -158,12 +160,35 @@ def agent_start(root, now=None):
     return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": "Your card's scratchpad (%s), as it is now; no need to read it again:\n\n%s" % (card.scratchpad, pad)}}
 
 
+def is_report(text):
+    """A finished review says its verdict; "I was stopped" or closing words do not."""
+    return bool(re.search(r"\bverdict\b", str(text or ""), re.I))
+
+
+def reports_dir(root, slug):
+    """Where the hook saves each reviewer's report (watch.agent_stop), word for word: no shell quoting, and nothing for the Lead to copy."""
+    return common_file(root, os.path.join("kanban-review", slug))
+
+
+def _save_report(root, slug, who, report):
+    """Keeps a reviewer's report for `board.py reviewed`. The first text wins: after a hand-back the stop event carries only closing words."""
+    path = os.path.join(reports_dir(root, slug), who + ".md")
+    if is_report(report) and any(sl == slug and c.field("Phase").lower() == "review" for c, _, sl in card_slugs(Board(root))) and not os.path.exists(path):
+        write_atomic(path, str(report))
+
+
 def agent_stop(root, call):
     """A card agent is about to report (PreToolUse on SubagentHandback, which ends its run in auto mode) or to stop (SubagentStop): one refusal
     per agent while the scratchpad the next agent starts from is behind; after that it always passes."""
     who = str(call.get("agent_id") or "")
     log = os.path.join(str(call.get("transcript_path") or "")[:-len(".jsonl")], "subagents", "agent-%s" % who)
-    named = CARD_PREFIX.match(str((_read_json(log + ".meta.json") or {}).get("description") or ""))
+    meta = _read_json(log + ".meta.json") or {}
+    named = CARD_PREFIX.match(str(meta.get("description") or ""))
+    if named and str(meta.get("agentType")).endswith(":reviewer"):
+        _save_report(root, named.group(1), who, (call.get("tool_input") or {}).get("message") or call.get("last_assistant_message"))
+        return None
+    if not str(meta.get("agentType")).endswith(":card"):
+        return None
     card = next((c for c, _, sl in card_slugs(Board(root)) if named and sl == named.group(1)), None)
     told = common_file(root, "kanban-sent-back.json")
     sent = _read_json(told) or {}

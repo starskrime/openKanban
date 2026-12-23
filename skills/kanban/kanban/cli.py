@@ -19,6 +19,7 @@ from .watch import agent_start, agent_stop, watch_command
 from .retro import retro
 from .run import run_retro, run_review
 from .scratchpad import gaps, worktree_of
+from .review import reviewed
 from .ship import archive, default_branch, evidence, ship
 from .steps import ready_missing, step, step_brief, steps_gate_message
 from .tokens import last_kanban_session, tokens
@@ -176,6 +177,13 @@ def run(args, root):
     if command == "brief" and (len(args) == 2 or args[2:] == ["--restart"]):
         try:
             print(card_brief(Board(root), args[1], len(args) == 3))
+        except BoardError as e:
+            print("ERROR: %s" % e)
+            return 1
+        return 0
+    if command == "reviewed" and len(args) == 2:
+        try:
+            reviewed(root, args[1])
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1

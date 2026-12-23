@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Agent|Task|SendMessage|Workflow|Bash|Read",
+        "matcher": "Agent|Task|SendMessage|Workflow|Bash|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",
@@ -91,7 +91,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^openkanban:card$",
+        "matcher": "^openkanban:(card|reviewer)$",
         "hooks": [
           {
             "type": "command",

@@ -25,7 +25,7 @@ Several tasks become several cards, each quoting its own part. Commit: `git comm
 - Refuses → print `board.py status`, stop.
 
 ### Card lead
-Dispatch one Agent with `subagent_type: openkanban:card` on the `orchestrator` model (`board.py config` `models.orchestrator.model`), description `card:<slug>: lead`, with the brief `board.py brief <slug>` prints plus the CLAUDE.md rules that apply and the accepted lessons. The agent preloads `openkanban:card-lead` (its Character line, loop and rules), invokes the other role skills itself, has no Agent, Task or Workflow tool, and compacts by size. Wait for its report and read nothing else of the card. N cards: one card agent each, in one message. Report says paused: print `board.py status`, stop. Report says phase done: dispatch a fresh card agent with a new `board.py brief <slug>`, until ship, Blocked or pause. Died without a report: dispatch a fresh one. Failed with `Autocompact is thrashing`: dispatch a fresh one with `board.py brief <slug> --restart` (stricter context rules); a second thrash on the same card: split it into smaller cards, or move it to Blocked with `Waits on you: split <title>`.
+Dispatch one Agent with the type on the first line of its brief (`subagent_type: openkanban:card`, or `openkanban:reviewer` in `Phase: review`) on the `orchestrator` model (`board.py config` `models.orchestrator.model`), description `card:<slug>: lead`, with the brief `board.py brief <slug>` prints plus the CLAUDE.md rules that apply and the accepted lessons. The agent preloads `openkanban:card-lead` (its Character line, loop and rules), invokes the other role skills itself, has no Agent, Task or Workflow tool, and compacts by size. Wait for its report and read nothing else of the card. N cards: one card agent each, in one message. Report says paused: print `board.py status`, stop. The reviewer reports: run `board.py reviewed <slug>` (a hook saved the report word for word; after a large rework a second review starts by setting `Phase: review` on the card). After that, or when a report says phase done: dispatch the agent a new `board.py brief <slug>` names, until ship, Blocked or pause. Died without a report: dispatch a fresh one. Failed with `Autocompact is thrashing`: dispatch a fresh one with `board.py brief <slug> --restart` (stricter context rules); a second thrash on the same card: split it into smaller cards, or move it to Blocked with `Waits on you: split <title>`.
 - Stuck watch: the hook writes each card's last tool call to `<git common dir>/kanban-heartbeat/<slug>.json`; `board.py watch` reads it as ok, idle (`watch.idle_minutes`, default 10, after the call's timeout), looping (`watch.loop_count`, default 3, identical commands) or over SLE, and the web board shows last activity and a stuck badge.
 
 ## Steps 3 to 8
@@ -52,7 +52,7 @@ Dispatch one Agent with `subagent_type: openkanban:card` on the `orchestrator` m
 ## Resume
 - Gaps named: fix the scratchpad from git, commit, `board.py resume --repaired`.
 - Worktree gone: re-add from the branch. Ledger gone: restore from the scratchpad.
-- Each in-flight card goes to a fresh card agent; its scratchpad carries the state.
+- Each in-flight card goes to a fresh agent, the one `board.py brief <slug>` names; its scratchpad carries the state.
 - The scratchpad stays until ship.
 
 ## Blocked
