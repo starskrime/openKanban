@@ -1,5 +1,11 @@
 # Scratchpad: Faster hook on Read and Bash
 
+## Card line
+
+- **Faster hook on Read and Bash** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/faster-hook-on-read-and-bash.md`. Branch: `feat/faster-hook-on-read-and-bash`.
+  Prompt: The PreToolUse hook adds about 0.1 s to each Read and Bash call; run the heartbeat part async and keep only the guards blocking; measure before and after.
+  Accept: the hook takes less time on each Bash and Read, measured before and after; every guard still blocks what it blocked
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 The PreToolUse hook adds about 0.1 s to each Read and Bash call; run the heartbeat part async and keep only the guards blocking; measure before and after.
-
-## Branch
-
-feat/faster-hook-on-read-and-bash
-
-## Worktree
-
-.claude/worktrees/faster-hook-on-read-and-bash
-
-## Head
-
-279f8c108ce41d9a534a222aed7dfda4de512e05
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship faster-hook-on-read-and-bash
 
 ## Decisions
 
@@ -83,7 +65,3 @@ none
 ## Release
 
 The hook that runs before each Read and Bash is about 40 ms faster, because it loads only what it needs and starts git less often.
-
-## Ledger
-
-none

@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Faster hook on Read and Bash** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/faster-hook-on-read-and-bash.md`. Branch: `feat/faster-hook-on-read-and-bash`.
-  Prompt: The PreToolUse hook adds about 0.1 s to each Read and Bash call; run the heartbeat part async and keep only the guards blocking; measure before and after.
-  Accept: the hook takes less time on each Bash and Read, measured before and after; every guard still blocks what it blocked
 
 ## Backlog
 
@@ -56,6 +53,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Faster hook on Read and Bash** — v0.75.0 (2026-12-22): The hook that runs before each Read and Bash is about 40 ms faster, because it loads only what it needs and starts git less often. Story: `docs/superpowers/cards/faster-hook-on-read-and-bash.md`.
 - **Fewer board commits** — v0.74.0 (2026-12-22): Fewer bookkeeping commits: a card now takes five from start to QA instead of nine. Starting a run is one commit, picking a card and lowering the budget is one, and a move commits the card's notes with it. Story: `docs/superpowers/cards/fewer-board-commits.md`.
 - **One release per run as an option** — v0.73.0 (2026-12-22): A new setting, `release_per: "run"`, makes one release for a whole run: each card is still tested and merged on its own, and one version with one changelog section goes out when the run's cards are done (`board.py release`). The default stays one release per card. It is on the setup page as "One release per run". Story: `docs/superpowers/cards/one-release-per-run-as-an-option.md`.
 - **Card state as JSON beside the notes** — v0.72.0 (2026-12-22): The board now keeps what it relies on (a card's phase, its tasks, the proof for each Accept item and the last test run) in a small file only `board.py` writes, so an agent rewriting its notes cannot lose it. `board.py task` adds and ticks tasks. A proof counts only for the Accept item it names. Cards already in flight keep working. Story: `docs/superpowers/cards/card-state-as-json-beside-the-notes.md`.
@@ -63,7 +61,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Evals for the plugin's prompts** — v0.70.0 (2026-12-22): The plugin's prompts can now be tested. `evals/` has Claude do five real jobs on a small sample board: add a card, say what is going on, respect a pause, size a card, and review a branch with a planted bug. One run of each costs about $0.45; it runs only when you start it (the command is in the README). Story: `docs/superpowers/cards/evals-for-the-plugin-s-prompts.md`.
 - **QA checks each Accept item for real** — v0.69.0 (2026-12-22): QA has to show the feature working. For each Accept item the agent now uses it the way you would and writes down what it saw; `board.py evidence` refuses proofs like "tests pass" or "OK". Story: `docs/superpowers/cards/qa-checks-each-accept-item-for-real.md`.
 - **One review instead of two** — v0.68.0 (2026-12-22): One good review instead of two similar ones. The final reviewer repeated most of the reviewer's work, so its extra checks moved into the one review and the role is gone. A risky card (your data, approvals, secrets, a migration, or the release itself) gets two independent reviewers at once. Story: `docs/superpowers/cards/one-review-instead-of-two.md`.
-- **Read-only reviewer agent** — v0.67.0 (2026-12-22): Reviews now come from an agent that did not write the code and cannot change it. `openkanban:reviewer` has only Read, Grep and Glob; it gets the branch diff, your words and the Accept items, and replies with findings. `board.py reviewed` puts them on the card for the agent that fixes and ships, and a card cannot move to QA before its review. Story: `docs/superpowers/cards/read-only-reviewer-agent.md`.
 
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
