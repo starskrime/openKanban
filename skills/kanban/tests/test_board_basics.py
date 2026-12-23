@@ -188,6 +188,8 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
         # outside any git repo the hook allows, even without git on PATH
         for path in (None, "/nonexistent"):
             env = dict(os.environ, PATH=path or os.environ["PATH"], CLAUDE_PROJECT_DIR=plain)
+            loaded = subprocess.run([sys.executable, "-X", "importtime", here, "hook"], input="{}", universal_newlines=True, env=env, cwd=root, stderr=subprocess.PIPE, stdout=subprocess.PIPE).stderr
+            assert "kanban.hooks" in loaded and not re.search(r"urllib\.request|http\.server|kanban\.(web|ship|cli)\b", loaded), "the hook runs on every Read and Bash: it loads only what it needs"
             assert subprocess.run([sys.executable, here, "hook"], input="{}", universal_newlines=True, env=env,
                                   cwd=tempfile.gettempdir(), stderr=subprocess.PIPE).returncode == 0
         shutil.rmtree(plain)

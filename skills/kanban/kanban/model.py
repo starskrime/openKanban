@@ -257,6 +257,8 @@ def save_board(root, text, message, only_board_line=False, also=()):
 def main_checkout():
     """The main checkout, also from inside a worktree: a worktree's own backlog.md is not the board."""
     start = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    if os.path.isfile(os.path.join(start, ".git", "HEAD")):
+        return os.path.realpath(start)  # the usual case, without a git process
     out = git(start, "rev-parse", "--git-common-dir")
     if out.returncode:
         raise BoardError("not in a git repository")

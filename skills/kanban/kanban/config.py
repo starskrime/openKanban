@@ -4,8 +4,6 @@ import json
 import os
 import re
 import time
-import urllib.error
-import urllib.request
 
 from .base import BoardError, MAX_PARALLEL, RELEASE, SKELETON, top_part, write_atomic
 
@@ -213,6 +211,7 @@ def update_check(url=RELEASES_URL, now=None):
         os.makedirs(folder, exist_ok=True)
         with open(stamp, "w") as f:  # stamped before the request: an offline machine is not retried every session
             f.write(str(now))
+        import urllib.request  # here, not on top: 30 ms the hook would pay on every Read and Bash
         req = urllib.request.Request(url, headers={"User-Agent": "openKanban", "Accept": "application/vnd.github+json"})
         with urllib.request.urlopen(req, timeout=3) as r:
             tag = json.load(r)["tag_name"]

@@ -10,7 +10,7 @@ from .base import BoardError, USAGE, git
 from .cards import add_card, approval, approve_card, followup_card, move_card, notify, unread_events
 from .config import FRAMEWORKS, TOOLS, UPDATES, claude_md, gitignore, init, load_config, set_session_model, update_check, uses_board, version
 from .flow import card_brief, compact_instructions, pane_data, pause, pick, recall, resume, session_title, status
-from .hooks import hook, read_leads, write_lead
+from .hooks import hook_main, read_leads, write_lead
 from .lessons import lessons_command
 from .metrics import metrics_command
 from .model import Board, card_slugs, main_checkout
@@ -386,22 +386,7 @@ def main(args):
         print(version())
         return 0
     if args == ["hook"]:
-        # Any failure to find a board means no board: allow. Only a real board (backlog.md with a Board: line)
-        # that cannot be read fails closed (exit 2 blocks the call).
-        try:
-            root = main_checkout()
-            if not uses_board(root):
-                return 0  # a plugin hook fires in every project: only boards are gated
-        except Exception:
-            return 0  # no git, not a repo, no backlog.md, unreadable file: no board here
-        try:
-            denied = hook(root, json.load(sys.stdin))
-        except Exception as e:
-            print("kanban board unreadable, so this is blocked: %s" % e, file=sys.stderr)
-            return 2
-        if denied:
-            print(json.dumps(denied))
-        return 0
+        return hook_main()
     if args in (["agent-start"], ["agent-stop"]):
         # Fails open: a lost hand-over is never worth holding an agent.
         try:

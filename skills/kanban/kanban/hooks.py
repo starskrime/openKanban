@@ -4,10 +4,11 @@ import json
 import os
 import re
 import shlex
+import sys
 
 from .base import _read_json, read_text
 from .config import GATES, release_match, uses_board
-from .model import Board, card_slugs
+from .model import Board, card_slugs, main_checkout
 from .steps import steps_reminder
 
 
@@ -304,3 +305,23 @@ def hook(root, call):
     return {"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": reason + " Only if this is not board work, start the description or message with `other:`."}}
+
+
+def hook_main():
+    """`board.py hook`: reads the call from stdin, prints a refusal or advice. board.py runs it before importing anything else, since it runs on every Read and Bash."""
+    # Any failure to find a board means no board: allow. Only a real board (backlog.md with a Board: line)
+    # that cannot be read fails closed (exit 2 blocks the call).
+    try:
+        root = main_checkout()
+        if not uses_board(root):
+            return 0  # a plugin hook fires in every project: only boards are gated
+    except Exception:
+        return 0  # no git, not a repo, no backlog.md, unreadable file: no board here
+    try:
+        denied = hook(root, json.load(sys.stdin))
+    except Exception as e:
+        print("kanban board unreadable, so this is blocked: %s" % e, file=sys.stderr)
+        return 2
+    if denied:
+        print(json.dumps(denied))
+    return 0

@@ -222,6 +222,8 @@ def read_text(path):
 
 def common_file(root, name):
     """A file in the git common dir (shared by every worktree, never committed)."""
+    if os.path.isfile(os.path.join(root, ".git", "HEAD")):
+        return os.path.join(os.path.realpath(root), ".git", name)  # the main checkout, without a git process
     out = git(root, "rev-parse", "--git-common-dir")
     if out.returncode:
         raise BoardError("not in a git repository")

@@ -10,6 +10,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
+if __name__ == "__main__" and sys.argv[1:] == ["hook"]:  # on every Read and Bash: load only what it needs
+    from kanban.hooks import hook_main
+    sys.exit(hook_main())
+
 from kanban.base import (  # noqa: F401  re-exported for the tools and tests that use `board.<name>`
     asked, BoardError, card_block, card_slug, COLUMN, common_file, git, git_retry, HEADINGS, INFLIGHT, LEGACY,
     MAX_PARALLEL, OPTIONAL_SECTIONS, project_name, read_text, RELEASE, SKELETON, top_part, USAGE, warn, write_atomic,
