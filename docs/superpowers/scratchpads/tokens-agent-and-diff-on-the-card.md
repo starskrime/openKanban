@@ -18,11 +18,11 @@ feat/tokens-agent-and-diff-on-the-card
 
 ## Head
 
-none
+3dc126e615208848bc2c227e197e0d75b2851808
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 3dc126e
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,20 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship tokens-agent-and-diff-on-the-card
 
 ## Decisions
 
-none
+- my call: tokens count cached reads too, like `board.py tokens`
+- my call: the token budget idea on HOLD stays there
 
 ## Open findings
 
-- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: an open Diff tab went stale; files new to git were missing; a huge diff held up the whole board; a card in QA could name the wrong agent; the diff could take the git lock from the agent. All fixed.
-- Verdict: ship after those fixes.
+Five findings from the separate review, all fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest web -> board.py: selftest passed (web)
 
 ## External state
 
@@ -63,11 +63,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+A card being worked shows which agent has it, the tokens used so far and when it was last active. Its window has a Diff tab with everything changed so far, files not yet in git included.
 
 ## Ledger
 
