@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.79.0] - 2026-12-22
+
+### Added
+- The web board shows all six columns side by side on a laptop; empty columns shrink to make room.
+
 ## [0.78.0] - 2026-12-22
 
 ### Added
