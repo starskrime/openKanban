@@ -1,6 +1,6 @@
 # Backlog
 
-Board: running (2026-12-22) — cards left: 0
+Board: running
 Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
