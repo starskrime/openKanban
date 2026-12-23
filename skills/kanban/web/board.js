@@ -258,6 +258,9 @@
     $("loading").hidden = true;
     $("cols").hidden = false;
     renderBacklog(); renderNow(); renderBlocked(); renderShipped();
+    Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) {
+      c.classList.toggle("col--empty", !c.querySelector(".tile") && c.dataset.col !== "backlog");  // Backlog keeps room for its Add form
+    });
     applyFilter();
     headerOnly(state);
   }

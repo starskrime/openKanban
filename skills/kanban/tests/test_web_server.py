@@ -872,6 +872,7 @@ def check_08_setup(call, raw, read, shutil, web, write):
                     probe = fn + ";var a={backlog:[{title:'X'}],cards:[],blocked:[]},b={backlog:[],cards:[{title:'X',column:'Doing'}],blocked:[]};" \
                         "console.log(placeOf(a)!==placeOf(b),placeOf(a)===placeOf(JSON.parse(JSON.stringify(a))),placeOf({})===placeOf({}))"
                     assert subprocess.run(["node", "-e", probe], capture_output=True, text=True).stdout.split() == ["true"] * 3, "placeOf tells a Backlog card from the same card in Doing"
+                assert "col--empty" in bjs and ".col--empty" in read(os.path.join(WEB, "app.css")), "empty columns are narrow, so all six fit a laptop"
                 assert 'id="config-btn"' in read(os.path.join(WEB, "board.html")) and "/setup?token=" in read(os.path.join(WEB, "board.js")), "the Configuration button"
             finally:
                 shutil.rmtree(cfr)
