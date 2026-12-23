@@ -18,11 +18,11 @@ fix/ship-works-when-tests-is-not-set
 
 ## Head
 
-none
+ae1fae322ed991ded8878a4445bc63a52b8e9b6f
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — ae1fae3
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,19 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship ship-works-when-tests-is-not-set
 
 ## Decisions
 
-none
+- my call: the ship reads the command the agent recorded as evidence instead of guessing one from CLAUDE.md, so it retests with exactly what passed before
 
 ## Open findings
 
-none
+I read the diff myself; no separate reviewer. No open findings.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest parallel -> board.py: selftest passed (parallel)
 
 ## External state
 
@@ -62,11 +62,11 @@ none
 
 ## Notes
 
-none
+--tests and the tests setting still win over the recorded command.
 
 ## Release
 
-none
+A card now ships when the project has no `tests` setting. Setup always said you could leave it empty, but the ship then refused. It now retests with the command recorded in the card's evidence and says so. With no command recorded it still refuses, and tells you the three places to set one.
 
 ## Ledger
 
