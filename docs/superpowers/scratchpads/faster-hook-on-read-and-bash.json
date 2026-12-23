@@ -1,3 +1,18 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest board",
+  "result": "board.py: selftest passed (board)",
+  "commit": "200bb31"
+ },
+ "accept": [
+  {
+   "item": "the hook takes less time on each Bash and Read, measured before and after",
+   "proof": "timed the hook on this Mac: a Bash call went from 116 to 81 ms and a Read from 124 to 80 ms, of which about 40 ms is Python starting"
+  },
+  {
+   "item": "every guard still blocks what it blocked",
+   "proof": "the tests for every guard (paused board, big reads, lessons, approvals) pass unchanged"
+  }
+ ]
 }
