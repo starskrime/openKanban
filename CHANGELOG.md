@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.76.0] - 2026-12-22
+
+### Added
+- The Lead and the card agent each get only their own instructions. A card agent is now sent about half as much text as before.
+
 ## [0.75.1] - 2026-12-22
 
 ### Fixed
