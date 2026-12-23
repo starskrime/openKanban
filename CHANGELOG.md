@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.77.1] - 2026-12-22
+
+### Fixed
+- Rules that looked arbitrary now say why in a few words, so the model can apply them sensibly in a new case.
+
 ## [0.77.0] - 2026-12-22
 
 ### Added
