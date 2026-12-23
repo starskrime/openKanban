@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.61.0] - 2026-12-22
+
+### Added
+- Claude can now put a task on the board itself. Ask for a change in chat, and with the board's CLAUDE.md rule in place Claude adds it as a card in your exact words with the new `openkanban:add` skill. Starting the board stays yours. Start on the web board now runs `/openkanban:kanban start` directly; before, it asked Claude to run a skill Claude may not run, so the button could do nothing. `/kanban update` brings an older CLAUDE.md rule up to date.
+
 ## [0.60.2] - 2026-12-22
 
 ### Fixed
