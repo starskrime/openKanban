@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest web` -> board.py: selftest passed (web) (on 9edac58)
+- Diff: 3 files changed, 9 insertions(+), 3 deletions(-)
+- Commits: 9edac58 feat: the web board shows the whole flow
+- Open findings: none
+- Note: branch not rebased on main
+- [x] all six columns show side by side on a laptop screen without sideways scroll — opened a sample board in Chromium at 1440 and 1100 px: all six columns were side by side, empty ones narrow, with no sideways scroll
+- [x] a phone still stacks them — opened it at 390 px: the columns stack as before and nothing scrolls sideways
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 
 The web board shows all six columns side by side on a laptop; empty columns shrink to make room.
