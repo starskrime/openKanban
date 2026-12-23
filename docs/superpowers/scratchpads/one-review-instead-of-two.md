@@ -65,6 +65,23 @@ none
 
 The README's How it works section was rewritten with this, since it described the old steps.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest archive & a=$!; python3 skills/kanban/board.py selftest git & b=$!; wait $a && wait $b` -> board.py: selftest passed (archive); board.py: selftest passed (git) (on f794dbe)
+- Diff: 14 files changed, 62 insertions(+), 55 deletions(-)
+- Commits: f794dbe feat: one review per card, two for a risky one
+- Open findings: Reviewed with card 12 by two separate read-only reviewers; their findings on Risk (a line of its own, `none`) are fixed here.
+- Note: branch not rebased on main
+- [x] the final reviewer role is gone and no instruction names it — the final-reviewer skill is gone and selftest git fails if any instruction still names it
+- [x] the reviewer holds its rules — the reviewer's rules now hold the final reviewer's own ones: nothing added or dropped, no guard or test removed, nothing irreversible slipped in
+- [x] a card with a Risk field gets two reviewers — selftest archive: a card with Risk: asks for two reviewers in the brief's first line, a card without it for one
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: Reviewed with card 12 by two separate read-only reviewers; their findings on Risk (a line of its own, `none`) are fixed here.
+
 ## Release
 
 One good review instead of two similar ones. The final reviewer repeated most of the reviewer's work, so its extra checks moved into the one review and the role is gone. A risky card (your data, approvals, secrets, a migration, or the release itself) gets two independent reviewers at once.
