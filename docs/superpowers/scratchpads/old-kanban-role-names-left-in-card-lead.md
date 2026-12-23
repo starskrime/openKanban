@@ -18,11 +18,11 @@ fix/old-kanban-role-names-left-in-card-lead
 
 ## Head
 
-none
+3ea0a9d2bfb5ad765ee8179639ba40b1f0ae781b
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 3ea0a9d
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,19 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship old-kanban-role-names-left-in-card-lead
 
 ## Decisions
 
-none
+- my call: the check now also catches the old prefix followed by a placeholder, which is why it missed this one
 
 ## Open findings
 
-none
+I read the two-line diff myself; no separate reviewer. No open findings.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest git -> board.py: selftest passed (git)
 
 ## External state
 
@@ -66,7 +66,7 @@ none
 
 ## Release
 
-none
+The card lead's instructions now name the role skills by their current name, openkanban:<role>. The old kanban:<role> form was left in one place, and a card agent following it would have asked for a skill that no longer exists.
 
 ## Ledger
 
