@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest web` -> board.py: selftest passed (web) (on 28018b1)
+- Diff: 3 files changed, 8 insertions(+), 11 deletions(-)
+- Commits: 28018b1 fix: no empty pill, one progress line
+- Open findings: none
+- Note: branch not rebased on main
+- [x] no empty pill shows on the board — looked for visible empty pills on the board: none left; `hidden` now always hides
+- [x] a card shows its progress once — opened a card in Doing with three tasks: one bar and one line, 1 of 3 tasks done
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 
 The empty pill in the header is gone, and a card shows its progress once.
