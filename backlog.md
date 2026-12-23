@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Card agent context window to 200k** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/card-agent-context-window-to-200k.md`. Branch: `feat/card-agent-context-window-to-200k`.
-  Prompt: Raise autoCompactWindow in agents/card.md from 100000 (the minimum allowed) to 200000, because card agents start near 39k, compact near 66k and restart near 53k (65 compactions in 14 agents); keep README true; done when a selftest keeps the window at 200000 or more.
-  Accept: agents/card.md sets autoCompactWindow to 200000; a selftest fails when the window is under 200000; README names the new window
 
 ## Backlog
 
@@ -91,6 +88,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Card agent context window to 200k** — v0.59.0 (2026-12-22): Card agents get a 200k auto-compact window instead of 100k, so they stop compacting every few minutes. Story: `docs/superpowers/cards/card-agent-context-window-to-200k.md`.
 - **Context limit: one card agent per phase** — v0.58.0 (2026-12-06): Changed: the card agent now works one phase per dispatch, and the Lead dispatches a fresh card agent from the scratchpad for the next phase. Story: `docs/superpowers/cards/context-limit-one-card-agent-per-phase.md`.
 - **Context limit: split big cards at sizing** — v0.57.0 (2026-12-06): `board.py add --after <card>` chains a new Backlog card after another card, so pick waits until that card ships; the card lead splits a plan over about 5 tasks or 15 files into slice 1 plus chained child cards. Story: `docs/superpowers/cards/context-limit-split-big-cards-at-sizing.md`.
 - **Context limit: auto-restart on autocompact thrash** — v0.56.0 (2026-12-06): `board.py brief <slug> --restart` briefs a fresh card agent after an `Autocompact is thrashing` failure: resume from the scratchpad, read by line range, pipe long output; a second thrash splits the card or sends it to Blocked. Story: `docs/superpowers/cards/context-limit-auto-restart-on-autocompact-thrash.md`.

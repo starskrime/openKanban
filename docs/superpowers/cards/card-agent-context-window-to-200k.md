@@ -1,5 +1,11 @@
 # Scratchpad: Card agent context window to 200k
 
+## Card line
+
+- **Card agent context window to 200k** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/card-agent-context-window-to-200k.md`. Branch: `feat/card-agent-context-window-to-200k`.
+  Prompt: Raise autoCompactWindow in agents/card.md from 100000 (the minimum allowed) to 200000, because card agents start near 39k, compact near 66k and restart near 53k (65 compactions in 14 agents); keep README true; done when a selftest keeps the window at 200000 or more.
+  Accept: agents/card.md sets autoCompactWindow to 200000; a selftest fails when the window is under 200000; README names the new window
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Raise autoCompactWindow in agents/card.md from 100000 (the minimum allowed) to 200000, because card agents start near 39k, compact near 66k and restart near 53k (65 compactions in 14 agents); keep README true; done when a selftest keeps the window at 200000 or more.
-
-## Branch
-
-feat/card-agent-context-window-to-200k
-
-## Worktree
-
-.claude/worktrees/card-agent-context-window-to-200k
-
-## Head
-
-44773a745f191bbedbd04f1b6189d02e1bdbff27
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship card-agent-context-window-to-200k
 
 ## Decisions
 
@@ -85,7 +67,3 @@ Lesson candidate: Before building a workaround for a limit, measure the limit an
 ## Release
 
 Card agents get a 200k auto-compact window instead of 100k, so they stop compacting every few minutes.
-
-## Ledger
-
-none
