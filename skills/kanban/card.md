@@ -3,6 +3,8 @@
 For the card agent; the Lead reads only § Scratchpad template. `board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. Do these steps with `flows/<framework>.md` beside this file (`plain.md` for `none`). Each step starts with `board.py gate <slug>`; obey it and the hook.
 
 3. **Size**: a Follow-up card first reads its `Follow-up of:` story (it is new work; the Shipped card stays). Write `Size:`, the line `  Accept: <a>; <b>; <c>` (1-3 checkable items), judged against the board's `Goal:` and `Run goal:` lines when present, and `## Plan`; the gate checks Ready.
+   - Good, each item is something a person can try: `  Accept: the Export button on /orders downloads a CSV of the rows now shown; an empty table downloads only the header row`
+   - Weak, nobody can try it: `  Accept: export works; tests pass`
 4. **Spec and plan** (project cards): `board.py approval <slug> spec`.
 5. **Isolate**: from up-to-date main, `git worktree add -b <branch> .claude/worktrees/<slug> main`; `board.py move` writes the card's `Branch:` from the scratchpad's `## Branch`.
 6. **Build**: as the plan says. Done lines are `- [x] <item> — <commit>` or `- [ ] <item>`; a project card's tasks go in with `board.py task <slug> "<name>"` and are ticked with `board.py task <slug> <n> done <commit>`, which the board counts. `<slug>.json` beside the scratchpad holds phase, tasks and proofs; `board.py` writes it, so leave it alone.
@@ -24,6 +26,26 @@ Write "Waits on <who>: <action>." on the card, move it to Blocked and run `board
 
 ## Scratchpad template
 Make it from this, with a `## Prompt` section after `## Card` when the card has a `Prompt:`. Every heading is filled in; write "none" where there is nothing. Facts come from git and command output, not memory.
+
+A good middle of one, which a fresh agent can go on from without asking:
+
+```
+## Step
+6 Build, task 2 of 3
+
+## Done
+- [x] Task 1 CSV writer — 4f2c1aa
+- [ ] Task 2 Export button on /orders
+- [ ] Task 3 empty table
+
+## Next action
+In web/orders.js, make the button call /orders.csv with the current filter; test_orders.py::test_filter is red until then.
+
+## Decisions
+- my call: comma, not semicolon, as separator — why: the user's sample file uses commas
+```
+
+The template:
 
 ```
 # Scratchpad: <title>

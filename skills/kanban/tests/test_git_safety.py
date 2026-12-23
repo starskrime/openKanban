@@ -531,7 +531,7 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
             rules = re.findall(r"^(\d+)\. (.+)$", body, re.M)
             assert len(chars) == 1 and n_sent(chars[0]) == 1, (name, chars)
             assert re.search(r"lazy principal engineer who understands .*\bbefore\b", chars[0]), (name, chars)  # understand first, then decide
-            told = [ln for ln in body[:body.index("\n1. ")].split("\n") if ln.strip() and not re.match(r"#|Character: |Security: ", ln)]
+            told = [ln for ln in body[:body.index("\n1. ")].split("\n") if ln.strip() and not re.match(r"#|Character: |Security: |Example: ", ln)]
             assert told == [], (name, "a role is its Character line and its rules; a paragraph beside them says it all again", told)
             after = body[body.index(rules[0][0] + ". " + rules[0][1]):] if rules else ""
             stray = [ln for ln in after.split("\n") if ln.strip() and not re.match(r"^\d+\. ", ln)]
@@ -543,6 +543,7 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert re.search(r"^disallowedTools: Agent, Task, Workflow$", card_md, re.M), card_md
         rev_md = read(os.path.join(root_dir, "agents", "reviewer.md")).split("---\n")[1]
         assert re.search(r"^tools: Read, Grep, Glob$", rev_md, re.M) and "openkanban:reviewer" in rev_md, "the reviewer cannot edit or run anything: " + rev_md
+        assert "Good, each item" in read(os.path.join(kdir, "card.md")) and "\nExample: " in read(os.path.join(root_dir, "skills", "reviewer", "SKILL.md")), "an example of an Accept line and of a finding"
         assert "\neffort: medium\n" in card_md and "\neffort: high\n" in rev_md, "effort goes by role, not by the session's setting"
         gone = [f for f in glob.glob(os.path.join(root_dir, "**", "*.md"), recursive=True) + glob.glob(os.path.join(kdir, "kanban", "*.py"))
                 if "docs/superpowers" not in f and "worktrees" not in f and os.path.basename(f) not in ("CHANGELOG.md", "backlog.md") and "openkanban:final-reviewer" in read(f)]
