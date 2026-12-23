@@ -18,11 +18,11 @@ feat/fewer-board-commits
 
 ## Head
 
-none
+44599311de748a2aa7cd4b912b4cbb29b74414a9
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 4459931
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship fewer-board-commits
 
 ## Decisions
 
-none
+- my call: `resume --goal` still makes its own commit, since it happens once per run
 
 ## Open findings
 
-- Separate read-only review: pause, resume, budget and metrics intact; the only problem was the git-ignored file already fixed in the state card.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest moves -> board.py: selftest passed (moves)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+Fewer bookkeeping commits: a card now takes five from start to QA instead of nine. Starting a run is one commit, picking a card and lowering the budget is one, and a move commits the card's notes with it.
 
 ## Ledger
 
