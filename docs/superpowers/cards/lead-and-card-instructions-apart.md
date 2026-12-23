@@ -1,5 +1,11 @@
 # Scratchpad: Lead and card instructions apart
 
+## Card line
+
+- **Lead and card instructions apart** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/lead-and-card-instructions-apart.md`. Branch: `feat/lead-and-card-instructions-apart`.
+  Prompt: A card agent is pointed at about 6k tokens of plugin text, Lead-only parts included; give each phase only the steps it needs, and measure the saving.
+  Accept: a card agent and the Lead are each sent only their own instructions, counted before and after; no step a card needs is lost
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 A card agent is pointed at about 6k tokens of plugin text, Lead-only parts included; give each phase only the steps it needs, and measure the saving.
-
-## Branch
-
-feat/lead-and-card-instructions-apart
-
-## Worktree
-
-.claude/worktrees/lead-and-card-instructions-apart
-
-## Head
-
-001ad00960a2a718ace76355a04b71f55d1a96b8
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship lead-and-card-instructions-apart
 
 ## Decisions
 
@@ -83,7 +65,3 @@ none
 ## Release
 
 The Lead and the card agent each get only their own instructions. A card agent is now sent about half as much text as before.
-
-## Ledger
-
-none

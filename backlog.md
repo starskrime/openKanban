@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Lead and card instructions apart** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/lead-and-card-instructions-apart.md`. Branch: `feat/lead-and-card-instructions-apart`.
-  Prompt: A card agent is pointed at about 6k tokens of plugin text, Lead-only parts included; give each phase only the steps it needs, and measure the saving.
-  Accept: a card agent and the Lead are each sent only their own instructions, counted before and after; no step a card needs is lost
 
 ## Backlog
 
@@ -52,6 +49,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Lead and card instructions apart** — v0.76.0 (2026-12-22): The Lead and the card agent each get only their own instructions. A card agent is now sent about half as much text as before. Story: `docs/superpowers/cards/lead-and-card-instructions-apart.md`.
 - **Say each role rule once** — v0.75.1 (2026-12-22): Each role says its rules once: the opening paragraph that repeated them is gone, and the points only it made became rules. Story: `docs/superpowers/cards/say-each-role-rule-once.md`.
 - **Faster hook on Read and Bash** — v0.75.0 (2026-12-22): The hook that runs before each Read and Bash is about 40 ms faster, because it loads only what it needs and starts git less often. Story: `docs/superpowers/cards/faster-hook-on-read-and-bash.md`.
 - **Fewer board commits** — v0.74.0 (2026-12-22): Fewer bookkeeping commits: a card now takes five from start to QA instead of nine. Starting a run is one commit, picking a card and lowering the budget is one, and a move commits the card's notes with it. Story: `docs/superpowers/cards/fewer-board-commits.md`.
@@ -59,7 +57,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Card state as JSON beside the notes** — v0.72.0 (2026-12-22): The board now keeps what it relies on (a card's phase, its tasks, the proof for each Accept item and the last test run) in a small file only `board.py` writes, so an agent rewriting its notes cannot lose it. `board.py task` adds and ticks tasks. A proof counts only for the Accept item it names. Cards already in flight keep working. Story: `docs/superpowers/cards/card-state-as-json-beside-the-notes.md`.
 - **CI runs the selftest on every push** — v0.71.0 (2026-12-22): Every push and pull request now runs the whole selftest on GitHub, on Linux and macOS. The stuck check also works on a small Linux image that has no `ps` command. Story: `docs/superpowers/cards/ci-runs-the-selftest-on-every-push.md`.
 - **Evals for the plugin's prompts** — v0.70.0 (2026-12-22): The plugin's prompts can now be tested. `evals/` has Claude do five real jobs on a small sample board: add a card, say what is going on, respect a pause, size a card, and review a branch with a planted bug. One run of each costs about $0.45; it runs only when you start it (the command is in the README). Story: `docs/superpowers/cards/evals-for-the-plugin-s-prompts.md`.
-- **QA checks each Accept item for real** — v0.69.0 (2026-12-22): QA has to show the feature working. For each Accept item the agent now uses it the way you would and writes down what it saw; `board.py evidence` refuses proofs like "tests pass" or "OK". Story: `docs/superpowers/cards/qa-checks-each-accept-item-for-real.md`.
 
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
