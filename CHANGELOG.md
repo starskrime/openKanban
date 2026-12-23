@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.81.0] - 2026-12-22
+
+### Added
+- The flow metrics are now one line on the web board that you can open; the board remembers your choice.
+
 ## [0.80.0] - 2026-12-22
 
 ### Added
