@@ -7,7 +7,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Say each role rule once** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/say-each-role-rule-once.md`. Branch: `fix/say-each-role-rule-once`.
+- **Say each role rule once** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/say-each-role-rule-once.md`. Branch: `fix/say-each-role-rule-once`.
   Prompt: Each role skill says the same thing three times (character line, paragraph, rules); keep one role line and the rules, losing no rule.
   Accept: each role states a rule once and loses none; the limit of 20 rules per role holds
 
