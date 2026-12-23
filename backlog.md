@@ -80,6 +80,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
   Prompt: The header shows an empty orange pill when nothing needs the user (the hidden attribute loses to .badge), and a card shows its progress twice; fix both.
 - **Tokens, agent and diff on the card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
   Prompt: Show on a web board card the tokens used so far, the current agent and phase, and a way to see the branch diff; related to the held idea about a token budget.
+- **Release runs the test groups side by side** (asked 2026-12-22) — user: "make slow commands finish sooner. Still run every test". Size: ?. Phase: intake.
 
 ## Blocked
 
