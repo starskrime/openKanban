@@ -13,7 +13,6 @@
   <header class="header" id="header">
     <h1 id="project">Kanban</h1>
     <span id="pill" class="pill pill--offline"><span id="pill-text">Loading</span></span>
-    <a id="needs" class="badge needs" href="#blocked-h" hidden></a>
     <div id="actions" class="card__actions"></div>
     <a id="graph" class="btn btn--secondary" href="#" target="_blank" rel="noopener noreferrer" title="Open graphify's code map in a new tab" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM9.5 4a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4 9a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM3.4 3.8l5.2 1.6-.3.9-5.2-1.6zM4.3 9.2l4.4-2.4.4.8-4.4 2.4z"/></svg>Code map</a>
     <button type="button" id="lessons-btn" class="btn btn--secondary" title="Lessons the agent proposes from shipped cards: you accept or reject each">Lessons <span id="lessons-count" class="chip" hidden></span></button>
@@ -39,6 +38,10 @@
   <div id="confirm"></div>
 
   <main id="main">
+    <section id="needs" class="panel needs" aria-labelledby="needs-h" hidden>
+      <h2 id="needs-h" tabindex="-1">Needs you</h2>
+      <ul id="needs-list" class="needs__list"></ul>
+    </section>
     <p class="empty" id="loading">Loading board…</p>
     <div class="cols" id="cols" hidden>
       <section class="col" data-col="backlog" aria-labelledby="backlog-h"><div class="col__head"><h2 id="backlog-h" tabindex="-1">Backlog</h2><button type="button" class="btn btn--secondary btn--sm col__add" id="add-card" aria-label="Add a card to Backlog"><span aria-hidden="true">+</span> Add</button></div><ol class="col__list"></ol></section>

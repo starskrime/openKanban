@@ -257,7 +257,7 @@
     renderNote();
     $("loading").hidden = true;
     $("cols").hidden = false;
-    renderBacklog(); renderNow(); renderBlocked(); renderShipped();
+    renderNeeds(); renderBacklog(); renderNow(); renderBlocked(); renderShipped();
     Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) {
       c.classList.toggle("col--empty", !c.querySelector(".tile") && c.dataset.col !== "backlog");  // Backlog keeps room for its Add form
     });
@@ -448,10 +448,43 @@
     list.appendChild(li);
   }
 
+  // What moves a blocked card on: Approve its gate, answer its hold, or say the wait is over. `at` keeps the focus keys of the two places apart.
+  function blockedMain(card, row, c, at) {
+    var out = [];
+    if (c.gate) {
+      var ap = button("Approve " + c.gate, "btn--primary", c.title + "|approve" + at, function () {
+        mark("backlog-h"); busy(row, true);
+        api("/api/approve", { slug: c.slug, gate: c.gate }).then(function (r) { handle(r, row, "Approved " + c.gate + " on " + c.title); })
+          .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
+      });
+      ap.setAttribute("aria-label", "Approve " + c.gate + " on " + c.title);
+      out.push(ap);
+    }
+    if (c.hold) out.push(respondButton(card, row, c, at));
+    var un = button(at ? "Done, carry on" : "Unblock", "btn--secondary", c.title + "|unblock" + at, function () {
+      move(row, c.title, "blocked", "backlog", null, "Moved " + c.title + " to Backlog");
+    });
+    un.setAttribute("aria-label", (at ? "Done, carry on with " : "Unblock ") + c.title);
+    if (!at || !out.length) out.push(un);
+    return out;
+  }
+  // First on the page: every blocked card that waits on the user, with the one button that moves it on.
+  function renderNeeds() {
+    var list = $("needs-list"), mine = data.blocked.filter(function (c, i) { c.wait = data.blocked_waits[i] || ""; return /^(you|user)\b/i.test(c.wait); });
+    list.textContent = "";
+    mine.forEach(function (c) {
+      var li = el("li", "needs__item"), row = el("div", "card__actions"), what = el("p", "needs__what");
+      var open = el("button", "tile__open", c.title); open.type = "button"; open.dataset.key = "open|needs|" + c.slug;
+      open.addEventListener("click", function () { document.dispatchEvent(new CustomEvent("card:open", { detail: { slug: c.slug, key: open.dataset.key } })); });
+      what.appendChild(open); what.appendChild(document.createTextNode(": " + c.wait.replace(/^(you|user)\b:? */i, "")));
+      blockedMain(li, row, c, "|needs").forEach(function (b) { row.appendChild(b); });
+      li.appendChild(what); li.appendChild(row); list.appendChild(li);
+    });
+    $("needs-h").textContent = "Needs you (" + mine.length + ")";
+    $("needs").hidden = !mine.length;
+  }
   function renderBlocked() {
     var list = listOf("blocked"); list.textContent = "";
-    var needs = $("needs"), n = data.blocked_waits.filter(function (w) { return /^(you|user)\b/i.test(w || ""); }).length;
-    needs.hidden = !n; needs.textContent = n ? "Needs you: " + n : "";
     if (!data.blocked.length) { emptyItem(list, "Nothing is waiting on you."); return; }
     data.blocked.forEach(function (c, i) {
       var card = tile(c, cardHay(c), "blocked");
@@ -459,20 +492,7 @@
       var w = data.blocked_waits[i];
       if (w) card.appendChild(el("p", null, "Waits on " + w));
       var row = el("div", "card__actions");
-      if (c.gate) {
-        var ap = button("Approve " + c.gate, "btn--primary", c.title + "|approve", function () {
-          mark("backlog-h"); busy(row, true);
-          api("/api/approve", { slug: c.slug, gate: c.gate }).then(function (r) { handle(r, row, "Approved " + c.gate + " on " + c.title); })
-            .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
-        });
-        ap.setAttribute("aria-label", "Approve " + c.gate + " on " + c.title);
-        row.appendChild(ap);
-      }
-      addRespond(card, row, c);
-      row.appendChild(button("Unblock", "btn--secondary", c.title + "|unblock", function () {
-        move(row, c.title, "blocked", "backlog", null, "Moved " + c.title + " to Backlog");
-      }));
-      row.lastChild.setAttribute("aria-label", "Unblock " + c.title);
+      blockedMain(card, row, c, "").forEach(function (b) { row.appendChild(b); });
       addEditRemove(card, row, c, "blocked");
       card.appendChild(row);
       list.appendChild(card);
@@ -493,7 +513,7 @@
       if (i > 0) row.appendChild(button("To top", "btn--secondary", c.title + "|top", function () {
         move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
       })).setAttribute("aria-label", "Move " + c.title + " to top");
-      addRespond(card, row, c);
+      if (c.hold) row.appendChild(respondButton(card, row, c, ""));
       var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title); });
       blk.setAttribute("aria-label", "Block " + c.title);
       row.appendChild(blk);
@@ -555,11 +575,10 @@
       e.preventDefault(); inp.focus(); inp.select();
     });
   })();
-  function addRespond(card, row, c) {
-    if (!c.hold) return;
-    var b = button("Respond", "btn--primary", c.title + "|respond", function () { openRespond(card, row, b, c); });
+  function respondButton(card, row, c, at) {
+    var b = button("Respond", "btn--primary", c.title + "|respond" + at, function () { openRespond(card, row, b, c); });
     b.setAttribute("aria-label", "Respond to the hold on " + c.title);
-    row.appendChild(b);
+    return b;
   }
   function openRespond(card, row, trigger, c) {
     var title = c.title;
@@ -1400,7 +1419,7 @@
     openSlug = ""; openSig = null; retryKeep = false; paneSeq++;
     if (/^#card=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
     if (had) {
-      var b = document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(openerKey) : openerKey) + '"]');
+      var b = [openerKey, openerKey.replace("open|needs|", "open|")].map(function (k) { return document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]'); }).filter(Boolean)[0];
       if (b && !b.closest(".tile[hidden]")) b.focus(); else $("search").focus();
     }
   }
@@ -1429,7 +1448,7 @@
     var s = hashSlug();
     if (s) openCard(s, true); else if (pane.open) closeCard();
   }
-  document.addEventListener("card:open", function (e) { openCard(e.detail && e.detail.slug, false); });
+  document.addEventListener("card:open", function (e) { openCard(e.detail && e.detail.slug, false); if (e.detail && e.detail.key) openerKey = e.detail.key; });
   window.addEventListener("hashchange", onHash);
   $("panel-close").addEventListener("click", function () { closeCard(); });
   pane.addEventListener("cancel", function (e) { e.preventDefault(); closeCard(); });

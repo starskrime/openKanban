@@ -419,7 +419,13 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .lessons--done li { margin-bottom: var(--s1); overflow-wrap: anywhere; }
 #lessons-btn .chip { margin-left: var(--s1); }
 @media (max-width: 599px) { .lesson input[type="text"] { min-height: 44px; } }
-.needs { text-decoration: none; }
+.needs { border-color: var(--warn); background: var(--warn-bg); padding: var(--s3) var(--s4); }
+.needs[hidden] { display: none; }
+.needs h2 { font-size: var(--t-md); color: var(--warn); }
+.needs__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.needs__item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s4); }
+.needs__what, .needs .card__actions { margin: 0; }
+.needs .inline-form { flex: 1 1 100%; margin-top: 0; }
 .digest__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2); }
 .digest__head h2 { margin: 0; font-size: var(--t-md); }
 .digest__list { margin: 0; padding-left: var(--s5); overflow-wrap: anywhere; }
