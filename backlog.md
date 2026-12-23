@@ -5,6 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
+- **Read-only reviewer agent** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+  Prompt: Review runs in its own openkanban:reviewer agent with only Read, Grep and Glob, so the reviewer cannot edit the code it judges; the diff and test result reach it in its brief.
+
 ## Ready for review
 
 ## QA
@@ -21,8 +24,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Fewer tools for the card agent** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake. HOLD: measured, not kept (see the note).
   Note: Measured 2026-12-22 on this machine with 315 MCP tools connected: 28,276 tokens at start with them, 21,806 without. My call: not kept for the card agent, because it would lose the browser QA needs and any database or design tool a build uses. The read-only reviewer agent has none of them already. Remove HOLD to build it anyway.
   Prompt: Try withholding MCP tools from the card agent (disallowedTools mcp__*), measure the starting context before and after, and keep it only if it saves enough and does not take a browser tool that QA needs.
-- **Read-only reviewer agent** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
-  Prompt: Review runs in its own openkanban:reviewer agent with only Read, Grep and Glob, so the reviewer cannot edit the code it judges; the diff and test result reach it in its brief.
 - **One review instead of two** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake. After: `Read-only reviewer agent`.
   Prompt: Merge the reviewer and final reviewer into one review; a second review only for risky cards, with a short written rule for what is risky.
 - **QA checks each Accept item for real** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
