@@ -22,7 +22,7 @@ none
 
 ## Step
 
-6 Build
+7 Review: report in
 
 ## Steps
 
@@ -42,7 +42,7 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 
@@ -50,7 +50,8 @@ none
 
 ## Open findings
 
-none
+- Separate read-only review: the clause to commit at a pick was lost, the pause text missed two cases, and the hook still pointed at the old file. All fixed.
+- Verdict: ship.
 
 ## Tests
 

@@ -7,7 +7,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Lead and card instructions apart** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/lead-and-card-instructions-apart.md`. Branch: `feat/lead-and-card-instructions-apart`.
+- **Lead and card instructions apart** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/lead-and-card-instructions-apart.md`. Branch: `feat/lead-and-card-instructions-apart`.
   Prompt: A card agent is pointed at about 6k tokens of plugin text, Lead-only parts included; give each phase only the steps it needs, and measure the saving.
   Accept: a card agent and the Lead are each sent only their own instructions, counted before and after; no step a card needs is lost
 
