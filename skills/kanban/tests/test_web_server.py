@@ -467,8 +467,9 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                 restore(sample)
 
                 # one board server per repo: a live pid file makes serve refuse
-                child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "board.py"])
+                child = subprocess.Popen([sys.executable, "-c", "import time; print(1, flush=True); time.sleep(30)", "board.py"], stdout=subprocess.PIPE)
                 try:
+                    child.stdout.readline()  # it runs: until then its command line may not name board.py yet, and serve would start for real
                     os.makedirs(os.path.dirname(pid_file(web)), exist_ok=True)
                     with open(pid_file(web), "w") as f:
                         f.write(str(child.pid))

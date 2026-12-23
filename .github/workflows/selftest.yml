@@ -2,6 +2,7 @@
 name: selftest
 on:
   push:
+    branches: ["**"]  # a release pushes main and its tag: one run, not two
     paths-ignore: [backlog.md, "docs/**"]  # board bookkeeping
   pull_request:
 permissions:
