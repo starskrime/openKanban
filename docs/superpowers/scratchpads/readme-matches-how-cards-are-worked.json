@@ -1,3 +1,18 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest paths",
+  "result": "board.py: selftest passed (paths)",
+  "commit": "f7fc773"
+ },
+ "accept": [
+  {
+   "item": "the README describes how cards are worked and the web board as they are now",
+   "proof": "read the README against the code and the running board: the agents of a card, the web board and the settings are described as they are now"
+  },
+  {
+   "item": "its settings example shows the real defaults",
+   "proof": "the settings example now shows the real defaults"
+  }
+ ]
 }
