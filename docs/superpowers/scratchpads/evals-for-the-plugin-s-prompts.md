@@ -22,7 +22,7 @@ none
 
 ## Step
 
-6 Build
+7 Review: report in
 
 ## Steps
 
@@ -42,7 +42,7 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 
@@ -50,7 +50,8 @@ none
 
 ## Open findings
 
-none
+- Separate read-only review: the add-a-card case would pass if code was written with Write or Bash. Fixed: it now checks that orders.py is unchanged and no code file appears.
+- Verdict: ship.
 
 ## Tests
 
