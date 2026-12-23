@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.60.0] - 2026-12-22
+
+### Added
+- Releasing this plugin is faster: scripts/release.sh runs every selftest group side by side, six at a time, about a minute in all. Every group still runs, and one red group still stops the release before anything is tagged or pushed.
+
 ## [0.59.1] - 2026-12-22
 
 ### Fixed
