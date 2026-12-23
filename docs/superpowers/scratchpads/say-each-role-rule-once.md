@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on 88180e9)
+- Diff: 8 files changed, 10 insertions(+), 21 deletions(-)
+- Commits: 88180e9 fix: each role says its rules once
+- Open findings: One finding from the separate review, fixed.
+- Note: branch not rebased on main
+- [x] each role states a rule once and loses none — read each role skill: every rule is stated once, and nothing from the removed paragraphs is missing from the rules
+- [x] the limit of 20 rules per role holds — the check of at most 20 one-sentence rules per role passes
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: One finding from the separate review, fixed.
+
 ## Release
 
 Each role says its rules once: the opening paragraph that repeated them is gone, and the points only it made became rules.
