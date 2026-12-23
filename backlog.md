@@ -1,9 +1,12 @@
 # Backlog
 
-Board: running (2026-12-22) — cards left: 1
+Board: running (2026-12-22) — cards left: 0
 Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
+
+- **Examples for Accept, findings and scratchpad** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+  Prompt: Add one good Accept line, one good review finding and one good scratchpad example, and drop the rules they make needless.
 
 ## Ready for review
 
@@ -21,8 +24,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Fewer tools for the card agent** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake. HOLD: measured, not kept (see the note).
   Note: Measured 2026-12-22 on this machine with 315 MCP tools connected: 28,276 tokens at start with them, 21,806 without. My call: not kept for the card agent, because it would lose the browser QA needs and any database or design tool a build uses. The read-only reviewer agent has none of them already. Remove HOLD to build it anyway.
   Prompt: Try withholding MCP tools from the card agent (disallowedTools mcp__*), measure the starting context before and after, and keep it only if it saves enough and does not take a browser tool that QA needs.
-- **Examples for Accept, findings and scratchpad** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
-  Prompt: Add one good Accept line, one good review finding and one good scratchpad example, and drop the rules they make needless.
 - **README matches how cards are worked** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
   Prompt: README still says one agent works the whole card and compacts at 100k; describe the current flow in words a new user understands.
 - **Web board shows the whole flow** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
