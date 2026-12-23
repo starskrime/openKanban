@@ -2,6 +2,7 @@
 
 The older shipped cards, newest first. `board.py ship` moves them here from backlog.md.
 
+- **CI runs the selftest on every push** — v0.71.0 (2026-12-22): Every push and pull request now runs the whole selftest on GitHub, on Linux and macOS. The stuck check also works on a small Linux image that has no `ps` command. Story: `docs/superpowers/cards/ci-runs-the-selftest-on-every-push.md`.
 - **Evals for the plugin's prompts** — v0.70.0 (2026-12-22): The plugin's prompts can now be tested. `evals/` has Claude do five real jobs on a small sample board: add a card, say what is going on, respect a pause, size a card, and review a branch with a planted bug. One run of each costs about $0.45; it runs only when you start it (the command is in the README). Story: `docs/superpowers/cards/evals-for-the-plugin-s-prompts.md`.
 - **QA checks each Accept item for real** — v0.69.0 (2026-12-22): QA has to show the feature working. For each Accept item the agent now uses it the way you would and writes down what it saw; `board.py evidence` refuses proofs like "tests pass" or "OK". Story: `docs/superpowers/cards/qa-checks-each-accept-item-for-real.md`.
 - **One review instead of two** — v0.68.0 (2026-12-22): One good review instead of two similar ones. The final reviewer repeated most of the reviewer's work, so its extra checks moved into the one review and the role is gone. A risky card (your data, approvals, secrets, a migration, or the release itself) gets two independent reviewers at once. Story: `docs/superpowers/cards/one-review-instead-of-two.md`.
