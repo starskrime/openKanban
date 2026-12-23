@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
+## QA
+
 - **Read-only reviewer agent** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/read-only-reviewer-agent.md`. Branch: `feat/read-only-reviewer-agent`.
   Prompt: Review runs in its own openkanban:reviewer agent with only Read, Grep and Glob, so the reviewer cannot edit the code it judges; the diff and test result reach it in its brief.
   Accept: the reviewer cannot edit or run anything and gets the diff, the words and the Accept items; a planted bug is found and named; its report reaches the card and no card reaches QA without it
-
-## QA
-
 
 ## Backlog
 
