@@ -1,3 +1,18 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest web",
+  "result": "board.py: selftest passed (web)",
+  "commit": "bbdd5ea"
+ },
+ "accept": [
+  {
+   "item": "held cards sit in a closed group with a count and the Backlog counts what can start",
+   "proof": "opened a board with four ready and two held cards: the Backlog counted 4, and the held ones sat in a closed group marked 2"
+  },
+  {
+   "item": "search finds a held card",
+   "proof": "searched for a held card: its group opened and showed it; clearing the search closed the group again"
+  }
+ ]
 }
