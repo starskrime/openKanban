@@ -18,11 +18,11 @@ fix/say-each-role-rule-once
 
 ## Head
 
-none
+6ea13de77e935c67d8fb957771d4a8af4bb3364f
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 6ea13de
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship say-each-role-rule-once
 
 ## Decisions
 
-none
+- my call: this changes text the user agreed in chat on 2026-12-05; the spec notes it
 
 ## Open findings
 
-- Separate read-only review: one rule read as an invitation to add work; it now says to invent none.
-- Verdict: ship.
+One finding from the separate review, fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest git -> board.py: selftest passed (git)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+Each role says its rules once: the opening paragraph that repeated them is gone, and the points only it made became rules.
 
 ## Ledger
 
