@@ -1,3 +1,18 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest web",
+  "result": "board.py: selftest passed (web)",
+  "commit": "358a89a"
+ },
+ "accept": [
+  {
+   "item": "the metrics take one line and open to all of them",
+   "proof": "opened the board: the metrics are one line, and opening it shows every metric as before"
+  },
+  {
+   "item": "the choice is remembered",
+   "proof": "opened the line and loaded the page again: it stayed open"
+  }
+ ]
 }
