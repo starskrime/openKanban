@@ -291,7 +291,7 @@ def hook(root, call):
     if command is not None and board.state != "paused":
         return None
     if reason:
-        reason += " Follow \"Pause now\" in the kanban plugin's skills/kanban/SKILL.md."
+        reason += " Follow \"Pause now\" in the kanban plugin's skills/kanban/SKILL.md (a card agent: \"Save for a pause\" in card.md beside it)."
     elif command is None:
         reason = board.pad_reason(who)
     if not reason:

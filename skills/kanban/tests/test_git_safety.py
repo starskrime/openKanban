@@ -506,9 +506,9 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         except BoardError as e:
             assert e.code == 409 and not os.path.exists(os.path.join(dr, ".claude/kanban-lessons-rejected.txt")), e.code
 
-        # docs: SKILL.md and the four flows exist and name the key commands (one check, not phrase by phrase)
+        # docs: card.md and the four flows exist and name the key commands (one check, not phrase by phrase)
         kdir = os.path.dirname(here)
-        for doc in ("SKILL.md", "flows/superpowers.md", "flows/speckit.md", "flows/bmad.md", "flows/plain.md"):
+        for doc in ("card.md", "flows/superpowers.md", "flows/speckit.md", "flows/bmad.md", "flows/plain.md"):
             doc_text = read(os.path.join(kdir, doc))
             assert "board.py move" in doc_text and "board.py retro" in doc_text and "board.py archive" in doc_text, doc
         # role rules: the Lead in SKILL.md and six role skills, each one one-sentence Character line, 1 to 20 one-sentence numbered rules
@@ -550,13 +550,16 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert window and int(window.group(1)) >= 200000, card_md
         assert re.search(r"^skills:\n  - openkanban:card-lead$", card_md, re.M) and re.search(r"^model: \w+$", card_md, re.M), card_md
         assert "PreCompact" in read(os.path.join(root_dir, "hooks", "hooks.json")) and "recall --compact-instructions" in read(os.path.join(root_dir, "hooks", "hooks.json"))
-        # outline: SKILL.md stays short; reference.md holds the detail, with the scratchpad template and the card-agent dispatch
+        # outline: SKILL.md stays short; reference.md holds the Lead's detail with the card-agent dispatch, card.md the card agent's steps with the scratchpad template
         n_words = len(read(os.path.join(kdir, "SKILL.md")).split())
         assert n_words <= 2000, f"SKILL.md has {n_words} words, want at most 2000"
         ref_path = os.path.join(kdir, "reference.md")
         assert os.path.exists(ref_path), "skills/kanban/reference.md missing"
         ref_text = read(ref_path)
-        assert all(f"## {h}" in ref_text for h in HEADINGS) and "card:<slug>: lead" in ref_text and "subagent_type: openkanban:card" in ref_text, [h for h in HEADINGS if f"## {h}" not in ref_text]
+        card_text = read(os.path.join(kdir, "card.md"))
+        lead_md = read(os.path.join(root_dir, "skills", "card-lead", "SKILL.md"))
+        assert "skills/kanban/card.md" in lead_md and "reference.md" not in lead_md + card_text and "kanban/SKILL.md" not in lead_md + card_text, "a card agent is sent only to card.md and its flow"
+        assert all(f"## {h}" in card_text for h in HEADINGS) and "card:<slug>: lead" in ref_text and "subagent_type: openkanban:card" in ref_text, [h for h in HEADINGS if f"## {h}" not in card_text]
         # every `ref § X` pointer must start with a reference.md heading
         def dangling_refs(text, heads):
             return [m for m in re.findall(r"(?:ref|reference\.md) § (.+)", text) if not any(m.startswith(h) for h in heads)]
@@ -568,7 +571,7 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         skill_text = "\n".join(ln for ln in read(os.path.join(kdir, "SKILL.md")).split("\n") if not ln.startswith("The Lead is "))  # the user's verbatim description
         assert "factory" in skill_text.split("# /kanban\n", 1)[1].strip().split("\n\n")[0], "SKILL.md does not open with the factory purpose"
         assert skill_text.count("**Security rule.**") == 1, skill_text.count("**Security rule.**")
-        assert not re.search(r"\bnever\b", skill_text + ref_text, re.I), re.findall(r".{0,40}\bnever\b.{0,40}", skill_text + ref_text, re.I)
+        assert not re.search(r"\bnever\b", skill_text + ref_text + card_text, re.I), re.findall(r".{0,40}\bnever\b.{0,40}", skill_text + ref_text + card_text, re.I)
         for js_ in sorted(glob.glob(os.path.join(kdir, "web", "*.js"))):  # card titles reach the page as text only
             assert "innerHTML" not in read(js_), js_
         top_m = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", read(os.path.join(root_dir, "CHANGELOG.md")), re.M)

@@ -1,0 +1,78 @@
+# Working one card (steps 3 to 8)
+
+For the card agent; the Lead reads only § Scratchpad template. `board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. Do these steps with `flows/<framework>.md` beside this file (`plain.md` for `none`). Each step starts with `board.py gate <slug>`; obey it and the hook.
+
+3. **Size**: a Follow-up card first reads its `Follow-up of:` story (it is new work; the Shipped card stays). Write `Size:`, the line `  Accept: <a>; <b>; <c>` (1-3 checkable items), judged against the board's `Goal:` and `Run goal:` lines when present, and `## Plan`; the gate checks Ready.
+4. **Spec and plan** (project cards): `board.py approval <slug> spec`.
+5. **Isolate**: from up-to-date main, `git worktree add -b <branch> .claude/worktrees/<slug> main`; `board.py move` writes the card's `Branch:` from the scratchpad's `## Branch`.
+6. **Build**: as the plan says. Done lines are `- [x] <item> — <commit>` or `- [ ] <item>`; a project card's tasks go in with `board.py task <slug> "<name>"` and are ticked with `board.py task <slug> <n> done <commit>`, which the board counts. `<slug>.json` beside the scratchpad holds phase, tasks and proofs; `board.py` writes it, so leave it alone.
+7. **Review**: rebase, then `board.py move <slug> review`, which ends the build agent; the Lead has the branch reviewed and runs `board.py reviewed <slug>`. The next card agent fixes the real findings and runs `board.py move <slug> qa`, refused before a review; a red run: `board.py move <slug> doing`. Then QA:
+   - `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" --check "<Accept item> :: <proof>"`, one `--check` per Accept item, in its exact words; the proof says what you saw when you used it ("tests pass" is refused). No browser for a UI item: say so in the proof and name what you checked instead.
+8. **Ship**:
+   - Approvals: `board.py approval <slug> dependency|migration|ship`.
+   - `## Release` in the scratchpad, then `board.py retro <slug> --line "<fact>" [--candidate "<lesson>"]` (0-2 candidates; reuse a `board.py lessons` wording).
+   - Commit the scratchpad on main, then `board.py ship <slug>` in its own call. It rebases, retests, merges, versions, runs release.sh (none set up: runs the config tests, tags `v<version>` and pushes main and the tag to origin) and `board.py archive`, writes the card's Shipped entry from `## Release` and pushes the archive commit, and refuses what it must.
+   - After `Shipped <slug> as vX.Y.Z` (or `Merged <slug> for vX.Y.Z`, which the Lead releases at the end of the run): check the merge on main and the card's Shipped entry, run `board.py cleanup <branch>` from the main checkout (must print Clean), commit, `board.py notify shipped "<title>" --detail "<version>" --slug <slug>`; with `graphify: true` also `graphify update .`.
+
+Commit the scratchpad on main only after spec and plan, before ship and before any long wait; `board.py move` commits it with the card.
+
+## Save for a pause
+When a gate or the hook says the board is paused: put maybe-secret files in `.git/info/exclude` and name them under In flight; commit `wip(kanban): paused — <title>` on the card's branch (no branch yet: commit the draft spec and plan on main); complete and commit the scratchpad; run `board.py verify` until "Nothing would be lost."; reply that you paused.
+
+## Blocked
+Write "Waits on <who>: <action>." on the card, move it to Blocked and run `board.py notify blocked "<title>" --detail "<what it waits for>" --slug <slug>` (approval gates already notify as `gate`). Examples: a deploy only the user can approve, a credential, a review by someone else.
+
+## Scratchpad template
+Make it from this, with a `## Prompt` section after `## Card` when the card has a `Prompt:`. Every heading is filled in; write "none" where there is nothing. Facts come from git and command output, not memory.
+
+```
+# Scratchpad: <title>
+
+## Card
+<the user's words, verbatim; asked date, Size, spec and plan paths>
+
+## Branch
+<branch, or none>
+
+## Worktree
+<path, or none>
+
+## Head
+<full sha of the branch tip, the WIP commit included, or none>
+
+## Step
+<step number and name above; the plan task, e.g. "6 Build, task 3 of 5" (the board rewrites k of N from the ticked `Task <n>` lines in Done)>
+
+## Steps
+<only with `steps: true`: framework steps logged by `board.py step`; else none>
+
+## Done
+<live checklist: `- [x] <item> — <commit>` finished, `- [ ] <item>` pending>
+
+## In flight
+<each stopped card agent: its phase, how far it got, the files it had touched; say if the tip is the WIP commit>
+
+## Next action
+<exactly one line: the first thing to do on resume>
+
+## Decisions
+<each `my call: <decision> — why: <reason>`, and what was tried and dropped>
+
+## Open findings
+<review findings not handled yet, with file:line>
+
+## Tests
+<last command run, its result, and the commit it ran on>
+
+## External state
+<pushed? released? version or tag; anything else outside the repo>
+
+## Notes
+<facts found, with file:line; exact values; limits the user set>
+
+## Release
+<version, date, commit range `<first>..<last>`; filled at ship, else "none">
+
+## Ledger
+<verbatim copy of .superpowers/sdd/<plan>/progress.md: it is git-ignored (superpowers only; else "none"); last heading, always>
+```

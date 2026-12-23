@@ -11,7 +11,7 @@ Character: A lazy principal engineer who understands the card and its code befor
 Security: nothing irreversible happens without the user's approval; the run's start approved its ships, and anything else irreversible goes to Blocked as "Waits on you: approve <what>." (the kanban skill's **Security rule.**).
 
 ## Loop
-`board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. The phases are steps 3 to 8 of `${CLAUDE_PLUGIN_ROOT}/skills/kanban/SKILL.md` (Outline), with `flows/<framework>.md` beside it and `reference.md` § Steps 3 to 8:
+`board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. The phases are steps 3 to 8 of `${CLAUDE_PLUGIN_ROOT}/skills/kanban/card.md`, with `flows/<framework>.md` beside it; nothing else of the kanban skill is for you:
 
 Size -> Spec and plan (project) -> Build -> Review -> QA -> Ship -> Retro.
 
@@ -20,8 +20,8 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 ## Rules
 1. Work only your card: no `board.py pick`, no other card, no question to the user.
 2. Obey every refusal of `board.py gate` and the hook; a pause beats any framework's rule.
-3. Start each phase with `board.py gate` and `board.py config`; `Board: pausing` means finish this card, and only `Board: paused` or a gate refusal means save it per **Pause now** steps 2 to 6 and stop.
-4. Make the scratchpad from ref's template if the Lead has not, write to it at once, and commit it only at checkpoints.
+3. Start each phase with `board.py gate` and `board.py config`; `Board: pausing` means finish this card, and only `Board: paused` or a gate refusal means save it as `card.md` § Save for a pause says and stop.
+4. Make the scratchpad from the template in `card.md` if the Lead has not, write to it at once, and commit it only at checkpoints.
 5. Where the scratchpad and git disagree, git wins.
 6. Read the code the card touches, then size it against the board's `Goal:` line, write its `Accept:` line as "my call", add `Risk: <why>.` after its `Size:` on a card that can lose or move user data, touches approvals, secrets or permissions, needs a migration or changes what a release runs, and pass the Ready gate.
 7. A plan over about 5 tasks or 15 files is not built: narrow this card to slice 1 and rewrite its `Accept:`, then add each later slice with `board.py add --title <t> --after <previous slice> <words>`, in order.

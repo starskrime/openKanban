@@ -331,8 +331,8 @@ def card_brief(board, slug, restart=False):
             "for one stage, %s, from its scratchpad's Step (Phase: %s), invoking the role skills, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
             "Work this card only: no `board.py pick`, no other card, no question to the user. Stop %s, "
             "once the scratchpad's Step, Done and Next action name the next phase and the card and scratchpad are committed on main, replying "
-            "\"Phase done: <next phase>\"; stop also after Blocked, or when a gate or hook says the board is paused (save the card per "
-            "**Pause now** steps 2 to 6 first). Reply in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings."
+            "\"Phase done: <next phase>\"; stop also after Blocked, or when a gate or hook says the board is paused (first save the card as "
+            "card.md, Save for a pause, says). Reply in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings."
             % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, stage, found.field("Phase") or "?", bp, end)
             + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1])
             + "".join(" Tasks: %d of %d done, next: %s." % (sum(bool(t.get("done")) for t in ts), len(ts), next((t["name"] for t in ts if not t.get("done")), "none left")) for ts in [listed_tasks(board.root, slug)] if ts)
