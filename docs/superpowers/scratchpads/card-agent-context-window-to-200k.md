@@ -64,6 +64,24 @@ none
 
 Measured 2026-12-22 on 14 openkanban:card transcripts: 65 compactions, trigger 66-72k, first call after compaction 45-66k (median 53k).
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on 44773a7)
+- Diff: 3 files changed, 5 insertions(+), 3 deletions(-)
+- Commits: 44773a7 Card agent auto-compact window 200k (was 100k, the minimum)
+- Open findings: none (lead read the 3-file diff; no separate reviewer for a config value)
+- Note: branch not rebased on main
+- [x] agents/card.md sets autoCompactWindow to 200000 — agents/card.md line 6
+- [x] a selftest fails when the window is under 200000 — selftest git was red at 100000, green at 200000
+- [x] README names the new window — README How it works says 200k tokens
+
+## Retro
+
+- Slowed us: Four releases (0.55 to 0.58) worked around context thrash before anyone measured the start, trigger and restart sizes.
+- Fix waves: 0
+- Open findings at ship: none (lead read the 3-file diff; no separate reviewer for a config value)
+Lesson candidate: Before building a workaround for a limit, measure the limit and check whether our own setting causes it.
+
 ## Release
 
 Card agents get a 200k auto-compact window instead of 100k, so they stop compacting every few minutes.
