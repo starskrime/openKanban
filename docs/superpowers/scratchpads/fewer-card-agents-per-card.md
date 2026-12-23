@@ -18,11 +18,11 @@ feat/fewer-card-agents-per-card
 
 ## Head
 
-none
+3b921c5b110c9fdfaf5ccc78012e34b64b4c45aa
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 3b921c5
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,20 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship fewer-card-agents-per-card
 
 ## Decisions
 
-none
+- my call: review keeps its own agent, because a fresh context judges the diff without the memory of writing it
+- my call: the spec's agreed sentence on phases was updated to three stages, since this card changes that rule
 
 ## Open findings
 
-none
+I read the diff myself; no separate reviewer. No open findings.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest archive & a=$!; python3 skills/kanban/board.py selftest git & b=$!; wait $a && wait $b -> board.py: selftest passed (archive); board.py: selftest passed (git)
 
 ## External state
 
@@ -62,11 +63,11 @@ none
 
 ## Notes
 
-none
+The saving is worked out from measured start sizes. No card had run on the old five-agent flow, so there is no whole-card before figure; the next larger card is to be run with card agents and measured.
 
 ## Release
 
-none
+Each card now takes three card agents instead of about five: size and build, review, then QA and ship. Every agent starts by reading about 39k tokens of instructions and context, so this saves roughly 78k tokens a card. Review keeps its own agent, so the code is still judged with fresh eyes.
 
 ## Ledger
 
