@@ -543,6 +543,7 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert re.search(r"^disallowedTools: Agent, Task, Workflow$", card_md, re.M), card_md
         rev_md = read(os.path.join(root_dir, "agents", "reviewer.md")).split("---\n")[1]
         assert re.search(r"^tools: Read, Grep, Glob$", rev_md, re.M) and "openkanban:reviewer" in rev_md, "the reviewer cannot edit or run anything: " + rev_md
+        assert "\neffort: medium\n" in card_md and "\neffort: high\n" in rev_md, "effort goes by role, not by the session's setting"
         gone = [f for f in glob.glob(os.path.join(root_dir, "**", "*.md"), recursive=True) + glob.glob(os.path.join(kdir, "kanban", "*.py"))
                 if "docs/superpowers" not in f and "worktrees" not in f and os.path.basename(f) not in ("CHANGELOG.md", "backlog.md") and "openkanban:final-reviewer" in read(f)]
         assert gone == [] and not os.path.exists(os.path.join(root_dir, "skills", "final-reviewer")), ("one review, by one role", gone)

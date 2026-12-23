@@ -2,6 +2,7 @@
 name: reviewer
 description: Reviews the branch of one openKanban card it did not write, read-only, and replies with findings and a verdict.
 model: opus
+effort: high
 tools: Read, Grep, Glob
 skills:
   - openkanban:reviewer
