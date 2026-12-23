@@ -9,3 +9,4 @@ __pycache__/
 .claude/kanban-lead
 .claude/kanban-lead.d/
 .claude/kanban-web.url
+evals/results/

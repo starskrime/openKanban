@@ -131,6 +131,10 @@ A session start checks GitHub for a newer release at most once a day (3 s timeou
 
 Semantic versioning. `.claude-plugin/plugin.json` holds the version, `CHANGELOG.md` has a section per release, and each release is tagged `vX.Y.Z` with a GitHub Release. Maintainers: `scripts/release.sh X.Y.Z`.
 
+## Checking the plugin
+
+- **Its prompts:** `claude plugin eval . --scaffold --allow-tools Bash Write Edit --ablation none --model claude-sonnet-5-6 --max-cost-usd 3` has Claude do five real jobs on a small sample board: add a card, say what is going on, respect a pause, size a card, and have a branch with a planted bug reviewed. It calls models, so run it when you change a skill, agent or hook text: one run of each (`--runs 1`) took 30 seconds and about $0.45 at list price, the default three runs about $1.40.
+
 ## License
 
 MIT
