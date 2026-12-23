@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.75.1] - 2026-12-22
+
+### Fixed
+- Each role says its rules once: the opening paragraph that repeated them is gone, and the points only it made became rules.
+
 ## [0.75.0] - 2026-12-22
 
 ### Added
