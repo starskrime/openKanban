@@ -7,7 +7,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Needs you comes first on the web board** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/needs-you-comes-first-on-the-web-board.md`. Branch: `feat/needs-you-comes-first-on-the-web-board`.
+- **Needs you comes first on the web board** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/needs-you-comes-first-on-the-web-board.md`. Branch: `feat/needs-you-comes-first-on-the-web-board`.
   Prompt: Show what waits on the user at the top of the web board with its Approve or Respond button, instead of a small link to a column off screen.
   Accept: every card that waits on the user is first on the page with the button that moves it on; closing a card opened there returns to it
 
