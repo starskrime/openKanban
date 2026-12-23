@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.83.0] - 2026-12-22
+
+### Added
+- Ideas on HOLD sit in their own closed group under the Backlog, so the list and its count show what can start now. Search still finds them.
+
 ## [0.82.0] - 2026-12-22
 
 ### Added
