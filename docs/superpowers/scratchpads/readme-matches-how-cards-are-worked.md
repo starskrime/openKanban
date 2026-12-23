@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest paths` -> board.py: selftest passed (paths) (on f7fc773)
+- Diff: 1 file changed, 10 insertions(+), 8 deletions(-)
+- Commits: f7fc773 docs: the README matches how cards are worked
+- Open findings: none
+- Note: branch not rebased on main
+- [x] the README describes how cards are worked and the web board as they are now — read the README against the code and the running board: the agents of a card, the web board and the settings are described as they are now
+- [x] its settings example shows the real defaults — the settings example now shows the real defaults
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 
 The README describes the board as it works now: three agents per card, the new web board, and the real default settings.
