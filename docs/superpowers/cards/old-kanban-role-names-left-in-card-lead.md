@@ -1,5 +1,11 @@
 # Scratchpad: Old kanban role names left in card-lead
 
+## Card line
+
+- **Old kanban role names left in card-lead** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/old-kanban-role-names-left-in-card-lead.md`. Branch: `fix/old-kanban-role-names-left-in-card-lead`.
+  Prompt: card-lead rule 11 names the skills kanban:<role> though the plugin is openkanban; fix it and make the selftest catch the <role> placeholder form too.
+  Accept: card-lead names the role skills openkanban:<role>; a selftest fails on any old kanban:<role> name, placeholder included
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 card-lead rule 11 names the skills kanban:<role> though the plugin is openkanban; fix it and make the selftest catch the <role> placeholder form too.
-
-## Branch
-
-fix/old-kanban-role-names-left-in-card-lead
-
-## Worktree
-
-.claude/worktrees/old-kanban-role-names-left-in-card-lead
-
-## Head
-
-3ea0a9d2bfb5ad765ee8179639ba40b1f0ae781b
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship old-kanban-role-names-left-in-card-lead
 
 ## Decisions
 
@@ -83,7 +65,3 @@ none
 ## Release
 
 The card lead's instructions now name the role skills by their current name, openkanban:<role>. The old kanban:<role> form was left in one place, and a card agent following it would have asked for a skill that no longer exists.
-
-## Ledger
-
-none

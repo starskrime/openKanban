@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Old kanban role names left in card-lead** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/old-kanban-role-names-left-in-card-lead.md`. Branch: `fix/old-kanban-role-names-left-in-card-lead`.
-  Prompt: card-lead rule 11 names the skills kanban:<role> though the plugin is openkanban; fix it and make the selftest catch the <role> placeholder form too.
-  Accept: card-lead names the role skills openkanban:<role>; a selftest fails on any old kanban:<role> name, placeholder included
 
 ## Backlog
 
@@ -87,6 +84,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Old kanban role names left in card-lead** — v0.60.1 (2026-12-22): The card lead's instructions now name the role skills by their current name, openkanban:<role>. The old kanban:<role> form was left in one place, and a card agent following it would have asked for a skill that no longer exists. Story: `docs/superpowers/cards/old-kanban-role-names-left-in-card-lead.md`.
 - **Release runs the test groups side by side** — v0.60.0 (2026-12-22): Releasing this plugin is faster: scripts/release.sh runs every selftest group side by side, six at a time, about a minute in all. Every group still runs, and one red group still stops the release before anything is tagged or pushed. Story: `docs/superpowers/cards/release-runs-the-test-groups-side-by-side.md`.
 - **Only the user approves a gate** — v0.59.1 (2026-12-22): Only you can approve a gate now. Claude's hook refuses `board.py approve`, the web board's approve address, and writing the Approved line into backlog.md, and tells you the two ways to approve: the web board, or your own terminal. Git also says where an approval came from: (terminal) or (web). Story: `docs/superpowers/cards/only-the-user-approves-a-gate.md`.
 - **Card agent context window to 200k** — v0.59.0 (2026-12-22): Card agents get a 200k auto-compact window instead of 100k, so they stop compacting every few minutes. Story: `docs/superpowers/cards/card-agent-context-window-to-200k.md`.
