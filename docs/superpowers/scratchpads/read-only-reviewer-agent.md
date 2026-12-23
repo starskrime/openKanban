@@ -18,11 +18,11 @@ feat/read-only-reviewer-agent
 
 ## Head
 
-none
+18ed9812e082d01412eb92fd37af6b164b5bada3
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 18ed981
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,20 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship read-only-reviewer-agent
 
 ## Decisions
 
-none
+- my call: the diff goes in a file in the git dir, because the Lead must not read it and a hook may only pass 10,000 characters
+- my call: the hand-over check now looks at the agent's type, or it would ask a read-only reviewer to update a file
 
 ## Open findings
 
-none
+Two separate read-only reviews found 17 problems, all fixed here: among them a card could reach QA unreviewed, a report went through shell quotes, a reviewer's reads counted as a loop, and a message without a review counted as one.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest archive & a=$!; python3 skills/kanban/board.py selftest git watch moves & b=$!; wait $a && wait $b -> board.py: selftest passed (archive); board.py: selftest passed (git watch moves)
 
 ## External state
 
@@ -62,11 +63,11 @@ none
 
 ## Notes
 
-none
+A live reviewer started at 7.7k tokens; a card agent starts at about 28k on the same demo.
 
 ## Release
 
-none
+Reviews now come from an agent that did not write the code and cannot change it. `openkanban:reviewer` has only Read, Grep and Glob; it gets the branch diff, your words and the Accept items, and replies with findings. `board.py reviewed` puts them on the card for the agent that fixes and ships, and a card cannot move to QA before its review.
 
 ## Ledger
 
