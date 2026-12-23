@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Recall every in-flight card after a compaction** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+- **Recall every in-flight card after a compaction** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/recall-every-in-flight-card-after-a-compaction.md`. Branch: `feat/recall-every-in-flight-card-after-a-compaction`.
   Prompt: board.py recall restores only the first in-flight card; give one short line per in-flight card (title, slug, column, phase, next action, scratchpad path) instead of one whole scratchpad.
+  Accept: after a compaction every in-flight card comes back as one short line with title, slug, column, phase, next action and scratchpad path; the text stays short however long the scratchpads are; a card without a scratchpad is still listed
 
 ## Ready for review
 
