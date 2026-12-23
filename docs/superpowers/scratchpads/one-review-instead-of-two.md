@@ -18,11 +18,11 @@ feat/one-review-instead-of-two
 
 ## Head
 
-none
+9a26b9cc3afd0d789a35eac4790caeebae016cb5
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 9a26b9c
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,22 +42,20 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship one-review-instead-of-two
 
 ## Decisions
 
-none
+- my call: a risky card gets two reviewers side by side, not a second round after the fixes, so it costs no extra waiting
+- my call: risky means it can lose or move user data, touches approvals, secrets or permissions, needs a migration, or changes what a release runs
 
 ## Open findings
 
-- Two separate read-only reviews covered this change together with card 12.
-- First: Risk: on its own line was missed, the old role was still named in steps.py, instructions contradicted each other. Fixed.
-- Second: `Risk: none` asked for two reviewers. Fixed.
-- Verdict: ship after those fixes; the full test groups pass on the fixed branch.
+Reviewed with card 12 by two separate read-only reviewers; their findings on Risk (a line of its own, `none`) are fixed here.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest archive & a=$!; python3 skills/kanban/board.py selftest git & b=$!; wait $a && wait $b -> board.py: selftest passed (archive); board.py: selftest passed (git)
 
 ## External state
 
@@ -65,11 +63,11 @@ none
 
 ## Notes
 
-none
+The README's How it works section was rewritten with this, since it described the old steps.
 
 ## Release
 
-none
+One good review instead of two similar ones. The final reviewer repeated most of the reviewer's work, so its extra checks moved into the one review and the role is gone. A risky card (your data, approvals, secrets, a migration, or the release itself) gets two independent reviewers at once.
 
 ## Ledger
 
