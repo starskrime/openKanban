@@ -1,5 +1,11 @@
 # Scratchpad: One release per run as an option
 
+## Card line
+
+- **One release per run as an option** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/one-release-per-run-as-an-option.md`. Branch: `feat/one-release-per-run-as-an-option`.
+  Prompt: A setting groups the cards of one run into one release with one changelog section; the default stays one release per card.
+  Accept: with the setting on, a run's cards are tested and merged one by one and go out in one release with one changelog section; the default stays one release per card
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 A setting groups the cards of one run into one release with one changelog section; the default stays one release per card.
-
-## Branch
-
-feat/one-release-per-run-as-an-option
-
-## Worktree
-
-.claude/worktrees/one-release-per-run-as-an-option
-
-## Head
-
-e0d2ed894a4ad981636221e330fcda383838ac9e
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship one-release-per-run-as-an-option
 
 ## Decisions
 
@@ -85,7 +67,3 @@ Tried only in sample repos, not on a real project's release.
 ## Release
 
 A new setting, `release_per: "run"`, makes one release for a whole run: each card is still tested and merged on its own, and one version with one changelog section goes out when the run's cards are done (`board.py release`). The default stays one release per card. It is on the setup page as "One release per run".
-
-## Ledger
-
-none
