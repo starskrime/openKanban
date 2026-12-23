@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.83.1] - 2026-12-22
+
+### Fixed
+- The empty pill in the header is gone, and a card shows its progress once.
+
 ## [0.83.0] - 2026-12-22
 
 ### Added
