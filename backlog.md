@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Web board shows the whole flow** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/web-board-shows-the-whole-flow.md`. Branch: `feat/web-board-shows-the-whole-flow`.
-  Prompt: At 1440px only three columns fit, so QA, Blocked and Shipped fall below Backlog; show all six on a laptop screen, with empty columns narrow, and keep phone and keyboard use working.
-  Accept: all six columns show side by side on a laptop screen without sideways scroll; a phone still stacks them
-
 ## QA
 
+- **Web board shows the whole flow** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/web-board-shows-the-whole-flow.md`. Branch: `feat/web-board-shows-the-whole-flow`.
+  Prompt: At 1440px only three columns fit, so QA, Blocked and Shipped fall below Backlog; show all six on a laptop screen, with empty columns narrow, and keep phone and keyboard use working.
+  Accept: all six columns show side by side on a laptop screen without sideways scroll; a phone still stacks them
 
 ## Backlog
 
