@@ -2,6 +2,7 @@
 
 The older shipped cards, newest first. `board.py ship` moves them here from backlog.md.
 
+- **Say each role rule once** — v0.75.1 (2026-12-22): Each role says its rules once: the opening paragraph that repeated them is gone, and the points only it made became rules. Story: `docs/superpowers/cards/say-each-role-rule-once.md`.
 - **Faster hook on Read and Bash** — v0.75.0 (2026-12-22): The hook that runs before each Read and Bash is about 40 ms faster, because it loads only what it needs and starts git less often. Story: `docs/superpowers/cards/faster-hook-on-read-and-bash.md`.
 - **Fewer board commits** — v0.74.0 (2026-12-22): Fewer bookkeeping commits: a card now takes five from start to QA instead of nine. Starting a run is one commit, picking a card and lowering the budget is one, and a move commits the card's notes with it. Story: `docs/superpowers/cards/fewer-board-commits.md`.
 - **One release per run as an option** — v0.73.0 (2026-12-22): A new setting, `release_per: "run"`, makes one release for a whole run: each card is still tested and merged on its own, and one version with one changelog section goes out when the run's cards are done (`board.py release`). The default stays one release per card. It is on the setup page as "One release per run". Story: `docs/superpowers/cards/one-release-per-run-as-an-option.md`.

@@ -1,5 +1,11 @@
 # Scratchpad: One main button per card
 
+## Card line
+
+- **One main button per card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/one-main-button-per-card.md`. Branch: `feat/one-main-button-per-card`.
+  Prompt: Web board cards show up to five buttons; keep one main action and put the rest in a keyboard-friendly menu.
+  Accept: a card shows one main button and a More menu; the menu works from the keyboard and gives the focus back
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Web board cards show up to five buttons; keep one main action and put the rest in a keyboard-friendly menu.
-
-## Branch
-
-feat/one-main-button-per-card
-
-## Worktree
-
-.claude/worktrees/one-main-button-per-card
-
-## Head
-
-dcec9e4c7e2ae59a4d88d1e4fdb0630180b4c90b
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship one-main-button-per-card
 
 ## Decisions
 
@@ -83,7 +65,3 @@ none
 ## Release
 
 Each card on the web board has one main button; the rest sit under More, which works from the keyboard. The header's Pause menu uses the same code.
-
-## Ledger
-
-none
