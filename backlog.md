@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Examples for Accept, findings and scratchpad** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/examples-for-accept-findings-and-scratchpad.md`. Branch: `feat/examples-for-accept-findings-and-scratchpad`.
-  Prompt: Add one good Accept line, one good review finding and one good scratchpad example, and drop the rules they make needless.
-  Accept: the instructions show one good Accept line, one good finding and a scratchpad in mid-card; the scratchpad example cannot drift from the template
-
 ## QA
 
+- **Examples for Accept, findings and scratchpad** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/examples-for-accept-findings-and-scratchpad.md`. Branch: `feat/examples-for-accept-findings-and-scratchpad`.
+  Prompt: Add one good Accept line, one good review finding and one good scratchpad example, and drop the rules they make needless.
+  Accept: the instructions show one good Accept line, one good finding and a scratchpad in mid-card; the scratchpad example cannot drift from the template
 
 ## Backlog
 
