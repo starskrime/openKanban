@@ -22,7 +22,7 @@ none
 
 ## Step
 
-6 Build
+7 Review: report in
 
 ## Steps
 
@@ -42,7 +42,7 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 
@@ -50,7 +50,8 @@ none
 
 ## Open findings
 
-none
+- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: an open Diff tab went stale; files new to git were missing; a huge diff held up the whole board; a card in QA could name the wrong agent; the diff could take the git lock from the agent. All fixed.
+- Verdict: ship after those fixes.
 
 ## Tests
 
