@@ -1,3 +1,18 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest git",
+  "result": "board.py: selftest passed (git)",
+  "commit": "f6b6653"
+ },
+ "accept": [
+  {
+   "item": "rules that looked arbitrary carry a short why",
+   "proof": "read the card lead, implementer and Lead rules: each rule that looked arbitrary now carries a short why"
+  },
+  {
+   "item": "the limit of 20 rules per role holds",
+   "proof": "the limit of 20 rules per role still holds"
+  }
+ ]
 }
