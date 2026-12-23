@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Web board shows the whole flow** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/web-board-shows-the-whole-flow.md`. Branch: `feat/web-board-shows-the-whole-flow`.
-  Prompt: At 1440px only three columns fit, so QA, Blocked and Shipped fall below Backlog; show all six on a laptop screen, with empty columns narrow, and keep phone and keyboard use working.
-  Accept: all six columns show side by side on a laptop screen without sideways scroll; a phone still stacks them
 
 ## Backlog
 
@@ -44,6 +41,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Web board shows the whole flow** — v0.79.0 (2026-12-22): The web board shows all six columns side by side on a laptop; empty columns shrink to make room. Story: `docs/superpowers/cards/web-board-shows-the-whole-flow.md`.
 - **Examples for Accept, findings and scratchpad** — v0.78.0 (2026-12-22): The instructions now show an example of a good Accept line, a good review finding and a scratchpad in mid-card. Story: `docs/superpowers/cards/examples-for-accept-findings-and-scratchpad.md`.
 - **Reasons beside the odd rules** — v0.77.1 (2026-12-22): Rules that looked arbitrary now say why in a few words, so the model can apply them sensibly in a new case. Story: `docs/superpowers/cards/reasons-beside-the-odd-rules.md`.
 - **Effort set by role** — v0.77.0 (2026-12-22): The card agent works at medium effort and the reviewer at high effort, whatever your session is set to. Story: `docs/superpowers/cards/effort-set-by-role.md`.
@@ -51,7 +49,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Say each role rule once** — v0.75.1 (2026-12-22): Each role says its rules once: the opening paragraph that repeated them is gone, and the points only it made became rules. Story: `docs/superpowers/cards/say-each-role-rule-once.md`.
 - **Faster hook on Read and Bash** — v0.75.0 (2026-12-22): The hook that runs before each Read and Bash is about 40 ms faster, because it loads only what it needs and starts git less often. Story: `docs/superpowers/cards/faster-hook-on-read-and-bash.md`.
 - **Fewer board commits** — v0.74.0 (2026-12-22): Fewer bookkeeping commits: a card now takes five from start to QA instead of nine. Starting a run is one commit, picking a card and lowering the budget is one, and a move commits the card's notes with it. Story: `docs/superpowers/cards/fewer-board-commits.md`.
-- **One release per run as an option** — v0.73.0 (2026-12-22): A new setting, `release_per: "run"`, makes one release for a whole run: each card is still tested and merged on its own, and one version with one changelog section goes out when the run's cards are done (`board.py release`). The default stays one release per card. It is on the setup page as "One release per run". Story: `docs/superpowers/cards/one-release-per-run-as-an-option.md`.
 
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
