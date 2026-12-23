@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Card state as JSON beside the notes** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+- **Card state as JSON beside the notes** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/card-state-as-json-beside-the-notes.md`. Branch: `feat/card-state-as-json-beside-the-notes`.
   Prompt: Keep a card's phase, tasks and Accept results in a small JSON state that board.py writes, and keep notes in the Markdown scratchpad; cards already in flight keep working.
+  Accept: board.py keeps phase, tasks, Accept proofs and the last test run in a JSON file beside the notes; a card in flight without the file keeps working; a proof counts only for the Accept item it names
 
 ## Ready for review
 
