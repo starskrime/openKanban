@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.75.0] - 2026-12-22
+
+### Added
+- The hook that runs before each Read and Bash is about 40 ms faster, because it loads only what it needs and starts git less often.
+
 ## [0.74.0] - 2026-12-22
 
 ### Added
