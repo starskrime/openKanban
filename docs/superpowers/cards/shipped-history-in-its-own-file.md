@@ -1,5 +1,11 @@
 # Scratchpad: Shipped history in its own file
 
+## Card line
+
+- **Shipped history in its own file** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/shipped-history-in-its-own-file.md`. Branch: `feat/shipped-history-in-its-own-file`.
+  Prompt: 89% of backlog.md is Shipped history the Lead reads each run; move Shipped to its own file with a safe one-time migration, and keep the web board, metrics, ship, archive, After and follow-up working.
+  Accept: a ship moves shipped entries beyond the newest 8 word for word into docs/superpowers/shipped.md in one commit; the web board, metrics, After, follow-ups and title checks still see all of them; backlog.md stays short from then on
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 89% of backlog.md is Shipped history the Lead reads each run; move Shipped to its own file with a safe one-time migration, and keep the web board, metrics, ship, archive, After and follow-up working.
-
-## Branch
-
-feat/shipped-history-in-its-own-file
-
-## Worktree
-
-.claude/worktrees/shipped-history-in-its-own-file
-
-## Head
-
-9500b37e2cbe55431fd325ee0cd55d62eb097aa2
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship shipped-history-in-its-own-file
 
 ## Decisions
 
@@ -86,7 +68,3 @@ Lesson candidate: When code rewrites a file a person may edit, test it with hand
 ## Release
 
 backlog.md stays short: it keeps the 8 newest shipped cards, and each ship moves older ones, word for word, to docs/superpowers/shipped.md. The web board, metrics, follow-ups and `After` still see the whole history. Your session reads backlog.md on every run, so on this project's board that is about half as much to read. Nothing to do on your side: the first ship after the update moves the old entries.
-
-## Ledger
-
-none

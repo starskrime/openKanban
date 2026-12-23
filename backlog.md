@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Shipped history in its own file** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/shipped-history-in-its-own-file.md`. Branch: `feat/shipped-history-in-its-own-file`.
-  Prompt: 89% of backlog.md is Shipped history the Lead reads each run; move Shipped to its own file with a safe one-time migration, and keep the web board, metrics, ship, archive, After and follow-up working.
-  Accept: a ship moves shipped entries beyond the newest 8 word for word into docs/superpowers/shipped.md in one commit; the web board, metrics, After, follow-ups and title checks still see all of them; backlog.md stays short from then on
 
 ## Backlog
 
@@ -79,6 +76,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Shipped history in its own file** — v0.63.0 (2026-12-22): backlog.md stays short: it keeps the 8 newest shipped cards, and each ship moves older ones, word for word, to docs/superpowers/shipped.md. The web board, metrics, follow-ups and `After` still see the whole history. Your session reads backlog.md on every run, so on this project's board that is about half as much to read. Nothing to do on your side: the first ship after the update moves the old entries. Story: `docs/superpowers/cards/shipped-history-in-its-own-file.md`.
 - **Fewer card agents per card** — v0.62.0 (2026-12-22): Each card now takes three card agents instead of about five: size and build, review, then QA and ship. Every agent starts by reading about 39k tokens of instructions and context, so this saves roughly 78k tokens a card. Review keeps its own agent, so the code is still judged with fresh eyes. Story: `docs/superpowers/cards/fewer-card-agents-per-card.md`.
 - **Claude can add a card itself** — v0.61.0 (2026-12-22): Claude can now put a task on the board itself. Ask for a change in chat, and with the board's CLAUDE.md rule in place Claude adds it as a card in your exact words with the new `openkanban:add` skill. Starting the board stays yours. Start on the web board now runs `/openkanban:kanban start` directly; before, it asked Claude to run a skill Claude may not run, so the button could do nothing. `/kanban update` brings an older CLAUDE.md rule up to date. Story: `docs/superpowers/cards/claude-can-add-a-card-itself.md`.
 - **Ship works when tests is not set** — v0.60.2 (2026-12-22): A card now ships when the project has no `tests` setting. Setup always said you could leave it empty, but the ship then refused. It now retests with the command recorded in the card's evidence and says so. With no command recorded it still refuses, and tells you the three places to set one. Story: `docs/superpowers/cards/ship-works-when-tests-is-not-set.md`.
