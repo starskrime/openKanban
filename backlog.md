@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Fewer card agents per card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/fewer-card-agents-per-card.md`. Branch: `feat/fewer-card-agents-per-card`. After: `Card agent context window to 200k`.
-  Prompt: Replace one agent per phase (about five, each paying the 39k start) with three: size and build, review, ship; measure tokens, compactions and minutes on real cards before and after, and keep the cheaper one that holds quality.
-  Accept: the brief names the card agent's stage: size and build, review, or QA and ship; every instruction file says the same three stages; the saving is stated from measured agent starts
 
 ## Backlog
 
@@ -81,6 +78,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Fewer card agents per card** — v0.62.0 (2026-12-22): Each card now takes three card agents instead of about five: size and build, review, then QA and ship. Every agent starts by reading about 39k tokens of instructions and context, so this saves roughly 78k tokens a card. Review keeps its own agent, so the code is still judged with fresh eyes. Story: `docs/superpowers/cards/fewer-card-agents-per-card.md`.
 - **Claude can add a card itself** — v0.61.0 (2026-12-22): Claude can now put a task on the board itself. Ask for a change in chat, and with the board's CLAUDE.md rule in place Claude adds it as a card in your exact words with the new `openkanban:add` skill. Starting the board stays yours. Start on the web board now runs `/openkanban:kanban start` directly; before, it asked Claude to run a skill Claude may not run, so the button could do nothing. `/kanban update` brings an older CLAUDE.md rule up to date. Story: `docs/superpowers/cards/claude-can-add-a-card-itself.md`.
 - **Ship works when tests is not set** — v0.60.2 (2026-12-22): A card now ships when the project has no `tests` setting. Setup always said you could leave it empty, but the ship then refused. It now retests with the command recorded in the card's evidence and says so. With no command recorded it still refuses, and tells you the three places to set one. Story: `docs/superpowers/cards/ship-works-when-tests-is-not-set.md`.
 - **Old kanban role names left in card-lead** — v0.60.1 (2026-12-22): The card lead's instructions now name the role skills by their current name, openkanban:<role>. The old kanban:<role> form was left in one place, and a card agent following it would have asked for a skill that no longer exists. Story: `docs/superpowers/cards/old-kanban-role-names-left-in-card-lead.md`.

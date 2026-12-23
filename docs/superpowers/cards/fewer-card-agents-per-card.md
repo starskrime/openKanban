@@ -1,5 +1,11 @@
 # Scratchpad: Fewer card agents per card
 
+## Card line
+
+- **Fewer card agents per card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/fewer-card-agents-per-card.md`. Branch: `feat/fewer-card-agents-per-card`. After: `Card agent context window to 200k`.
+  Prompt: Replace one agent per phase (about five, each paying the 39k start) with three: size and build, review, ship; measure tokens, compactions and minutes on real cards before and after, and keep the cheaper one that holds quality.
+  Accept: the brief names the card agent's stage: size and build, review, or QA and ship; every instruction file says the same three stages; the saving is stated from measured agent starts
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Replace one agent per phase (about five, each paying the 39k start) with three: size and build, review, ship; measure tokens, compactions and minutes on real cards before and after, and keep the cheaper one that holds quality.
-
-## Branch
-
-feat/fewer-card-agents-per-card
-
-## Worktree
-
-.claude/worktrees/fewer-card-agents-per-card
-
-## Head
-
-3b921c5b110c9fdfaf5ccc78012e34b64b4c45aa
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship fewer-card-agents-per-card
 
 ## Decisions
 
@@ -85,7 +67,3 @@ The saving is worked out from measured start sizes. No card had run on the old f
 ## Release
 
 Each card now takes three card agents instead of about five: size and build, review, then QA and ship. Every agent starts by reading about 39k tokens of instructions and context, so this saves roughly 78k tokens a card. Review keeps its own agent, so the code is still judged with fresh eyes.
-
-## Ledger
-
-none
