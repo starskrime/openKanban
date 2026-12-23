@@ -1,3 +1,14 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest git",
+  "result": "board.py: selftest passed (git)",
+  "commit": "93761f6"
+ },
+ "accept": [
+  {
+   "item": "the card agent runs at medium effort and the reviewer at high, whatever the session uses",
+   "proof": "both agent files carry it: `effort: medium` for the card agent, `effort: high` for the reviewer, and a test keeps it so"
+  }
+ ]
 }
