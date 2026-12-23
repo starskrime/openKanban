@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **README matches how cards are worked** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+- **README matches how cards are worked** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/readme-matches-how-cards-are-worked.md`. Branch: `fix/readme-matches-how-cards-are-worked`.
   Prompt: README still says one agent works the whole card and compacts at 100k; describe the current flow in words a new user understands.
+  Accept: the README describes how cards are worked and the web board as they are now; its settings example shows the real defaults
 
 ## Ready for review
 
