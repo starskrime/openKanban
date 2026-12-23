@@ -65,6 +65,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on fdd335b)
+- Diff: 30 files changed, 199 insertions(+)
+- Commits: fdd335b feat: evals for the plugin's prompts
+- Open findings: One finding from the separate review (a weak grader), fixed; the changed grader was checked by reading, not by another paid run.
+- Note: branch not rebased on main
+- [x] the five journeys run and score 1.00 — ran `claude plugin eval .` on Sonnet: add-a-card, status, size-a-card and review-finds-the-bug scored 1.00; paused-board scored 1.00 after I corrected its prompt
+- [x] it runs only when asked and the README states the cost — one run of all five took 30 seconds and $0.45 at list price; README states it, and nothing in CI or a release starts it
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: One finding from the separate review (a weak grader), fixed; the changed grader was checked by reading, not by another paid run.
+
 ## Release
 
 The plugin's prompts can now be tested. `evals/` has Claude do five real jobs on a small sample board: add a card, say what is going on, respect a pause, size a card, and review a branch with a planted bug. One run of each costs about $0.45; it runs only when you start it (the command is in the README).
