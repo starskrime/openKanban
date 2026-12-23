@@ -1,5 +1,11 @@
 # Scratchpad: One review instead of two
 
+## Card line
+
+- **One review instead of two** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/one-review-instead-of-two.md`. Branch: `feat/one-review-instead-of-two`. After: `Read-only reviewer agent`.
+  Prompt: Merge the reviewer and final reviewer into one review; a second review only for risky cards, with a short written rule for what is risky.
+  Accept: the final reviewer role is gone and no instruction names it; the reviewer holds its rules; a card with a Risk field gets two reviewers
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Merge the reviewer and final reviewer into one review; a second review only for risky cards, with a short written rule for what is risky.
-
-## Branch
-
-feat/one-review-instead-of-two
-
-## Worktree
-
-.claude/worktrees/one-review-instead-of-two
-
-## Head
-
-9a26b9cc3afd0d789a35eac4790caeebae016cb5
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship one-review-instead-of-two
 
 ## Decisions
 
@@ -85,7 +67,3 @@ The README's How it works section was rewritten with this, since it described th
 ## Release
 
 One good review instead of two similar ones. The final reviewer repeated most of the reviewer's work, so its extra checks moved into the one review and the role is gone. A risky card (your data, approvals, secrets, a migration, or the release itself) gets two independent reviewers at once.
-
-## Ledger
-
-none
