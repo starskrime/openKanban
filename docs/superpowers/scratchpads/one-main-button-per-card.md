@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest web` -> board.py: selftest passed (web) (on c71355b)
+- Diff: 4 files changed, 78 insertions(+), 59 deletions(-)
+- Commits: c71355b feat: one main button per card
+- Open findings: One finding from the separate review, fixed.
+- Note: branch not rebased on main
+- [x] a card shows one main button and a More menu — opened the board: each card shows one main button and More
+- [x] the menu works from the keyboard and gives the focus back — used the menu in Chromium with the keyboard only: arrows, End and Escape work, a form opened from it takes the focus and gives it back to More, also after saving an edit
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: One finding from the separate review, fixed.
+
 ## Release
 
 Each card on the web board has one main button; the rest sit under More, which works from the keyboard. The header's Pause menu uses the same code.
