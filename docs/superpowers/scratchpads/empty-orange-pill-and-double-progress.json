@@ -1,3 +1,18 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest web",
+  "result": "board.py: selftest passed (web)",
+  "commit": "28018b1"
+ },
+ "accept": [
+  {
+   "item": "no empty pill shows on the board",
+   "proof": "looked for visible empty pills on the board: none left; `hidden` now always hides"
+  },
+  {
+   "item": "a card shows its progress once",
+   "proof": "opened a card in Doing with three tasks: one bar and one line, 1 of 3 tasks done"
+  }
+ ]
 }
