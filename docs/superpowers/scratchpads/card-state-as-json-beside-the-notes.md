@@ -18,11 +18,11 @@ feat/card-state-as-json-beside-the-notes
 
 ## Head
 
-none
+d6e6354836ee0e1606176ea385358d7b4a022fbb
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — d6e6354
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,20 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship card-state-as-json-beside-the-notes
 
 ## Decisions
 
-none
+- my call: the proofs match Accept items by their words, since counting them let one proof stand for another item
+- my call: the notes stay in Markdown; the JSON file is removed when the card is archived
 
 ## Open findings
 
-- Separate read-only review, all reproduced: `board.py task` could break another card's ship; a Blocked card's state file blocked other ships; an Accept item containing `::` could not ship; a git-ignored state file stopped a move; a rollback read the old state outside its lock. All fixed, with tests for the first four.
-- Verdict: ship after those fixes.
+Five findings from the separate review, all fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest archive -> board.py: selftest passed (archive)
 
 ## External state
 
@@ -63,11 +63,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The board now keeps what it relies on (a card's phase, its tasks, the proof for each Accept item and the last test run) in a small file only `board.py` writes, so an agent rewriting its notes cannot lose it. `board.py task` adds and ticks tasks. A proof counts only for the Accept item it names. Cards already in flight keep working.
 
 ## Ledger
 
