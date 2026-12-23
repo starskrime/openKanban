@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.77.0] - 2026-12-22
+
+### Added
+- The card agent works at medium effort and the reviewer at high effort, whatever your session is set to.
+
 ## [0.76.0] - 2026-12-22
 
 ### Added
