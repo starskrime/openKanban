@@ -5,11 +5,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Faster hook on Read and Bash** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/faster-hook-on-read-and-bash.md`. Branch: `feat/faster-hook-on-read-and-bash`.
+## Ready for review
+
+- **Faster hook on Read and Bash** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/faster-hook-on-read-and-bash.md`. Branch: `feat/faster-hook-on-read-and-bash`.
   Prompt: The PreToolUse hook adds about 0.1 s to each Read and Bash call; run the heartbeat part async and keep only the guards blocking; measure before and after.
   Accept: the hook takes less time on each Bash and Read, measured before and after; every guard still blocks what it blocked
-
-## Ready for review
 
 ## QA
 
