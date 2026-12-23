@@ -18,11 +18,11 @@ feat/held-ideas-apart-from-ready-work
 
 ## Head
 
-none
+89dcb5adf3ad5f66d16b0e676710173061c51734
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 89dcb5a
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship held-ideas-apart-from-ready-work
 
 ## Decisions
 
-none
+- my call: a held card cannot be dragged; Respond, Block, Edit and Remove are on its buttons
 
 ## Open findings
 
-- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: no finding.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest web -> board.py: selftest passed (web)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+Ideas on HOLD sit in their own closed group under the Backlog, so the list and its count show what can start now. Search still finds them.
 
 ## Ledger
 
