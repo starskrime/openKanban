@@ -323,6 +323,9 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
         pad_ev = read(evp)
         assert code == 0 and "Open findings: F1 broken" in out and pad_ev.count("## Evidence") == 2 and "make test" not in pad_ev, pad_ev
         write(read(os.path.join(ev, "backlog.md")).replace("## Backlog\n\n", "## Backlog\n\n- **Ev** (asked 2026-01-01) \u2014 user: \"x\". Size: small. Scratchpad: `docs/superpowers/scratchpads/ev.md`.\n  Accept: one; two\n\n"), os.path.join(ev, "backlog.md"))
+        for lazy in ("one", "one ::", "one :: tests pass", "one :: All tests passed.", "one :: OK", "one :: works", "one :: it works", "one :: it passes", "one :: 12 passed", "one :: all 12 tests pass", "one :: tests have passed"):
+            code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", lazy], ev)
+            assert code == 1 and "what you saw" in out and "one" in out, (lazy, code, out)
         code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", "one :: proof"], ev)
         assert code == 0 and "WARNING: the card has 2 Accept items but 1 --check" in out and out.rstrip().endswith("two"), out
         code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", "one :: p", "--check", "two :: q"], ev)

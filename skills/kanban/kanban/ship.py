@@ -442,10 +442,16 @@ def default_branch(root):
     return base or next((n for n in ("main", "master") if git(root, "rev-parse", "--verify", "-q", "refs/heads/" + n).returncode == 0), "")
 
 
+NO_PROOF = re.compile(r"(?:it |this |that )?(?:(?:all |the |unit |\d+ )*tests? )?(?:\d+ )?(?:(?:are|is|has|have|all) )*(?:pass(?:es|ed|ing)?|green|ok(?:ay)?|done|works?|working|worked|checked|verified|yes|fine)?[.!]?", re.I)
+
+
 def evidence(root, slug, tests, result, checks):
     """Write the scratchpad's `## Evidence` block (before ## Release, replacing an older one) from git output; prints it."""
     if not re.fullmatch(r"[A-Za-z0-9][\w-]*", slug):
         raise BoardError("not a card slug: %s" % slug)
+    empty = [c.partition("::")[0].strip() for c in checks if NO_PROOF.fullmatch(c.partition("::")[2].strip())]
+    if empty:
+        raise BoardError('say what you saw when you used it, not that it passed: --check "<item> :: <what you did and what happened>" (no proof for: %s)' % "; ".join(empty))
     with _steps_lock(root, slug):
         _evidence(root, slug, tests, result, checks)
 
@@ -502,7 +508,7 @@ def _evidence(root, slug, tests, result, checks):
         block += "- Note: branch not rebased on %s\n" % default
     for c in checks:
         crit, _, proof = c.partition("::")
-        block += "- [x] %s \u2014 %s\n" % (crit.strip(), proof.strip() or "checked")
+        block += "- [x] %s \u2014 %s\n" % (crit.strip(), proof.strip())
     card = _steps_card(root, slug)
     accept = card.accept if card else []
     head, sep, ledger = text.partition("\n## Ledger\n")

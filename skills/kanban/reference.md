@@ -35,7 +35,7 @@ Dispatch one Agent with the type on the first line of its brief (`subagent_type:
 - Done lines: `- [x] <item> — <commit>` / `- [ ] <item>`; project cards `- [ ] Task <n> <name>` (the only lines counted for task k of N).
 - Commit card+scratchpad on main only at: intake, pick, spec+plan, build done (before move review), review done (before move qa), ship, and before any long wait.
 - Ship gates: `board.py approval <slug> dependency|migration|ship`.
-- `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]`, one `--check` per Accept item.
+- `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" [--check "<criterion> :: <proof>"]`, one `--check` per Accept item; the proof says what you saw when you used it ("tests pass" is refused). No browser for a UI item: say so in the proof and name what you checked instead.
 - `board.py retro <slug> --line "<fact>" [--candidate "<lesson>"]` (0-2 candidates; reuse a `board.py lessons` wording).
 - Commit the scratchpad on main, then `board.py ship <slug>` in its own call.
 - After `Shipped <slug> as vX.Y.Z`: check the merge on main and the card's Shipped entry (ship writes it from the story's `## Release` and pushes main), run `board.py cleanup <branch>` from the main checkout (must print Clean), commit, `board.py notify shipped "<title>" --detail "<version>" --slug <slug>`.
