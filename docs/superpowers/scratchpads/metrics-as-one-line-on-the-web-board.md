@@ -18,11 +18,11 @@ feat/metrics-as-one-line-on-the-web-board
 
 ## Head
 
-none
+d474dc9493e7905451e54e24700184ba73f2505b
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — d474dc9
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship metrics-as-one-line-on-the-web-board
 
 ## Decisions
 
-none
+
 
 ## Open findings
 
-- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: no finding.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest web -> board.py: selftest passed (web)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The flow metrics are now one line on the web board that you can open; the board remembers your choice.
 
 ## Ledger
 
