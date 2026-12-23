@@ -18,11 +18,11 @@ feat/scratchpad-in-and-out-by-hook
 
 ## Head
 
-none
+75578aa5f1668f392201fed27466eb04d51470ad
 
 ## Step
 
-6 Build
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 75578aa
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,19 +42,20 @@ none
 
 ## Next action
 
-Build in the worktree, test first.
+board.py ship scratchpad-in-and-out-by-hook
 
 ## Decisions
 
-none
+- my call: with several agents dispatched at once the hook hands over nothing, because the start event does not say which card it is for
+- my call: the check also sits on SubagentHandback, the call that ends an agent's run in auto mode, where a stop hook comes too late
 
 ## Open findings
 
-none
+I read the diff myself and tested it live; no separate reviewer. The first live run showed the stop hook alone never refuses in auto mode; fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest watch git -> board.py: selftest passed (git watch)
 
 ## External state
 
@@ -62,11 +63,11 @@ none
 
 ## Notes
 
-none
+A scratchpad over 9,000 characters is not handed over; the agent reads it itself.
 
 ## Release
 
-none
+A card agent now starts with its scratchpad already in front of it, and it cannot hand over a stale one. If Step, Done or Next action is empty, the file was not touched, or it is not committed, its report is sent back once with what is missing. The second try always goes through, so an agent is never held in a loop.
 
 ## Ledger
 
