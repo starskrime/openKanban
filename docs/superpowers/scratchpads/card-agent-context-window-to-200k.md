@@ -18,7 +18,7 @@ feat/card-agent-context-window-to-200k
 
 ## Head
 
-f926e8479e6773a590ec9dc96a87a539c989e61f
+44773a745f191bbedbd04f1b6189d02e1bdbff27
 
 ## Step
 
@@ -31,7 +31,7 @@ none
 ## Done
 
 - [x] size
-- [x] build — f926e84
+- [x] build — 44773a7
 - [x] review
 - [x] tests
 - [ ] ship
