@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest web` -> board.py: selftest passed (web) (on 294cdbd)
+- Diff: 4 files changed, 55 insertions(+), 26 deletions(-)
+- Commits: 294cdbd feat: Needs you comes first on the web board
+- Open findings: One finding from the separate review, fixed.
+- Note: branch not rebased on main
+- [x] every card that waits on the user is first on the page with the button that moves it on — opened a board with two cards waiting on the user: both were at the top, each with its own button (Approve migration, Done, carry on)
+- [x] closing a card opened there returns to it — opened a card from the panel on a phone-size screen and closed it: the focus went back to the panel and the page did not jump
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: One finding from the separate review, fixed.
+
 ## Release
 
 What waits on you now comes first on the web board: a Needs you panel lists each card with the button that moves it on.
