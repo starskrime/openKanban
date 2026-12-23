@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on f6b6653)
+- Diff: 3 files changed, 12 insertions(+), 12 deletions(-)
+- Commits: f6b6653 fix: reasons beside the odd rules
+- Open findings: none
+- Note: branch not rebased on main
+- [x] rules that looked arbitrary carry a short why — read the card lead, implementer and Lead rules: each rule that looked arbitrary now carries a short why
+- [x] the limit of 20 rules per role holds — the limit of 20 rules per role still holds
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 
 Rules that looked arbitrary now say why in a few words, so the model can apply them sensibly in a new case.
