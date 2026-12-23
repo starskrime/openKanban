@@ -64,6 +64,24 @@ none
 
 --tests and the tests setting still win over the recorded command.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest parallel` -> board.py: selftest passed (parallel) (on 043b7c6)
+- Diff: 3 files changed, 29 insertions(+), 2 deletions(-)
+- Commits: 043b7c6 ship: with no tests setting, retest with the card's recorded command
+- Open findings: I read the diff myself; no separate reviewer. No open findings.
+- Note: branch not rebased on main
+- [x] with tests empty, ship retests with the command recorded in the card's evidence and says so — selftest parallel: with tests empty, ship printed the command from the card's evidence, ran it on the rebased branch, then released once
+- [x] a red recorded command stops the ship and the card goes back to Doing — selftest parallel: the same with a failing recorded command: no release, and the card went back to Doing
+- [x] with nothing recorded the refusal names every place to set a command — selftest parallel: with nothing recorded, the refusal names board.py evidence, --tests, kanban.json and Configuration
+
+## Retro
+
+- Slowed us: Setup promised that an empty tests setting works, and ship refused it; no test covered the two together.
+- Fix waves: 0
+- Open findings at ship: I read the diff myself; no separate reviewer. No open findings.
+Lesson candidate: When setup or the README promises a default, add one test that uses that default from start to ship.
+
 ## Release
 
 A card now ships when the project has no `tests` setting. Setup always said you could leave it empty, but the ship then refused. It now retests with the command recorded in the card's evidence and says so. With no command recorded it still refuses, and tells you the three places to set one.
