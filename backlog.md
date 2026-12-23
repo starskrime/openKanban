@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
+## QA
+
 - **Shipped history in its own file** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/shipped-history-in-its-own-file.md`. Branch: `feat/shipped-history-in-its-own-file`.
   Prompt: 89% of backlog.md is Shipped history the Lead reads each run; move Shipped to its own file with a safe one-time migration, and keep the web board, metrics, ship, archive, After and follow-up working.
   Accept: a ship moves shipped entries beyond the newest 8 word for word into docs/superpowers/shipped.md in one commit; the web board, metrics, After, follow-ups and title checks still see all of them; backlog.md stays short from then on
-
-## QA
-
 
 ## Backlog
 
