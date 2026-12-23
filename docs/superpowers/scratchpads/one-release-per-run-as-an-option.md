@@ -18,11 +18,11 @@ feat/one-release-per-run-as-an-option
 
 ## Head
 
-none
+e0d2ed894a4ad981636221e330fcda383838ac9e
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — e0d2ed8
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,21 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship one-release-per-run-as-an-option
 
 ## Decisions
 
-none
+- my call: a run's release is always a minor version, since a later card of the run may be a feature
+- my call: nothing is pushed until `board.py release`, so a red full test run stays on your machine
+- my call: `board.py release` refuses to run without a test command
 
 ## Open findings
 
-- Two separate read-only reviews, both reproduced in sample repos. First: a failed push lost the release; switching the setting or pausing hid merged work; an old untagged section counted as open; wrong advice after a failed commit. Second, on the fixed version: a release that makes no tag ran twice, also in the default mode; a tag that never reached origin was called released; a release without tests; a tag origin already had was deleted; work archived without being merged; an interrupted ship; a section on top hid or took notes; instructions still described per-card releases. All fixed, with tests for the main ones.
-- Verdict: ship after those fixes.
+Fourteen findings on this card from two separate reviews; all fixed.
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest ship -> board.py: selftest passed (ship)
 
 ## External state
 
@@ -63,11 +64,11 @@ none
 
 ## Notes
 
-none
+Tried only in sample repos, not on a real project's release.
 
 ## Release
 
-none
+A new setting, `release_per: "run"`, makes one release for a whole run: each card is still tested and merged on its own, and one version with one changelog section goes out when the run's cards are done (`board.py release`). The default stays one release per card. It is on the setup page as "One release per run".
 
 ## Ledger
 
