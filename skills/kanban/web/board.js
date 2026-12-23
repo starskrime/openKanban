@@ -206,8 +206,7 @@
   }
   function formOpen() { return !!document.querySelector("#main .inline-form, #confirm .confirm"); }
   function menuOpen() {
-    var w = document.querySelector("#actions .pausemenu");
-    return !!(w && !w.querySelector(".pausemenu__list").hidden);
+    return !!document.querySelector(".menu__list:popover-open");
   }
   function focusInActions() {
     var a = document.activeElement;
@@ -306,36 +305,54 @@
     }
     list.forEach(function (b) { if (b.tagName === "BUTTON") b.disabled = dis; box.appendChild(b); });
   }
-  // One Pause button that opens two choices; keys: Enter or Space opens, arrows move, Escape closes and returns focus.
-  function pauseMenu(box, dis) {
-    var wrap = el("div", "pausemenu");
-    var trig = button("Pause", "btn--secondary", "hdr|pause", function () { toggle(!menu.hidden ? false : true, false); });
-    trig.setAttribute("aria-haspopup", "menu"); trig.setAttribute("aria-expanded", "false");
-    trig.disabled = dis;
-    var menu = el("div", "pausemenu__list"); menu.setAttribute("role", "menu"); menu.hidden = true;
-    var items = [
-      button("Pause on next ticket", "btn--secondary", "hdr|pausenext", function () { toggle(false, false); act(box, "/api/pause", { now: false }); }),
-      button("Pause now", "btn--danger", "hdr|pausenow", function () { toggle(false, false); askPauseNow(); })];
-    items.forEach(function (i) { i.setAttribute("role", "menuitem"); i.tabIndex = -1; menu.appendChild(i); });
-    function toggle(open, back) {
-      menu.hidden = !open; trig.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) items[0].focus(); else { if (back) trig.focus(); setTimeout(function () { draw(false); }, 0); }
-    }
-    wrap.addEventListener("keydown", function (e) {
-      var k = e.key, at = items.indexOf(document.activeElement);
-      if (k === "Escape" && !menu.hidden) { e.preventDefault(); toggle(false, true); }
-      else if (!menu.hidden && (k === "ArrowDown" || k === "ArrowUp")) { e.preventDefault(); items[at < 0 ? (k === "ArrowDown" ? 0 : items.length - 1) : (at + (k === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
-      else if (menu.hidden && k === "ArrowDown" && document.activeElement === trig) { e.preventDefault(); toggle(true, false); }
+  // A button that opens a list of choices (Pause in the header, More on a card). The browser's popover closes it on Escape or a click outside
+  // and draws it above a scrolling column; arrows move between the choices.
+  function menuButton(label, cls, key, dis, items) {
+    var wrap = el("div", "menu"), menu = el("div", "menu__list"), trig = button(label, cls, key, function () {});
+    trig.setAttribute("aria-haspopup", "menu"); trig.setAttribute("aria-expanded", "false"); trig.disabled = dis;
+    menu.setAttribute("role", "menu"); menu.setAttribute("popover", "auto"); trig.popoverTargetElement = menu;
+    items.forEach(function (i) {
+      i.setAttribute("role", "menuitem"); i.tabIndex = -1; i.menuOpener = trig;
+      i.addEventListener("click", function () { menu.hidePopover(); }, true);  // closed first, so a form the choice opens keeps the focus
+      menu.appendChild(i);
     });
-    wrap.addEventListener("focusout", function (e) { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) wrap.closeMenu(); });
-    wrap.closeMenu = function () { if (!menu.hidden) toggle(false, false); };
+    menu.addEventListener("beforetoggle", function (e) {
+      var r = trig.getBoundingClientRect();
+      if (e.newState === "open") { menu.style.left = r.left + "px"; menu.style.top = r.bottom + 4 + "px"; }
+    });
+    menu.addEventListener("toggle", function (e) {
+      var open = e.newState === "open", r = trig.getBoundingClientRect();
+      trig.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open) { setTimeout(function () { draw(false); }, 0); return; }
+      menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + "px";
+      if (r.bottom + 4 + menu.offsetHeight > window.innerHeight) menu.style.top = Math.max(8, r.top - menu.offsetHeight - 4) + "px";
+      items[0].focus();
+    });
+    wrap.addEventListener("keydown", function (e) {
+      var k = e.key, at = items.indexOf(document.activeElement), n = items.length;
+      var to = k === "ArrowDown" ? (at + 1) % n : k === "ArrowUp" ? (at + n - 1) % n : k === "Home" ? 0 : k === "End" ? n - 1 : -1;
+      if (at >= 0 && to >= 0) { e.preventDefault(); items[to].focus(); }
+      else if (at < 0 && k === "ArrowDown") { e.preventDefault(); menu.showPopover(); }
+    });
+    wrap.addEventListener("focusout", function (e) { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) menu.hidePopover(); });
     wrap.appendChild(trig); wrap.appendChild(menu);
     return wrap;
   }
-  document.addEventListener("click", function (e) {
-    var w = document.querySelector("#actions .pausemenu");
-    if (w && !w.contains(e.target)) w.closeMenu();
-  });
+  function pauseMenu(box, dis) {
+    return menuButton("Pause", "btn--secondary", "hdr|pause", dis, [
+      button("Pause on next ticket", "btn--secondary", "hdr|pausenext", function () { act(box, "/api/pause", { now: false }); }),
+      button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow)]);
+  }
+  window.addEventListener("scroll", function () { var m = document.querySelector(".menu__list:popover-open"); if (m) m.hidePopover(); }, true);  // it is placed once, so it does not follow
+  // One main button per card, the rest behind More.
+  function cardButtons(row, c, all) {
+    row.appendChild(all[0]);
+    if (all.length < 2) return;
+    var more = menuButton("More", "btn--secondary", c.title + "|more", false, all.slice(1));
+    more.firstChild.setAttribute("aria-label", "More actions for " + c.title);
+    row.appendChild(more);
+  }
+  function refocus(b) { (b.menuOpener || b).focus(); }
   var START_MSG = "", startAt = 0, noteTimer = null;
   function renderNote() {
     clearTimeout(noteTimer);
@@ -496,8 +513,7 @@
       var w = data.blocked_waits[i];
       if (w) card.appendChild(el("p", null, "Waits on " + w));
       var row = el("div", "card__actions");
-      blockedMain(card, row, c, "").forEach(function (b) { row.appendChild(b); });
-      addEditRemove(card, row, c, "blocked");
+      cardButtons(row, c, blockedMain(card, row, c, "").concat(editRemove(card, c, "blocked")));
       card.appendChild(row);
       list.appendChild(card);
     });
@@ -509,19 +525,21 @@
     data.backlog.forEach(function (c, i) {
       var card = tile(c, cardHay(c), "backlog");
       chips(card, c);
-      var row = el("div", "card__actions");
+      var row = el("div", "card__actions"), all = [];
       // the rule: every card not on HOLD shows Start in every board state; the server says why when it can't start it now
-      if (!c.hold) row.appendChild(button("Start", "btn--secondary", c.title + "|start", function () {
-        act(row, "/api/start", { slug: c.slug });
-      })).setAttribute("aria-label", "Start only " + c.title);
-      if (i > 0) row.appendChild(button("To top", "btn--secondary", c.title + "|top", function () {
-        move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
-      })).setAttribute("aria-label", "Move " + c.title + " to top");
-      if (c.hold) row.appendChild(respondButton(card, row, c, ""));
+      if (!c.hold) {
+        var go = button("Start", "btn--secondary", c.title + "|start", function () { act(row, "/api/start", { slug: c.slug }); });
+        go.setAttribute("aria-label", "Start only " + c.title); all.push(go);
+      } else all.push(respondButton(card, row, c, ""));
+      if (i > 0) {
+        var top = button("To top", "btn--secondary", c.title + "|top", function () {
+          move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
+        });
+        top.setAttribute("aria-label", "Move " + c.title + " to top"); all.push(top);
+      }
       var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title); });
-      blk.setAttribute("aria-label", "Block " + c.title);
-      row.appendChild(blk);
-      addEditRemove(card, row, c, "backlog");
+      blk.setAttribute("aria-label", "Block " + c.title); all.push(blk);
+      cardButtons(row, c, all.concat(editRemove(card, c, "backlog")));
       card.appendChild(row);
       list.appendChild(card);
     });
@@ -597,7 +615,7 @@
     var rel = el("button", "btn btn--primary", "Release to build"); rel.type = "button";
     var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
     f.appendChild(field); f.appendChild(err); f.appendChild(save); f.appendChild(rel); f.appendChild(no);
-    function close() { f.remove(); trigger.focus(); draw(false); }
+    function close() { f.remove(); refocus(trigger); draw(false); }
     function send(release) {
       var note = ta.value.trim();
       if (!note && !release) { err.textContent = "Write a note first, or release the card."; ta.focus(); return; }
@@ -620,12 +638,12 @@
     card.appendChild(f);
     ta.focus();
   }
-  function addEditRemove(card, row, c, column) {
-    var e = button("Edit", "btn--secondary btn--sm", c.title + "|edit", function () { openEdit(card, e, c, column); });
+  function editRemove(card, c, column) {
+    var e = button("Edit", "btn--secondary", c.title + "|edit", function () { openEdit(card, e, c, column); });
     e.setAttribute("aria-label", "Edit " + c.title);
-    var r = button("Remove", "btn--danger btn--sm", c.title + "|remove", function () { openRemove(card, r, c, column); });
+    var r = button("Remove", "btn--danger", c.title + "|remove", function () { openRemove(card, r, c, column); });
     r.setAttribute("aria-label", "Remove " + c.title);
-    row.appendChild(e); row.appendChild(r);
+    return [e, r];
   }
   function formBusy(f, on) { Array.prototype.forEach.call(f.querySelectorAll("button"), function (b) { b.disabled = on; }); f.setAttribute("aria-busy", on ? "true" : "false"); }
   function openEdit(card, trigger, c, column) {
@@ -642,7 +660,7 @@
     var save = el("button", "btn btn--primary", "Save"); save.type = "submit";
     var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
     f.appendChild(tf); f.appendChild(pf); f.appendChild(err); f.appendChild(save); f.appendChild(no);
-    function close() { f.remove(); trigger.focus(); draw(false); }
+    function close() { f.remove(); refocus(trigger); draw(false); }
     no.addEventListener("click", close);
     f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
     f.addEventListener("submit", function (e) {
@@ -656,7 +674,7 @@
       api("/api/edit", body).then(function (r) {
         if (r.status === 403) return showForbidden();
         if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); ti.focus(); return; }
-        savedKey = (body.title !== undefined ? ti.value.trim() : c.title) + "|edit"; fallback = (column || "backlog") + "-h";
+        savedKey = (body.title !== undefined ? ti.value.trim() : c.title) + "|more"; fallback = (column || "backlog") + "-h";
         f.remove();
         var was = openSlug === c.slug;
         if (was && r.body.slug && r.body.slug !== c.slug) {
@@ -691,7 +709,7 @@
     var save = el("button", "btn btn--primary", "Add"); save.type = "submit";
     var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
     f.appendChild(wf); f.appendChild(tf); f.appendChild(err); f.appendChild(save); f.appendChild(no);
-    function close() { f.remove(); trigger.focus(); draw(false); }
+    function close() { f.remove(); refocus(trigger); draw(false); }
     no.addEventListener("click", close);
     f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
     wi.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.requestSubmit(); } });
@@ -702,7 +720,7 @@
       api("/api/add", { words: wi.value, title: ti.value }).then(function (r) {
         if (r.status === 403) return showForbidden();
         if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); (r.status === 409 ? ti : wi).focus(); return; }
-        f.remove(); trigger.focus(); toast("Added " + ((r.body && r.body.title) || "the card") + " to Backlog."); after();
+        f.remove(); refocus(trigger); toast("Added " + ((r.body && r.body.title) || "the card") + " to Backlog."); after();
         // a running board picks the card up by itself; ask only when nothing is in flight and the Lead is idle
         if (r.body && r.body.slug && data && !flying().length && !data.working) askStartAdded(r.body.title, r.body.slug);
       }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
@@ -720,7 +738,7 @@
     var go = el("button", "btn btn--danger", "Remove"); go.type = "submit";
     var keep = el("button", "btn btn--secondary", "Keep"); keep.type = "button";
     f.appendChild(msg); f.appendChild(err); f.appendChild(go); f.appendChild(keep);
-    function close() { f.remove(); trigger.focus(); draw(false); }
+    function close() { f.remove(); refocus(trigger); draw(false); }
     keep.addEventListener("click", close);
     f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
     f.addEventListener("submit", function (e) {
@@ -746,7 +764,7 @@
     var go = el("button", "btn btn--primary", "Block card"); go.type = "submit";
     var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
     f.appendChild(field); f.appendChild(go); f.appendChild(no);
-    function close() { f.remove(); trigger.focus(); draw(false); }
+    function close() { f.remove(); refocus(trigger); draw(false); }
     no.addEventListener("click", close);
     f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); close(); } });
     f.addEventListener("submit", function (e) {

@@ -634,8 +634,9 @@ def check_06_the_url_file_a_board_server_writes(call, here, read, shutil, tool_r
                 assert "/api/resume" in ra, "Start resumes when Doing holds a card"
                 assert 'data.state !== "pausing"' in ra and "canStart = !flying().length && data.pickable &&" in ra, "a pausing board's Start resumes (/api/resume), never /api/start"
                 assert "Ready" in page_js and '"idle"' in page_js, "running with nothing in Doing says Ready / Idle, not Running"
-                assert 'Escape' in ra and 'ArrowDown' in ra and 'document.addEventListener("click"' in page_js[page_js.index("function renderActions"):], "menu keyboard and outside click"
-                assert 'tabIndex' in ra and 'focusout' in ra and "menuOpen" in page_js, "menu items roving, closes on focusout, redraw waits while open"
+                assert 'popoverTargetElement' in ra and 'ArrowDown' in ra and 'tabIndex' in ra and 'focusout' in ra, "menu keyboard; Escape and an outside click are the popover's own"
+                assert ":popover-open" in page_js and "menuOpen() ||" in page_js, "a redraw waits while a menu is open"
+                assert page_js.count("      cardButtons(row, c, ") == 2 and "refocus(trigger)" in page_js, "a card shows one main button, the rest behind More"
                 assert "innerHTML" not in ra, "the control is built with textContent only"
                 # the Product Goal and run goal: one display-only line under the header, textContent, hidden when both are empty
                 assert '<p id="goals"' in page_html and page_html.index('id="goals"') > page_html.index("</header>"), "goals line under the header"

@@ -430,10 +430,10 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .digest__head h2 { margin: 0; font-size: var(--t-md); }
 .digest__list { margin: 0; padding-left: var(--s5); overflow-wrap: anywhere; }
 
-.pausemenu { position: relative; display: inline-block; }
-.pausemenu__list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; gap: var(--s1); min-width: 100%; padding: var(--s1); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
-.pausemenu__list[hidden] { display: none; }
-.pausemenu__list .btn { white-space: nowrap; justify-content: flex-start; }
-@media (max-width: 599px) { .pausemenu { display: block; flex: 1 1 auto; } .pausemenu > .btn { width: 100%; } .pausemenu__list { left: auto; right: 0; width: max-content; max-width: calc(100vw - 32px); } }
+.menu { display: inline-block; }
+.menu__list { position: fixed; inset: auto; margin: 0; flex-direction: column; gap: var(--s1); max-width: calc(100vw - 16px); padding: var(--s1); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.menu__list:popover-open { display: flex; }
+.menu__list .btn { white-space: nowrap; justify-content: flex-start; }
+@media (max-width: 599px) { .menu { flex: 1 1 auto; } .menu > .btn { width: 100%; } }
 .checklist { list-style: none; margin: var(--s1) 0 0; padding: 0; }
 .checklist li { margin: 0 0 var(--s1); }

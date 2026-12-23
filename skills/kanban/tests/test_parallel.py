@@ -620,7 +620,7 @@ def selftest_parallel_run_n():
         # the rule: every Backlog card not on HOLD shows Start, whatever the board state; the server says why it can't start
         with open(os.path.join(KANBAN_DIR, "web", "board.js"), encoding="utf-8") as f:
             js = f.read()
-        assert ('if (!c.hold) row.appendChild(button("Start"' in js
+        assert ('if (!c.hold) {' in js and 'var go = button("Start"' in js
                 and 'act(row, "/api/start", { slug: c.slug })' in js and '"Start only " + c.title' in js), "per-card Start button"
         # the real backlog (HOLD cards, old files): resume --cards 2 never puts more than 2 in flight
         src = os.path.dirname(os.path.dirname(KANBAN_DIR))
