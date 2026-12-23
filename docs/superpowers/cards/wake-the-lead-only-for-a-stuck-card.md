@@ -1,5 +1,11 @@
 # Scratchpad: Wake the Lead only for a stuck card
 
+## Card line
+
+- **Wake the Lead only for a stuck card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/wake-the-lead-only-for-a-stuck-card.md`. Branch: `feat/wake-the-lead-only-for-a-stuck-card`.
+  Prompt: Replace the Lead's watch check every few minutes, which re-reads its whole context, with a background watcher that speaks only when a card is stuck.
+  Accept: a background watcher stays silent until a card is idle or looping; it gives a nudged card a fresh period and ends when there is nothing to watch; the Lead's rule uses it instead of checking every few minutes
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Replace the Lead's watch check every few minutes, which re-reads its whole context, with a background watcher that speaks only when a card is stuck.
-
-## Branch
-
-feat/wake-the-lead-only-for-a-stuck-card
-
-## Worktree
-
-.claude/worktrees/wake-the-lead-only-for-a-stuck-card
-
-## Head
-
-daf174c7f3791665c3b7d96c85533979d1046072
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship wake-the-lead-only-for-a-stuck-card
 
 ## Decisions
 
@@ -84,7 +66,3 @@ An agent that died before its first tool call used to read ok for ever; it now c
 ## Release
 
 Your session no longer checks on its agents every few minutes. `board.py watch --until-stuck` waits in the background and speaks only when a card is idle or looping. Each of the old checks made the session re-read its whole context, about 150k tokens on this project. An agent that dies before its first step is now noticed too.
-
-## Ledger
-
-none
