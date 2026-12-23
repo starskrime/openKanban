@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **One review instead of two** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: fix. Scratchpad: `docs/superpowers/scratchpads/one-review-instead-of-two.md`. Branch: `feat/one-review-instead-of-two`. After: `Read-only reviewer agent`.
-  Prompt: Merge the reviewer and final reviewer into one review; a second review only for risky cards, with a short written rule for what is risky.
-  Accept: the final reviewer role is gone and no instruction names it; the reviewer holds its rules; a card with a Risk field gets two reviewers
-
 ## QA
 
+- **One review instead of two** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/one-review-instead-of-two.md`. Branch: `feat/one-review-instead-of-two`. After: `Read-only reviewer agent`.
+  Prompt: Merge the reviewer and final reviewer into one review; a second review only for risky cards, with a short written rule for what is risky.
+  Accept: the final reviewer role is gone and no instruction names it; the reviewer holds its rules; a card with a Risk field gets two reviewers
 
 ## Backlog
 
