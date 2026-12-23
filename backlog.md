@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
+## QA
+
 - **Wake the Lead only for a stuck card** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/wake-the-lead-only-for-a-stuck-card.md`. Branch: `feat/wake-the-lead-only-for-a-stuck-card`.
   Prompt: Replace the Lead's watch check every few minutes, which re-reads its whole context, with a background watcher that speaks only when a card is stuck.
   Accept: a background watcher stays silent until a card is idle or looping; it gives a nudged card a fresh period and ends when there is nothing to watch; the Lead's rule uses it instead of checking every few minutes
-
-## QA
-
 
 ## Backlog
 
