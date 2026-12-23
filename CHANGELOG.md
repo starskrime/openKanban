@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.82.0] - 2026-12-22
+
+### Added
+- Each card on the web board has one main button; the rest sit under More, which works from the keyboard. The header's Pause menu uses the same code.
+
 ## [0.81.0] - 2026-12-22
 
 ### Added
