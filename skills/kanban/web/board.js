@@ -449,6 +449,7 @@
       else emptyItem(list, "Nothing here.");
     });
   }
+  function count(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? Math.round(n / 1000) + "k" : String(n); }
   function renderInflight(list, d) {
     var li = tile(d, cardHay(d)); li.classList.add("tile--doing");
     chips(li, d);
@@ -461,8 +462,10 @@
     }
     if (d.step) { var s = el("p"); s.appendChild(el("strong", null, "Step: ")); s.appendChild(document.createTextNode(d.step)); li.appendChild(s); }
     if (d.next_action) { var n = el("p"); n.appendChild(el("strong", null, "Next action: ")); n.appendChild(document.createTextNode(d.next_action)); li.appendChild(n); }
-    if (d.last_activity != null || d.stuck) {
-      var a = el("p", "status", d.last_activity != null ? "Last activity " + d.last_activity + " min ago" : "");
+    var facts = [d.agent && "Agent: " + d.agent, d.tokens && count(d.tokens) + " tokens so far", d.last_activity != null && "active " + d.last_activity + " min ago"].filter(Boolean);
+    if (facts.length || d.stuck) {
+      var a = el("p", "status", facts.join(" · "));
+      if (d.tokens) a.title = "Everything this card's agents read and wrote, cached reads included.";
       if (d.stuck) a.appendChild(el("span", "badge badge--warn", "Stuck: " + d.stuck));
       li.appendChild(a);
     }
@@ -1352,10 +1355,36 @@
     if (d.truncated) story.appendChild(el("p", "status", "Some parts were shortened."));
     if (!story.querySelector(".pane__sec") && !facts.querySelector(".pane__sec") && !dec.childNodes.length && !evi.childNodes.length && !tim.childNodes.length && !d.legacy) story.appendChild(el("p", "empty", "Nothing recorded for this card yet."));
     if (d.column === "shipped" && !d.legacy) story.appendChild(d.can_follow_up ? (oldFu || followUp(d)) : el("p", "status", "No story was kept for this card, so it cannot take a follow-up."));
-    renderTabs([["overview", "Overview", story], ["tasks", "Tasks", facts], ["decisions", "Decisions", dec], ["evidence", "Evidence and Release", evi], ["timeline", "Timeline", tim]], hadFocus);
+    renderTabs([["overview", "Overview", story], ["tasks", "Tasks", facts], ["decisions", "Decisions", dec], ["evidence", "Evidence and Release", evi], ["timeline", "Timeline", tim], ["diff", "Diff", diffPanel(d)]], hadFocus);
     if (fuFocus) fuFocus.focus();
     paneBody.scrollTop = keep ? top : 0;
     Array.prototype.forEach.call(paneBody.querySelectorAll("pre"), function (p) { if (p.scrollWidth > p.clientWidth) p.tabIndex = 0; });
+  }
+
+  // Diff: what an in-flight card changed so far. The last answer shows at once while the new one loads.
+  // It is asked for only while its tab is open, and again at every refresh, as the files change without the card changing.
+  var diffs = {}, diffLoad = null;
+  function diffPanel(d) {
+    var box = el("div"), slug = openSlug;
+    if (!inflightCol(d.column)) return box;
+    function show(text) {
+      box.textContent = "";
+      if (!text) { box.appendChild(el("p", "empty", "No change on the branch yet.")); return; }
+      var p = el("pre", "diff"); p.tabIndex = 0; p.setAttribute("aria-label", "Changes on the branch");
+      text.split("\n").forEach(function (l) {
+        p.appendChild(el("span", /^\+(?!\+\+ )/.test(l) ? "diff__add" : /^-(?!-- )/.test(l) ? "diff__del" : /^(@@|diff )/.test(l) ? "diff__at" : "", l + "\n"));
+      });
+      box.appendChild(p);
+    }
+    if (slug in diffs) show(diffs[slug]); else box.appendChild(el("p", "empty", "Loading the changes…"));
+    diffLoad = box.load = function () {
+      api("/api/diff?slug=" + encodeURIComponent(slug)).then(function (r) {
+        if (r.status !== 200) throw r;
+        if (diffs[slug] === r.body.diff && box.querySelector(".diff")) return;
+        diffs[slug] = r.body.diff; show(r.body.diff);
+      }).catch(function () { if (!(slug in diffs)) { box.textContent = ""; box.appendChild(el("p", "form-error", "Could not read the changes.")); } });
+    };
+    return box;
   }
 
   // tabs: a tab whose panel is empty is left out; the chosen one is kept while the window is open (reset in openCard)
@@ -1370,7 +1399,7 @@
     function pick(key, focus) {
       curTab = key;
       tabs.forEach(function (b) { var on = b.dataset.tab === key; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
-      live.forEach(function (t) { t[2].hidden = t[0] !== key; });
+      live.forEach(function (t) { t[2].hidden = t[0] !== key; if (t[0] === key && t[2].load) t[2].load(); });
       paneBody.scrollTop = 0;
     }
     live.forEach(function (t, i) {
@@ -1402,7 +1431,7 @@
       if (r.status === 403) return showForbidden();
       if (r.status !== 200) throw new Error("status " + r.status);
       var str = JSON.stringify(r.body);
-      if (keep && (str === lastCard || paneBusy())) return;
+      if (keep && (str === lastCard || paneBusy())) { if (curTab === "diff" && diffLoad) diffLoad(); return; }
       lastCard = str;
       renderCard(r.body, keep);
     }).catch(function () {

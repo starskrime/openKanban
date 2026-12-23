@@ -19,6 +19,7 @@ from kanban.config import check_setup, load_config
 from kanban.flow import pane_data
 from kanban.lessons import lesson_id
 from kanban.model import Board
+from kanban.review import card_diff
 from kanban.story import followups_of
 from kanban.web import SETUP_IDLE, WEB, make_server, pid_file, serve, wait_setup
 from .support import BOARD_PY, KANBAN_DIR, patch, wait_until
@@ -694,6 +695,25 @@ def check_07_setup(call, cr, read, write):
                         assert "shipped the parser" in r["sections"]["done"] and "chose the simple path" in r["sections"]["decisions"], r["sections"]
                         assert r["plan_tasks"] == [{"n": 1, "title": "Alpha"}, {"n": 2, "title": "Beta"}], r["plan_tasks"]
                         assert "scratchpad: doing" in [t["subject"] for t in r["timeline"]], r["timeline"]
+                        # what a card in flight changed: its branch, and the edits its worktree has not committed
+                        assert call(cs, ctok, "/api/diff?slug=doing") == (200, {"diff": ""}) and call(cs, ctok, "/api/diff?slug=plain-card")[0] == 404
+                        wt = os.path.realpath(tempfile.mkdtemp())
+                        try:
+                            assert git(cr, "worktree", "add", "-q", "-f", "-b", "feat/doing", wt, "main").returncode == 0
+                            write("one\n", os.path.join(wt, "new.txt"))
+                            git(wt, "add", "new.txt")
+                            git(wt, "commit", "-qm", "new")
+                            write("one\ntwo\n", os.path.join(wt, "new.txt"))
+                            text = call(cs, ctok, "/api/diff?slug=doing")[1]["diff"]
+                            assert "new.txt" in text.split("diff --git")[0] and "+one\n+two\n" in text, text
+                            assert card_diff(cr, "doing") == text
+                            write("x\n", os.path.join(wt, "brandnew.txt"))
+                            assert card_diff(cr, "doing").startswith("New files, not added to git yet:\n brandnew.txt\n"), "a file git does not know yet is a change too"
+                        finally:
+                            git(cr, "worktree", "remove", "--force", wt)
+                            git(cr, "branch", "-D", "feat/doing")
+                        row = call(cs, ctok, "/api/board")[1]["cards"][0]
+                        assert row["agent"] == "size and build" and row["tokens"] == 0, row
                         st, r = call(cs, ctok, "/api/card?slug=shipped")
                         assert st == 200 and r["column"] == "shipped" and r["fields"]["size"] == "medium", (st, r)
                         assert "Added the thing." in r["changelog"] and "Older." not in r["changelog"], r["changelog"]

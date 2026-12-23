@@ -426,6 +426,10 @@ body.dnd-no, body.dnd-no * { cursor: not-allowed !important; }
 .digest__head h2 { margin: 0; font-size: var(--t-md); }
 .digest__list { margin: 0; padding-left: var(--s5); overflow-wrap: anywhere; }
 
+.dm pre.diff { white-space: pre; overflow-wrap: normal; }
+.diff__add { color: var(--ok); }
+.diff__del { color: var(--danger); }
+.diff__at { color: var(--muted); font-weight: 600; }
 .held > summary { cursor: pointer; padding: var(--s1); margin-bottom: var(--s2); color: var(--muted); font-size: var(--t-sm); font-weight: 600; }
 .held__list { list-style: none; margin: 0; padding: 0; }
 .menu { display: inline-block; }

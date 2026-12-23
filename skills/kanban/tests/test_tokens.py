@@ -6,7 +6,7 @@ import re
 import sys
 import tempfile
 
-from kanban.tokens import agent_card, last_kanban_session, tokens
+from kanban.tokens import agent_card, card_tokens, last_kanban_session, tokens
 
 
 def selftest_tokens():
@@ -58,6 +58,13 @@ def selftest_tokens():
             root = os.path.join(d, "repo")
             folder = os.path.join(d, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", root))
             os.makedirs(folder)
+            shutil.copytree(os.path.join(d, "s"), os.path.join(folder, "s"))
+            assert card_tokens(root, ["alpha", "gamma"], 0) == {"alpha": 500000} and card_tokens(root, []) == {}
+            live = os.path.join(folder, "s", "subagents", "a1.jsonl")
+            with open(live, "a", encoding="utf-8") as f:
+                f.write(json.dumps(turn(2, "claude-sonnet-5-5", 7, 3)) + "\n")
+            assert card_tokens(root, ["alpha", "gamma"], 60) == {"alpha": 500000}, "asked again at once: not read again"
+            assert card_tokens(root, ["alpha", "gamma"], 0) == {"alpha": 500010}, "a growing transcript is counted again"
             shutil.copy(session, os.path.join(folder, "s.jsonl"))
             assert last_kanban_session(root) == os.path.join(folder, "s.jsonl")
         finally:

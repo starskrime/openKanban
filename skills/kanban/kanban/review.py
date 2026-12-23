@@ -27,6 +27,28 @@ def _risk(card):
     return "" if risk.lower() in ("none", "no", "low") else risk
 
 
+DIFF_CAP = 200000  # characters the web board shows
+
+
+def card_diff(root, slug):
+    """What an in-flight card changed so far for the web board: the files, then the diff against the default branch, uncommitted edits in its worktree included."""
+    card = next((c for c, _, sl in card_slugs(Board(root)) if sl == slug), None)
+    if not card:
+        raise BoardError("not found", 404)
+    branch, main = card.field("Branch") or "feat/" + slug, default_branch(root) or "main"
+    base = git(root, "merge-base", main, branch).stdout.strip()
+    if not base:
+        return ""
+    at = worktree_of(root, branch)
+    args = ("--no-optional-locks", "diff", "--no-color", "--no-ext-diff", "--stat=100", "--patch", base) + (() if at else (branch,))
+    done = git(at or root, *args, timeout=20)  # without optional locks: the agent runs git in that worktree meanwhile
+    if done.returncode:
+        raise BoardError("the diff could not be read: %s" % (done.stderr.strip() or "git failed"))
+    new = git(at, "ls-files", "--others", "--exclude-standard", timeout=20).stdout.split("\n")[:-1] if at else []
+    text = ("New files, not added to git yet:\n" + "".join(" %s\n" % f for f in new[:50]) + (" and %d more\n" % (len(new) - 50) if len(new) > 50 else "") + "\n" if new else "") + done.stdout
+    return text if len(text) <= DIFF_CAP else text[:DIFF_CAP] + "\n[shortened: the whole diff is `git diff %s...%s`]\n" % (main, branch)
+
+
 def review_brief(board, card, slug):
     """The brief for the read-only openkanban:reviewer agent. It has no Bash, so the branch diff is written to a file in the git dir."""
     root, branch = board.root, card.field("Branch") or "feat/" + slug

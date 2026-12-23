@@ -4,6 +4,7 @@ import glob
 import json
 import os
 import re
+import time
 
 from .base import BoardError
 
@@ -83,8 +84,40 @@ def tokens(path, by_card=False):
             print("%d dispatch(es) ran on a different model than requested" % mismatched)
 
 
+def session_folder(root):
+    return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", root))
+
+
+_COUNTED = {}  # transcript -> (its size when counted, tokens); a finished agent is read once
+_TOTALS = {}  # root -> (when, slugs, {slug: tokens})
+
+
+def card_tokens(root, slugs, every=15):
+    """{slug: tokens its agents used so far} over every session of this project; read again at most every `every` seconds, as the web board asks often."""
+    slugs = frozenset(slugs)
+    when, had, out = _TOTALS.get(root, (0, None, {}))
+    if not slugs or had == slugs and time.monotonic() - when < every:
+        return out if slugs else {}
+    out = {}
+    for meta in glob.glob(os.path.join(session_folder(root), "*", "subagents", "*.meta.json")):
+        path = meta[:-len(".meta.json")] + ".jsonl"
+        try:
+            with open(meta, encoding="utf-8") as f:
+                slug = agent_card(json.load(f).get("description"))
+            if slug not in slugs:
+                continue
+            size = os.path.getsize(path)
+            if _COUNTED.get(path, (-1, 0))[0] != size:
+                _COUNTED[path] = (size, transcript_usage(path)[2])
+            out[slug] = out.get(slug, 0) + _COUNTED[path][1]
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    _TOTALS[root] = (time.monotonic(), slugs, out)
+    return out
+
+
 def last_kanban_session(root):
-    folder = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", root))
+    folder = session_folder(root)
     files = []
     for path in glob.glob(os.path.join(folder, "*.jsonl")):
         try:

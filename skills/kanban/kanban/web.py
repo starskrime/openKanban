@@ -19,12 +19,14 @@ from urllib.parse import parse_qs, urlparse
 from .base import BoardError, INFLIGHT, USAGE, card_slug, git, project_name
 from .cards import add_card, add_event, add_start, approve_card, board_cards, digest, edit_card, find_editable, followup_card, hold_card, lead_working, listener_alive, move_card, remove_card
 from .config import DEFAULTS, FRAMEWORKS, MODELS, TOOLS, check_setup, load_config, set_session_model, write_config
-from .flow import pad_blocked, pane_data, pause, resume, waits_on
+from .flow import card_stage, pad_blocked, pane_data, pause, resume, waits_on
 from .hooks import drop_lead
 from .lessons import lessons_accept, lessons_data, lessons_reject
 from .metrics import flow_metrics
 from .model import Board
+from .review import card_diff
 from .story import card_story
+from .tokens import card_tokens
 
 
 POST_CAP = 64 * 1024
@@ -110,7 +112,7 @@ def make_server(root, setup):
                     if size < 0 or size > POST_CAP:
                         return self.send(413, {"error": "body too large"})
                     body = json.loads(self.rfile.read(size) or b"{}")
-                with lock:
+                with contextlib.nullcontext() if urlparse(self.path).path == "/api/diff" else lock:  # a big diff must not hold up the board; it only reads
                     reply = self.route(urlparse(self.path).path, post, body)
                 self.send(*reply)
             except BoardError as e:
@@ -152,7 +154,11 @@ def make_server(root, setup):
                 saved = write_config(root, chosen)
                 return 200, {"ok": True, "config": saved}
             elif not post and path == "/api/board":
-                return 200, dict(pane_data(Board(root)), project=project, graph=bool(graph_page(root)),
+                data = pane_data(Board(root))
+                spent = card_tokens(root, [c["slug"] for c in data["cards"]])
+                for c in data["cards"]:
+                    c.update(tokens=spent.get(c["slug"], 0), agent=card_stage("qa" if c["column"] == "QA" else c["phase"])[0])
+                return 200, dict(data, project=project, graph=bool(graph_page(root)),
                                   pickable=any(not c.hold for c in Board(root).cards("Backlog")), listener=listener_alive(root), working=lead_working(root))
             elif not post and path == "/api/digest":
                 return 200, digest(root, (parse_qs(urlparse(self.path).query).get("since") or ["0"])[0])
@@ -160,6 +166,8 @@ def make_server(root, setup):
                 if (parse_qs(urlparse(self.path).query).get("head") or [""])[0] == git(root, "log", "-1", "--format=%H", "--", "backlog.md").stdout.strip() != "":
                     return 200, {"same": True}
                 return 200, flow_metrics(root)
+            elif not post and path == "/api/diff":
+                return 200, {"diff": card_diff(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])}
             elif not post and path == "/api/card":
                 return 200, card_story(root, (parse_qs(urlparse(self.path).query).get("slug") or [""])[0])
             elif post and path == "/api/move":
