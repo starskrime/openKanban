@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.68.0] - 2026-12-22
+
+### Added
+- One good review instead of two similar ones. The final reviewer repeated most of the reviewer's work, so its extra checks moved into the one review and the role is gone. A risky card (your data, approvals, secrets, a migration, or the release itself) gets two independent reviewers at once.
+
 ## [0.67.0] - 2026-12-22
 
 ### Added
