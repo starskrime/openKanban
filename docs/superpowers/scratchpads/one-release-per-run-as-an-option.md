@@ -66,6 +66,22 @@ none
 
 Tried only in sample repos, not on a real project's release.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest ship` -> board.py: selftest passed (ship) (on c19becb)
+- Diff: 14 files changed, 262 insertions(+), 29 deletions(-)
+- Commits: c19becb feat: one release per run as an option
+- Open findings: Fourteen findings on this card from two separate reviews; all fixed.
+- Note: branch not rebased on main
+- [x] with the setting on, a run's cards are tested and merged one by one and go out in one release with one changelog section — shipped two cards with the setting on in a sample repo: each was tested and merged, the changelog had one section with both notes, and one `board.py release` made one tag
+- [x] the default stays one release per card — without the setting, ship tagged and released the card as before and `pick` did not mention a release, also when the project's release makes no tag
+
+## Retro
+
+- Slowed us: a second reviewer found a double release the first had missed
+- Fix waves: 0
+- Open findings at ship: Fourteen findings on this card from two separate reviews; all fixed.
+
 ## Release
 
 A new setting, `release_per: "run"`, makes one release for a whole run: each card is still tested and merged on its own, and one version with one changelog section goes out when the run's cards are done (`board.py release`). The default stays one release per card. It is on the setup page as "One release per run".
