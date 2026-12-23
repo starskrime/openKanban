@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.66.0] - 2026-12-22
+
+### Added
+- Your session no longer checks on its agents every few minutes. `board.py watch --until-stuck` waits in the background and speaks only when a card is idle or looping. Each of the old checks made the session re-read its whole context, about 150k tokens on this project. An agent that dies before its first step is now noticed too.
+
 ## [0.65.0] - 2026-12-22
 
 ### Added
