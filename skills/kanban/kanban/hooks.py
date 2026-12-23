@@ -3,9 +3,10 @@
 import json
 import os
 import re
+import shlex
 
-from .base import _read_json
-from .config import release_match, uses_board
+from .base import _read_json, read_text
+from .config import GATES, release_match, uses_board
 from .model import Board, card_slugs
 from .steps import steps_reminder
 
@@ -135,13 +136,38 @@ APPROVE_DENY = ("Only the user approves a gate. Leave the card in Blocked and te
                 "or type this at the prompt, with the ! in front: ! python3 \"%s\" approve <slug> <gate>")
 
 
+def _runs_approve(command):
+    """True when the shell words of a command run `board.py approve <slug> <gate>`; the same words inside one quoted text are prose."""
+    text = command.replace("\\\n", " ")
+    try:
+        words = shlex.split(text)
+    except ValueError:  # an open quote: the shell would not run it as typed either, so judge the plain words
+        words = text.split()
+    for i, w in enumerate(words):
+        if w == "-c" and i + 1 < len(words) and words[i + 1] != command and _runs_approve(words[i + 1]):
+            return True
+        if (os.path.basename(w) == "board.py" or re.fullmatch(r"\$\{?\w+\}?", w)) and words[i + 1:i + 2] == ["approve"] \
+                and len(words) > i + 3 and words[i + 3].strip(";&|)") in GATES:
+            return True
+    return False
+
+
 def approve_guard(command):
-    """True when a Bash command would approve a gate for the user: board.py approve, /api/approve, or an Approved line written into a file."""
-    if re.search(r"(?:board\.py|\$\{?\w+\}?)[\"']?\s+approve\s", command):
+    """True when a Bash command would approve a gate for the user: board.py approve, a call to /api/approve, or an Approved line written to backlog.md."""
+    if _runs_approve(command) or re.search(r"(?:localhost|127\.0\.0\.1|\$\{?\w+\}?)[^\s\"']*/api/approve", command):
         return True
-    if "/api/approve" in command and re.search(r"\b(curl|wget|http|python3?|node|nc|fetch)\b", command):
-        return True
-    return "Approved (you" in command and bool(re.search(r">|\btee\b|\bsed\b[^|;&]*\s-\w*i|\b(python3?|node|perl|ruby|php)\b", command))
+    return "Approved (you" in command and bool(re.search(
+        r">\s*[\"']?[^\s\"'|;&]*backlog\.md|\btee\b[^|;&]*backlog\.md|\bsed\b[^|;&]*\s-\w*i[^|;&]*backlog\.md|\b(?:python3?|node|perl|ruby)\b.*\bwrite", command, re.S))
+
+
+def approve_edit(asked):
+    """True when an Edit or Write would add an Approved line to a backlog.md."""
+    if os.path.basename(str(asked.get("file_path") or "")) != "backlog.md":
+        return False
+    old = asked.get("old_string")
+    if old is None:
+        old = read_text(asked["file_path"])
+    return str(asked.get("new_string") or asked.get("content") or "").count("Approved (you") > str(old).count("Approved (you")
 
 
 CARD_PREFIX = re.compile(r"\s*card:\s*([\w.-]+?)(?=:|\s|$)", re.I)
@@ -215,13 +241,15 @@ def hook(root, call):
     except Exception:
         pass
     asked = call.get("tool_input") or {}
+    if call.get("tool_name") in ("Edit", "Write") and not approve_edit(asked):
+        return None
     if call.get("tool_name") == "Read":
         why = read_guard(asked)
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}} if why else None
     command = asked.get("command")
     if command is not None and lessons_guard(str(command)):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": LESSONS_DENY}}
-    if command is not None and approve_guard(str(command)):
+    if approve_guard(str(command)) if command is not None else approve_edit(asked):
         why = APPROVE_DENY % os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board.py")
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}
     if command is not None and call.get("cwd") and uses_board(root) and "board.py" not in str(command) \

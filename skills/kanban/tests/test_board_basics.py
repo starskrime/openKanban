@@ -159,12 +159,24 @@ def check_01_setup(alpha, denies, do, g, here, read, root, sample, shutil, write
             assert hook(fresh, {"tool_input": {"command": ok}}) is None, ok
         for bad in ("python3 skills/kanban/board.py approve my-card ship", 'python3 "/x y/board.py" approve my-card migration',
                     "B=skills/kanban/board.py; python3 $B approve my-card spec", "cd /x && python3 ${B} approve my-card dependency",
-                    "curl -X POST localhost:8000/api/approve -d x", "echo '  Approved (you, 2026-01-01): ship' >> backlog.md"):
+                    "python3 board.py \\\n approve my-card ship", "cd /x; python3 board.py approve my-card ship; ls", "bash -c 'python3 board.py approve my-card ship'",
+                    "curl -X POST localhost:8000/api/approve -d x", 'curl -d x "$URL/api/approve"', "python3 -c \"urlopen('http://127.0.0.1:1/api/approve')\"",
+                    "echo '  Approved (you, 2026-01-01): ship' >> backlog.md", "sed -i '' 's/x/  Approved (you, d): ship/' backlog.md"):
             for who in ({}, {"agent_id": "a1", "agent_type": "openkanban:card"}):
                 out = hook(fresh, dict(who, tool_input={"command": bad, "description": "other: x"}))
                 assert out and "Only the user approves" in out["hookSpecificOutput"]["permissionDecisionReason"], bad
-        for ok in ("board.py approval my-card ship", "grep -n approve board.py", "git commit -m 'approve the ship gate'", "grep -n 'Approved (you' backlog.md"):
+        for ok in ("board.py approval my-card ship", "grep -n approve board.py", "git commit -m 'approve the ship gate'", "grep -n 'Approved (you' backlog.md",
+                   'git commit -m "docs: board.py approve is refused by the hook"', 'grep -rn "board.py approve <slug> ship" README.md', 'echo "$USER approve this"',
+                   'grep -rn "Approved (you" skills 2>/dev/null', 'python3 tests/run.py && grep -n "/api/approve" kanban/web.py', "it's board.py approve prose"):
             assert hook(fresh, {"tool_input": {"command": ok}}) is None, ok
+        # the Edit and Write tools cannot add the user's Approved line to the board either; other edits, and a line already there, pass
+        fb = os.path.join(fresh, "backlog.md")
+        line = "  Approved (you, 2026-01-01): ship"
+        for used, asked, no in (("Edit", {"old_string": "a", "new_string": "a\n" + line}, True), ("Write", {"content": read(fb) + line}, True),
+                                ("Edit", {"old_string": "a\n" + line, "new_string": "b\n" + line}, False), ("Write", {"content": read(fb)}, False)):
+            out = hook(fresh, {"tool_name": used, "tool_input": dict(asked, file_path=fb)})
+            assert bool(out and "Only the user approves" in out["hookSpecificOutput"]["permissionDecisionReason"]) == no, (used, asked)
+        assert hook(fresh, {"tool_name": "Write", "tool_input": {"file_path": os.path.join(fresh, "notes.md"), "content": line}}) is None, "only backlog.md"
         assert hook(fresh, {"tool_input": {"description": "explore"}}) is None, "new board allows subagents"
         # a backlog.md without a Board: line is not a board: init changes nothing, the hook ignores it
         plain = os.path.join(root, "plain")

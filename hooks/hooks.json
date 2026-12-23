@@ -9,6 +9,21 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py\" hook"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/backlog.md)",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py\" hook"
+          },
+          {
+            "type": "command",
+            "if": "Write(**/backlog.md)",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py\" hook"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
