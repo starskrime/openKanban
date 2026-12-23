@@ -1,5 +1,11 @@
 # Scratchpad: CI runs the selftest on every push
 
+## Card line
+
+- **CI runs the selftest on every push** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/ci-runs-the-selftest-on-every-push.md`. Branch: `feat/ci-runs-the-selftest-on-every-push`.
+  Prompt: Add a GitHub Actions workflow that runs the selftest on push and pull request, on macOS and Linux.
+  Accept: GitHub runs the whole selftest on every push and pull request, on Linux and macOS; a release and GitHub run the same script, and a red group stops both
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 Add a GitHub Actions workflow that runs the selftest on push and pull request, on macOS and Linux.
-
-## Branch
-
-feat/ci-runs-the-selftest-on-every-push
-
-## Worktree
-
-.claude/worktrees/ci-runs-the-selftest-on-every-push
-
-## Head
-
-8aabd14b3dd08cb49f0207b5b6d71e67e03ec28a
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship ci-runs-the-selftest-on-every-push
 
 ## Decisions
 
@@ -84,7 +66,3 @@ Watch groups hung on Linux without `ps`; the process check now reads /proc first
 ## Release
 
 Every push and pull request now runs the whole selftest on GitHub, on Linux and macOS. The stuck check also works on a small Linux image that has no `ps` command.
-
-## Ledger
-
-none
