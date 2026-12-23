@@ -65,6 +65,24 @@ none
 
 A scratchpad over 9,000 characters is not handed over; the agent reads it itself.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest watch git` -> board.py: selftest passed (git watch) (on a709c2e)
+- Diff: 6 files changed, 189 insertions(+), 5 deletions(-)
+- Commits: a709c2e Scratchpad in and out by hook
+- Open findings: I read the diff myself and tested it live; no separate reviewer. The first live run showed the stop hook alone never refuses in auto mode; fixed.
+- Note: branch not rebased on main
+- [x] a card agent starts with its card's scratchpad in its context — live run on a demo board: the card agent quoted its Next action without one tool call
+- [x] its report is sent back while Step, Done or Next action is empty, untouched or uncommitted — live run: the agent's report was refused with the reason (not updated since you began) and the file named; selftest watch covers empty, uncommitted and old scratchpads
+- [x] an agent is sent back at most once — live run: the second report went through; selftest watch: one refusal per agent, and none for a shipped or unknown card
+
+## Retro
+
+- Slowed us: The unit tests were green while the stop check did nothing in a real session; only the live run showed it.
+- Fix waves: 0
+- Open findings at ship: I read the diff myself and tested it live; no separate reviewer. The first live run showed the stop hook alone never refuses in auto mode; fixed.
+Lesson candidate: A hook is done when a live session shows it firing, not when its unit test is green.
+
 ## Release
 
 A card agent now starts with its scratchpad already in front of it, and it cannot hand over a stale one. If Step, Done or Next action is empty, the file was not touched, or it is not committed, its report is sent back once with what is missing. The second try always goes through, so an agent is never held in a loop.
