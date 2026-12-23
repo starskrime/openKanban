@@ -18,11 +18,11 @@ feat/examples-for-accept-findings-and-scratchpad
 
 ## Head
 
-none
+83d2bb5bc6038f2a002be052f3929247add5f1bb
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 83d2bb5
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship examples-for-accept-findings-and-scratchpad
 
 ## Decisions
 
-none
+- my call: no rule was dropped; none became needless
 
 ## Open findings
 
-- Separate read-only review: no finding.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest git -> board.py: selftest passed (git)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The instructions now show an example of a good Accept line, a good review finding and a scratchpad in mid-card.
 
 ## Ledger
 
