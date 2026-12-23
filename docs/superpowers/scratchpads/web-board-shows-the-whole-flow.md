@@ -18,11 +18,11 @@ feat/web-board-shows-the-whole-flow
 
 ## Head
 
-none
+141c7ed54d47fbad63e88644c267aa9f8b36fbb6
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — 141c7ed
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship web-board-shows-the-whole-flow
 
 ## Decisions
 
-none
+
 
 ## Open findings
 
-- Separate read-only review that drove the board in a browser at 1440, 1100 and 390 px, light and dark: no finding.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest web -> board.py: selftest passed (web)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+The web board shows all six columns side by side on a laptop; empty columns shrink to make room.
 
 ## Ledger
 
