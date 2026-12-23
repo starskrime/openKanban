@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest moves` -> board.py: selftest passed (moves) (on 7c95b48)
+- Diff: 5 files changed, 15 insertions(+), 8 deletions(-)
+- Commits: 7c95b48 feat: fewer board commits
+- Open findings: none
+- Note: branch not rebased on main
+- [x] a card needs fewer bookkeeping commits, counted before and after — counted commits for one sample card from start to QA: 9 before, 5 now
+- [x] pause, resume and the metrics that read git history work as before — starting a run, pausing and resuming passed their tests with a failed commit in the middle; the run start is still found by its commit, and the metrics read the same column changes
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: none
+
 ## Release
 
 Fewer bookkeeping commits: a card now takes five from start to QA instead of nine. Starting a run is one commit, picking a card and lowering the budget is one, and a move commits the card's notes with it.
