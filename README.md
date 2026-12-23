@@ -56,7 +56,7 @@ Your session is the Lead. It keeps the board, never the code: `board.py pick` ch
 2. **Review** (`openkanban:reviewer`): judges the branch with fresh eyes. It can only read, so it cannot change the code it judges. A risky card (your data, approvals, secrets, a migration, the release itself) gets two reviewers at once.
 3. **Fix and ship** (`openkanban:card`): fixes the real findings, checks each `Accept:` item, ships, and writes one line on what slowed the card.
 
-The card's scratchpad (`docs/superpowers/scratchpads/<slug>.md`) carries it from one agent to the next, and across pauses and compactions. An agent starts with it in front of it and cannot hand over a stale one. The roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:researcher`); the prompt optimizer (`openkanban:optimizer`) and the drift check run in your session when a card is added.
+The card's scratchpad (`docs/superpowers/scratchpads/<slug>.md`) carries it from one agent to the next, and across pauses and compactions. Beside it, `<slug>.json` holds what the board counts on (phase, tasks, proof for each `Accept:` item); only `board.py` writes it. An agent starts with it in front of it and cannot hand over a stale one. The roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:researcher`); the prompt optimizer (`openkanban:optimizer`) and the drift check run in your session when a card is added.
 
 Each card gets its own branch (`feat/<slug>` or `fix/<slug>`) and worktree. There is at most one fix round, and only the test groups the change touches run until release. `board.py ship <slug>` rebases, retests, merges fast-forward, bumps the version (minor, or patch for a fix), writes the CHANGELOG, releases and archives the card's story to `docs/superpowers/cards/`. `backlog.md` keeps the 8 newest shipped cards; older ones move to `docs/superpowers/shipped.md`. The default release, with no `release` steps and no `scripts/release.sh`, runs your tests, tags `v<version>` and pushes main and the tag. `board.py cleanup <branch>` then removes the merged worktree and branches.
 
@@ -66,7 +66,7 @@ Each card gets its own branch (`feat/<slug>` or `fix/<slug>`) and worktree. Ther
 - **Run goal.** `/kanban resume <N> <goal>` writes a `Run goal:` line for that run.
 - **Run review and retro.** When a run ends, the Lead prints `board.py run-review` (shipped, not shipped and why, age alerts, a proposed Backlog order) and `board.py run-retro` (fix waves, blocked waits, at most two improvements). Both are proposals; they change nothing.
 - **Card retro and lessons.** At ship each card records one line on what slowed it and up to two lesson candidates. `board.py lessons` lists them; `lessons accept <id>` or `lessons reject <id>` (or the Lessons button on the web board) is your call. Accepted lessons (`.claude/kanban-lessons.md`, 28 at most) go into every card agent's brief.
-- **Flow metrics.** `board.py metrics` (`--json`, `--days N`) and a strip on the web board show throughput per week, median and p85 cycle time, the SLE (p85 cycle time) with each in-flight card's work item age and an alert past it, blocked share, fix-round rate, reopened cards and rollbacks. They come from git history; the agent never sees them as a score.
+- **Flow metrics.** `board.py metrics` (`--json`, `--days N`) and the web board show throughput per week, median and p85 cycle time, the SLE (p85 cycle time) with each in-flight card's work item age and an alert past it, blocked share, fix-round rate, reopened cards and rollbacks. They come from git history; the agent never sees them as a score.
 
 ## Config: `.claude/kanban.json`
 
@@ -74,7 +74,7 @@ Committed with the project. No file means framework `none` and these defaults:
 
 ```json
 { "version": 1,
-  "framework": "superpowers",
+  "framework": "none",
   "parallel": 1,
   "graphify": false,
   "prompt_optimizer": false,
@@ -91,7 +91,7 @@ Committed with the project. No file means framework `none` and these defaults:
 - `tests`: your test command (empty: the agent finds it in CLAUDE.md, records it on the card, and the ship retests with it). `release`: ship steps in words. `release_per`: `"card"` (default) releases every card; `"run"` merges each tested card and makes one release, with one changelog section, when the run's cards are done (`board.py release`). `release_commands`: regexes the pause gate also blocks.
 - `gates`: `spec`, `ship`, `dependency`, `migration`. A card that reaches a listed gate goes to Blocked as "Waits on you: approve <gate>"; Approve on the web board or `board.py approve <slug> <gate>` in your terminal lets it pass; the hook refuses both to agents. `dependency` and `migration` trigger only when the branch changes manifests, lockfiles, migrations or `.sql` files.
 - `notify`: `bell`, `desktop`, or a `command` of yours, run when a card ships, is Blocked or waits at a gate (card text only in `KANBAN_EVENT`, `KANBAN_TITLE`, `KANBAN_DETAIL`).
-- `steps`: `false` turns the framework-step checks off.
+- `steps`: `true` logs the framework's required steps and checks them before ship (default: off).
 
 `board.py config` prints the merged result.
 
@@ -99,9 +99,11 @@ Committed with the project. No file means framework `none` and these defaults:
 
 `/kanban setup` can open a setup page instead of asking in the terminal. `/kanban web` opens a live board (`board.py serve`: Python standard library, bound to 127.0.0.1 with a random token; `KANBAN_NO_BROWSER=1` prints the URL instead):
 
-- the six columns with search, the Goal and run goal, a Now panel for the Doing card's step, a Needs you list and flow metrics;
-- a card's full story in a window: your words, prompt, steps, decisions, evidence, release; for a shipped card a Follow up form (Feature or Bug) that adds a linked card;
-- Add, Edit and Remove on Backlog cards, drag and drop between Backlog and Blocked, Block, Unblock, To top, Approve on gate cards and Respond on held cards;
+- first, **Needs you**: every card that waits on you, with the button that moves it on;
+- the six columns with search; a card being worked shows its progress, its agent, the tokens used so far and when it was last active. Ideas on HOLD sit in a closed group under the Backlog;
+- the Goal, the run goal, and the last 30 days in one line that opens to the flow metrics;
+- a card's full story in a window: your words, prompt, steps, decisions, evidence, release, and the diff so far while it is worked; for a shipped card a Follow up form (Feature or Bug) that adds a linked card;
+- one main button per card (Start, Respond on a held card, Approve at a gate, Unblock) and the rest under More: To top, Block, Edit, Remove. Drag and drop works between Backlog and Blocked, and Add sits on the Backlog;
 - one header control: Start when the board is paused or idle, a Pause menu (next ticket, or now) while a card runs;
 - a Code map button when graphify is installed.
 
@@ -114,7 +116,7 @@ In Claude Code builds with mods (tested on 2.1.332), a band above the prompt sho
 - **BMAD**: clarify, PRD, architecture, story, dev, code review, with the skills your installed version has.
 - **None**: a short plan, a build with the `openkanban:implementer` skill, one review, ship.
 
-Each framework's required steps are logged with `board.py step`; evidence, the ship gate and archive refuse while one is missing (`--skip "<why>"` is the recorded escape).
+With `steps: true`, each framework's required steps are logged with `board.py step`; evidence, the ship gate and archive refuse while one is missing (`--skip "<why>"` is the recorded escape).
 
 ## Tools
 
