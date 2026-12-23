@@ -576,8 +576,8 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
         assert (mkt["name"], [p["name"] for p in mkt["plugins"]], plugin_name) == ("openkanban", ["openkanban"], "openkanban"), (mkt, plugin_name)
         tracked = git(root_dir, "ls-files").stdout.split()
         shipped = [f for f in tracked if f not in ("CHANGELOG.md", "backlog.md") and not f.startswith("docs/superpowers/") and not f.endswith((".png", ".ico"))]
-        role_re = r"(?<![\w-])kanban:(?:card|card-lead|implementer|reviewer|final-reviewer|researcher|optimizer)\b"
-        assert [f for f in shipped if re.search(role_re, read(os.path.join(root_dir, f)))] == [], "old kanban:<role> names"
+        role_re = r"(?<![\w-])kanban:(?:card|card-lead|implementer|reviewer|final-reviewer|researcher|optimizer)\b|(?<![\w-])kanban:[<]"  # the last one: the same old name with a placeholder for the role
+        assert [f for f in shipped if re.search(role_re, read(os.path.join(root_dir, f)))] == [], "old kanban role names"
         stale = [f for f in shipped if "kanban-plugins" in read(os.path.join(root_dir, f)) and not f.startswith("skills/kanban/tests/")
                  and f not in ("README.md", "skills/kanban/update.md", "skills/kanban/kanban/config.py")]
         assert stale == [], stale  # the old name only where the migration commands are

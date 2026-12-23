@@ -30,7 +30,7 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 8. With a `Prompt:`, the verbatim words win and `openkanban:researcher` checks drift at sizing and before ship.
 9. Run each gate with `board.py approval`: exit 1 means Blocked and stop, exit 2 means fix the cause and rerun.
 10. Build in the card's own worktree on `feat/<slug>` or `fix/<slug>` (or Spec Kit's branch), not in the main checkout.
-11. Work each role through its `kanban:<role>` skill in this agent, since Agent, Task and Workflow are off here.
+11. Work each role through its `openkanban:<role>` skill in this agent, since Agent, Task and Workflow are off here.
 12. Allow at most one fix round and check each fix yourself.
 13. Move the card only with `board.py move`.
 14. Run only the touched test groups; the full suite runs once, at release.
