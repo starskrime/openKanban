@@ -64,6 +64,22 @@ none
 
 
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest git` -> board.py: selftest passed (git) (on 62c5536)
+- Diff: 11 files changed, 111 insertions(+), 109 deletions(-)
+- Commits: 62c5536 feat: the Lead and the card agent get their own instructions
+- Open findings: Three findings from the separate review, fixed.
+- Note: branch not rebased on main
+- [x] a card agent and the Lead are each sent only their own instructions, counted before and after — counted what each one is sent: a card agent 11.2k characters instead of 22.7k, the Lead 13.4k instead of 17.9k
+- [x] no step a card needs is lost — every step a card agent needs is in card.md, and the flows and briefs point to it
+
+## Retro
+
+- Slowed us: none slowed it
+- Fix waves: 0
+- Open findings at ship: Three findings from the separate review, fixed.
+
 ## Release
 
 The Lead and the card agent each get only their own instructions. A card agent is now sent about half as much text as before.
