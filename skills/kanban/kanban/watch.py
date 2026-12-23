@@ -62,8 +62,9 @@ def _ago(now, t):
     return int((now - t) // 60) if t else None
 
 
-def watch_rows(root, now=None, sle=True):
-    """One row per in-flight card: title, slug, column, phase, minutes since its last tool call, last commit and scratchpad change, and a verdict."""
+def watch_rows(root, now=None, sle=True, since=None):
+    """One row per in-flight card: title, slug, column, phase, minutes since its last tool call, last commit and scratchpad change, and a verdict.
+    With `since` only what happened after that time counts, so a card that was just nudged starts a fresh period."""
     now = time.time() if now is None else now
     cfg = load_config(root).get("watch")
     cfg = cfg if isinstance(cfg, dict) else {}
@@ -81,9 +82,10 @@ def watch_rows(root, now=None, sle=True):
         commit = git(wt, "log", "-1", "--format=%ct").stdout.strip() if os.path.isdir(wt) else ""
         pad = os.path.join(root, card.scratchpad) if card.scratchpad else ""
         t, hashes = beat.get("t"), beat.get("hashes") or []
-        if t and now - max(t, beat.get("until") or t) >= idle * 60:
+        last = max(t or 0, beat.get("until") or 0, since or 0)
+        if last and now - last >= idle * 60:
             verdict = "idle"
-        elif len(hashes) >= loops and len(set(hashes[-loops:])) == 1:
+        elif (since is None or (t or 0) > since) and len(hashes) >= loops and len(set(hashes[-loops:])) == 1:
             verdict = "looping"
         elif card.title in over:
             verdict = "over SLE"
@@ -104,7 +106,24 @@ def watch_text(rows):
         for r in rows) or "No card in flight."
 
 
+def watch_until_stuck(root, now=time.time, sleep=time.sleep):
+    """Waits, silent, until a card is idle or looping, and returns those lines; also ends when no card is in flight or the board is paused.
+    Run in the background it costs the lead nothing until there is something to do."""
+    since = now()
+    while True:
+        if Board(root).state == "paused":
+            return "The board is paused."
+        rows = watch_rows(root, now=now(), sle=False, since=since)
+        stuck = [r for r in rows if r["verdict"] in ("idle", "looping")]
+        if stuck or not rows:
+            return watch_text(stuck)
+        sleep(30)
+
+
 def watch_command(root, args):
+    if args == ["--until-stuck"]:
+        print(watch_until_stuck(root))
+        return 0
     rows = watch_rows(root)
     print(json.dumps(rows) if "--json" in args else watch_text(rows))
     return 0

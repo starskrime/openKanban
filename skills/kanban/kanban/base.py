@@ -33,6 +33,7 @@
   board.py approval <slug> <gate> [--why "<reason>"]  exit 1 (card Blocked: "Waits on you: approve <gate>") when kanban.json "gates" lists the gate and the user has not approved it; exit 2 on an error (fix the cause, rerun)
   board.py metrics [--json] [--days N]  flow metrics (shipped per week, cycle time, blocked share, fix rounds, reopened, rollbacks) from backlog.md history; each with its sample size; the SLE (p85 cycle time) and each in-flight card's age, with an ALERT past the SLE
   board.py watch [--json]     per in-flight card: Phase, minutes since its last tool call, last commit and scratchpad change, and a verdict ok / idle / looping / over SLE
+  board.py watch --until-stuck  wait in silence until a card is idle or looping (or none is in flight, or the board is paused); run it in the background
   board.py run-review          the run's review: Goal and Run goal, shipped this run, not shipped and why, age alerts, a proposed Backlog order (changes nothing)
   board.py run-retro           the run's retro: fix waves, blocked waits and repeated lesson candidates of the cards shipped this run, at most 2 improvements (changes nothing)
   board.py approve <slug> <gate>  you approve the gate a Blocked card waits on: Approved line, card to the top of Backlog (what the web board's Approve does)

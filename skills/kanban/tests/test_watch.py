@@ -12,7 +12,7 @@ from kanban.cli import run
 from kanban.flow import pane_data
 from kanban.hooks import hook
 from kanban.model import Board
-from kanban.watch import agent_start, agent_stop, heartbeat, watch_rows
+from kanban.watch import agent_start, agent_stop, heartbeat, watch_rows, watch_until_stuck
 
 from .support import patch
 
@@ -24,6 +24,47 @@ def selftest_watch():
     d = os.path.realpath(tempfile.mkdtemp())
     try:
         _watch(d)
+    finally:
+        shutil.rmtree(d)
+
+
+def selftest_watch_stuck():
+    """watch --until-stuck says nothing while cards move, then ends with the stuck ones; a watcher started again gives a nudged card a fresh period."""
+    d = os.path.realpath(tempfile.mkdtemp())
+    board = "# P\n\nBoard: %s\n\n## Doing\n\n" + CARD % "One" + CARD % "Two" + "\n## Backlog\n\n## Blocked\n\n## Shipped\n"
+
+    def put(text, name="backlog.md"):
+        with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+            f.write(text)
+    clock = [T]
+
+    def nap(seconds):
+        clock[0] += seconds
+        assert clock[0] < T + 7200, "it never ended"
+        for slug in alive:
+            os.makedirs(os.path.join(d, ".claude", "worktrees", slug), exist_ok=True)
+            heartbeat(d, {"tool_name": "Bash", "cwd": os.path.join(d, ".claude", "worktrees", slug), "tool_input": {"command": alive[slug] % clock[0], "timeout": 1000}}, now=clock[0])
+
+    def wait():
+        began = clock[0]
+        return watch_until_stuck(d, now=lambda: clock[0], sleep=nap), (clock[0] - began) / 60
+    try:
+        git(d, "init", "-q")
+        os.makedirs(os.path.join(d, ".claude"))
+        put('{"parallel": 2}', ".claude/kanban.json")
+        put(board % "running")
+        alive = {"one": "ls %d"}  # Two's agent died before its first call
+        said, minutes = wait()
+        assert "Two" in said and "idle" in said and "One" not in said and 10 <= minutes < 12, (said, minutes)
+        said, minutes = wait()
+        assert "Two" in said and 10 <= minutes < 12, ("a watcher started again waits a full period", said, minutes)
+        alive = {"one": "ls %d", "two": "same %.0s"}
+        said, minutes = wait()
+        assert "Two" in said and "looping" in said and minutes < 3, (said, minutes)
+        put(board % "paused (2026-11-01)")
+        assert wait() == ("The board is paused.", 0)
+        put("# P\n\nBoard: running\n\n## Doing\n\n## Backlog\n\n## Blocked\n\n## Shipped\n")
+        assert wait() == ("No card in flight.", 0)
     finally:
         shutil.rmtree(d)
 
