@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.84.1] - 2026-12-22
+
+### Fixed
+- The README describes the board as it works now: three agents per card, the new web board, and the real default settings.
+
 ## [0.84.0] - 2026-12-22
 
 ### Added
