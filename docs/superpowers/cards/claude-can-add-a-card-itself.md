@@ -1,5 +1,11 @@
 # Scratchpad: Claude can add a card itself
 
+## Card line
+
+- **Claude can add a card itself** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/claude-can-add-a-card-itself.md`. Branch: `feat/claude-can-add-a-card-itself`.
+  Prompt: The CLAUDE.md rule sends dev tasks to /kanban backlog add, but disable-model-invocation stops Claude running that skill; add a small model-invocable skill that only adds a card, point the rule at it, and check the web Start prompt has a path that works.
+  Accept: asked in chat, Claude adds a card with the user's exact words and starts nothing; the CLAUDE.md rule names that skill and an older rule is brought up to date; Start on the web board runs the start command in a live session
+
 ## Card
 
 user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead." Asked 2026-12-22. Size: small. Spec and plan: none.
@@ -7,22 +13,6 @@ user: "Okay, so create a ticket for each of them and start to work on it one by 
 ## Prompt
 
 The CLAUDE.md rule sends dev tasks to /kanban backlog add, but disable-model-invocation stops Claude running that skill; add a small model-invocable skill that only adds a card, point the rule at it, and check the web Start prompt has a path that works.
-
-## Branch
-
-feat/claude-can-add-a-card-itself
-
-## Worktree
-
-.claude/worktrees/claude-can-add-a-card-itself
-
-## Head
-
-25733033d06548601cdd113d6bd842ef8a65d78b
-
-## Step
-
-8 Ship
 
 ## Steps
 
@@ -35,14 +25,6 @@ none
 - [x] review
 - [x] tests
 - [ ] ship
-
-## In flight
-
-none
-
-## Next action
-
-board.py ship claude-can-add-a-card-itself
 
 ## Decisions
 
@@ -86,7 +68,3 @@ Lesson candidate: A prompt that tells Claude to use a skill needs one live check
 ## Release
 
 Claude can now put a task on the board itself. Ask for a change in chat, and with the board's CLAUDE.md rule in place Claude adds it as a card in your exact words with the new `openkanban:add` skill. Starting the board stays yours. Start on the web board now runs `/openkanban:kanban start` directly; before, it asked Claude to run a skill Claude may not run, so the button could do nothing. `/kanban update` brings an older CLAUDE.md rule up to date.
-
-## Ledger
-
-none

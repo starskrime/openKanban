@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Claude can add a card itself** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/claude-can-add-a-card-itself.md`. Branch: `feat/claude-can-add-a-card-itself`.
-  Prompt: The CLAUDE.md rule sends dev tasks to /kanban backlog add, but disable-model-invocation stops Claude running that skill; add a small model-invocable skill that only adds a card, point the rule at it, and check the web Start prompt has a path that works.
-  Accept: asked in chat, Claude adds a card with the user's exact words and starts nothing; the CLAUDE.md rule names that skill and an older rule is brought up to date; Start on the web board runs the start command in a live session
 
 ## Backlog
 
@@ -83,6 +80,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Claude can add a card itself** — v0.61.0 (2026-12-22): Claude can now put a task on the board itself. Ask for a change in chat, and with the board's CLAUDE.md rule in place Claude adds it as a card in your exact words with the new `openkanban:add` skill. Starting the board stays yours. Start on the web board now runs `/openkanban:kanban start` directly; before, it asked Claude to run a skill Claude may not run, so the button could do nothing. `/kanban update` brings an older CLAUDE.md rule up to date. Story: `docs/superpowers/cards/claude-can-add-a-card-itself.md`.
 - **Ship works when tests is not set** — v0.60.2 (2026-12-22): A card now ships when the project has no `tests` setting. Setup always said you could leave it empty, but the ship then refused. It now retests with the command recorded in the card's evidence and says so. With no command recorded it still refuses, and tells you the three places to set one. Story: `docs/superpowers/cards/ship-works-when-tests-is-not-set.md`.
 - **Old kanban role names left in card-lead** — v0.60.1 (2026-12-22): The card lead's instructions now name the role skills by their current name, openkanban:<role>. The old kanban:<role> form was left in one place, and a card agent following it would have asked for a skill that no longer exists. Story: `docs/superpowers/cards/old-kanban-role-names-left-in-card-lead.md`.
 - **Release runs the test groups side by side** — v0.60.0 (2026-12-22): Releasing this plugin is faster: scripts/release.sh runs every selftest group side by side, six at a time, about a minute in all. Every group still runs, and one red group still stops the release before anything is tagged or pushed. Story: `docs/superpowers/cards/release-runs-the-test-groups-side-by-side.md`.
