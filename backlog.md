@@ -5,8 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **CI runs the selftest on every push** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: ?. Phase: intake.
+- **CI runs the selftest on every push** (asked 2026-12-22) — user: "Okay, so create a ticket for each of them and start to work on it one by one, but make sure you're always thinking quality, you're always thinking customer, and you're always thinking delivery. So go ahead.". Size: small. Phase: build. Scratchpad: `docs/superpowers/scratchpads/ci-runs-the-selftest-on-every-push.md`. Branch: `feat/ci-runs-the-selftest-on-every-push`.
   Prompt: Add a GitHub Actions workflow that runs the selftest on push and pull request, on macOS and Linux.
+  Accept: GitHub runs the whole selftest on every push and pull request, on Linux and macOS; a release and GitHub run the same script, and a red group stops both
 
 ## Ready for review
 
