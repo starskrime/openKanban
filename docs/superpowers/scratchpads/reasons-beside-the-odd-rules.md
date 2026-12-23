@@ -18,11 +18,11 @@ fix/reasons-beside-the-odd-rules
 
 ## Head
 
-none
+baabc523c0a5ad299c1818baa42805ea9e7b7c33
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 
@@ -31,9 +31,9 @@ none
 ## Done
 
 - [x] size
-- [ ] build
-- [ ] review
-- [ ] tests
+- [x] build — baabc52
+- [x] review
+- [x] tests
 - [ ] ship
 
 ## In flight
@@ -42,20 +42,19 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+board.py ship reasons-beside-the-odd-rules
 
 ## Decisions
 
-none
+
 
 ## Open findings
 
-- Separate read-only review: no finding.
-- Verdict: ship.
+none
 
 ## Tests
 
-none
+python3 skills/kanban/board.py selftest git -> board.py: selftest passed (git)
 
 ## External state
 
@@ -63,11 +62,11 @@ none
 
 ## Notes
 
-none
+
 
 ## Release
 
-none
+Rules that looked arbitrary now say why in a few words, so the model can apply them sensibly in a new case.
 
 ## Ledger
 
