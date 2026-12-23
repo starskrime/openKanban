@@ -131,6 +131,19 @@ def lessons_guard(command):
     return False
 
 
+APPROVE_DENY = ("Only the user approves a gate. Leave the card in Blocked and tell them: press Approve on the web board (/kanban web), "
+                "or type this at the prompt, with the ! in front: ! python3 \"%s\" approve <slug> <gate>")
+
+
+def approve_guard(command):
+    """True when a Bash command would approve a gate for the user: board.py approve, /api/approve, or an Approved line written into a file."""
+    if re.search(r"(?:board\.py|\$\{?\w+\}?)[\"']?\s+approve\s", command):
+        return True
+    if "/api/approve" in command and re.search(r"\b(curl|wget|http|python3?|node|nc|fetch)\b", command):
+        return True
+    return "Approved (you" in command and bool(re.search(r">|\btee\b|\bsed\b[^|;&]*\s-\w*i|\b(python3?|node|perl|ruby|php)\b", command))
+
+
 CARD_PREFIX = re.compile(r"\s*card:\s*([\w.-]+?)(?=:|\s|$)", re.I)
 
 
@@ -208,6 +221,9 @@ def hook(root, call):
     command = asked.get("command")
     if command is not None and lessons_guard(str(command)):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": LESSONS_DENY}}
+    if command is not None and approve_guard(str(command)):
+        why = APPROVE_DENY % os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board.py")
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}
     if command is not None and call.get("cwd") and uses_board(root) and "board.py" not in str(command) \
             and not any(str(asked.get(k) or "").strip().lower().startswith("other:") for k in ("description", "message", "summary")):
         board = Board(root)

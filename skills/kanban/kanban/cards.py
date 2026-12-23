@@ -300,7 +300,7 @@ def remove_card(root, slug, frm, title=None):
 
 
 @board_locked
-def move_card(root, title, to, frm=None, reason=None, before=None, approved=None):
+def move_card(root, title, to, frm=None, reason=None, before=None, approved=None, via="web"):
     """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
     board = Board(root)
     if to not in ("backlog", "blocked", "backlog-top"):
@@ -367,14 +367,14 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
         return "Already there."
     label = "top of Backlog" if to == "backlog-top" else "Backlog, before " + before if before else dest
     try:
-        save_board(root, "\n".join(lines), "backlog.md: %s %s (web)" % (title, "approved " + approved if approved else "moved to " + label))
+        save_board(root, "\n".join(lines), "backlog.md: %s %s (%s)" % (title, "approved " + approved if approved else "moved to " + label, via))
     except BoardError as e:
         raise BoardError("moved in backlog.md, but " + str(e))
     add_event(root, "approved %s on %s" % (approved, title) if approved else '"%s" moved to %s' % (title, label))
 
 
 @board_locked
-def approve_card(root, slug, gate):
+def approve_card(root, slug, gate, via="web"):
     """The user approves the gate a Blocked card waits on: Approved line, card to the top of Backlog; one commit."""
     if gate not in GATES:
         raise BoardError("gate must be one of " + ", ".join(GATES))
@@ -382,7 +382,7 @@ def approve_card(root, slug, gate):
     card = find_editable(root, slug, "blocked")[4]
     if not re.search(r"Waits on you: approve %s\b" % gate, card.fields):
         raise BoardError("The board changed; try again.", 409)
-    move_card(root, card.title, "backlog-top", "blocked", approved=gate)
+    move_card(root, card.title, "backlog-top", "blocked", approved=gate, via=via)
 
 
 NOTIFY_EVENTS = ("shipped", "blocked", "gate")

@@ -252,7 +252,7 @@ def run(args, root):
         return run_retro(root)
     if command == "approve" and len(args) == 3:
         try:
-            approve_card(root, args[1], args[2])
+            approve_card(root, args[1], args[2], via="terminal")
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1

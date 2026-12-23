@@ -188,6 +188,7 @@ def check_12_definition_of_ready_gate_before_bu(cap, git_repo, read, write):
         code, out = cap(["approve", "ag", "ship"], d)
         bl = read(os.path.join(d, "backlog.md"))
         assert code == 0 and bl.split("## Backlog")[1].split("## Blocked")[0].count("**Ag**") == 1, (code, out, bl)
+        assert git(d, "log", "-1", "--format=%s").stdout.strip() == "backlog.md: Ag approved ship (terminal)", "git says where the approval came from"
         assert "Approved (you, %s): ship" % date.today().isoformat() in bl and "Waits on you" not in bl, bl
         assert cap(["approve", "ag", "ship"], d)[0] == 1, "no longer blocked"
         assert cap(["approval", "ag", "ship"], d)[0] == 2, "not in Doing: an error, not Blocked"
