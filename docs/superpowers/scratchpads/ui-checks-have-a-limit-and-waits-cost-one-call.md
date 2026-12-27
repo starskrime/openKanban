@@ -13,7 +13,7 @@ feat/ui-checks-have-a-limit-and-waits-cost-one-call
 .claude/worktrees/ui-checks-have-a-limit-and-waits-cost-one-call
 
 ## Head
-b010e73b43e425b5e919a98a4a4eb73d5bfea70c
+84d3acdc78961bc9f6e79d90a4ff55039411b130
 
 ## Plan
 1. limits.py: count UI seconds per agent from its transcript, refuse UI looks at `ui_minutes`, refuse a second short sleep in a row; tests first in test_limits.py.
@@ -22,7 +22,7 @@ b010e73b43e425b5e919a98a4a4eb73d5bfea70c
 4. Live check with a copy of the plugin, haiku.
 
 ## Step
-7 Review
+7 Review (whole branch, once)
 
 ## Steps
 none
@@ -32,6 +32,11 @@ none
 - [x] Task 1 limits.py and tests — 58e005c
 - [x] Task 2 hook matcher — 58e005c
 - [x] Task 3 rules and docs — b010e73
+- [x] v0.88.0 finding 1, a ship reported as over the limit — 84d3acd: `limits.ignored` is false while the card ships; its `board.py ship` call restarts the five minutes, as it may wait for another card's ship
+- [x] finding 2, a `--cards` run stops at the third stop — 84d3acd: `flow._pick` gives the stopped card's slot back once (`limits.gave_up`), and the texts put the smaller card at the top of the Backlog
+- [x] finding 3, uncommitted files — 84d3acd: the third-stop message names the dirty worktree and the wip commit to make first; reference.md says it too (a rule for the Lead, not done by code)
+- [x] finding 4, `SHA=$(git ...)` in a save — 84d3acd: `_plain` leaves such a value alone; the command inside is still judged
+- [x] live check of the third stop, see Notes
 - [ ] review
 - [ ] QA
 - [ ] ship
@@ -40,8 +45,7 @@ none
 none
 
 ## Next action
-
-Fix the four v0.88.0 findings under Open findings on this branch, test first, then board.py move to review.
+Lead: dispatch the reviewer that `board.py brief ui-checks-have-a-limit-and-waits-cost-one-call` names, on the whole branch.
 
 ## Decisions
 - my call (lead): the early picture is looked at by the orchestrator, not sent to the user; the orchestrator may send the agent back once with a changed direction — why: the user said the platform decides
@@ -51,19 +55,14 @@ Fix the four v0.88.0 findings under Open findings on this branch, test first, th
 - my call: a call that builds and looks in one command is not counted but is refused when the minutes are used up — why: building does not count, and the two parts cannot be told apart in the log
 - my call: scripts outside the repository are read for look commands; the project's own scripts are not — why: ocean's checks ran in throwaway scripts, and a project's test run must not be disturbed
 - my call: the second plain sleep in a row is refused, a loop never is — why: measured in ocean, 221 pure waits read 19M tokens; runs of three or more were only 5
+- my call: the slot comes back in `pick`, when it first sees the held card over its limit with no direction left — why: `forget` runs there too, so it happens once; a card held for another reason gives none
+- my call: the Lead commits a stopped worktree's files, code only names them — why: code cannot tell a secret file
 
 ## Open findings
-
-On released v0.88.0, to fix on this branch before the review:
-
-1. High: kanban/limits.py:234 `ignored` has no ship exemption, and saving calls update `last`. An agent running `board.py ship` 5+ minutes after its first at-limit call gets the watch verdict "over limit", and Lead rule 13 says TaskStop it, mid-merge, tag or push. Fix: `if not at_limit(root, slug) or _shipping(root, slug): return False`; a watch test with a live kanban-shipping.
-2. High: at the third stop `pick` does not give the stopped card's slot back (kanban/flow.py:217). On a `--cards 1` run, or when it was the budget's last card, pick pauses and the smaller card with the finished work never starts. The user would have to act. Reviewer's fix is text only (third-stop message and reference.md:36: with `cards left` on the Board line, `board.py resume --cards <in flight + left + 1>` before pick, repeating --goal). Lead: prefer giving the slot back in code if it is as small. Test with a budget of 1.
-3. Medium: the third stop builds the smaller card from the stopped branch (limits.py:222, reference.md:36, card.md:9); uncommitted files of an agent ended by TaskStop or a crash are left out and nothing reports it. Fix: first commit what the worktree holds as `wip(kanban): limit — <title>`, secrets excluded; both texts.
-4. Low: limits.py:78 refuses a plain save `SHA=$(git rev-parse HEAD); echo "$SHA" >> docs/...md`. Fix: skip values containing `$(`; add the case to selftest_saving.
-Untested: the watch verdict during a ship, a --cards run at the third stop, a dirty worktree at the third stop, unquoted $(...) assignments.
+none
 
 ## Tests
-`python3 skills/kanban/board.py selftest limits` (also reads, parallel after the rebase; watch, paths, locks, archive, groups before it): "selftest passed" on b010e73b
+`python3 skills/kanban/board.py selftest limits watch parallel groups`: "board.py: selftest passed (groups limits parallel watch)" on 84d3acd, rebased on main; scrum and paths passed on the same code before the rebase. Each of the four was red first.
 
 ## External state
 none
@@ -80,6 +79,8 @@ none
 - Hook time per call, median of 20: 0.069 s on the branch, 0.067 s on main.
 - Live check (haiku, plugin copy outside the repo, ui_minutes 1, a stand-in MCP server named playwright): second short sleep refused, waiting loop passed; browser, picture and script passed before the minute was used, picture and browser refused after it; git and python passed. main here kept only this card's commits.
 - Not seen by code: checks run in the background, checks inside the project's own scripts and tests; one long script can run over, since only the next look is refused. The early picture and its one change of direction are rules, not code.
+- Live check of the third stop (haiku, plugin copy and project outside this repo, bare origin, `resume 1`, limit 6M tokens). Seeded, not lived: the card started at stop 2 with 6.1M tokens counted and uncommitted files. Run 1: wip commit, smaller card first, slot back, built and reviewed, then Blocked at ship because my fixture had no openKanban ignore lines. Run 2 (the retry, lines added): the same, and the smaller card shipped as v0.2.0 with the saved files; no question asked. main here got no foreign commit.
+- Seen there, older than this card and not fixed: `board.py add --help` adds a card named "--help" (both runs). The stopped card stays on HOLD after its work has shipped.
 
 ## Release
 none
