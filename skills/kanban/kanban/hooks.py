@@ -242,6 +242,13 @@ def hook(root, call):
     except Exception:
         pass
     asked = call.get("tool_input") or {}
+    try:
+        from .limits import dispatch_reason, limit_reason, reuse_reason  # lazy, as above
+        why = limit_reason(root, call) or (reuse_reason(root, call) if call.get("tool_name") == "SendMessage" else "")
+    except Exception:
+        why = ""  # a transcript that cannot be read never blocks work
+    if why:
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}
     if call.get("tool_name") in ("Edit", "Write") and not approve_edit(asked):
         return None
     if call.get("tool_name") in ("Grep", "Glob"):
@@ -296,6 +303,13 @@ def hook(root, call):
         reason = board.pad_reason(who)
     if not reason:
         mine = next((c for c, _, sl in card_slugs(board) if sl == who), None)
+        if command is None and mine and call.get("tool_name") != "SendMessage" and not str(asked.get("subagent_type") or "").endswith(":reviewer"):
+            try:
+                why = dispatch_reason(root, who, os.path.join(root, mine.scratchpad))
+            except Exception:
+                why = ""
+            if why:
+                return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}
         if command is None and call.get("session_id") and mine and uses_board(root):
             write_lead(root, mine.title, call["session_id"])
             if str(asked.get("subagent_type") or "").endswith((":card", ":card-ui")):

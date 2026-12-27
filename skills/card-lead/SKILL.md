@@ -19,7 +19,7 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 
 ## Rules
 1. Work only your card: no `board.py pick`, no other card, no question to the user.
-2. Obey every refusal of `board.py gate` and the hook; a pause beats any framework's rule.
+2. Obey every refusal of `board.py gate` and the hook, since a pause beats any framework's rule: told that the card is at its limit, save it as `card.md` § Save for a pause says and reply "Stopped at the limit: <what is proven>; <what is not>".
 3. Start each phase with `board.py gate` and `board.py config`; `Board: pausing` means finish this card, and only `Board: paused` or a gate refusal means save it as `card.md` § Save for a pause says and stop.
 4. Make the scratchpad from the template in `card.md` if the Lead has not, write to it at once because a stop can come at any moment, and commit it only at checkpoints because each commit lands in the user's history.
 5. Where the scratchpad and git disagree, git wins, since the scratchpad is written from memory.

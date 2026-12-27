@@ -9,6 +9,11 @@ import time
 from .base import BoardError
 
 
+def used_tokens(usage):
+    """Everything one message read and wrote, cached reads included."""
+    return sum(usage.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
+
+
 def transcript_usage(path):
     """(model, calls, tokens, contexts) of one transcript; a message id counts once, as it is logged per block."""
     seen, calls, tokens, contexts, model, sends = set(), 0, 0, [], "?", 0
@@ -27,9 +32,8 @@ def transcript_usage(path):
                 continue
             seen.add(message.get("id"))
             used = message["usage"]
-            context = sum(used.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens",
-                                                     "cache_read_input_tokens"))
-            calls, tokens, model = calls + 1, tokens + context + (used.get("output_tokens") or 0), message.get("model", model)
+            context = used_tokens(used) - (used.get("output_tokens") or 0)
+            calls, tokens, model = calls + 1, tokens + used_tokens(used), message.get("model", model)
             contexts.append(context)
     return model, calls, tokens, contexts, sends
 

@@ -14,7 +14,8 @@ DEFAULTS = {"version": 1, "framework": "none", "steps": False, "graphify": False
             "tests": "", "release": [], "release_commands": [], "release_per": "card", "gates": [],
             "ready": ["size", "accept"], "done": ["tests", "checks", "release"],
             "notify": {"desktop": False, "bell": False, "command": ""},
-            "watch": {"idle_minutes": 10, "loop_count": 3}}
+            "watch": {"idle_minutes": 10, "loop_count": 3},
+            "limits": {"tokens": 20000000, "minutes": 240}}  # per card over all its agents, 0 is none: 3 of 31 cards measured 2026-12-27 went over
 # Approval gates a project may switch on in kanban.json "gates"; each makes the card wait for the user.
 GATES = ("spec", "ship", "dependency", "migration")
 READY_ITEMS = ("size", "accept")  # Definition of Ready: checked by `gate` before build

@@ -260,6 +260,8 @@ def _pick(board):
             raise
         board.__init__(board.root)
         picked += 1
+        from .limits import forget  # lazy: limits imports flow
+        forget(board.root, next(sl for c, _, sl in card_slugs(board) if c.title == first.title))
         if first.field("Branch") or phase not in ("", "intake"):
             print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
         else:

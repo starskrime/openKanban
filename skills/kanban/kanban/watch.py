@@ -10,6 +10,7 @@ from datetime import datetime
 from .base import _read_json, common_file, git, read_text, write_atomic
 from .config import load_config
 from .hooks import CARD_PREFIX
+from .limits import ignored, spent
 from .metrics import flow_metrics
 from .model import Board, card_slugs
 from .scratchpad import scratchpad_sections
@@ -60,6 +61,13 @@ def heartbeat(root, call, now=None):
         pass
 
 
+def _over(root, slug, since):
+    try:
+        return ignored(root, slug, since)
+    except Exception:
+        return False
+
+
 def _ago(now, t):
     return int((now - t) // 60) if t else None
 
@@ -89,11 +97,17 @@ def watch_rows(root, now=None, sle=True, since=None):
             verdict = "idle"
         elif (since is None or (t or 0) > since) and len(hashes) >= loops and len(set(hashes[-loops:])) == 1:
             verdict = "looping"
+        elif _over(root, slug, since):
+            verdict = "over limit"
         elif card.title in over:
             verdict = "over SLE"
         else:
             verdict = "ok"
-        rows.append({"title": card.title, "slug": slug, "column": column, "phase": card.field("Phase"), "minutes": _ago(now, t),
+        try:
+            tokens, seconds = spent(root, slug)
+        except Exception:
+            tokens = seconds = 0
+        rows.append({"tokens": tokens, "worked_minutes": int(seconds // 60), "title": card.title, "slug": slug, "column": column, "phase": card.field("Phase"), "minutes": _ago(now, t),
                      "commit_minutes": _ago(now, int(commit)) if commit.isdigit() else None,
                      "scratchpad_minutes": _ago(now, os.path.getmtime(pad)) if pad and os.path.isfile(pad) else None,
                      "verdict": verdict})
@@ -103,20 +117,20 @@ def watch_rows(root, now=None, sle=True, since=None):
 def watch_text(rows):
     def m(v):
         return "-" if v is None else "%d min" % v
-    return "\n".join("%s (%s, Phase: %s): last call %s, commit %s, scratchpad %s: %s" % (
-        r["title"], r["column"], r["phase"] or "-", m(r["minutes"]), m(r["commit_minutes"]), m(r["scratchpad_minutes"]), r["verdict"])
+    return "\n".join("%s (%s, Phase: %s): last call %s, commit %s, scratchpad %s, used %.1fM tokens in %d min: %s" % (
+        r["title"], r["column"], r["phase"] or "-", m(r["minutes"]), m(r["commit_minutes"]), m(r["scratchpad_minutes"]), r["tokens"] / 1e6, r["worked_minutes"], r["verdict"])
         for r in rows) or "No card in flight."
 
 
 def watch_until_stuck(root, now=time.time, sleep=time.sleep):
-    """Waits, silent, until a card is idle or looping, and returns those lines; also ends when no card is in flight or the board is paused.
+    """Waits, silent, until a card is idle, looping or worked on past its limit, and returns those lines; also ends when no card is in flight or the board is paused.
     Run in the background it costs the lead nothing until there is something to do."""
     since = now()
     while True:
         if Board(root).state == "paused":
             return "The board is paused."
         rows = watch_rows(root, now=now(), sle=False, since=since)
-        stuck = [r for r in rows if r["verdict"] in ("idle", "looping")]
+        stuck = [r for r in rows if r["verdict"] in ("idle", "looping", "over limit")]
         if stuck or not rows:
             return watch_text(stuck)
         sleep(30)
