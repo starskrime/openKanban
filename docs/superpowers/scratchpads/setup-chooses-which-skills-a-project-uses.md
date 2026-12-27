@@ -92,9 +92,9 @@ none
 - Commits: c252859 Setup: bring a chosen framework back on Keep; the token count no longer takes a web Start; 6eaf197 setup: choose the project's skill sets on the page and in the terminal; f3aa11b setup: find, save and measure a project's skill sets
 - Open findings: none (all fixed in c252859; the `disableWorkflows` limit is documented in README and a `shortcut:` comment)
 - Note: branch not rebased on main
-- [x] /kanban setup, in the terminal and on the browser page, lists the skill sets installed here, all ticked on a first run, each with what unticking removes, and never lets openKanban, the chosen framework or a chosen tool be switched off — skill-sets listed 9 installed sets, all on, each with what unticking removes, and Haiku following setup.md 4b/6 with an empty answer wrote nothing (I gave the answers in the prompt: questions cannot be asked headless); the browser page showed the same list at 1280 and 390 px in the build phase and is unchanged since; superpowers was refused while it is the framework
+- [x] /kanban setup, in the terminal and on the browser page, lists the skill sets installed here, all ticked on a first run, each with what unticking removes, and never lets openKanban, the chosen framework or a chosen tool be switched off — skill-sets listed 9 installed sets, all on, each with what unticking removes, and Haiku following setup.md 4b/6 with an empty answer wrote nothing (I gave the answers in the prompt: questions cannot be asked headless); the browser page showed the same list at 1280 and 390 px in the build phase and is unchanged since; superpowers was refused while it is the framework (build phase)
 - [x] after unticking sets a new session in that project lists none of them, the other keys of .claude/settings.local.json are kept and git ignores the file, and running setup again shows the choice and turns a set back on — after unticking superpowers and the built-in skills a new Haiku session listed neither (only the /doctor command is left) and had no Workflow tool; claude.ai skills and connectors were checked the same way in the build phase; Keep with superpowers chosen brought it back and left the built-in skills off; setting all on left only the permissions key in settings.local.json; git ignores the file
-- [x] setup shows the starting context before and after, called an estimate, or says it could not measure it — the command printed about 32.1k tokens before, about 25.1k after (Claude Code's own estimate); without a number it says it could not be measured (seen when the count's session had taken a web Start, now fixed)
+- [x] setup shows the starting context before and after, called an estimate, or says it could not measure it — the command printed about 32.1k tokens before, about 25.1k after (Claude Code's own estimate); the message for no number was checked by the selftest only, not live
 
 ## Retro
 
@@ -104,7 +104,6 @@ none
 Lesson candidate: When a feature starts its own Claude session, run it once in a project with a board, an unread event and a waiting web Start.
 
 ## Release
-### Added
 - `/kanban setup` now asks which skill sets this project needs, in the terminal and on the browser page: your plugins, Claude's built-in skills, the skills from your claude.ai account and your claude.ai connectors. All are on at first. What you switch off is no longer loaded in this project, and setup shows the starting context before and after (Claude Code's own estimate).
 - The choice is for this project and for you only (`.claude/settings.local.json`, kept out of git) and applies from the next session. Run setup again to turn a set back on. openKanban, your framework and the tools you chose always stay on.
 - Switching off Claude's built-in skills also switches off the Workflow tool.
