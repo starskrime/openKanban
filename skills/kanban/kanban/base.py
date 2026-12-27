@@ -25,11 +25,11 @@
   board.py evidence <slug> --tests "<cmd>" --result "<line>" [--check "<criterion> :: <proof>"]...  write the scratchpad's ## Evidence block from git output
   board.py retro <slug> --line "<what slowed us>" [--candidate "<lesson>"]...  write the scratchpad's ## Retro block (0-2 lesson candidates, one line each, 10-160 chars)
   board.py step <slug> <name> [--note T] [--skip WHY] [--red] [--adopt a,b] [--skip-planning WHY]  log a framework step in the scratchpad's ## Steps (order, proofs, skips)
-  board.py brief <slug> [--restart]             the brief for the card's next agent, named on its first line (--restart: stricter context rules after a thrash)
+  board.py brief <slug> [--restart] [--skill <name>]...  the brief for the card's next agent, named on its first line, with the skill files it reads (--restart: stricter context rules after a thrash; --skill: one more skill, as plugin:name or a project skill's name)
   board.py task <slug> ["<name>" | <n> done [<commit>]]  a larger card's tasks: list, add one, tick one off; kept in the card's state file
   board.py release [--tests "<cmd>"] [--release "<cmd>"]  with release_per "run": one release for every card merged since the last one
   board.py reviewed <slug>     the reviewer's saved report into the scratchpad's Open findings, the card on to its fixes (one commit)
-  board.py brief <slug> <step> [--role <role>]  the filled header for a subagent brief (framework, step, role, skill to invoke first, the card's words)
+  board.py brief <slug> <step> [--role <role>]  the filled header for a subagent brief (framework, step, role, skill file to read first, the card's words)
   board.py lessons [--json]  the open lesson candidates (from archived Retro blocks, most repeated first) and the accepted count
   board.py lessons accept <id> [--text "<edited>"]  you accept a candidate into .claude/kanban-lessons.md (one commit); `lessons reject <id>` records it as rejected
   board.py notify <shipped|blocked|gate> "<title>" [--detail "<text>"] [--slug <slug>]  log the event; bell, desktop message or your command when kanban.json "notify" turns them on (all off by default)

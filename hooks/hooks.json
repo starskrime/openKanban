@@ -79,7 +79,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "^openkanban:card$",
+        "matcher": "^openkanban:card(-ui)?$",
         "hooks": [
           {
             "type": "command",
@@ -91,7 +91,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^openkanban:(card|reviewer)$",
+        "matcher": "^openkanban:(card|card-ui|reviewer)$",
         "hooks": [
           {
             "type": "command",

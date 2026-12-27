@@ -56,7 +56,7 @@ Your session is the Lead. It keeps the board, never the code: `board.py pick` ch
 2. **Review** (`openkanban:reviewer`): judges the branch with fresh eyes. It can only read, so it cannot change the code it judges. A risky card (your data, approvals, secrets, a migration, the release itself) gets two reviewers at once.
 3. **Fix and ship** (`openkanban:card`): fixes the real findings, checks each `Accept:` item, ships, and writes one line on what slowed the card.
 
-The card's scratchpad (`docs/superpowers/scratchpads/<slug>.md`) carries it from one agent to the next, and across pauses and compactions. Beside it, `<slug>.json` holds what the board counts on (phase, tasks, proof for each `Accept:` item); only `board.py` writes it. An agent starts with it in front of it and cannot hand over a stale one. The roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:researcher`); the prompt optimizer (`openkanban:optimizer`) and the drift check run in your session when a card is added.
+The card's scratchpad (`docs/superpowers/scratchpads/<slug>.md`) carries it from one agent to the next, and across pauses and compactions. Beside it, `<slug>.json` holds what the board counts on (phase, tasks, proof for each `Accept:` item); only `board.py` writes it. An agent starts with it in front of it and cannot hand over a stale one. The roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:researcher`); a card agent sees no other installed skill, only the files its brief names (`board.py brief <slug> --skill <name>` adds one), and gets a browser when the card says `UI: yes.`; the prompt optimizer (`openkanban:optimizer`) and the drift check run in your session when a card is added.
 
 Each card gets its own branch (`feat/<slug>` or `fix/<slug>`) and worktree. There is at most one fix round, and only the test groups the change touches run until release. `board.py ship <slug>` rebases, retests, merges fast-forward, bumps the version (minor, or patch for a fix), writes the CHANGELOG, releases and archives the card's story to `docs/superpowers/cards/`. `backlog.md` keeps the 8 newest shipped cards; older ones move to `docs/superpowers/shipped.md`. The default release, with no `release` steps and no `scripts/release.sh`, runs your tests, tags `v<version>` and pushes main and the tag. `board.py cleanup <branch>` then removes the merged worktree and branches.
 
@@ -114,7 +114,7 @@ In Claude Code builds with mods (tested on 2.1.332), a band above the prompt sho
 - **Superpowers**: brainstorming, writing-plans, worktrees, executing-plans, code review, finishing a branch.
 - **Spec Kit**: `/speckit-specify`, `-clarify`, `-plan`, `-tasks`, `-analyze`, `-implement`; specs in `specs/NNN-*/`.
 - **BMAD** (only projects already on it; setup no longer offers it): clarify, PRD, architecture, story, dev, code review, with the skills your installed version has.
-- **None**: a short plan, a build with the `openkanban:implementer` skill, one review, ship.
+- **None**: a short plan, a build by the `openkanban:implementer` rules, one review, ship.
 
 With `steps: true`, each framework's required steps are logged with `board.py step`; evidence, the ship gate and archive refuse while one is missing (`--skip "<why>"` is the recorded escape).
 

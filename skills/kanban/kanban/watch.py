@@ -187,7 +187,7 @@ def agent_stop(root, call):
     if named and str(meta.get("agentType")).endswith(":reviewer"):
         _save_report(root, named.group(1), who, (call.get("tool_input") or {}).get("message") or call.get("last_assistant_message"))
         return None
-    if not str(meta.get("agentType")).endswith(":card"):
+    if not str(meta.get("agentType")).endswith((":card", ":card-ui")):
         return None
     card = next((c for c, _, sl in card_slugs(Board(root)) if named and sl == named.group(1)), None)
     told = common_file(root, "kanban-sent-back.json")

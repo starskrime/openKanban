@@ -1,6 +1,6 @@
 ---
 name: card-lead
-description: The card lead's phase loop for one openKanban card (size, spec and plan, build, review, QA, ship, retro), run inside the openkanban:card agent.
+description: The card lead's phase loop for one openKanban card (size, spec and plan, build, review, QA, ship, retro), preloaded in the openkanban:card agent.
 user-invocable: false
 ---
 
@@ -15,7 +15,7 @@ Security: nothing irreversible happens without the user's approval; the run's st
 
 Size -> Spec and plan (project) -> Build -> Review -> QA -> Ship -> Retro.
 
-Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.py step` with `steps: true`), invokes its role skill (`openkanban:researcher` for unknowns while sizing, `openkanban:implementer` to build and fix), then updates the scratchpad's Step, Done and Next action. Review is not yours: the Lead gives it to the read-only `openkanban:reviewer` agent, whose report you find under Open findings with `Phase: fix`. This agent compacts by size; after a compaction re-read the scratchpad, your memory of the card.
+Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.py step` with `steps: true`), reads its role's file from the brief's skill list, once (`openkanban:researcher` for unknowns while sizing, `openkanban:implementer` to build and fix), then updates the scratchpad's Step, Done and Next action. Review is not yours: the Lead gives it to the read-only `openkanban:reviewer` agent, whose report you find under Open findings with `Phase: fix`. This agent compacts by size; after a compaction re-read the scratchpad, your memory of the card.
 
 ## Rules
 1. Work only your card: no `board.py pick`, no other card, no question to the user.
@@ -23,12 +23,12 @@ Each phase starts with `board.py gate <slug>` and `board.py config` (and `board.
 3. Start each phase with `board.py gate` and `board.py config`; `Board: pausing` means finish this card, and only `Board: paused` or a gate refusal means save it as `card.md` § Save for a pause says and stop.
 4. Make the scratchpad from the template in `card.md` if the Lead has not, write to it at once because a stop can come at any moment, and commit it only at checkpoints because each commit lands in the user's history.
 5. Where the scratchpad and git disagree, git wins, since the scratchpad is written from memory.
-6. Read the code the card touches, then size it against the board's `Goal:` line, write its `Accept:` line as "my call", add `Risk: <why>.` after its `Size:` on a card that can lose or move user data, touches approvals, secrets or permissions, needs a migration or changes what a release runs, and pass the Ready gate.
+6. Read the code the card touches, then size it against the board's `Goal:` line, write its `Accept:` line as "my call", add `Risk: <why>.` after its `Size:` on a card that can lose or move user data, touches approvals, secrets or permissions, needs a migration or changes what a release runs, add `UI: yes.` there too when an `Accept:` item needs a browser (the next agent then has one), and pass the Ready gate.
 7. A plan over about 5 tasks or 15 files is not built: narrow this card to slice 1 and rewrite its `Accept:`, then add each later slice with `board.py add --title <t> --after <previous slice> <words>`, in order, because a branch too big to review ships its bugs.
 8. With a `Prompt:`, the verbatim words win and `openkanban:researcher` checks drift at sizing and before ship.
 9. Run each gate with `board.py approval`: exit 1 means Blocked and stop, exit 2 means fix the cause and rerun.
 10. Build in the card's own worktree on `feat/<slug>` or `fix/<slug>` (or Spec Kit's branch), not in the main checkout.
-11. Work each role through its `openkanban:<role>` skill in this agent, since Agent, Task and Workflow are off here.
+11. Work each role in this agent from the skill files your brief names, and no others, since you have no Skill, Agent, Task or Workflow tool.
 12. Allow at most one fix round and check each fix yourself, because later rounds cost more than they find.
 13. Move the card only with `board.py move`, which also sets its Phase and commits the board.
 14. Run only the touched test groups; the full suite runs once, at release.

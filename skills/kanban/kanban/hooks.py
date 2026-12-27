@@ -298,7 +298,7 @@ def hook(root, call):
         mine = next((c for c, _, sl in card_slugs(board) if sl == who), None)
         if command is None and call.get("session_id") and mine and uses_board(root):
             write_lead(root, mine.title, call["session_id"])
-            if str(asked.get("subagent_type") or "").endswith(":card"):
+            if str(asked.get("subagent_type") or "").endswith((":card", ":card-ui")):
                 from .watch import note_dispatch  # lazy: watch imports hooks
                 note_dispatch(root, who)
         return _advise(root, call)

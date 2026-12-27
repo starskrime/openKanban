@@ -540,7 +540,13 @@ def check_17_1_merged_local_branch_worktree_bra(cap, cl_branch, cl_git, cl_local
             assert all(n_sent(t) == 1 for _, t in rules), (name, [t for _, t in rules if n_sent(t) != 1])
         # the card agent: no nested subagents (engine-enforced), compacts by size, preloads the card-lead loop
         card_md = read(os.path.join(root_dir, "agents", "card.md")).split("---\n")[1]
-        assert re.search(r"^disallowedTools: Agent, Task, Workflow$", card_md, re.M), card_md
+        base = "tools: Bash, Read, Edit, Write, Grep, Glob, WebFetch, WebSearch"  # no Skill: with it, every installed skill is listed in the agent's context
+        ui_md = read(os.path.join(root_dir, "agents", "card-ui.md")).split("---\n")[1]
+        assert "\n" + base + "\n" in card_md and "\n" + base + ", ToolSearch, mcp__" in ui_md and "Skill" not in ui_md, (card_md, ui_md)
+        same = [[ln for ln in m.split("\n") if not re.match("name|description|tools", ln)] for m in (card_md, ui_md)]
+        assert same[0] == same[1] and ui_md.startswith("name: card-ui\n"), "the browser is the only difference"
+        starts, stops = (json.loads(read(os.path.join(root_dir, "hooks", "hooks.json")))["hooks"][k][0]["matcher"] for k in ("SubagentStart", "SubagentStop"))
+        assert all(re.search(m, "openkanban:" + a) for m in (starts, stops) for a in ("card", "card-ui")), (starts, stops)
         rev_md = read(os.path.join(root_dir, "agents", "reviewer.md")).split("---\n")[1]
         assert re.search(r"^tools: Read, Grep, Glob$", rev_md, re.M) and "openkanban:reviewer" in rev_md, "the reviewer cannot edit or run anything: " + rev_md
         assert "Good, each item" in read(os.path.join(kdir, "card.md")) and "\nExample: " in read(os.path.join(root_dir, "skills", "reviewer", "SKILL.md")), "an example of an Accept line and of a finding"

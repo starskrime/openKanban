@@ -317,8 +317,8 @@ def card_stage(phase):
     return "size and build", "when the card is in Ready for review (`Phase: review`)"
 
 
-def card_brief(board, slug, restart=False):
-    """The brief for one openkanban:card agent (reference.md § Card lead)."""
+def card_brief(board, slug, restart=False, skills=()):
+    """The brief for one openkanban:card agent, or openkanban:card-ui (the same with browser tools) on a card marked `UI: yes.` (reference.md § Card lead)."""
     found, column = next(((c, sec) for c, sec, sl in card_slugs(board) if sl == slug), (None, None))
     if not found:
         raise BoardError("no in-flight card with the slug %s" % slug)
@@ -326,17 +326,19 @@ def card_brief(board, slug, restart=False):
     if stage == "review":
         from .review import review_brief  # lazy: review imports flow
         return review_brief(board, found, slug)
+    from .skills import skills_block  # lazy, as above
     bp = 'python3 "%s"' % os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board.py")
-    return ('Agent: openkanban:card\nYou are the card agent for "%s" (slug `%s`, scratchpad `%s`). Run the `openkanban:card-lead` loop for this card only, '
-            "for one stage, %s, from its scratchpad's Step (Phase: %s), invoking the role skills, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
+    return ('Agent: openkanban:%s\nYou are the card agent for "%s" (slug `%s`, scratchpad `%s`). Run the `openkanban:card-lead` loop for this card only, '
+            "for one stage, %s, from its scratchpad's Step (Phase: %s), reading the skill files named below, with the same gates, scratchpad and checkpoints; `board.py` means `%s`. "
             "Work this card only: no `board.py pick`, no other card, no question to the user. Stop %s, "
             "once the scratchpad's Step, Done and Next action name the next phase and the card and scratchpad are committed on main, replying "
             "\"Phase done: <next phase>\"; stop also after Blocked, or when a gate or hook says the board is paused (first save the card as "
             "card.md, Save for a pause, says). Reply in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings."
-            % (found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, stage, found.field("Phase") or "?", bp, end)
+            % ("card-ui" if found.field("UI").lower() == "yes" else "card", found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, stage, found.field("Phase") or "?", bp, end)
             + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1])
             + "".join(" Tasks: %d of %d done, next: %s." % (sum(bool(t.get("done")) for t in ts), len(ts), next((t["name"] for t in ts if not t.get("done")), "none left")) for ts in [listed_tasks(board.root, slug)] if ts)
-            + (" Restart: the last card agent failed with `Autocompact is thrashing`; resume from the scratchpad, read files only by line range "
+            + skills_block(board.root, found, stage != "size and build", skills)
+            + ("\nRestart: the last card agent failed with `Autocompact is thrashing`; resume from the scratchpad, read files only by line range "
                "(offset/limit, `graphify explain` first), pipe long Bash output through `| tail -20` or into a file, and never read a whole large file." if restart else ""))
 
 

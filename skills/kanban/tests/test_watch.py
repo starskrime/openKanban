@@ -128,6 +128,7 @@ def selftest_agent_hooks():
         seen = read_text(os.path.join(d, "backlog.md"))
         kept = lambda: os.path.join(d, ".git", "kanban-review", "one", "a%d.md" % n[0])
         report = "f.py:1 can't work\nVerdict: fix 1"
+        assert "not updated" in stop(kind="openkanban:card-ui")["reason"], "the browser variant is a card agent too"
         assert stop(kind="openkanban:reviewer", last_assistant_message=report) is None and not os.path.exists(kept()), "not in review: a late report is not kept"
         save(re.sub(r"(\*\*One\*\*.*?Phase: )\w+", r"\1review", seen), os.path.join(d, "backlog.md"))
         assert stop(kind="openkanban:reviewer", last_assistant_message="Stopped, no review done.") is None and not os.path.exists(kept()), "no verdict, no report"

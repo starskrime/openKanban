@@ -1,6 +1,6 @@
 # Working one card (steps 3 to 8)
 
-For the card agent; the Lead reads only § Scratchpad template. `board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. Do these steps with `flows/<framework>.md` beside this file (`plain.md` for `none`). Each step starts with `board.py gate <slug>`; obey it and the hook.
+For the card agent; the Lead reads only § Scratchpad template. `board.py` means `python3 "${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py"`. Do these steps with `flows/<framework>.md` beside this file (`plain.md` for `none`); a skill or /command named there is a file your brief lists: Read it and follow it. Each step starts with `board.py gate <slug>`; obey it and the hook.
 
 3. **Size**: a Follow-up card first reads its `Follow-up of:` story (it is new work; the Shipped card stays). Write `Size:`, the line `  Accept: <a>; <b>; <c>` (1-3 checkable items), judged against the board's `Goal:` and `Run goal:` lines when present, and `## Plan`; the gate checks Ready.
    - Good, each item is something a person can try: `  Accept: the Export button on /orders downloads a CSV of the rows now shown; an empty table downloads only the header row`
@@ -9,7 +9,7 @@ For the card agent; the Lead reads only § Scratchpad template. `board.py` means
 5. **Isolate**: from up-to-date main, `git worktree add -b <branch> .claude/worktrees/<slug> main`; `board.py move` writes the card's `Branch:` from the scratchpad's `## Branch`.
 6. **Build**: as the plan says. Done lines are `- [x] <item> — <commit>` or `- [ ] <item>`; a project card's tasks go in with `board.py task <slug> "<name>"` and are ticked with `board.py task <slug> <n> done <commit>`, which the board counts. `<slug>.json` beside the scratchpad holds phase, tasks and proofs; `board.py` writes it, so leave it alone.
 7. **Review**: rebase, then `board.py move <slug> review`, which ends the build agent; the Lead has the branch reviewed and runs `board.py reviewed <slug>`. The next card agent fixes the real findings and runs `board.py move <slug> qa`, refused before a review; a red run: `board.py move <slug> doing`. Then QA:
-   - `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" --check "<Accept item> :: <proof>"`, one `--check` per Accept item, in its exact words; the proof says what you saw when you used it ("tests pass" is refused). No browser for a UI item: say so in the proof and name what you checked instead.
+   - `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" --check "<Accept item> :: <proof>"`, one `--check` per Accept item, in its exact words; the proof says what you saw when you used it ("tests pass" is refused). No browser tool for a UI item: when the card has no `UI: yes.`, add it after its `Size:`, commit and reply "Phase done: qa", and the Lead sends an agent with a browser; with it, say so in the proof and name what you checked instead.
 8. **Ship**:
    - Approvals: `board.py approval <slug> dependency|migration|ship`.
    - `## Release` in the scratchpad, then `board.py retro <slug> --line "<fact>" [--candidate "<lesson>"]` (0-2 candidates; reuse a `board.py lessons` wording).

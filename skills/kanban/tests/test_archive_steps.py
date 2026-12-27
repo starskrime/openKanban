@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import shutil
 import tempfile
 import threading
 
@@ -575,7 +576,7 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         # brief: the filled header for a subagent; hook reminders (advice, never a deny)
         d, wt, first, tip = st_repo("superpowers")
         code, out = cap(["brief", "fx", "test-driven-development", "--role", "implement"], d)
-        assert code == 0 and "Framework: superpowers" in out and "Invoke first: superpowers:test-driven-development" in out, (code, out)
+        assert code == 0 and "Framework: superpowers" in out and "Read first: superpowers:test-driven-development" in out, (code, out)
         assert "Card: x   Task:" in out and "Autonomous:" in out and "Role: implement" in out, out
         assert "board.py step fx" not in out.split("Autonomous:")[0] and "When done run" not in out, "only the tests role logs a step: " + out
         code, out = cap(["brief", "fx"], d)
@@ -645,18 +646,61 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         assert code == 0 and "lead only" in out, (code, out)
         code, out = cap(["brief", "fx", "bogus"], d)
         assert code == 1 and "not a step of superpowers" in out, (code, out)
+        # the skill files: named by path from this project's install, by framework, stage and size; the card agent has no Skill tool
+        home, was_home = tempfile.mkdtemp(), os.environ.get("CLAUDE_CONFIG_DIR")
+        os.environ["CLAUDE_CONFIG_DIR"] = home
+        try:
+            assert "Not installed" in cap(["brief", "fx"], d)[1], "no plugin list: said, not a crash"
+            for ver, names in (("1", ("test-driven-development",)), ("2", ("test-driven-development", "brainstorming", "writing-plans", "executing-plans", "systematic-debugging", "verification-before-completion")), ("9", ("test-driven-development",))):
+                for n in names:
+                    os.makedirs(os.path.join(home, ver, "skills", n))
+                    write("x", os.path.join(home, ver, "skills", n, "SKILL.md"))
+            os.makedirs(os.path.join(home, "plugins"))
+            write(json.dumps({"plugins": {"superpowers@m": [{"scope": "user", "installPath": os.path.join(home, "1")},
+                {"scope": "project", "projectPath": "/elsewhere", "installPath": os.path.join(home, "9")},
+                {"scope": "project", "projectPath": d, "installPath": os.path.join(home, "2")}]}}), os.path.join(home, "plugins", "installed_plugins.json"))
+            code, out = cap(["brief", "fx"], d)
+            paths = re.findall(r"^- \S+: `(.+)`$", out, re.M)
+            assert code == 0 and paths and all(os.path.isfile(p) for p in paths) and "Not installed" not in out, out
+            assert os.path.join(home, "2", "skills", "test-driven-development", "SKILL.md") in paths and "On a project card also:\n- superpowers:brainstorming" in out, out
+            assert "openkanban:implementer: `" in out and out.index("Only if needed") < out.index("superpowers:systematic-debugging: `"), out
+            assert "Read first: superpowers:test-driven-development (`%s" % home in cap(["brief", "fx", "test-driven-development"], d)[1]
+            board_md = os.path.join(d, "backlog.md")
+            kept = read_text(board_md)
+            write(kept.replace("Size: project.", "Size: small. UI: yes.").replace("Phase: build", "Phase: qa"), board_md)
+            code, out = cap(["brief", "fx"], d)
+            assert out.startswith("Agent: openkanban:card-ui\n") and "verification-before-completion: `" in out and "brainstorming" not in out, out
+            write(kept, board_md)
+            os.makedirs(os.path.join(d, ".claude", "skills", "house"))
+            write("x", os.path.join(d, ".claude", "skills", "house", "SKILL.md"))
+            assert "- house: `" in cap(["brief", "fx", "--restart", "--skill", "house"], d)[1]
+            code, out = cap(["brief", "fx", "--skill", "ghost"], d)
+            assert code == 1 and "no skill ghost" in out and cap(["brief", "fx", "--skill"], d)[0] == 1, out
+        finally:
+            os.environ.pop("CLAUDE_CONFIG_DIR") if was_home is None else os.environ.update(CLAUDE_CONFIG_DIR=was_home)
+            shutil.rmtree(home)
+        for fw, files, wanted in (("speckit", ("commands/speckit.specify.md", "commands/speckit.implement.md"), ("speckit.specify", "speckit.implement")),
+                                  ("speckit", ("skills/speckit-plan/SKILL.md",), ("speckit-plan",)),
+                                  ("bmad", ("skills/bmad-create-prd/SKILL.md", "skills/bmad-edit-prd/SKILL.md", "skills/bmad-agent-dev/SKILL.md", "skills/bmad-dev-story/SKILL.md"), ("bmad-create-prd", "bmad-dev-story")),
+                                  ("bmad", ("commands/bmad/bmm/agents/pm.md", "commands/dev.md"), ("pm",)), ("none", (), ())):
+            d2, _, _, _ = st_repo(fw)
+            for f in files:
+                os.makedirs(os.path.dirname(os.path.join(d2, ".claude", f)), exist_ok=True)
+                write("x", os.path.join(d2, ".claude", f))
+            out = cap(["brief", "fx"], d2)[1]
+            assert set(re.findall(r"^- (?!openkanban:)(\S+): `", out, re.M)) == set(wanted), (fw, out)
         code, out = cap(["brief", "nope", "tests"], d)
         assert code == 1, (code, out)
         for fw in ("speckit", "bmad", "none"):
             d2, _, _, _ = st_repo(fw)
             code, out = cap(["brief", "fx", steps_expected(fw, "project")[-1]], d2)
-            assert code == 0 and "Invoke first: " in out and ("Framework: %s" % ("plain" if fw == "none" else fw)) in out, (fw, code, out)
+            assert code == 0 and "Read first: " in out and ("Framework: %s" % ("plain" if fw == "none" else fw)) in out, (fw, code, out)
 
         def ctx(r):
             return (r or {}).get("hookSpecificOutput", {})
         r = hook(d, {"tool_input": {"description": "implement: build the thing", "prompt": "Do it."}})
         assert "board.py brief" in ctx(r).get("additionalContext", "") and "permissionDecision" not in ctx(r), r
-        assert hook(d, {"tool_input": {"description": "implement: build", "prompt": "Framework: superpowers\nInvoke first: x"}}) is None
+        assert hook(d, {"tool_input": {"description": "implement: build", "prompt": "Framework: superpowers\nRead first: x"}}) is None
         assert hook(d, {"tool_input": {"description": "other: docs", "prompt": "Do it."}}) is None
         r = hook(d, {"tool_input": {"command": "make test", "description": "run them"}})
         assert "tests role" in ctx(r).get("additionalContext", "") and "permissionDecision" not in ctx(r), r

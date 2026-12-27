@@ -190,9 +190,13 @@ def run(args, root):
             print("ERROR: %s" % e)
             return 1
         return 0
-    if command == "brief" and (len(args) == 2 or args[2:] == ["--restart"]):
+    if command == "brief" and (len(args) == 2 or args[2] in ("--restart", "--skill")):
+        rest = [a for a in args[2:] if a != "--restart"]
+        if len(rest) % 2 or any(a != "--skill" for a in rest[::2]):
+            print("ERROR: usage: board.py brief <slug> [--restart] [--skill <name>]...")
+            return 1
         try:
-            print(card_brief(Board(root), args[1], len(args) == 3))
+            print(card_brief(Board(root), args[1], "--restart" in args[2:], rest[1::2]))
         except BoardError as e:
             print("ERROR: %s" % e)
             return 1

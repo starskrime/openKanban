@@ -302,7 +302,7 @@ def steps_ship_check(root, slug):
     return "", ""
 
 
-LEAD = "lead only: the lead invokes it itself, never a subagent"
+LEAD = "lead only: the card lead reads it itself, never a subagent"
 INVOKE = {
     "superpowers": {
         "brainstorming": "superpowers:brainstorming", "builder-check": "the openkanban:reviewer skill, reading the spec cold (builder-check-prompt.md)",
@@ -335,7 +335,7 @@ ROLE_ALIASES = {"implementer": "implement", "reviewer": "review", "researcher": 
 
 
 def step_brief(root, slug, step_name, role=None):
-    """The filled header of a subagent brief (spec 6.1): framework, step, role, skill to invoke, the card's words, the step command."""
+    """The filled header of a subagent brief (spec 6.1): framework, step, role, skill file to read, the card's words, the step command."""
     config = load_config(root)
     fw = steps_framework(config)
     known = list(dict.fromkeys([e["name"] for e in STEPS[fw]] + STEP_EXTRAS.get(fw, [])))
@@ -347,10 +347,11 @@ def step_brief(root, slug, step_name, role=None):
     role = ROLE_ALIASES.get(role, role) or ROLE_OF.get(step_name, "implement")
     if role not in BRIEF_ROLES:
         raise BoardError("role must be one of: %s (or %s)" % (", ".join(BRIEF_ROLES), ", ".join(ROLE_ALIASES)))
+    from .skills import with_files  # lazy: skills imports steps
     invoke = INVOKE[fw].get(step_name, "")
     lines = ["Framework: %s   Step: %s   Role: %s" % ("plain" if fw == "none" else fw, step_name, role),
              "Card slug: %s   Worktree: %s   Branch: %s" % (slug, os.path.join(root, ".claude", "worktrees", slug), card.field("Branch") or "<set when the worktree is made>"),
-             "Invoke first: " + invoke]
+             "Read first: " + with_files(root, invoke)]
     if invoke.startswith("lead only"):
         lines.append("(%s: the card lead runs it itself, not a role skill.)" % step_name)
     lines += ["Card: %s   Task: <plan task n of m, files with line ranges>" % (card.quote or card.title),
@@ -391,12 +392,12 @@ def steps_reminder(root, call):
         return None
     if command is None:
         prompt = str(asked.get("prompt") or "")
-        if re.search(r"^Framework:", prompt, re.M) and re.search(r"^Invoke first:", prompt, re.M):
+        if re.search(r"^Framework:", prompt, re.M) and re.search(r"^Read first:", prompt, re.M):
             return None
         mark = _reminded(root, Board(root).doing)
         if mark is None:
             return None
-        return "Name the framework skill in this brief: board.py brief <slug> <step> [--role <role>] prints the header (Framework, Step, Role, Invoke first)."
+        return "Name the framework skill in this brief: board.py brief <slug> <step> [--role <role>] prints the header (Framework, Step, Role, Read first)."
     tests = str(config.get("tests") or "").strip()
     if tests and str(command).strip() == tests:
         return ('Tests run only through the tests role: dispatch it, or act as it natively (description "tests-native: ...") '
