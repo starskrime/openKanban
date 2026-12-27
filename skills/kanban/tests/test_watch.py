@@ -197,6 +197,10 @@ def _watch(d):
     for n in range(3):
         heartbeat(d, {"tool_name": "Read", "tool_input": {"file_path": os.path.join(wt, "f.py")}}, now=T)
     assert row(T + 60)["verdict"] == "looping", row(T + 60)
+    # so with a browser: three different clicks are work, one click three times is a loop
+    for n in range(6):
+        heartbeat(d, {"cwd": wt, "tool_name": "mcp__playwright__browser_click", "tool_input": {"element": "button", "ref": "e%d" % min(n, 3)}}, now=T)
+        assert row(T + 60)["verdict"] == ("looping" if n == 5 else "ok"), (n, row(T + 60))
     # a background command returns at once
     heartbeat(d, call("serve", run_in_background=True, timeout=600000), now=T)
     assert row(T + 11 * 60)["verdict"] == "idle"

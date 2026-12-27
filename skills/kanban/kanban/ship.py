@@ -598,7 +598,7 @@ def _evidence(root, slug, tests, result, checks):
     if base != tip:
         block += "- Note: branch not rebased on %s\n" % default
     for item, proof in checks:
-        block += "- [x] %s \u2014 %s\n" % (item, proof)
+        block += "- [%s] %s \u2014 %s\n" % (" " if proof.lower().startswith("not proven") else "x", item, proof)
     card = _steps_card(root, slug)
     accept = card.accept if card else []
     head, sep, ledger = text.partition("\n## Ledger\n")

@@ -329,6 +329,8 @@ def check_10_setup(cap, git_repo, pad_names, read, repos, sections, to_qa, write
             assert code == 1 and "what you saw" in out and "one" in out, (lazy, code, out)
         code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", "one :: proof"], ev)
         assert code == 0 and "WARNING: no --check for: two (" in out, out
+        code, out = cap(["evidence", "ev", "--tests", "t", "--result", "ok", "--check", "one :: proof", "--check", "two :: Not proven: the dark page, the UI minutes were used up"], ev)
+        assert code == 0 and "- [x] one \u2014 proof" in out and "- [ ] two \u2014 Not proven: the dark page" in out and "WARNING: no --check" not in out, out
         saved = lambda: json.loads(read(os.path.join(ev, "docs/superpowers/scratchpads/ev.json")))
         # the state file: tasks through board.py task, the proofs by their words, and both writers keep the other's parts
         assert cap(["task", "ev", "Parse the file"], ev)[0] == 0 and cap(["task", "ev", "Show it"], ev)[0] == 0

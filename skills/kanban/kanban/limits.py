@@ -26,13 +26,17 @@ WORDS = set("do then else elif if while until fi done time ! { }".split())
 SAVED = re.compile(r"scratchpads/|info/exclude|\.md\b")
 # A look at the running app. A test run, a build, and starting or stopping a simulator are none.
 LOOKS = (r"simctl (?:io|launch|openurl|ui|push|status_bar)\b", r"screencapture\b", r"idb (?:screenshot|record|video|ui|launch)\b", r"(?:playwright|playwright-cli) screenshot\b",
-         r"adb .*\b(?:screencap|screenrecord|input)\b", r"[^\n]*(?:chrom|edge|firefox)[^\n]* --?screenshot\b")
+         r"adb .*\b(?:screencap|screenrecord|input)\b")
 LOOK = re.compile("|".join(LOOKS), re.I)
-SCRIPT_LOOK = re.compile("|".join(LOOKS[:-1]) + r"|--screenshot\b|\.screenshot\(|captureScreenshot|\.recordVideo\b", re.I)
+SHOT = r"--?screenshot\b(?![= ](?:on|off|only-on-failure)\b)"  # with such a value it is a setting of a test runner
+BROWSER_SHOT = re.compile(r"[^/]*(?:chrom|edge|firefox)[^/]*", re.I), re.compile(" " + SHOT)  # the program's name, and its line
+SCRIPT_LOOK = re.compile("|".join(LOOKS) + "|" + SHOT + r"|\.screenshot\(|captureScreenshot|\.recordVideo\b", re.I)
 BUILD = re.compile(r"(?:xcodebuild|gradlew?|make|(?:swift|cargo|go|flutter|vite|next) build|(?:npm|yarn|pnpm|bun)(?: run)? build\S*)(?: |$)")
 PICTURE = re.compile(r"\.(?:png|jpe?g|gif|webp|heic)$", re.I)
 RUNNERS = re.compile(r"(?:ba|z)?sh|node|bun|python[\d.]*")
 BEFORE = set("xcrun time nohup env command exec npx caffeinate timeout gtimeout".split())  # the real command comes after these
+INLINE = re.compile(r"<<<|-\w*[cep]|--eval|--print")  # the word after it is the program itself
+EDITS, STARTS = re.compile(r"write_text|writeFile|\.write\("), re.compile(r"subprocess|os\.system|spawn|exec\w*\(|playwright|puppeteer|selenium|webdriver|chromium|\bgoto\(", re.I)
 REACT = 30  # seconds of an agent's reaction to a look that count as looking; the rest is writing its next command
 READING = GLUE | set("sleep ps pgrep gh stat find du".split())
 STAGES = ("size and build", "review", "fixes, QA and ship")
@@ -99,9 +103,14 @@ def _parts(text):
     return saved
 
 
-def _plain(command):
-    """The command as it runs: here-documents and comments out, its own variables filled in."""
-    text = re.sub(r"<<-?[ \t]*(['\"]?)([\w.-]+)\1([^\n]*)\n(?:.*?\n)??[ \t]*\2[ \t]*$", r"\3", command, flags=re.S | re.M)  # a here-document is text
+def _plain(command, bodies=None):
+    """The command as it runs: here-documents and comments out, its own variables filled in. With `bodies` it collects the here-documents and leaves `<< <number>` for each."""
+    def here(m):
+        if bodies is None:
+            return m.group(3)
+        bodies.append(m.group(4))
+        return " << %d %s" % (len(bodies) - 1, m.group(3))
+    text = re.sub(r"<<-?[ \t]*(['\"]?)([\w.-]+)\1([^\n]*)\n((?:.*?\n)??)[ \t]*\2[ \t]*$", here, command, flags=re.S | re.M)  # a here-document is text
     text = re.sub(r"^\s*#.*$", "", text.replace("\\\n", " "), flags=re.M)
     for name, value in re.findall(r"(?:^|[\s;&(])(\w+)=(\"[^\"\n]*\"|'[^'\n]*'|[^\s;&|]+)", text):
         if "$(" in value:
@@ -125,9 +134,8 @@ def saves(command):
         return False
 
 
-def _throwaway(root, cwd, name):
+def _throwaway(root, path):
     """The text of a script outside the repository: checks are written there, while the project's own scripts are its tests and builds."""
-    path = os.path.realpath(os.path.join(cwd, os.path.expanduser(name)))
     if path.startswith(os.path.realpath(root) + os.sep) or not os.path.isfile(path) or os.path.getsize(path) > 200000:
         return ""
     return read_text(path)
@@ -142,24 +150,43 @@ def looks(root, tool, asked, cwd=""):
     if tool != "Bash":
         return ""
     look = build = False
+    bodies, written, piped = [], {}, ""  # here-documents; the scripts this command writes; what the part before printed
+
+    def place(name):
+        return os.path.realpath(os.path.join(cwd, os.path.expanduser(name)))
+
+    def script(name):
+        return written[place(name)] if place(name) in written else _throwaway(root, place(name))
     try:
-        for part in _split(_plain(str(asked.get("command") or ""))):
+        for part in _split(_plain(str(asked.get("command") or ""), bodies)):
             while part and (os.path.basename(part[0]) in BEFORE or re.match(r"-|\w+=|[\d.]+[smh]?$", part[0])):
                 part = part[1:]
             if not part:
                 continue
             name = os.path.basename(part[0])
+            pairs = list(zip(part, part[1:]))
+            given = "".join(bodies[int(b)] for a, b in pairs if a == "<<" and b.isdigit() and int(b) < len(bodies))
+            before, piped = piped, "" if ">" in part else given
             if name == "cd":
                 cwd = os.path.join(cwd, os.path.expanduser(part[1] if part[1:] else "~"))
                 continue
+            if given or name in ("echo", "printf"):
+                for a, b in pairs:
+                    if a in (">", ">>", "tee"):
+                        written[place(b)] = (script(b) if a == ">>" else "") + (given or " ".join(part[1:]))
             if name in GLUE or name == "git":
                 continue
             line = " ".join([name] + part[1:])
             build = build or bool(BUILD.match(line))
-            look = look or bool(LOOK.match(line))
-            file = next((w for w in part[1:] if not w.startswith("-")), "") if RUNNERS.fullmatch(name) else part[0] if "/" in part[0] else ""
-            if file and not look:
-                text = _throwaway(root, cwd, file)
+            look = look or bool(LOOK.match(line) or BROWSER_SHOT[0].fullmatch(name) and BROWSER_SHOT[1].search(line))
+            runs = RUNNERS.fullmatch(name)
+            file = next((w for a, w in pairs if a not in ("<<", ">", ">>") and not w.startswith(("-", "<", ">"))), "") if runs else part[0] if "/" in part[0] else ""
+            if (file or runs) and not look:
+                text = script(file) if file else given or before
+                if runs:
+                    text = "\n".join([text, given] + [b for a, b in pairs if INLINE.fullmatch(a)])
+                    if not name.endswith("sh") and (not file or place(file) in written) and EDITS.search(text) and not STARTS.search(text):
+                        continue  # it edits a file that speaks of looks, and can start none
                 look, build = bool(SCRIPT_LOOK.search(text)), build or "xcodebuild" in text
     except (ValueError, OSError):
         pass  # what cannot be read is not refused
@@ -174,6 +201,10 @@ def naps(command):
     except ValueError:
         return False
     return "sleep" in names and all(n in READING for n in names) and not re.search(r"\b(?:for|while|until)\b", text)
+
+
+def _naps(tool, asked):
+    return tool == "Bash" and not asked.get("run_in_background") and naps(str(asked.get("command") or ""))
 
 
 def _agent(root, call, who):
@@ -219,6 +250,7 @@ def _count(root, slug, who, path):
             return
         old = {"stage": _stage(card, column)}
     at, tokens, seconds, last, ids = (old.get(k, d) for k, d in (("at", 0), ("tokens", 0), ("seconds", 0), ("last", 0), ("ids", [])))
+    slept = old.get("naps", 0)
     ui, look = old.get("ui", 0), old.get("look")  # look: [message that looked, seconds of reaction left], None after any other call
     with open(path, "rb") as f:
         f.seek(at)
@@ -237,6 +269,8 @@ def _count(root, slug, who, path):
                 gap = gap if ran else min(gap, look[1])
                 ui, look = ui + gap, [look[0], REACT if ran else look[1] - gap]
             for asked in (b for b in blocks if b.get("type") == "tool_use"):
+                if not _naps(asked.get("name"), asked.get("input") or {}):
+                    slept = 0  # the hook does not see every tool, an edit for one
                 if looks(root, asked.get("name"), asked.get("input") or {}, str(row.get("cwd") or "")) == "look":
                     look = [message.get("id"), REACT]
                 elif look and look[0] != message.get("id"):
@@ -248,7 +282,7 @@ def _count(root, slug, who, path):
             continue
     os.makedirs(os.path.dirname(mine), exist_ok=True)
     write_atomic(mine, json.dumps({"stage": old.get("stage", ""), "at": at + len(new), "tokens": tokens, "seconds": seconds, "last": last, "ids": ids,
-                                   "ui": ui, "look": look, "naps": old.get("naps", 0)}))
+                                   "ui": ui, "look": look, "naps": slept}))
 
 
 def spent(root, slug, *names):
@@ -329,8 +363,7 @@ def _nap_reason(root, slug, who, call):
     """Why this short sleep may not run: the call before it was one too, and each reads the agent's whole context again."""
     mine = os.path.join(_folder(root, slug), who + ".json")
     state = _read_json(mine) or {}
-    asked = call.get("tool_input") or {}
-    nap = call.get("tool_name") == "Bash" and not asked.get("run_in_background") and naps(str(asked.get("command") or ""))
+    nap = _naps(call.get("tool_name"), call.get("tool_input") or {})
     if state and bool(state.get("naps")) != nap:
         write_atomic(mine, json.dumps(dict(state, naps=int(nap))))
     if not nap or not state.get("naps"):

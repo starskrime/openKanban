@@ -44,7 +44,7 @@ def heartbeat(root, call, now=None):
             return
         now = time.time() if now is None else now
         asked = call.get("tool_input") or {}
-        what = "%s\n%s" % (call.get("tool_name") or "", asked.get("command") or asked.get("description") or asked.get("prompt")
+        what = "%s\n%s" % (call.get("tool_name") or "", json.dumps(asked, sort_keys=True) if str(call.get("tool_name")).startswith("mcp__") else asked.get("command") or asked.get("description") or asked.get("prompt")
                           or [asked.get(k) for k in ("file_path", "path", "pattern", "glob", "offset")])  # reading other files, or on in one, is no loop
         # shortcut: "same failing test" counts only as the same command repeated, upgrade when the PostToolUse result is recorded
         # shortcut: a background command is not counted as running, so a long one reads idle; upgrade when its end is recorded

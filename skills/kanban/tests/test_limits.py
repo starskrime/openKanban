@@ -145,18 +145,27 @@ def selftest_looks():
     try:
         _put(out, "qa.sh", "xcrun simctl io $1 screenshot a.png\n")
         _put(out, "shot.mjs", "await page.screenshot({path: 'a.png'})\n")
+        _put(out, "own.mjs", "import {open} from './lib.mjs'\nprocess.stdout.write('x')\nawait page.screenshot({path: 'a.png'})\n")
         _put(out, "all.sh", "xcodebuild build\nxcrun simctl launch booted x\n")
         _put(out, "sum.py", "print(1)\n")
         _put(d, "scripts/test.sh", "xcrun simctl launch booted x\n")
         for yes in ("xcrun simctl io booted screenshot a.png", "cd /x && U=1; xcrun simctl launch $U com.x -demo 2>&1 | tail -1", "/usr/bin/xcrun simctl openurl booted https://x", "timeout 60 xcrun simctl io booted recordVideo a.mov",
                     "screencapture -x a.png", "adb -s e1 exec-out screencap -p > a.png", "npx playwright screenshot http://localhost:3000 a.png", "npx -y playwright screenshot x a.png", "bash %s/qa.sh booted" % out, "%s/qa.sh booted" % out,
-                    "S=%s; cd $S; node shot.mjs" % out, "cat > a.txt <<'E'\nx\nE\nsh %s/qa.sh" % out, '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --screenshot=a.png http://x'):
+                    "S=%s; cd $S; node shot.mjs" % out, "node %s/own.mjs > a.out" % out, "cat > a.txt <<'E'\nx\nE\nsh %s/qa.sh" % out,
+                    # the look is in the command's own text, or in a script it has just written
+                    "python3 - <<'E'\npage.screenshot(path='a.png')\nE", "python3 - <<'E'\nimport subprocess\nsubprocess.run('xcrun simctl io booted screenshot a.png'.split())\nopen('a.txt', 'w').write('ok')\nE", "node -e \"await page.screenshot({path: 'a.png'})\"", "bash -lc 'xcrun simctl io booted screenshot a.png'", "cat <<E | bash\nxcrun simctl io booted screenshot a.png\nE",
+                    "P=%s; cat > $P/new.sh <<'E'\nxcrun simctl io booted screenshot a.png\nE\nchmod +x $P/new.sh; $P/new.sh" % out, "cd %s && cat <<'E' > sum.py\npage.screenshot()\nE\npython3 sum.py" % out,
+                    "echo 'screencapture -x a.png' > %s/new.sh; sh %s/new.sh" % (out, out), "tee %s/new.sh <<E\nscreencapture a.png\nE\nsh %s/new.sh" % (out, out), '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --screenshot=a.png http://x'):
             assert looks(d, "Bash", {"command": yes}, d) == "look", yes
         for both in ("xcodebuild build -quiet && xcrun simctl launch booted x", "npm run build; npx playwright screenshot x a.png", "bash %s/all.sh" % out):
             assert looks(d, "Bash", {"command": both}, d) == "build", both
         for no in ("npm test", "npx playwright test", "npx playwright test --headed e2e/a.spec.ts", "xcodebuild test -scheme A -destination 'platform=iOS Simulator'", "xcrun simctl boot X", "xcrun simctl shutdown all", "xcrun simctl list devices",
                    "xcrun simctl install booted a.app", "grep -rn 'simctl io' scripts", "git commit -m 'simctl io screenshot'", "echo xcrun simctl io", "cat > %s/qa.sh <<'E'\nxcrun simctl io booted screenshot a.png\nE" % out, "cat %s/qa.sh" % out,
-                   "scripts/test.sh", "bash scripts/test.sh", "python3 %s/sum.py" % out, "bash %s/gone.sh" % out, "git commit -m 'open", "python3 -c 'print(1)'", "adb install a.apk", "pytest tests/test_screenshot.py", "curl http://x/screenshot", "bash", "", "./gradlew test"):
+                   "scripts/test.sh", "bash scripts/test.sh", "python3 %s/sum.py" % out, "bash %s/gone.sh" % out, "git commit -m 'open", "python3 -c 'print(1)'", "adb install a.apk", "pytest tests/test_screenshot.py", "curl http://x/screenshot", "bash", "", "./gradlew test",
+                   "pytest --browser chromium --screenshot only-on-failure", "python3 -m pytest --browser chromium --screenshot=on", "bash -c 'pytest --browser chromium --screenshot only-on-failure'",
+                   "cat > %s/notes.md <<'E'\nxcrun simctl io booted screenshot a.png\nE\npython3 %s/sum.py" % (out, out), "cat > %s/qa.sh <<'E'\nnpm test\nE\nbash %s/qa.sh" % (out, out),
+                   "git commit -F - <<'E'\nsimctl io screenshot\nE\nnpm test", "python3 - <<'E'\nprint(1)\nE", "echo $((1 << 2)); npm test",
+                   "python3 - <<'E'\np = 'docs/one.md'\nopen(p, 'a').write('- shots: xcrun simctl io, page.screenshot()')\nE", "cat <<'E'\nsimctl io booted\nE\npython3 %s/sum.py" % out):
             assert looks(d, "Bash", {"command": no}, d) == "", no
         assert looks(d, "Read", {"file_path": "/x/a.PNG"}) == "look" and looks(d, "Read", {"file_path": "/x/a.svg.md"}) == looks(d, "Read", {}) == looks(d, "Edit", {"file_path": "a.png"}) == ""
         assert looks(d, "mcp__playwright__browser_click", {}) == "look" and looks(d, "mcp__github__get_issue", {}) == ""
@@ -234,6 +243,10 @@ def selftest_ui_minutes():
         assert _call(d, "x1", command=nap) == "" and "timeout" in _call(d, "x1", command=nap) and _call(d, "x1", command="sleep 9"), "still the second in a row"
         assert _call(d, "x1", command="until grep -q done /x/log; do sleep 5; done") == "" and _call(d, "x1", command=nap) == "", "a loop is the way, and clears it"
         assert _call(d, "x1", command="npm test") == "" and _call(d, "x1", command=nap) == ""
+        for between, refused in ((dict(tool="Edit", file_path="/x/a.py"), False), (dict(command=nap), True)):  # the hook sees no Edit, the log does
+            assert _call(d, "x1", command="ls") == _call(d, "x1", command=nap) == ""
+            use("x1", 700, 701, **between)
+            assert bool(_call(d, "x1", command=nap)) == refused, between
         assert _call(d, command=nap) == _call(d, command=nap) == "", "the Lead and sessions without a card"
         _put(d, ".git/kanban-spend/one/a1.json", '{"ui": "x", "look": 3, "naps": []}')
         assert _call(d, "a1", command=shot) == _call(d, "a1", command=nap) == "", "a broken file blocks nothing"

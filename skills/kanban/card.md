@@ -20,10 +20,10 @@ For the card agent; the Lead reads only § Scratchpad template. `board.py` means
 Commit the scratchpad on main only after spec and plan, before ship and before any long wait; `board.py move` commits it with the card.
 
 ## UI checks
-- `limits.ui_minutes` in kanban.json (default 5, `0` is no limit) is for the whole card: looking, filming and measuring, every feature, device and repeat; building the app does not count, so build in a command of its own.
-- The hook counts browser tools, opened pictures, screenshot and simulator commands (`simctl io`, `launch`, `openurl`), and scripts outside the repo that run them. It cannot see a script in the background or a check inside the project's own scripts or tests: count those yourself. It refuses the next look, so one long script can run over.
+- `limits.ui_minutes` in kanban.json (default 5, `0` is no limit) is for the whole card: looking, filming and measuring, every feature, device and repeat; building the app does not count, so build in a command of its own: one that builds and looks is not counted, only refused once the minutes are used up.
+- The hook counts browser tools, opened pictures, screenshot and simulator commands (`simctl io`, `launch`, `openurl`), and code that runs them: a script outside the repo, one the same command has just written, a here-document, `-c` or `-e` text. It cannot see a script in the background or a check inside the project's own scripts or tests: count those yourself. It refuses the next look, so one long script can run over.
 - Used up: stop looking and go on. In `board.py evidence` the proof of what you did not see is "Not proven: <what>, the UI minutes were used up", and `## Release` names it too.
-- What you saw broken is never "not proven": fix it and show that with a test, or take it out of this card and add it with `board.py add`.
+- What you saw broken is not "not proven": fix it and show that with a test, or take it out of this card and add it with `board.py add`.
 
 ## Save for a pause
 When a gate or the hook says the board is paused, or the card is at its limit (then `wip(kanban): limit — <title>`, and reply as the hook says): put maybe-secret files in `.git/info/exclude` and name them under In flight; commit `wip(kanban): paused — <title>` on the card's branch (no branch yet: commit the draft spec and plan on main); complete and commit the scratchpad; run `board.py verify` until "Nothing would be lost."; reply that you paused.
