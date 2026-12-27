@@ -220,7 +220,7 @@ def dispatch_reason(root, slug, pad):
     n = stop.get("stops", 0) + 1
     if n >= STOPS:
         return ('"%s" stopped at its limit %d times (%s): no more agents for it. Ask nobody: move it to the Backlog with `HOLD: stopped at its limit %d times.`, '
-                "add what is left as smaller cards with `board.py add`, the first one's words naming this card's branch to build on, point every `After:` that names this card to that first one, commit, and pick the next card." % (slug, n, over, n))
+                "add what is left as smaller cards with `board.py add`, the first one's words naming this card's branch to build on and the finished work there, which ships with it, point every `After:` that names this card to that first one, commit, and pick the next card." % (slug, n, over, n))
     if not any(line.startswith("my call (limit %d):" % n) and line not in stop.get("old", ()) for line in _directions(pad)):
         return ('"%s" is at its limit (%s), stop %d of %d. Decide the direction yourself, ask nobody: %sa smaller slice with the rest as a new card, or ship with the unproven part named. '
                 'Write it in its scratchpad\'s Next action, and under Decisions as "my call (limit %d): <direction> — why: <reason>", commit, then dispatch again.'
