@@ -1,3 +1,22 @@
 {
- "phase": "fix"
+ "phase": "fix",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest limits git parallel watch",
+  "result": "board.py: selftest passed (git limits parallel watch)",
+  "commit": "6d71292"
+ },
+ "accept": [
+  {
+   "item": "on a `--cards 1` run, `board.py pick` after a third stuck verdict (`HOLD: stuck 3 times in <phase>.`) or a second thrash (`HOLD: thrashed 2 times in <phase>.`) starts the smaller card, and a second pick gives no further slot",
+   "proof": "ran the branch's board.py pick in a throwaway repo with \"cards left: 0\" and a hand-written agent count: Next: \"Small\" for both texts and for \"Stuck 4 times.\"; the same board picked again: Paused: the run's cards are done."
+  },
+  {
+   "item": "a HOLD the user set gives no slot back",
+   "proof": "same repo, \"HOLD: wait for me.\" gave Paused: the run's cards are done, exit 1, on the first pick"
+  },
+  {
+   "item": "Lead rule 12 and reference.md say so, and no text sends a second thrash to Blocked.",
+   "proof": "read rule 12, Card lead, Stuck watch and Limits; grep for thrash over the md and py files finds no text that sends it to Blocked"
+  }
+ ]
 }
