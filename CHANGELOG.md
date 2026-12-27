@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.89.1] - 2026-12-27
+
+### Fixed
+- A card whose agent gets stuck three times no longer ends a run with a card budget (`--cards`). The orchestrator takes the card out, adds what is left as smaller cards, and the run starts the first of them. The card's place in the budget is given back once.
+- The same now happens when a card's agent runs out of context a second time ("Autocompact is thrashing"). Before, that card could wait for you in Blocked.
+- One cause splits a card only once. If a smaller card fails for the same reason, it stays on HOLD, the run's report names the cause, and the run goes on with the other cards. This is a rule the orchestrator follows, and the message at a third limit stop now says it too; no code enforces it.
+- A card you put on HOLD yourself while it is within its limits gives no place back.
+- Known limit: if a card's agents hang before their first tool call, the place is not given back, so a run on its last card can still end there.
+
 ## [0.89.0] - 2026-12-27
 
 ### Added
