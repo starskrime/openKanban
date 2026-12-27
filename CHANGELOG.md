@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.86.0] - 2026-12-27
+
+### Added
+- Card agents start with about half the context: they no longer see your installed skills. Their brief names, by file path, the few skill files the card needs (`board.py brief <slug> --skill <name>` adds one).
+- Card agents no longer have the Skill tool, and no connected (MCP) tools such as mail, calendar or docs. The only exception: a card marked `UI: yes.` goes to the new `openkanban:card-ui` agent, which also has these browsers: Claude in Chrome, the Claude desktop browser, Playwright, Chrome DevTools and Puppeteer.
+- To get this, update the plugin and run `/reload-plugins`.
+
 ## [0.85.0] - 2026-12-27
 
 ### Changed
