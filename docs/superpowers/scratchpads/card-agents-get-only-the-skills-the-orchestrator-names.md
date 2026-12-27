@@ -13,17 +13,17 @@ feat/card-agents-get-only-the-skills-the-orchestrator-names
 .claude/worktrees/card-agents-get-only-the-skills-the-orchestrator-names
 
 ## Head
-none
+5c0bcbc71bccde4bb85f83f90cb4cebe67404ac7
 
 ## Step
-6 Build
+7 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] build
+- [x] build — 5c0bcbc
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,7 +32,7 @@ none
 none
 
 ## Next action
-Build in the worktree: skill paths in board.py brief, agents card and card-ui, then the texts, then the live check.
+After the review: fix the real findings, then QA takes one throwaway card from size to ship with `claude -p --model haiku --plugin-dir <worktree>` (not done yet), then changelog and ship.
 
 ## Decisions
 - the lead proposed this design on 2026-12-27 and the user said to add it as a card: a fixed tools list without Skill, skill file paths in the brief, one or two marked only if needed, browser tools only for UI cards (probably a second agent definition, since tools are fixed in the agent file)
@@ -46,7 +46,7 @@ Build in the worktree: skill paths in board.py brief, agents card and card-ui, t
 none
 
 ## Tests
-none
+`python3 skills/kanban/board.py selftest git archive` -> selftest passed (archive git); `selftest watch` -> selftest passed (watch); `selftest paths` -> selftest passed (paths), run before the last flow.py edit; on 5c0bcbc or the same tree before the rebase
 
 ## External state
 none
@@ -60,6 +60,9 @@ none
 - Superpowers' and ponytail's hook text can reach subagents too; check that it does not send the agent looking for the Skill tool.
 - The held card "Fewer tools for the card agent" was parked because QA needs the browser; do not lose browser tools for UI cards.
 - The installed plugin is 0.84.2 and the repo 0.85.0: a live check of this change needs --plugin-dir on the worktree.
+- Live probes 2026-12-27, Haiku, throwaway folders, --plugin-dir: agent's first request 23,872 tokens with 62 skills listed (main), 10,010 and none listed (openkanban:card on the branch), 10,215 and none listed (openkanban:card-ui, which loaded Playwright with ToolSearch and read a page's script-made heading). The card probe Read superpowers' test-driven-development by path. Skill files read later add to this.
+- Not tried live: a whole card from size to ship, Spec Kit and BMAD projects (path lookup is covered by selftest archive only), Claude in Chrome and the desktop browser (only Playwright was tried).
+- card-ui's tools name seven browser servers; a browser server under another name is not available to it.
 
 ## Release
 none
