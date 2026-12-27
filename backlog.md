@@ -5,11 +5,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **A stuck card never ends the run** (asked 2026-12-27) — user: "platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: small. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/a-stuck-card-never-ends-the-run.md`.
+## Ready for review
+
+- **A stuck card never ends the run** (asked 2026-12-27) — user: "platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: small. Phase: review. Scratchpad: `docs/superpowers/scratchpads/a-stuck-card-never-ends-the-run.md`. Branch: `fix/a-stuck-card-never-ends-the-run`.
   Prompt: Close the two known ways a run still stops or waits for the user when a card agent fails, both left open by v0.89.0: a card with three stuck verdicts in a `--cards` run gives its slot back once, as after a third limit stop, so the smaller cards start; a second `Autocompact is thrashing` makes the Lead split the card and go on, never Blocked for the user.
   Accept: on a `--cards 1` run, `board.py pick` after a third stuck verdict (`HOLD: stuck 3 times in <phase>.`) or a second thrash (`HOLD: thrashed 2 times in <phase>.`) starts the smaller card, and a second pick gives no further slot; a HOLD the user set gives no slot back; Lead rule 12 and reference.md say so, and no text sends a second thrash to Blocked.
-
-## Ready for review
 
 ## QA
 

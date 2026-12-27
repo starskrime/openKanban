@@ -18,17 +18,17 @@ fix/a-stuck-card-never-ends-the-run
 .claude/worktrees/a-stuck-card-never-ends-the-run
 
 ## Head
-none
+ef044b6c9232e46127a954b27e283916d5c67aca
 
 ## Step
-6 Build
+7 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] build
+- [x] build — ef044b6
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -37,7 +37,7 @@ none
 none
 
 ## Next action
-In the worktree, write the failing test in tests/test_limits.py, then change limits.gave_up and the texts.
+Review the branch diff main..fix/a-stuck-card-never-ends-the-run; then fixes, QA and ship.
 
 ## Decisions
 - my call (lead): reuse the slot-back of the third limit stop, no second mechanism — why: the same event, a card taken out whose work goes on in smaller cards
@@ -46,10 +46,10 @@ In the worktree, write the failing test in tests/test_limits.py, then change lim
 - my call: "once" rests on the card's counted agent use, which forget deletes at the pick — why: it exists, and an agent of a card out of flight is not counted anew
 
 ## Open findings
-none
+- Known limit: a card whose agents never made one tool call has no counted use, so its slot is not given back (limits.gave_up).
 
 ## Tests
-none
+`python3 skills/kanban/board.py selftest limits git`: "board.py: selftest passed (git limits)" on ef044b6; `selftest limits watch parallel` passed before the last wording edit of reference.md. The new test in selftest_third_stop was red before the fix ("a --cards 1 run goes on", "stuck 3 times in build"). No live run: the test makes the real hook count an agent and runs the real pick on a budget of 1.
 
 ## External state
 none
