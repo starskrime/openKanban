@@ -2,8 +2,8 @@
  "tasks": [
   {
    "name": "Find, save and measure",
-   "done": false,
-   "commit": ""
+   "done": true,
+   "commit": "f3aa11b"
   },
   {
    "name": "Setup page",
