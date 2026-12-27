@@ -367,7 +367,7 @@ def selftest_limits():
 
 
 def selftest_third_stop():
-    """The last stop needs no user: the run goes on with the smaller card, also on a budget of 1, and uncommitted work is not left behind."""
+    """The last stop, a third stuck verdict and a second thrash need no user: the run goes on with the smaller card, also on a budget of 1, and uncommitted work is not left behind."""
     d = _repo({"tokens": 1000, "minutes": 0})
     top = "# P\n\nBoard: running (2026-11-01) \u2014 cards left: %d\n\n## Doing\n\n%s\n## Backlog\n\n%s\n## Blocked\n\n## Shipped\n"
     one, small = CARD % ("One", "build", "one"), '- **Small** (asked 2026-11-01) \u2014 user: "x". Size: ?. Phase: intake.\n'
@@ -408,6 +408,17 @@ def selftest_third_stop():
             assert picked(0, "", held + small)[:2] == (1, []), ("held for another reason", stops, tokens)
         _put(d, ".git/kanban-spend/one/.limit", '{"stops": "x"}')
         assert picked(1, "", held + small) == (0, ["Small"], 0), "a broken file blocks nothing"
+        for why in ("stuck 3 times in build", "thrashed 2 times in build"):  # far under its limit, no stop before
+            out = held.replace("stopped at its limit 3 times", why)
+            shutil.rmtree(os.path.join(d, ".git/kanban-spend/one"), ignore_errors=True)
+            _agent(d, "s1")
+            _put(d, "backlog.md", top % (0, one, ""))
+            assert _call(d, "s1", command="ls") == ""
+            assert picked(0, "", out + small) == (0, ["Small"], 0), ("a --cards 1 run goes on", why)
+            _call(d, "s1", command="ls")  # an agent that was not stopped
+            assert picked(0, "", out + small)[:2] == (1, []), ("the slot comes back once", why)
+            stopped(0, 10)
+            assert picked(0, "", held.replace("stopped at its limit 3 times", "wait for me") + small)[:2] == (1, []), "the user's own HOLD"
     finally:
         shutil.rmtree(d)
 
