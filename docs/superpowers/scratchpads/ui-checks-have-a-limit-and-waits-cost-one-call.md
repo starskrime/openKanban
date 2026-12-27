@@ -22,7 +22,8 @@ feat/ui-checks-have-a-limit-and-waits-cost-one-call
 4. Live check with a copy of the plugin, haiku.
 
 ## Step
-7 Review (whole branch, once)
+
+7 Review: report in
 
 ## Steps
 none
@@ -45,7 +46,8 @@ none
 none
 
 ## Next action
-Lead: dispatch the reviewer that `board.py brief ui-checks-have-a-limit-and-waits-cost-one-call` names, on the whole branch.
+
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 - my call (lead): the early picture is looked at by the orchestrator, not sent to the user; the orchestrator may send the agent back once with a changed direction — why: the user said the platform decides
@@ -59,7 +61,25 @@ Lead: dispatch the reviewer that `board.py brief ui-checks-have-a-limit-and-wait
 - my call: the Lead commits a stopped worktree's files, code only names them — why: code cannot tell a secret file
 
 ## Open findings
-none
+
+- Two fixes are needed before QA; I read the code and tests but ran nothing.
+- High, `skills/kanban/kanban/watch.py:47`:** `hooks.json` now sends browser calls to `heartbeat`, which hashes only command, description, prompt, file_path, path, pattern, glob and offset. Any three `browser_click` or `computer` calls in a row therefore hash the same, whatever they click. If the agent's cwd is its worktree (common in this project's agent logs), the watch says "looping". Lead rule 12 then nudges, stops the agent, and at the third verdict sets Blocked "Waits on you: stuck", so healthy UI QA stops the run and asks the user. Fix: for `mcp__` tools hash the whole `tool_input` (`json.dumps(asked, sort_keys=True)`). Add a watch test: three different clicks are ok, three identical ones are looping.
+- Medium, `skills/kanban/kanban/limits.py:29`:** the last `LOOKS` pattern matches a browser name anywhere in the line. So `pytest --browser chromium --screenshot only-on-failure` (pytest-playwright flags) counts as a look: its run time uses the UI minutes, and it is refused after 5. This breaks the Accept item "tests pass". Fix: require the browser name in the program's own name, and add this command to the `no` list in `selftest_looks`.
+- Low, `skills/kanban/kanban/limits.py:328`:** Edit and Write are hooked only for `backlog.md`, so sleep, edit a file, sleep is refused as "in a row". The agent can recover with a loop. Fix: also clear `naps` in `_count` when the transcript shows another tool call in between.
+- v0.88.0 findings: all four are fixed and tested (the ship exemption in `ignored`, the slot back on a budget of 1, the dirty worktree at the third stop, `SHA=$(...)`).
+- Checked with no problem found: reviewer, Lead, other cards, paused board, no board, bad settings, ship at a limit, builds, git, waiting loops.
+- Accept: the early picture and its one turn are text rules only, with no test. A non-UI card that opens pictures is refused only after 5 minutes of looking, and its other work goes on.
+- Not checked: whether Claude Code matches the new `hooks.json` pattern live. Try one real browser call in QA.
+- Verdict: changes needed. Fix the High and Medium findings with their tests; the Low one is optional. No second review is needed if those tests pass.
+- Findings (nothing run; read from the diff, the code, its callers and tests, and old card-agent logs):
+- 1. **Medium, breaks the first Accept item:** `skills/kanban/kanban/limits.py:146`. `looks()` drops here-documents and opens scripts before the command has written them. After the limit, `cat > $P/rec.sh <<'E' … simctl io … E; $P/rec.sh` still passes if the file is new, or is judged on its old text. `python3 - <<'E' … page.screenshot() … E` and `node -e "…"` are neither refused nor counted. The first form is real: ocean `agent-a4d3d256f58c7c4d9.jsonl:82`. `card.md:24` does not list this gap, and card-lead rule 17 ("one foreground script") steers agents into it. Fix: when a command also runs a script or interpreter, match `SCRIPT_LOOK` on its here-document bodies and `-e`/`-c` text. Test all three forms, and keep the write-only `cat > qa.sh` case as no look.
+- 2. **Low:** `skills/kanban/kanban/watch.py:47`. Browser calls now reach `heartbeat`, which hashes only the tool name for them. With a cwd inside the card's worktree, three different `browser_click` calls read as "looping", and the Lead nudges or stops a working agent. The ocean card-agent call I opened had the main checkout as cwd, so this should be rare. Fix: hash the whole `tool_input` for `mcp__` tools, with a watch test.
+- 3. **Low:** `skills/kanban/card.md:23-24`. A command that builds and looks is never counted (`limits.py:240`), but the text says simulator commands are. Fix: say so in one clause.
+- 4. **Low:** `skills/kanban/kanban/ship.py:601`. A "Not proven: …" proof is written as a ticked `- [x]`, so the card's story shows it as done. Fix: write `- [ ]` for proofs starting "Not proven", after checking who reads those boxes.
+- v0.88.0 findings, all four fixed: 1 `ignored` skips a shipping card, and a waiting ship restarts its five minutes; 2 `pick` gives the slot back, and `forget` then stops a second return (tested on a budget of 1); 3 a dirty worktree is named in the refusal and in `reference.md`; 4 `SHA=$(…)` saves pass, and `X=$(npm test)` is still refused.
+- Unproven by tests: the early picture, its one turn, and "seen broken is never not proven" are rules only. No lost work, cut-off ship or removed guard found.
+- Verdict: changes needed. Fix 1 before QA; 2 to 4 are small enough for the same round.
+- Not checked: the test runs and live hook behaviour. Risk: until 1 is fixed, the 5 minutes can be passed without the agent meaning to.
 
 ## Tests
 `python3 skills/kanban/board.py selftest limits watch parallel groups`: "board.py: selftest passed (groups limits parallel watch)" on 84d3acd, rebased on main; scrum and paths passed on the same code before the rebase. Each of the four was red first.
