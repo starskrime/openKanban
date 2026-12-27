@@ -28,7 +28,7 @@ SAVED = re.compile(r"scratchpads/|info/exclude|\.md\b")
 LOOKS = (r"simctl (?:io|launch|openurl|ui|push|status_bar)\b", r"screencapture\b", r"idb (?:screenshot|record|video|ui|launch)\b", r"(?:playwright|playwright-cli) screenshot\b",
          r"adb .*\b(?:screencap|screenrecord|input)\b")
 LOOK = re.compile("|".join(LOOKS), re.I)
-SHOT = r"--?screenshot\b(?![= ](?:on|off|only-on-failure)\b)"  # with such a value it is a setting of a test runner
+SHOT = r"(?<![\w-])--?screenshot\b(?![= ](?:on|off|only-on-failure)\b)"  # with such a value it is a setting of a test runner
 BROWSER_SHOT = re.compile(r"[^/]*(?:chrom|edge|firefox)[^/]*", re.I), re.compile(" " + SHOT)  # the program's name, and its line
 SCRIPT_LOOK = re.compile("|".join(LOOKS) + "|" + SHOT + r"|\.screenshot\(|captureScreenshot|\.recordVideo\b", re.I)
 BUILD = re.compile(r"(?:xcodebuild|gradlew?|make|(?:swift|cargo|go|flutter|vite|next) build|(?:npm|yarn|pnpm|bun)(?: run)? build\S*)(?: |$)")
@@ -36,7 +36,7 @@ PICTURE = re.compile(r"\.(?:png|jpe?g|gif|webp|heic)$", re.I)
 RUNNERS = re.compile(r"(?:ba|z)?sh|node|bun|python[\d.]*")
 BEFORE = set("xcrun time nohup env command exec npx caffeinate timeout gtimeout".split())  # the real command comes after these
 INLINE = re.compile(r"<<<|-\w*[cep]|--eval|--print")  # the word after it is the program itself
-EDITS, STARTS = re.compile(r"write_text|writeFile|\.write\("), re.compile(r"subprocess|os\.system|spawn|exec\w*\(|playwright|puppeteer|selenium|webdriver|chromium|\bgoto\(", re.I)
+EDITS, STARTS = re.compile(r"write_text|writeFile|\.write\("), re.compile(r"subprocess|os\.system|spawn|exec\w*\(|playwright|puppeteer|selenium|webdriver|chromium|websocket|\bgoto\(", re.I)
 REACT = 30  # seconds of an agent's reaction to a look that count as looking; the rest is writing its next command
 READING = GLUE | set("sleep ps pgrep gh stat find du".split())
 STAGES = ("size and build", "review", "fixes, QA and ship")
@@ -184,8 +184,9 @@ def looks(root, tool, asked, cwd=""):
             if (file or runs) and not look:
                 text = script(file) if file else given or before
                 if runs:
-                    text = "\n".join([text, given] + [b for a, b in pairs if INLINE.fullmatch(a)])
-                    if not name.endswith("sh") and (not file or place(file) in written) and EDITS.search(text) and not STARTS.search(text):
+                    inline = [b for a, b in pairs if INLINE.fullmatch(a)]
+                    text = "\n".join([text, given] + inline)
+                    if not name.endswith("sh") and (not file or file in inline or place(file) in written) and EDITS.search(text) and not STARTS.search(text):
                         continue  # it edits a file that speaks of looks, and can start none
                 look, build = bool(SCRIPT_LOOK.search(text)), build or "xcodebuild" in text
     except (ValueError, OSError):

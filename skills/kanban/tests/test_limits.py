@@ -153,7 +153,9 @@ def selftest_looks():
                     "screencapture -x a.png", "adb -s e1 exec-out screencap -p > a.png", "npx playwright screenshot http://localhost:3000 a.png", "npx -y playwright screenshot x a.png", "bash %s/qa.sh booted" % out, "%s/qa.sh booted" % out,
                     "S=%s; cd $S; node shot.mjs" % out, "node %s/own.mjs > a.out" % out, "cat > a.txt <<'E'\nx\nE\nsh %s/qa.sh" % out,
                     # the look is in the command's own text, or in a script it has just written
-                    "python3 - <<'E'\npage.screenshot(path='a.png')\nE", "python3 - <<'E'\nimport subprocess\nsubprocess.run('xcrun simctl io booted screenshot a.png'.split())\nopen('a.txt', 'w').write('ok')\nE", "node -e \"await page.screenshot({path: 'a.png'})\"", "bash -lc 'xcrun simctl io booted screenshot a.png'", "cat <<E | bash\nxcrun simctl io booted screenshot a.png\nE",
+                    "python3 - <<'E'\npage.screenshot(path='a.png')\nE", "python3 - <<'E'\nimport subprocess\nsubprocess.run('xcrun simctl io booted screenshot a.png'.split())\nopen('a.txt', 'w').write('ok')\nE", "node -e \"await page.screenshot({path: 'a.png'})\"", "bash -c 'chrome -screenshot a.png'", "bash -c 'chrome --screenshot=a.png'",
+                    "python3 -c \"from playwright.sync_api import sync_playwright as s; open('a.png', 'wb').write(s().start().chromium.launch().new_page().screenshot())\"",
+                    "node -e \"const w = new WebSocket(u); w.send('Page.captureScreenshot'); fs.writeFileSync('a.png', d)\"", "bash -lc 'xcrun simctl io booted screenshot a.png'", "cat <<E | bash\nxcrun simctl io booted screenshot a.png\nE",
                     "P=%s; cat > $P/new.sh <<'E'\nxcrun simctl io booted screenshot a.png\nE\nchmod +x $P/new.sh; $P/new.sh" % out, "cd %s && cat <<'E' > sum.py\npage.screenshot()\nE\npython3 sum.py" % out,
                     "echo 'screencapture -x a.png' > %s/new.sh; sh %s/new.sh" % (out, out), "tee %s/new.sh <<E\nscreencapture a.png\nE\nsh %s/new.sh" % (out, out), '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --screenshot=a.png http://x'):
             assert looks(d, "Bash", {"command": yes}, d) == "look", yes
@@ -165,7 +167,8 @@ def selftest_looks():
                    "pytest --browser chromium --screenshot only-on-failure", "python3 -m pytest --browser chromium --screenshot=on", "bash -c 'pytest --browser chromium --screenshot only-on-failure'",
                    "cat > %s/notes.md <<'E'\nxcrun simctl io booted screenshot a.png\nE\npython3 %s/sum.py" % (out, out), "cat > %s/qa.sh <<'E'\nnpm test\nE\nbash %s/qa.sh" % (out, out),
                    "git commit -F - <<'E'\nsimctl io screenshot\nE\nnpm test", "python3 - <<'E'\nprint(1)\nE", "echo $((1 << 2)); npm test",
-                   "python3 - <<'E'\np = 'docs/one.md'\nopen(p, 'a').write('- shots: xcrun simctl io, page.screenshot()')\nE", "cat <<'E'\nsimctl io booted\nE\npython3 %s/sum.py" % out):
+                   "python3 - <<'E'\np = 'docs/one.md'\nopen(p, 'a').write('- shots: xcrun simctl io, page.screenshot()')\nE", "cat <<'E'\nsimctl io booted\nE\npython3 %s/sum.py" % out,
+                   "bash -c 'cd .claude/worktrees/add-screenshot-button && npm test'", "python3 -c \"open('docs/a.md', 'a').write('simctl io')\""):
             assert looks(d, "Bash", {"command": no}, d) == "", no
         assert looks(d, "Read", {"file_path": "/x/a.PNG"}) == "look" and looks(d, "Read", {"file_path": "/x/a.svg.md"}) == looks(d, "Read", {}) == looks(d, "Edit", {"file_path": "a.png"}) == ""
         assert looks(d, "mcp__playwright__browser_click", {}) == "look" and looks(d, "mcp__github__get_issue", {}) == ""
