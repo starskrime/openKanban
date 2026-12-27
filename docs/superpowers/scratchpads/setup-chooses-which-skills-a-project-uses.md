@@ -13,11 +13,10 @@ feat/setup-chooses-which-skills-a-project-uses
 .claude/worktrees/setup-chooses-which-skills-a-project-uses
 
 ## Head
-6eaf197
+c252859
 
 ## Step
-
-7 Review: report in
+7 QA
 
 ## Steps
 none
@@ -27,16 +26,15 @@ none
 - [x] Task 1 find, save and measure
 - [x] Task 2 setup page
 - [x] Task 3 terminal setup and docs
-- [ ] review
-- [ ] tests
+- [x] review, one fix round — c252859
+- [x] tests
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-
-Fix the findings that are real, in one round; then QA and ship.
+Record the QA evidence, write Release and retro, then `board.py ship`.
 
 ## Decisions
 - my call (lead): the words "should be part of context att all" mean should NOT be part of it — why: the user asked in the same talk why agents carry skills they do not need; told so twice, no correction so far
@@ -45,33 +43,27 @@ Fix the findings that are real, in one round; then QA and ship.
 - my call: measure with `claude -p /context` and always call it an estimate — why: free, 3 s, no model call; its differences match real Haiku calls (+4.0k against +3,850), its total is about 2k low
 - my call: "built-in skills" off also writes disableWorkflows and switches off the built-in plugin-authoring plugin — why: disableBundledSkills alone made the start 3,850 tokens BIGGER (the Workflow tool loads its long instructions in place of its skill) and left one skill listed; the row names the Workflow tool
 - my call: the terminal asks what to leave OUT, not what to keep — why: a terminal question cannot start with everything ticked, so an empty answer must switch nothing off
+- my call: the user's own `disableWorkflows: true` is lost when the built-in set goes off and on; documented, not solved — why: settings.local.json has no place to note who wrote it
+- my call: the band mod stays quiet only when `KANBAN_COUNTING=1`, not in every non-interactive session — why: the desktop app and editors may also report as non-interactive, and Start from the web board must keep working there
 - my call: not on the board's Configuration page — why: the card says setup; that page already sends installs there
 - my call: refuse when settings.local.json is committed or links outside the project — why: writing it would change other people's or other projects' settings
 - my call: count with MCP_CONNECTION_NONBLOCKING=0 — why: without it 3 of 12 counts came before the connectors had answered (28.2k in place of 32.1k); with it 0 of 12
 - my call: hooks are not switched off while counting — why: what plugins add by hooks is about 7k of the count; `/context` does not fire UserPromptSubmit, so no board event is lost
 
 ## Open findings
-
-- `skills/kanban/setup.md:21` (Accept item broken, terminal path): Superpowers or ponytail was unticked in an earlier setup, and is now chosen as the framework or tool. The user takes the recommended "Keep all as they are", so step 6 (`:39`) never runs `skill-sets set`. The `false` in `settings.local.json` overrides the project-scope install, and the chosen framework stays off. The browser path is right, because Save always switches it on. Fix: in 4b, if the chosen framework or tool is listed with `on: false`, always run `skill-sets set` in step 6; on "keep", pass the ids of the other sets that are off now.
-- `skills/kanban/setup.md:21` with `skills/kanban/kanban/cli.py:274`: 4b says "If it exits 1, show its message and skip". `skill-sets` has no `except BoardError`, so `main` (`cli.py:455`) prints `board.py: ...` and returns 2. With a broken, committed or linked `settings.local.json`, the documented skip does not match. Fix: write "exits non-zero" in 4b.
-- Minor, `skills/kanban/web/setup.js:231`: the count starts 800 ms after a tick and takes about 3 s. A user who saves sooner never sees before and after, or "could not measure", because Save hides the form and ends the server. Fix: have `setup.md` step 0 say to type `/context` in a new session if the page showed no count.
-- Minor, `skills/kanban/kanban/skillsets.py` `planned()`: if the user had already set `disableWorkflows: true`, switching the built-in set off and on again deletes it. Fix: say so in the README, or accept it.
-- Rest of the branch: scope matches the user's words, and I found no guard or test removed. Refusals happen before any write, and the page and server both lock openKanban, the framework and chosen tools.
-- Unproven by tests: the terminal questions (prose only), the `bmad` prefix lock, and "a new session lists none", which rests on the builder's live run.
-- Not checked: I ran nothing. `starting_context` starts a real `claude -p` in the project. If `/context` fires `UserPromptSubmit`, our `title` hook would consume unread web-board events (`cards.py:64`), so check that once on a project with a board.
-- Verdict: changes needed. Fix the first two (both in `/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/setup-chooses-which-skills-a-project-uses/skills/kanban/setup.md`); the minors are optional. No second review needed.
-- Accept 1 broken (terminal):** in `/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/setup-chooses-which-skills-a-project-uses/skills/kanban/setup.md:21,39`, "Keep all skill sets as they are" never runs `skill-sets set`.
-- Failure:** Superpowers or ponytail was unticked earlier. The user re-runs setup, picks it as framework or tool, then answers Keep. `enabledPlugins.<id>: false` stays in `settings.local.json` and overrides the project-scope install, so the chosen framework stays off. The browser page handles this case correctly.
-- Fix:** in 4b and 6, if the chosen framework or a chosen tool is `on: false`, also run `skill-sets set` on Keep, with the other sets that are off now and `--keep` per tool.
-- Minor, `setup.md:21`:** it says "If it exits 1, show its message and skip", but `skill_sets_command` raises `BoardError`, and `cli.py:457` returns 2 for that. A broken or committed `settings.local.json` misses the skip rule. Fix: say "exits non-zero".
-- Minor, `skills/kanban/kanban/skillsets.py` (`planned`):** if the user already had their own `disableWorkflows: true`, switching the built-in set off and on again deletes it, and the Workflow tool returns. Fix: say so in a `shortcut:` comment, or remove that key only if setup wrote it.
-- Accept items 2 and 3 hold in the code, and `test_skillsets.py` covers kept keys, git ignore, choice shown again, turning back on, refusals, and measured or not measured. "A new session lists none of them" rests only on the builder's live run. The terminal question flow has no recorded check. No guard or test was removed, and I found nothing unasked-for or irreversible.
-- Verdict: changes needed (the first finding; the other two are small and can go in the same edit).
-- Not checked: I ran no tests, and I did not confirm how Claude Code itself treats these settings keys.
+none (all fixed in c252859; the `disableWorkflows` limit is documented in README and a `shortcut:` comment)
 
 ## Tests
 2026-12-27, branch head: `selftest skillsets board web groups paths` passed. Full suite not run (release does).
 Live, throwaway folder, Claude Code 2.1.358: page at 1280 and 390 px, no console errors, no sideways scroll; three groups unticked, Save kept `permissions`; a new Haiku session listed no built-in (only the /doctor command), anthropic or connector entries and no Workflow tool; estimate 32.1k -> 19.7k; `skill-sets set` with no ids put everything back on; superpowers refused while it is the framework; a broken settings.local.json was left as it was and the rest of setup saved.
+
+2026-12-27, fix round, c252859: `selftest skillsets web paths groups` passed; `claude plugin test .` 39 pass, 0 fail.
+Event check: `/context` does not fire the `title` hook, the unread web event stays. But the count's own session loaded the band mod, which took a waiting web Start and ran `/kanban start` in it: 3 of 3 times, the event was eaten and the count came back empty. Fixed (`KANBAN_COUNTING`); after it 3 of 3 left Start and event alone and gave 32.2k.
+Terminal path, throwaway folder, Haiku following setup.md 4b and 6 (answers given in the prompt, since questions cannot be asked headless; kanban.json and the project-scope install line for run 3 written by hand):
+- empty answer: `skill-sets set`, no settings.local.json written, 32.1k -> 32.1k
+- superpowers and built-in unticked: `enabledPlugins` superpowers false + plugin-authoring false, disableBundledSkills true, disableWorkflows true; 32.1k -> 25.1k; the new session had no superpowers skill, no built-in skill but /doctor, no Workflow tool
+- Keep, with superpowers chosen and off: ran `skill-sets set claude-builtin`; the superpowers false is gone, the built-in keys stay; the new session lists superpowers again
+~/.claude/settings.json has the same checksum before and after.
 
 ## External state
 none
