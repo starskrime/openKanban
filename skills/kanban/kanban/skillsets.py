@@ -108,6 +108,7 @@ def planned(root, off, keep):
             for path, value in s["writes"]:
                 (new.setdefault(path[0], {}) if path[1:] else new)[path[-1]] = value
         elif not s["on"]:
+            # shortcut: a disableWorkflows the user set before switching the built-in set off goes too; note who wrote it if someone needs both.
             for path, value in s["writes"]:
                 if _value(new, path) is value:
                     del (new[path[0]] if path[1:] else new)[path[-1]]
@@ -144,7 +145,8 @@ def starting_context(root, settings=None):
             extra = ["--setting-sources", "user,project", "--settings", os.path.join(folder, "settings.json")]
         try:
             out = subprocess.run([claude, "-p", "/context", "--output-format", "json", "--no-session-persistence"] + extra, cwd=root, timeout=60,
-                                 env=dict(os.environ, MCP_CONNECTION_NONBLOCKING="0"),  # else 1 count in 4 came before every connector had answered
+                                 # NONBLOCKING: else 1 count in 4 came before every connector had answered. KANBAN_*: this session must not take a web Start or the daily update notice.
+                                 env=dict(os.environ, MCP_CONNECTION_NONBLOCKING="0", KANBAN_COUNTING="1", KANBAN_NO_UPDATE_CHECK="1"),
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True).stdout
             return re.search(r"\*\*Tokens:\*\* ([\d.]+[km]?) /", json.loads(out)["result"]).group(1)
         except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):

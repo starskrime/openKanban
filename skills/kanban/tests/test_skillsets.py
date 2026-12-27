@@ -16,7 +16,7 @@ from kanban.skillsets import planned, save_skill_sets, skill_sets, starting_cont
 from kanban.web import make_server
 
 FAKE = """#!/bin/sh
-echo "$PWD|$*" >> "$FAKE_LOG"
+echo "$PWD|$*|$KANBAN_COUNTING$KANBAN_NO_UPDATE_CHECK" >> "$FAKE_LOG"
 case "$*" in *--settings*) n=21.7k;; *) n=32.2k;; esac
 printf '{"result": "## Context Usage\\\\n**Tokens:** %s / 400k (8%%)"}' "$n"
 """
@@ -134,6 +134,7 @@ def selftest_skillsets():
         assert starting_context(root, planned(root, ["alpha@m"], [])[1]) == "21.7k" and _load(local) == {}
         calls = open(os.environ["FAKE_LOG"]).read().splitlines()
         assert calls[0].startswith(root + "|") and "/context" in calls[0] and "--setting-sources user,project" in calls[1], calls
+        assert calls[0].endswith("|11"), "the count takes no web Start and no update notice"
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

@@ -199,8 +199,11 @@ export const register: Register = on => {
       name: 'kanban-board',
       description: 'Toggle the kanban board band above the prompt; shows a compact status',
     })
-    void refresh($).then(() => listen($))
-    $.clock.every(5000, () => { void tick($) })
+    // Setup counts tokens in a short-lived session of its own (skillsets.py): it must not take a web Start.
+    if ((await $.env.get('KANBAN_COUNTING')) !== '1') {
+      void refresh($).then(() => listen($))
+      $.clock.every(5000, () => { void tick($) })
+    }
 
     return next(e)
   })

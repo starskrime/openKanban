@@ -22,6 +22,7 @@ const URL_ = 'http://127.0.0.1:5555/?token=abc'
 function stub(on: any, json: string | null, web: { exitCode: number; stdout: string } = { exitCode: 1, stdout: '' }) {
   on('command.register', () => ({ value: { command: 'kanban-board' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('env.get', () => ({ value: undefined }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/p' } }))
   on('process.run', (_: any, e: any) => ({
     value: e.argv.includes('web-url')
@@ -106,6 +107,7 @@ const ALREADY = 'A board server is already running (pid 1).'
 function stubBoardFs(on: any, calls: string[][], backlog: string | null, web: { exitCode: number; stdout: string; stderr: string } = { exitCode: 1, stdout: '', stderr: '' }, slow: Promise<void> | null = null) {
   on('command.register', () => ({ value: { command: 'kanban-board' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('env.get', () => ({ value: undefined }))
   on('process.hookEnv', () => {
     calls.push(['hookEnv'])
     return { value: { CLAUDE_PLUGIN_ROOT: '/p' } }
@@ -215,12 +217,13 @@ test('Open board asks board.py web-url --open first', async ($, on) => {
 // Start on the web board: board.py writes <git dir>/kanban-start.json {id, ts}; the mod beats kanban-session.json and submits once.
 const EMPTY = JSON.stringify({ state: 'running', doing: null, blocked: [], backlog: [{}], shipped: [] })
 
-function stubStart(on: any, files: Record<string, string>, opts: { board?: string; backlog?: string; lead?: boolean; rival?: boolean } = {}) {
+function stubStart(on: any, files: Record<string, string>, opts: { board?: string; backlog?: string; lead?: boolean; rival?: boolean; counting?: boolean } = {}) {
   const cur = { board: opts.board ?? EMPTY }
   const writes: Record<string, string> = {}
   const submits: any[] = []
   on('command.register', () => ({ value: { command: 'kanban-board' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('env.get', (_: any, e: any) => ({ value: opts.counting && e.name === 'KANBAN_COUNTING' ? '1' : undefined }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/p' } }))
   on('process.run', () => ({ value: { exitCode: 0, stdout: cur.board, stderr: '' } }))
   on('fs.exists', (_: any, e: any) => ({ value: String(e.path).endsWith('kanban-lead') ? !!opts.lead : String(e.path) in files || String(e.path).endsWith('backlog.md') }))
@@ -426,4 +429,13 @@ test('the report line names every card', async ($, on) => {
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
   const r: any = await $.command.run({ command: 'kanban-board', args: '' } as any)
   expect(JSON.stringify(r)).toMatch(/Doing: A; QA: B\. Backlog 0, Doing 2/)
+})
+
+test('the session setup starts to count tokens neither beats nor takes the web start', async ($, on) => {
+  const clock = mock.clock(on)
+  const { writes, submits } = stubStart(on, { [START]: fresh('c1') }, { counting: true })
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  await clock.settle(); await clock.advance(5000); await clock.settle(); await clock.advance(300); await clock.settle()
+  expect(submits).toEqual([])
+  expect(writes).toEqual({})
 })
