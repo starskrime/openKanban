@@ -1,4 +1,4 @@
-"""Selftest: a card agent is not reused for another stage or card, and a card stops at its token or time limit."""
+"""Selftest: a card agent is not reused for another stage or card, a card stops at its token or time limit, and so do its UI checks."""
 
 import json
 import os
@@ -10,7 +10,7 @@ from kanban.cards import hold_card
 from kanban.config import load_config
 from kanban.flow import hold_reason, pick
 from kanban.hooks import hook
-from kanban.limits import saves
+from kanban.limits import BROWSER, looks, naps, saves
 from kanban.model import Board
 from kanban.watch import watch_rows
 
@@ -138,6 +138,109 @@ def selftest_saving():
         assert not saves(no), no
 
 
+def selftest_looks():
+    """What counts as looking at the running app, and as a short sleep: everyday commands are neither."""
+    d = _repo()
+    out = os.path.realpath(tempfile.mkdtemp())
+    try:
+        _put(out, "qa.sh", "xcrun simctl io $1 screenshot a.png\n")
+        _put(out, "shot.mjs", "await page.screenshot({path: 'a.png'})\n")
+        _put(out, "all.sh", "xcodebuild build\nxcrun simctl launch booted x\n")
+        _put(out, "sum.py", "print(1)\n")
+        _put(d, "scripts/test.sh", "xcrun simctl launch booted x\n")
+        for yes in ("xcrun simctl io booted screenshot a.png", "cd /x && U=1; xcrun simctl launch $U com.x -demo 2>&1 | tail -1", "/usr/bin/xcrun simctl openurl booted https://x", "timeout 60 xcrun simctl io booted recordVideo a.mov",
+                    "screencapture -x a.png", "adb -s e1 exec-out screencap -p > a.png", "npx playwright screenshot http://localhost:3000 a.png", "npx -y playwright screenshot x a.png", "bash %s/qa.sh booted" % out, "%s/qa.sh booted" % out,
+                    "S=%s; cd $S; node shot.mjs" % out, "cat > a.txt <<'E'\nx\nE\nsh %s/qa.sh" % out, '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --screenshot=a.png http://x'):
+            assert looks(d, "Bash", {"command": yes}, d) == "look", yes
+        for both in ("xcodebuild build -quiet && xcrun simctl launch booted x", "npm run build; npx playwright screenshot x a.png", "bash %s/all.sh" % out):
+            assert looks(d, "Bash", {"command": both}, d) == "build", both
+        for no in ("npm test", "npx playwright test", "npx playwright test --headed e2e/a.spec.ts", "xcodebuild test -scheme A -destination 'platform=iOS Simulator'", "xcrun simctl boot X", "xcrun simctl shutdown all", "xcrun simctl list devices",
+                   "xcrun simctl install booted a.app", "grep -rn 'simctl io' scripts", "git commit -m 'simctl io screenshot'", "echo xcrun simctl io", "cat > %s/qa.sh <<'E'\nxcrun simctl io booted screenshot a.png\nE" % out, "cat %s/qa.sh" % out,
+                   "scripts/test.sh", "bash scripts/test.sh", "python3 %s/sum.py" % out, "bash %s/gone.sh" % out, "git commit -m 'open", "python3 -c 'print(1)'", "adb install a.apk", "pytest tests/test_screenshot.py", "curl http://x/screenshot", "bash", "", "./gradlew test"):
+            assert looks(d, "Bash", {"command": no}, d) == "", no
+        assert looks(d, "Read", {"file_path": "/x/a.PNG"}) == "look" and looks(d, "Read", {"file_path": "/x/a.svg.md"}) == looks(d, "Read", {}) == looks(d, "Edit", {"file_path": "a.png"}) == ""
+        assert looks(d, "mcp__playwright__browser_click", {}) == "look" and looks(d, "mcp__github__get_issue", {}) == ""
+        for yes in ("sleep 30", "sleep 45; tail -5 /x/log", "cd /x; sleep 20 && cat out.txt | tail -3", "sleep 60; gh run view 1", "date; sleep 5; pgrep -f build"):
+            assert naps(yes), yes
+        for no in ("until grep -q done log; do sleep 5; done; tail log", "for i in 1 2 3; do sleep 5; done", "npm start & sleep 2; curl localhost:3000", "sleep 2; npm test", "sleep 1; git push", "echo sleep 5", "tail log", "", "sleep 5; python3 a.py", "sleep '"):
+            assert not naps(no), no
+    finally:
+        shutil.rmtree(d)
+        shutil.rmtree(out)
+    plugin = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    tools = read_text(os.path.join(plugin, "agents/card-ui.md")).split("\ntools:")[1].split("\n")[0]
+    browsers = [t.strip()[:-1] for t in tools.split(",") if "mcp__" in t]
+    assert browsers and all(BROWSER.match(b) for b in browsers), browsers
+    hooked = [h["matcher"] for h in json.loads(read_text(os.path.join(plugin, "hooks/hooks.json")))["hooks"]["PreToolUse"]]
+    assert BROWSER.pattern in hooked, "hooks.json hooks the browsers the code counts"
+
+
+def selftest_ui_minutes():
+    """The UI checks of a card stop at their minutes, over all its agents; everything else goes on, and a second short sleep in a row is sent to one call."""
+    d = _repo()
+    n = [100]
+
+    def log(who, at, kind, *blocks, mid=None):
+        n[0] += 1
+        row = {"type": kind, "cwd": d, "timestamp": "2026-11-01T01:%02d:%02d.000Z" % divmod(at, 60), "message": {"id": mid or "u%d" % n[0], "content": list(blocks)}}
+        with open(os.path.join(d, ".git/log/subagents/agent-%s.jsonl" % who), "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+
+    def use(who, at, end, tool="Bash", **asked):
+        log(who, at, "assistant", {"type": "tool_use", "name": tool, "input": asked})
+        log(who, end, "user", {"type": "tool_result", "content": "ok"})
+
+    def ui(who):
+        assert _call(d, who, command="ls") == ""
+        return json.loads(read_text(os.path.join(d, ".git/kanban-spend/one/%s.json" % who)))["ui"]
+    shot = "xcrun simctl io booted screenshot a.png"
+    try:
+        for who, card, kind in (("a1", "one", "openkanban:card"), ("a2", "one", "openkanban:card-ui"), ("r1", "one", "openkanban:reviewer"), ("x1", "two", "openkanban:card-ui")):
+            _agent(d, who, card=card, kind=kind)
+        use("a1", 0, 100, command=shot)
+        assert ui("a1") == 100
+        log("a1", 110, "assistant", {"type": "text", "text": "I see"})
+        use("a1", 300, 500, command="npm test")
+        assert ui("a1") == 130, ("a reaction counts at most 30 s, a test run not at all", ui("a1"))
+        use("a1", 510, 900, command="xcodebuild build && " + shot)
+        use("a1", 910, 920, tool="Read", file_path="/x/a.png")
+        log("a1", 1500, "user", {"type": "text", "text": "a nudge much later"})
+        use("a1", 1510, 1520, command="ls")
+        assert ui("a1") == 170, ("building is not checking, and an idle agent does not look", ui("a1"))
+        use("a2", 0, 129, tool="mcp__playwright__browser_snapshot")
+        log("a2", 129, "assistant", {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}})
+        assert ui("a2") == 129 and _call(d, "a2", command=shot) == "", "a second short of 5 minutes"
+        use("a2", 200, 201, tool="Read", file_path="/x/a.png")
+        for who in ("a2", "a1"):
+            for look in (dict(command=shot), dict(tool="Read", file_path="/x/a.png"), dict(tool="mcp__playwright__browser_click", element="x"), dict(command="xcodebuild build && " + shot)):
+                why = _call(d, who, **look)
+                assert "5.0 of 5 minutes" in why and "Not proven:" in why and "ask nobody" in why, (who, look, why)
+            for ok in (dict(command="npm test"), dict(command="xcodebuild build"), dict(command="git commit -m wip"), dict(command="xcrun simctl shutdown all"), dict(tool="Read", file_path=os.path.join(d, "docs/one.md")),
+                       dict(tool="mcp__github__get_issue"), dict(tool="Edit", file_path="/x/a.py", old_string="a", new_string="b")):
+                assert _call(d, who, **ok) == "", (who, ok)
+        for who in ("r1", "x1", None):  # the reviewer, another card, and the Lead who looks at the early picture
+            assert _call(d, who, command=shot) == _call(d, who, tool="Read", file_path="/x/a.png") == _call(d, who, tool="mcp__playwright__browser_click") == "", who
+        _put(d, "backlog.md", read_text(os.path.join(d, "backlog.md")).replace("Board: running", "Board: paused"))
+        assert _call(d, tool="mcp__playwright__browser_click") == "", "a browser outside the board works while it is paused"
+        _board(d, "build")
+        for limits, refused in (({"ui_minutes": 0}, False), ({"ui_minutes": 6}, False), ({"ui_minutes": "x"}, True), ({"tokens": 0}, True), ({"ui_minutes": 4}, True), (3, True)):
+            _put(d, ".claude/kanban.json", json.dumps({"parallel": 2, "limits": limits}))
+            assert bool(_call(d, "a1", command=shot)) == refused, limits
+        _board(d, "", shipped=True)
+        assert _call(d, "a1", command=shot) == "", "a card that left flight"
+        _board(d, "build")
+        # waiting
+        nap = "sleep 30; tail -3 /x/log"
+        assert _call(d, "x1", command=nap) == "" and "timeout" in _call(d, "x1", command=nap) and _call(d, "x1", command="sleep 9"), "still the second in a row"
+        assert _call(d, "x1", command="until grep -q done /x/log; do sleep 5; done") == "" and _call(d, "x1", command=nap) == "", "a loop is the way, and clears it"
+        assert _call(d, "x1", command="npm test") == "" and _call(d, "x1", command=nap) == ""
+        assert _call(d, command=nap) == _call(d, command=nap) == "", "the Lead and sessions without a card"
+        _put(d, ".git/kanban-spend/one/a1.json", '{"ui": "x", "look": 3, "naps": []}')
+        assert _call(d, "a1", command=shot) == _call(d, "a1", command=nap) == "", "a broken file blocks nothing"
+    finally:
+        shutil.rmtree(d)
+
+
 def selftest_limits():
     """A card stops at its limit over all its agents, can save, and goes on only with the Lead's written direction, twice."""
     d = _repo({"tokens": 1000, "minutes": 60})
@@ -254,7 +357,7 @@ def selftest_limit_time_and_faults():
         shutil.rmtree(d)
     d = _repo()
     try:
-        assert load_config(d)["limits"] == {"tokens": 20000000, "minutes": 240}, "an old kanban.json gets the defaults"
+        assert load_config(d)["limits"] == {"tokens": 20000000, "minutes": 240, "ui_minutes": 5}, "an old kanban.json gets the defaults"
         _agent(d, "a1")
         with open(os.path.join(d, ".git/log/subagents/agent-a1.jsonl"), "a", encoding="utf-8") as f:
             f.write('not json\n[1]\n{"message": 3}\n{"type": "assistant", "message": {"usage": null, "id": "z"}}\n{"half a li')

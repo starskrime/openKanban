@@ -251,8 +251,8 @@ def hook(root, call):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}
     if call.get("tool_name") in ("Edit", "Write") and not approve_edit(asked):
         return None
-    if call.get("tool_name") in ("Grep", "Glob"):
-        return None  # hooked for the heartbeat of a reviewer, which has no Bash
+    if call.get("tool_name") in ("Grep", "Glob") or str(call.get("tool_name")).startswith("mcp__"):
+        return None  # hooked for the heartbeat of a reviewer, which has no Bash, and for the UI minutes of a browser
     if call.get("tool_name") == "Read":
         why = read_guard(asked)
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}} if why else None

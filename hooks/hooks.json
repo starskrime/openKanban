@@ -11,6 +11,15 @@
         ]
       },
       {
+        "matcher": "^mcp__(claude-in-chrome|Claude_Browser|playwright|plugin_playwright_playwright|chrome-devtools|plugin_chrome-devtools-mcp_chrome-devtools|puppeteer)__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/kanban/board.py\" hook"
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write",
         "hooks": [
           {

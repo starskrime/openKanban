@@ -1,5 +1,5 @@
-"""kanban.limits: a card agent works one stage of one card, and a card stops at its token or time limit. The hook asks on every call, so each
-agent's transcript is read only from where the last call stopped; one small file per agent in the git dir keeps the sums."""
+"""kanban.limits: a card agent works one stage of one card, a card stops at its token or time limit, and its UI checks stop at theirs. The hook asks
+on every call, so each agent's transcript is read only from where the last call stopped; one small file per agent in the git dir keeps the sums."""
 
 import glob
 import json
@@ -17,11 +17,24 @@ from .model import Board, card_slug, card_slugs, shipping_title
 from .tokens import used_tokens
 
 GAP = 600  # seconds: a longer pause between two messages is not work, as no foreground command runs longer
+# The browser servers of agents/card-ui.md; hooks.json hooks the same ones.
+BROWSER = re.compile(r"^mcp__(claude-in-chrome|Claude_Browser|playwright|plugin_playwright_playwright|chrome-devtools|plugin_chrome-devtools-mcp_chrome-devtools|puppeteer)__")
 STOPS = 3  # at the last one the card gets no new agent
 # Plain text work an agent chains with a save; no program that can start another one.
 GLUE = set("cd echo printf cat head tail grep sed awk wc ls cut tr sort tee date pwd mkdir export set true false test [ for".split())
 WORDS = set("do then else elif if while until fi done time ! { }".split())
 SAVED = re.compile(r"scratchpads/|info/exclude|\.md\b")
+# A look at the running app. A test run, a build, and starting or stopping a simulator are none.
+LOOKS = (r"simctl (?:io|launch|openurl|ui|push|status_bar)\b", r"screencapture\b", r"idb (?:screenshot|record|video|ui|launch)\b", r"(?:playwright|playwright-cli) screenshot\b",
+         r"adb .*\b(?:screencap|screenrecord|input)\b", r"[^\n]*(?:chrom|edge|firefox)[^\n]* --?screenshot\b")
+LOOK = re.compile("|".join(LOOKS), re.I)
+SCRIPT_LOOK = re.compile("|".join(LOOKS[:-1]) + r"|--screenshot\b|\.screenshot\(|captureScreenshot|\.recordVideo\b", re.I)
+BUILD = re.compile(r"(?:xcodebuild|gradlew?|make|(?:swift|cargo|go|flutter|vite|next) build|(?:npm|yarn|pnpm|bun)(?: run)? build\S*)(?: |$)")
+PICTURE = re.compile(r"\.(?:png|jpe?g|gif|webp|heic)$", re.I)
+RUNNERS = re.compile(r"(?:ba|z)?sh|node|bun|python[\d.]*")
+BEFORE = set("xcrun time nohup env command exec npx caffeinate timeout gtimeout".split())  # the real command comes after these
+REACT = 30  # seconds of an agent's reaction to a look that count as looking; the rest is writing its next command
+READING = GLUE | set("sleep ps pgrep gh stat find du".split())
 STAGES = ("size and build", "review", "fixes, QA and ship")
 
 
@@ -44,11 +57,11 @@ def forget(root, card):
         write_atomic(_stop_file(root, slug), json.dumps({"old": old}))
 
 
-def _parts(text):
-    """Whether these shell commands save something; None when one of them is other work."""
+def _split(text):
+    """The words of each command in this shell text, without leading keywords and assignments."""
     lex = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
     lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
-    parts, saved = [[]], False
+    parts = [[]]
     for word in lex:
         if word and not word.strip("();<>|&\n") and ("(" in word or not set(word) & set("<>")):
             parts.append([])
@@ -57,8 +70,14 @@ def _parts(text):
     for part in parts:
         while part and (part[0] in WORDS or re.match(r"\w+=", part[0])):
             part = part[1:]
-        if not part:
-            continue
+        if part:
+            yield part
+
+
+def _parts(text):
+    """Whether these shell commands save something; None when one of them is other work."""
+    saved = False
+    for part in _split(text):
         if re.match(r"python[\d.]*$", os.path.basename(part[0])):
             part = part[1:] or [""]
         name = os.path.basename(part[0])
@@ -71,12 +90,18 @@ def _parts(text):
     return saved
 
 
-def saves(command):
-    """True when a Bash command saves the card's work and each part of it is git, board.py or plain text work: a test run chained after git is not."""
+def _plain(command):
+    """The command as it runs: here-documents and comments out, its own variables filled in."""
     text = re.sub(r"<<-?[ \t]*(['\"]?)([\w.-]+)\1([^\n]*)\n(?:.*?\n)??[ \t]*\2[ \t]*$", r"\3", command, flags=re.S | re.M)  # a here-document is text
     text = re.sub(r"^\s*#.*$", "", text.replace("\\\n", " "), flags=re.M)
     for name, value in re.findall(r"(?:^|[\s;&(])(\w+)=(\"[^\"\n]*\"|'[^'\n]*'|[^\s;&|]+)", text):
         text = re.sub(r"\$(?:%s\b|\{%s\})" % (name, name), lambda m: value.strip("\"'"), text)
+    return text
+
+
+def saves(command):
+    """True when a Bash command saves the card's work and each part of it is git, board.py or plain text work: a test run chained after git is not."""
+    text = _plain(command)
     try:
         while True:
             inner = re.search(r"\$\(([^()]*)\)", text)
@@ -87,6 +112,57 @@ def saves(command):
             text = text[:inner.start()] + "X" + text[inner.end():]
     except ValueError:  # an open quote
         return False
+
+
+def _throwaway(root, cwd, name):
+    """The text of a script outside the repository: checks are written there, while the project's own scripts are its tests and builds."""
+    path = os.path.realpath(os.path.join(cwd, os.path.expanduser(name)))
+    if path.startswith(os.path.realpath(root) + os.sep) or not os.path.isfile(path) or os.path.getsize(path) > 200000:
+        return ""
+    return read_text(path)
+
+
+def looks(root, tool, asked, cwd=""):
+    """"look" when a call looks at the running app, "build" when it also builds it, else ""."""
+    if str(tool).startswith("mcp__"):
+        return "look" if BROWSER.match(tool) else ""
+    if tool == "Read":
+        return "look" if PICTURE.search(str(asked.get("file_path"))) else ""
+    if tool != "Bash":
+        return ""
+    look = build = False
+    try:
+        for part in _split(_plain(str(asked.get("command") or ""))):
+            while part and (os.path.basename(part[0]) in BEFORE or re.match(r"-|\w+=|[\d.]+[smh]?$", part[0])):
+                part = part[1:]
+            if not part:
+                continue
+            name = os.path.basename(part[0])
+            if name == "cd":
+                cwd = os.path.join(cwd, os.path.expanduser(part[1] if part[1:] else "~"))
+                continue
+            if name in GLUE or name == "git":
+                continue
+            line = " ".join([name] + part[1:])
+            build = build or bool(BUILD.match(line))
+            look = look or bool(LOOK.match(line))
+            file = next((w for w in part[1:] if not w.startswith("-")), "") if RUNNERS.fullmatch(name) else part[0] if "/" in part[0] else ""
+            if file and not look:
+                text = _throwaway(root, cwd, file)
+                look, build = bool(SCRIPT_LOOK.search(text)), build or "xcodebuild" in text
+    except (ValueError, OSError):
+        pass  # what cannot be read is not refused
+    return "build" if look and build else "look" if look else ""
+
+
+def naps(command):
+    """True for a short sleep that only waits for something else: no loop, and nothing but plain reading beside it."""
+    text = _plain(command)
+    try:
+        names = [os.path.basename(part[0]) for part in _split(text)]
+    except ValueError:
+        return False
+    return "sleep" in names and all(n in READING for n in names) and not re.search(r"\b(?:for|while|until)\b", text)
 
 
 def _agent(root, call, who):
@@ -132,6 +208,7 @@ def _count(root, slug, who, path):
             return
         old = {"stage": _stage(card, column)}
     at, tokens, seconds, last, ids = (old.get(k, d) for k, d in (("at", 0), ("tokens", 0), ("seconds", 0), ("last", 0), ("ids", [])))
+    ui, look = old.get("ui", 0), old.get("look")  # look: [message that looked, seconds of reaction left], None after any other call
     with open(path, "rb") as f:
         f.seek(at)
         new = f.read()
@@ -141,31 +218,41 @@ def _count(root, slug, who, path):
             row = json.loads(line)
             message = row.get("message")
             when = datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00")).timestamp() if row.get("timestamp") else last
-            if last:
-                seconds += min(max(when - last, 0), GAP)
-            last = when
+            gap = min(max(when - last, 0), GAP) if last else 0
+            seconds, last = seconds + gap, when
+            blocks = [b for b in (message or {}).get("content") or [] if isinstance(b, dict)]
+            if look:
+                ran = any(b.get("type") == "tool_result" for b in blocks)
+                gap = gap if ran else min(gap, look[1])
+                ui, look = ui + gap, [look[0], REACT if ran else look[1] - gap]
+            for asked in (b for b in blocks if b.get("type") == "tool_use"):
+                if looks(root, asked.get("name"), asked.get("input") or {}, str(row.get("cwd") or "")) == "look":
+                    look = [message.get("id"), REACT]
+                elif look and look[0] != message.get("id"):
+                    look = None
             if row.get("type") == "assistant" and message.get("id") not in ids:
                 tokens += used_tokens(message["usage"])
                 ids = ids[-49:] + [message.get("id")]  # a message is logged once per block, close together
         except (ValueError, KeyError, TypeError, AttributeError):
             continue
     os.makedirs(os.path.dirname(mine), exist_ok=True)
-    write_atomic(mine, json.dumps({"stage": old.get("stage", ""), "at": at + len(new), "tokens": tokens, "seconds": seconds, "last": last, "ids": ids}))
+    write_atomic(mine, json.dumps({"stage": old.get("stage", ""), "at": at + len(new), "tokens": tokens, "seconds": seconds, "last": last, "ids": ids,
+                                   "ui": ui, "look": look, "naps": old.get("naps", 0)}))
 
 
-def spent(root, slug):
-    """(tokens, seconds worked) of all the card's agents."""
+def spent(root, slug, *names):
+    """(tokens, seconds worked) of all the card's agents, or the named sums."""
     folder = _folder(root, slug)
     files = [_read_json(os.path.join(folder, n)) or {} for n in (os.listdir(folder) if os.path.isdir(folder) else []) if n.endswith(".json")]
-    return sum(f.get("tokens", 0) for f in files), sum(f.get("seconds", 0) for f in files)
+    return tuple(sum(f.get(k, 0) for f in files) for k in names or ("tokens", "seconds"))
 
 
-def _limits(root):
-    """(tokens, seconds) from kanban.json `limits`; a value that is no whole number is the default, and 0 is no limit."""
+def _limits(root, *names):
+    """The named `limits` of kanban.json, minutes in seconds; a value that is no whole number is the default, and 0 is no limit."""
     mine = load_config(root).get("limits")
     mine = mine if isinstance(mine, dict) else {}
-    return tuple((v if type(v) is int and v >= 0 else DEFAULTS["limits"][k]) * unit
-                 for k, unit in (("tokens", 1), ("minutes", 60)) for v in (mine.get(k),))
+    return tuple((v if type(v) is int and v >= 0 else DEFAULTS["limits"][k]) * (1 if k == "tokens" else 60)
+                 for k in names or ("tokens", "minutes") for v in (mine.get(k),))
 
 
 def _stop_file(root, slug):
@@ -199,9 +286,11 @@ def limit_reason(root, call):
         return ""
     log, slug, kind = found
     _count(root, slug, who, log + ".jsonl")
-    over = "" if kind.endswith(":reviewer") else at_limit(root, slug)
-    if not over or _shipping(root, slug):
+    if kind.endswith(":reviewer"):
         return ""
+    over = at_limit(root, slug)
+    if not over or _shipping(root, slug):
+        return _ui_reason(root, slug, call) or _nap_reason(root, slug, who, call)
     now, stop = time.time(), _read_json(_stop_file(root, slug)) or {}
     write_atomic(_stop_file(root, slug), json.dumps(dict(stop, first=stop.get("first") or now, last=now)))
     asked = call.get("tool_input") or {}
@@ -209,6 +298,33 @@ def limit_reason(root, call):
         return ""  # recorded above, so the watch sees an agent that only says it saves
     return ('This card is at its limit (%s), so stop here. Nothing is lost: git, `board.py` (not selftest), Edit, Write and reading a .md file still pass, not chained with other commands. If only `board.py ship` is left, run it. '
             'Else save the card as card.md § Save for a pause says, and end with "Stopped at the limit: <what is proven>; <what is not>". The Lead decides how it goes on.' % over)
+
+
+def _ui_reason(root, slug, call):
+    """Why this call may not look at the running app: the card's UI minutes are used up. Only looks are refused, so the work goes on."""
+    limit, = _limits(root, "ui_minutes")
+    if not limit or not looks(root, call.get("tool_name"), call.get("tool_input") or {}, str(call.get("cwd") or "")):
+        return ""
+    used, = spent(root, slug, "ui")
+    if used < limit or not _find(Board(root), slug)[0]:
+        return ""
+    return ("The UI checks of this card are over: %.1f of %d minutes used (`limits.ui_minutes`, all agents, pictures and repeats together). Do not look another way, ask nobody, and go on with the card; "
+            "tests and builds still run (a build in its own command). Name what you did not get to see in `board.py evidence` as \"Not proven: <what>\" and in `## Release`. "
+            "What you saw broken is not unproven: fix it and show that with a test, or take it out of this card and add it as a new one with `board.py add`." % (used / 60, limit // 60))
+
+
+def _nap_reason(root, slug, who, call):
+    """Why this short sleep may not run: the call before it was one too, and each reads the agent's whole context again."""
+    mine = os.path.join(_folder(root, slug), who + ".json")
+    state = _read_json(mine) or {}
+    asked = call.get("tool_input") or {}
+    nap = call.get("tool_name") == "Bash" and not asked.get("run_in_background") and naps(str(asked.get("command") or ""))
+    if state and bool(state.get("naps")) != nap:
+        write_atomic(mine, json.dumps(dict(state, naps=int(nap))))
+    if not nap or not state.get("naps"):
+        return ""
+    return ("A second short sleep in a row: each one reads your whole context again. Wait in one call that ends when the work does, with the Bash `timeout` at up to 600000: "
+            "`until <it is done or failed>; do sleep 5; done; tail -5 <log>`.")
 
 
 def dispatch_reason(root, slug, pad):
