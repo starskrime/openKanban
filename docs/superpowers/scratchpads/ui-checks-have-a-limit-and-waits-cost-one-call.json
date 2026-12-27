@@ -1,3 +1,22 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest limits watch archive git gates",
+  "result": "board.py: selftest passed (archive gates git limits watch)",
+  "commit": "940b662"
+ },
+ "accept": [
+  {
+   "item": "after limits.ui_minutes (5 by default, 0 is none) a card agent's next browser, screenshot or simulator look is refused with the way on, asking nobody, while tests, builds and git pass",
+   "proof": "live with ui_minutes 1 and a real browser: refused at 1.2 of 1 minutes, then unit tests and git commit passed and the agent asked nothing; screenshot and simulator commands, builds, the default 5 and 0 are shown by the limits tests"
+  },
+  {
+   "item": "a second short sleep in a row is refused with the way to wait in one call, and a waiting loop passes",
+   "proof": "seen live before the fixes; on the final code by the limits tests, with an edit between two sleeps passing"
+  },
+  {
+   "item": "on a card marked UI yes the agent reports one early picture, which the Lead looks at before the review and may turn the direction once",
+   "proof": "Not proven: the rule is in the texts of the card agent and the Lead, but no live run showed them following it, and code does not enforce it"
+  }
+ ]
 }
