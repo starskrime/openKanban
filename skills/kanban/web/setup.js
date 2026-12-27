@@ -21,7 +21,7 @@
   var INSTALLS = {
     superpowers: "Install or update Superpowers (a plugin install).",
     speckit: "Install or update GitHub Spec Kit with uv, then run specify init in this folder.",
-    bmad: "Install or update the BMAD Method with Node."
+    bmad: "Nothing for BMAD: the project keeps the version it has."
   };
   var ROLES = {
     orchestrator: ["Orchestrator and card agents", "The session you talk to and the one agent per card that runs every role as a skill. A session change applies from the next session."]
@@ -203,7 +203,6 @@
     var then = [];
     if (cfg.framework === "speckit") then.push("Spec Kit: Claude checks for uncommitted changes first and may ask you to commit, because specify init --force can replace files it manages.");
     if (cfg.framework === "superpowers" || cfg.tools.indexOf("ponytail") >= 0) then.push("Run /reload-plugins afterwards so the new plugin loads.");
-    if (cfg.framework === "bmad") then.push("BMAD: you may be asked to run one command yourself.");
     if (then.length) { after.appendChild(el("h3", null, "You may need to")); list(after, then); }
   }
   function list(parent, items) {

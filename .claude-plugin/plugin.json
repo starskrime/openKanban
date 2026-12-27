@@ -1,7 +1,7 @@
 {
   "name": "openkanban",
   "version": "0.84.2",
-  "description": "A backlog.md Kanban board that Claude works one card at a time through to ship, following the framework you pick per project (Superpowers, Spec Kit, BMAD or none).",
+  "description": "A backlog.md Kanban board that Claude works one card at a time through to ship, following the framework you pick per project (Superpowers, Spec Kit or none).",
   "author": {
     "name": "starskrime"
   },
@@ -14,7 +14,6 @@
     "workflow",
     "superpowers",
     "spec-kit",
-    "bmad",
     "subagents"
   ],
   "icon": "./.claude-plugin/icon.png"

@@ -1,6 +1,6 @@
 # openKanban
 
-A Claude Code plugin that turns a `backlog.md` file into a Kanban board (Backlog, Doing, Ready for review, QA, Blocked, Shipped) and works it through to ship: one card at a time by default, or up to four at once. It follows the framework you pick per project: Superpowers, GitHub Spec Kit, BMAD Method, or none. (It was called claude-kanban; the old GitHub URL redirects.)
+A Claude Code plugin that turns a `backlog.md` file into a Kanban board (Backlog, Doing, Ready for review, QA, Blocked, Shipped) and works it through to ship: one card at a time by default, or up to four at once. It follows the framework you pick per project: Superpowers, GitHub Spec Kit, or none. (It was called claude-kanban; the old GitHub URL redirects.)
 
 ## Install
 
@@ -84,7 +84,7 @@ Committed with the project. No file means framework `none` and these defaults:
   "release_commands": [] }
 ```
 
-- `framework`: `superpowers`, `speckit`, `bmad` or `none`.
+- `framework`: `superpowers`, `speckit` or `none` (`bmad` still works in projects that already use it).
 - `parallel`: the WIP limit, 1 to 4. Each card has its own worktree; cards ship one at a time, and one card's Blocked leaves the others running.
 - `models.orchestrator.model`: one model (`opus`, `sonnet`, `haiku`, `inherit`) for your session and every card agent. Setup writes it to `.claude/settings.json`; it applies from the next session, or `/model` now.
 - `prompt_optimizer`: `/kanban backlog add` keeps your words verbatim and adds a `Prompt:` line (goal, scope, constraints, acceptance check); later steps are checked against your words.
@@ -113,7 +113,7 @@ In Claude Code builds with mods (tested on 2.1.332), a band above the prompt sho
 
 - **Superpowers**: brainstorming, writing-plans, worktrees, executing-plans, code review, finishing a branch.
 - **Spec Kit**: `/speckit-specify`, `-clarify`, `-plan`, `-tasks`, `-analyze`, `-implement`; specs in `specs/NNN-*/`.
-- **BMAD**: clarify, PRD, architecture, story, dev, code review, with the skills your installed version has.
+- **BMAD** (only projects already on it; setup no longer offers it): clarify, PRD, architecture, story, dev, code review, with the skills your installed version has.
 - **None**: a short plan, a build with the `openkanban:implementer` skill, one review, ship.
 
 With `steps: true`, each framework's required steps are logged with `board.py step`; evidence, the ship gate and archive refuse while one is missing (`--skip "<why>"` is the recorded escape).

@@ -122,7 +122,9 @@ def make_server(root, setup):
 
         def route(self, path, post, body):
             def setup_payload(fresh):
-                return {"config": load_config(root), "tools": TOOLS, "frameworks": FRAMEWORKS,
+                config = load_config(root)
+                return {"config": config, "tools": TOOLS,
+                        "frameworks": [f for f in FRAMEWORKS if f != "bmad" or config["framework"] == "bmad"],  # not offered; a project on it keeps it
                         "models": MODELS, "defaults": DEFAULTS,
                         "project": project, "fresh": fresh,
                         "graphify_available": bool(shutil.which("graphify") or shutil.which("uv") or shutil.which("pipx"))}

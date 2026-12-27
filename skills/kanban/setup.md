@@ -6,13 +6,12 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 
 1. **Board.** Run `board.py init`. It creates `backlog.md` only if missing. If it exits 1, the project has a `backlog.md` without a `Board:` line and init changed nothing: show the user its message (move or rename the file, or add the skeleton by hand) and **stop setup here**. Read `board.py config` and offer what is set as the defaults below.
 
-2. **Framework.** Ask: Superpowers (recommended: the board follows its steps with the board's own limits), GitHub Spec Kit, BMAD Method, or None.
+2. **Framework.** Ask: Superpowers (recommended: the board follows its steps with the board's own limits), GitHub Spec Kit, or None. If `board.py config` already says `bmad`, also offer to keep it, and install nothing for it.
 
 3. **Install the latest of the chosen one.** If it is already installed, update it instead.
    - Superpowers: `claude plugin install superpowers@claude-plugins-official --scope project`. If the `claude` CLI is missing or it fails, tell the user to run `/plugin install superpowers@claude-plugins-official` and then `/reload-plugins`.
    - After any CLI plugin install (even a successful one), tell the user to run `/reload-plugins` (or start a new session) before using it: the running session does not see it until then.
    - Spec Kit (needs `uv`; if absent, tell the user to install it from https://docs.astral.sh/uv/ and stop this step): `uv tool install --force specify-cli`, then `specify version`. Before `specify init`, run `git status --porcelain`: on a dirty tree ask whether to commit first, because `--force` may replace files at its managed paths (it never touches app code). Then `specify init --here --force --non-interactive --integration claude`.
-   - BMAD (needs Node 20+): check the latest version with `npm view bmad-method version`. v6: run `npx -y bmad-method@latest install --help`, then install non-interactively with the flags it lists, for this directory and Claude Code. v7 (skills-based): `npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'` and `npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'` (it may ask for the coding tool: Claude Code), then ask the `bmad` skill for "bmad setup" after `/reload-plugins`. If it can only run interactively, give the user the exact command to run with the `!` prefix in this session and wait for them to say it is done.
    - None: nothing to install.
    Afterwards show what it added (`git status --short`).
 
@@ -31,7 +30,7 @@ Interactive, per project, safe to run again. Ask with AskUserQuestion; each ques
 
 6. **Write `.claude/kanban.json`** (keep other keys if the file exists; `graphify` is true when the user took the graphify default):
 ```json
-{ "version": 1, "framework": "superpowers|speckit|bmad|none", "graphify": false, "prompt_optimizer": false,
+{ "version": 1, "framework": "superpowers|speckit|none", "graphify": false, "prompt_optimizer": false,
   "models": { "orchestrator": { "model": "opus" } },
   "tests": "", "release": [], "release_commands": [], "gates": [], "notify": { "desktop": false, "bell": false, "command": "" } }
 ```

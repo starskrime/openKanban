@@ -779,6 +779,7 @@ def check_08_setup(call, raw, read, shutil, web, write):
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:
                 assert call(srv, tok, "/api/setup")[1].get("fresh") is True, "no kanban.json yet"
+                assert call(srv, tok, "/api/setup")[1]["frameworks"] == ["superpowers", "speckit", "none"], "setup does not offer BMAD"
                 assert call(srv, tok, "/api/setup")[1].get("graphify_available") == bool(shutil.which("graphify") or shutil.which("uv") or shutil.which("pipx")), "graphify_available"
                 assert call(srv, tok, "/api/ping", {}) == (200, {"ok": True})
                 good = {"framework": "bmad", "tools": ["ponytail"], "prompt_optimizer": True, "tests": "make test", "release": [],
@@ -808,6 +809,13 @@ def check_08_setup(call, raw, read, shutil, web, write):
                 srv.shutdown()
                 srv.server_close()
             assert srv.exit_code == 0  # saved
+            srv, tok = make_server(web, True)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                assert "bmad" in call(srv, tok, "/api/setup")[1]["frameworks"], "a project already on BMAD keeps it"
+            finally:
+                srv.shutdown()
+                srv.server_close()
             srv, tok = make_server(web, True)
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:

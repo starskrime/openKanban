@@ -35,7 +35,7 @@ UPDATES = {
     "superpowers": {"run": ["claude plugin update superpowers@claude-plugins-official -s project -y"], "after": "/reload-plugins"},
     "speckit": {"run": ["uv tool install --force specify-cli"],
                 "ask": ["specify init --here --force --non-interactive --integration claude"]},
-    "bmad": {"run": [], "note": "v6: npx -y bmad-method@latest install (flags from --help); v7: the npx skills add commands in setup.md; use what setup detected"},
+    "bmad": {"run": [], "note": "v6: npx -y bmad-method@latest install (flags from --help); v7: npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*' and npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'; use the version the project has"},
     "graphify": {"run": ["uv tool install --upgrade graphifyy", "graphify update ."]},
     "ponytail": {"run": ["claude plugin update ponytail@ponytail -s project -y"], "after": "/reload-plugins"},
 }

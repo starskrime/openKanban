@@ -1,6 +1,6 @@
 # Flow: BMAD Method (steps 3 to 8)
 
-Needs BMAD in the project (`/kanban setup` installs it). Names differ between v6 and v7: list what is installed (`ls .claude/skills .claude/commands 2>/dev/null | grep -i bmad`) and use the names present. Answer every question an agent or workflow asks as "my call". `_bmad/` and `_bmad-output/` are committed. Everything not listed here is as card.md steps 3 to 8 say.
+For projects already on BMAD (`/kanban setup` no longer offers it). Names differ between v6 and v7: list what is installed (`ls .claude/skills .claude/commands 2>/dev/null | grep -i bmad`) and use the names present. Answer every question an agent or workflow asks as "my call". `_bmad/` and `_bmad-output/` are committed. Everything not listed here is as card.md steps 3 to 8 say.
 
 ## 3. Size
 A `small` card skips step 4 and uses a build skill that takes a plain change (v7: `bmad-build`) or the plain flow's step 6.
