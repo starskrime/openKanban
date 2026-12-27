@@ -408,7 +408,7 @@ def selftest_third_stop():
             assert picked(0, "", held + small)[:2] == (1, []), ("held for another reason", stops, tokens)
         _put(d, ".git/kanban-spend/one/.limit", '{"stops": "x"}')
         assert picked(1, "", held + small) == (0, ["Small"], 0), "a broken file blocks nothing"
-        for why in ("stuck 3 times in build", "thrashed 2 times in build"):  # far under its limit, no stop before
+        for why in ("stuck 3 times in build", "thrashed 2 times in build", "Stuck 4 times"):  # far under its limit, no stop before
             out = held.replace("stopped at its limit 3 times", why)
             shutil.rmtree(os.path.join(d, ".git/kanban-spend/one"), ignore_errors=True)
             _agent(d, "s1")

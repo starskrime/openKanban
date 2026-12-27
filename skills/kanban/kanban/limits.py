@@ -66,7 +66,7 @@ def gave_up(root, card):
     from .flow import hold_reason  # lazy: flow imports hooks
     slug = card_slug(card, set())
     try:
-        if re.match(r"(stuck 3|thrashed 2) times in ", hold_reason(card)):
+        if re.match(r"(stuck|thrashed) \d+ times\b", hold_reason(card), re.I):
             return any(spent(root, slug))
         return (_read_json(_stop_file(root, slug)) or {}).get("stops", 0) >= STOPS - 1 and bool(at_limit(root, slug))
     except (TypeError, AttributeError):  # a broken file
