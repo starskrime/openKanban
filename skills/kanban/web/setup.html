@@ -34,6 +34,15 @@
         <p class="form-error" id="err-tools" role="alert"></p>
       </fieldset>
 
+      <fieldset class="section" aria-describedby="help-skills">
+        <legend>Skill sets</legend>
+        <p class="help" id="help-skills">What Claude loads at the start of every session in this project. Untick what this project does not need: Claude will not see it here. Your other projects do not change, and running setup again turns a set back on.</p>
+        <div id="skills"></div>
+        <p class="help" id="skills-context" role="status"></p>
+        <p class="help">To switch off a single connector or MCP server, type <code>/mcp</code> in Claude Code.</p>
+        <p class="form-error" id="err-skills" role="alert"></p>
+      </fieldset>
+
       <fieldset class="section" aria-describedby="help-ship">
         <legend>Tests and ship steps</legend>
         <p class="help" id="help-ship">What runs before a card counts as done, and what happens when work ships.</p>

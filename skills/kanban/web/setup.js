@@ -10,6 +10,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var BOARD = location.pathname === "/setup";  // served by the board server (Configuration button), not by serve --setup
+  var skillsOff = {}, contextNow = null, contextTimer = null, contextAsk = 0;
   var S = null, project = "", baseline = "", saving = false, finished = false, pingTimer = null;
 
   var FRAMEWORKS = {
@@ -57,11 +58,12 @@
       build();
       $("form").hidden = false; setStatus("");
       baseline = JSON.stringify(collect());
-      if (BOARD) boardMode(); else startPing();
+      if (BOARD) boardMode(); else { startPing(); measure(); }
     }).catch(function () { loadFail(BOARD ? "Could not reach the board server. Open the board again with /kanban web." : "Could not reach the setup server. It may have ended: run /kanban setup again."); });
   }
   function boardMode() {
     $("tools").parentNode.hidden = true;  // installs need the terminal
+    $("skills").parentNode.hidden = true;
     $("after").parentNode.hidden = true;
     $("cancel").hidden = true;
     Array.prototype.forEach.call(document.querySelectorAll("#fw input"), function (r) { r.disabled = true; });
@@ -101,6 +103,17 @@
       var d = el("span", "choice__desc", m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : ""); d.id = "td-" + k;
       box.append(el("span", "choice__name", m ? m[1] : k), d); label.append(b, box); tools.appendChild(label);
     });
+
+    var skills = $("skills"); skills.textContent = ""; skillsOff = {};
+    (S.skill_sets || []).forEach(function (s, i) {
+      var label = el("label", "choice"), b = el("input"), box = el("span"), d = el("span"); d.id = "sd-" + i;
+      b.type = "checkbox"; b.value = s.id; skillsOff[s.id] = !s.on;
+      b.setAttribute("aria-describedby", d.id);
+      b.addEventListener("input", function () { skillsOff[s.id] = !b.checked; });
+      d.append(el("span", "choice__desc", s.about), el("span", "choice__desc", ""));
+      box.append(el("span", "choice__name", s.name), d); label.append(b, box); skills.appendChild(label);
+    });
+    if (S.skill_error) $("err-skills").textContent = S.skill_error + ". The rest of this page can still be saved.";
 
     $("tests").value = c.tests || "";
     $("ship").value = (c.release || []).join("\n");
@@ -151,6 +164,30 @@
     });
   }
 
+  // ---- skill sets
+  function lockedBy(s, framework, tools) {  // why this set stays on, or ""
+    return s.plugin === "openkanban" ? "Always on: this is the board itself."
+      : s.plugin && (s.plugin === framework || framework === "bmad" && s.plugin.indexOf("bmad") === 0) ? "Stays on: it is the framework you chose."
+      : tools.indexOf(s.plugin) >= 0 ? "Stays on: you chose it under Tools." : "";
+  }
+  function offNow(framework, tools) {
+    return (S.skill_sets || []).filter(function (s) { return skillsOff[s.id] && !lockedBy(s, framework, tools); });
+  }
+  function measure() {  // Claude Code's own count takes a few seconds; only the newest answer is shown
+    if (BOARD || S.skill_error) return;
+    var off = collect().skills_off, ask = ++contextAsk, same = JSON.stringify(off) === JSON.stringify(JSON.parse(baseline).skills_off);
+    var say = function (msg) { if (ask === contextAsk) $("skills-context").textContent = msg; };
+    if (same && contextNow) return say("Starting context: about " + contextNow + " tokens (Claude Code's own estimate).");
+    say("Measuring the starting context…");
+    Promise.all([contextNow || api("/api/context", {}).then(function (r) { return r.body.tokens; }),
+      same ? "" : api("/api/context", { skills_off: off }).then(function (r) { return r.body.tokens; })]).then(function (t) {
+      contextNow = t[0] || contextNow;
+      say(!t[0] || (!same && !t[1]) ? "The starting context could not be measured. Type /context in a new session to see it."
+        : same ? "Starting context: about " + t[0] + " tokens (Claude Code's own estimate)."
+        : "Starting context: about " + t[0] + " tokens now, about " + t[1] + " with your choice, from the next session (Claude Code's own estimate).");
+    }).catch(function () { say(""); });
+  }
+
   // ---- read the form
   function lines(id) {
     return $(id).value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
@@ -160,10 +197,11 @@
     Object.keys(S.defaults.models).forEach(function (r) {
       models[r] = { model: $("m-" + r).value };
     });
-    var f = document.querySelector("input[name=fw]:checked");
+    var f = document.querySelector("input[name=fw]:checked"), framework = f ? f.value : "none";
+    var tools = Array.prototype.map.call(document.querySelectorAll("#tools input:checked"), function (b) { return b.value; });
     return {
-      framework: f ? f.value : "none", models: models,
-      tools: Array.prototype.map.call(document.querySelectorAll("#tools input:checked"), function (b) { return b.value; }),
+      framework: framework, models: models, tools: tools,
+      skills_off: BOARD || S.skill_error ? undefined : offNow(framework, tools).map(function (s) { return s.id; }),
       prompt_optimizer: $("opt").checked, parallel: Number($("parallel").value), tests: $("tests").value.trim(),
       release: lines("ship"), release_commands: lines("block"), release_per: $("per-run").checked ? "run" : "card",
       gates: Array.prototype.map.call(document.querySelectorAll("#gates input:checked"), function (b) { return b.value; }),
@@ -184,6 +222,14 @@
   function refresh() {
     var cfg = collect();
     $("models-summary").textContent = modelsSummary(cfg);
+    (S.skill_sets || []).forEach(function (s, i) {
+      var why = lockedBy(s, cfg.framework, cfg.tools), b = $("skills").children[i].firstChild;
+      b.disabled = !!why; b.checked = !!why || !skillsOff[s.id];
+      $("sd-" + i).lastChild.textContent = why || "Unticking removes: " + s.removes + ".";
+    });
+    var picked = JSON.stringify(cfg.skills_off);
+    if (baseline && picked !== refresh.picked) { clearTimeout(contextTimer); contextTimer = setTimeout(measure, 800); }
+    refresh.picked = picked;
     var after = $("after"); after.textContent = "";
     var installs = [];
     if (INSTALLS[cfg.framework]) installs.push(INSTALLS[cfg.framework]);
@@ -195,6 +241,8 @@
     var files = [".claude/kanban.json (these choices)"];
     if (cfg.tools.indexOf("graphify") >= 0) files.push("CLAUDE.md (a short graphify note)");
     if (cfg.models.orchestrator.model !== "inherit") files.push(".claude/settings.json (the orchestrator model)");
+    if (JSON.stringify(cfg.skills_off) !== JSON.stringify((S.skill_sets || []).filter(function (s) { return !s.on; }).map(function (s) { return s.id; })) && !S.skill_error)
+      files.push(".claude/settings.local.json (the skill sets; yours alone, not committed)");
     files.push(".gitignore (a few lines under an openKanban marker)");
     list(after, files);
     after.appendChild(el("h3", null, "Commit"));
@@ -230,11 +278,12 @@
   }
 
   // ---- errors
-  var ERR_FIELDS = ["fw", "tools", "tests", "ship", "block", "models", "opt", "gates", "ready", "done", "notify", "parallel"];
+  var ERR_FIELDS = ["fw", "tools", "skills", "tests", "ship", "block", "models", "opt", "gates", "ready", "done", "notify", "parallel"];
   function clearErrors() { ERR_FIELDS.forEach(function (k) { $("err-" + k).textContent = ""; }); }
   function fieldFor(msg) {
     if (/^framework/.test(msg)) return "fw";
     if (/^tools/.test(msg)) return "tools";
+    if (/^skills|settings\.local\.json/.test(msg)) return "skills";
     if (/^Not a valid pattern|^release_commands/.test(msg)) return "block";
     if (/^tests|^release/.test(msg)) return "tests";
     if (/^gates/.test(msg)) return "gates";
@@ -252,7 +301,7 @@
       $("err-" + k).textContent = msg;
       if (k === "models") $("models-details").open = true;
       setStatus("");
-      var t = { fw: "fw", tools: "tools", tests: "tests", ship: "ship", block: "block", models: "models-details", opt: "opt", parallel: "parallel" }[k];
+      var t = { fw: "fw", tools: "tools", skills: "skills", tests: "tests", ship: "ship", block: "block", models: "models-details", opt: "opt", parallel: "parallel" }[k];
       var target = $(t); if (target) { if (target.scrollIntoView) target.scrollIntoView({ block: "center" }); if (/^(tests|block|ship|opt|parallel)$/.test(t)) target.focus(); }
     } else formErr(msg);
   }
@@ -283,6 +332,7 @@
     var sum = $("result-sum"); sum.textContent = "";
     var items = ["Framework: " + (FRAMEWORKS[cfg.framework] || [cfg.framework])[0],
       "Tools: " + (cfg.tools.length ? cfg.tools.join(", ") : "none"),
+      S.skill_error ? "Skill sets: not changed" : "Skill sets switched off, from the next session: " + (offNow(cfg.framework, cfg.tools).map(function (s) { return s.name; }).join(", ") || "none"),
       "Test command: " + (cfg.tests || "from CLAUDE.md"),
       "Ship steps: " + (cfg.release.length ? cfg.release.join("; ") : "merge fast-forward to main and push"),
       "Release: " + (cfg.release_per === "run" ? "once per run" : "with every card"),

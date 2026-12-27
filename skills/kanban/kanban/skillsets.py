@@ -64,14 +64,15 @@ def _sets(root):
             sets.append({"id": ident, "name": name, "about": about, "removes": removes, "on": on,
                          "plugin": ident.split("@")[0] if "@" in ident else "", "writes": writes})
 
-    names = [p.split("@")[0] for p in plugins]
     for ident, folder in sorted(plugins.items()):
         manifest = _read_json(os.path.join(folder, ".claude-plugin", "plugin.json")) or {}
-        name = ident.split("@")[0]
-        add(ident, ident if names.count(name) > 1 else name, str(manifest.get("description") or ""), _plugin_removes(folder, manifest), (("enabledPlugins", ident), False))
+        add(ident, ident.split("@")[0], str(manifest.get("description") or ""), _plugin_removes(folder, manifest), (("enabledPlugins", ident), False))
+    names = [s["name"] for s in sets]
+    for s in sets:  # the same plugin from two marketplaces
+        s["name"] = s["id"] if names.count(s["name"]) > 1 else s["name"]
     # Without its workflow-authoring skill the Workflow tool loads 6.6k more tokens of instructions than the skills save, so they go together (measured with 2.1.358).
     add("claude-builtin", "Claude's built-in skills", "Come with Claude Code: code review, charts, settings help and more.",
-        "all of them, and the Workflow tool, whose long instructions would load in their place",
+        "all of them, and the Workflow tool (many agents run from one script), which would otherwise load more text than the skills save",
         (("disableBundledSkills",), True), (("disableWorkflows",), True), (("enabledPlugins", "cc-plugin-plugin-authoring@builtin"), False))
     synced = sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(glob.escape(home), "skills", "synced", "*", "*", "SKILL.md")))
     if synced or local.get("syncClaudeAiSkills") is False:
@@ -102,7 +103,7 @@ def planned(root, off, keep):
     new = copy.deepcopy(local)
     for s in sets:
         if s["id"] in off:
-            if s["plugin"] in ["openkanban"] + keep:
+            if s["plugin"] in ["openkanban"] + keep or ("bmad" in keep and s["plugin"].startswith("bmad")):
                 raise BoardError("skills: %s stays on: it is openKanban, the chosen framework or a chosen tool" % s["name"])
             for path, value in s["writes"]:
                 (new.setdefault(path[0], {}) if path[1:] else new)[path[-1]] = value
@@ -143,6 +144,7 @@ def starting_context(root, settings=None):
             extra = ["--setting-sources", "user,project", "--settings", os.path.join(folder, "settings.json")]
         try:
             out = subprocess.run([claude, "-p", "/context", "--output-format", "json", "--no-session-persistence"] + extra, cwd=root, timeout=60,
+                                 env=dict(os.environ, MCP_CONNECTION_NONBLOCKING="0"),  # else 1 count in 4 came before every connector had answered
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True).stdout
             return re.search(r"\*\*Tokens:\*\* ([\d.]+[km]?) /", json.loads(out)["result"]).group(1)
         except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):

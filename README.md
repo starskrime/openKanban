@@ -15,7 +15,7 @@ Then, in your project:
 /kanban setup
 ```
 
-Setup is interactive and safe to re-run. It creates `backlog.md`, asks for the framework (and installs it), the model, optional tools (graphify, ponytail), your test command and ship steps, writes `.claude/kanban.json` and updates `.gitignore`.
+Setup is interactive and safe to re-run. It creates `backlog.md`, asks for the framework (and installs it), the model, optional tools (graphify, ponytail), which skill sets this project loads, your test command and ship steps, writes `.claude/kanban.json` and updates `.gitignore`.
 
 ## Upgrading from kanban@kanban-plugins
 
@@ -121,6 +121,7 @@ With `steps: true`, each framework's required steps are logged with `board.py st
 ## Tools
 
 - **graphify** (optional): setup installs it, builds a code-only map (no model calls) and tells agents in `CLAUDE.md` to use `graphify query` / `explain` instead of reading whole files.
+- **Skill sets**: setup lists what Claude loads here (your plugins, Claude's built-in skills, the skills and connectors from claude.ai), all on at first. What you switch off leaves this project's context from the next session, and setup shows the starting context before and after (Claude Code's own estimate). The choice is yours alone, in `.claude/settings.local.json`; run setup again to turn a set back on. openKanban, your framework and the tools you chose stay on. Switching off the built-in skills also switches off the Workflow tool.
 - **ponytail** (optional): setup installs it at project scope. `board.py tools` lists what setup can install.
 
 ## Updating
