@@ -8,6 +8,7 @@ For the card agent; the Lead reads only § Scratchpad template. `board.py` means
 4. **Spec and plan** (project cards): `board.py approval <slug> spec`.
 5. **Isolate**: from up-to-date main, `git worktree add -b <branch> .claude/worktrees/<slug> main` (instead of `main` the branch the card's words tell you to build on, then rebase on main); `board.py move` writes the card's `Branch:` from the scratchpad's `## Branch`.
 6. **Build**: as the plan says. Done lines are `- [x] <item> — <commit>` or `- [ ] <item>`; a project card's tasks go in with `board.py task <slug> "<name>"` and are ticked with `board.py task <slug> <n> done <commit>`, which the board counts. `<slug>.json` beside the scratchpad holds phase, tasks and proofs; `board.py` writes it, so leave it alone.
+   On a card marked `UI: yes.`, once the first version works, take one picture of its main screen, save it outside the repo, and put `Early picture: <path>` (or `none: <why>`) in the scratchpad's Notes and in your report: the Lead looks at it and may turn the direction once.
 7. **Review**: rebase, then `board.py move <slug> review`, which ends the build agent; the Lead has the branch reviewed and runs `board.py reviewed <slug>`. The next card agent fixes the real findings and runs `board.py move <slug> qa`, refused before a review; a red run: `board.py move <slug> doing`. Then QA:
    - `board.py evidence <slug> --tests "<cmd>" --result "<last output line>" --check "<Accept item> :: <proof>"`, one `--check` per Accept item, in its exact words; the proof says what you saw when you used it ("tests pass" is refused). No browser tool for a UI item: when the card has no `UI: yes.`, add it after its `Size:`, commit and reply "Phase done: qa", and the Lead sends an agent with a browser; with it, say so in the proof and name what you checked instead.
 8. **Ship**:
@@ -17,6 +18,12 @@ For the card agent; the Lead reads only § Scratchpad template. `board.py` means
    - After `Shipped <slug> as vX.Y.Z` (or `Merged <slug> for vX.Y.Z`, which the Lead releases at the end of the run): check the merge on main and the card's Shipped entry, run `board.py cleanup <branch>` from the main checkout (must print Clean), commit, `board.py notify shipped "<title>" --detail "<version>" --slug <slug>`; with `graphify: true` also `graphify update .`.
 
 Commit the scratchpad on main only after spec and plan, before ship and before any long wait; `board.py move` commits it with the card.
+
+## UI checks
+- `limits.ui_minutes` in kanban.json (default 5, `0` is no limit) is for the whole card: looking, filming and measuring, every feature, device and repeat; building the app does not count, so build in a command of its own.
+- The hook counts browser tools, opened pictures, screenshot and simulator commands (`simctl io`, `launch`, `openurl`), and scripts outside the repo that run them. It cannot see a script in the background or a check inside the project's own scripts or tests: count those yourself. It refuses the next look, so one long script can run over.
+- Used up: stop looking and go on. In `board.py evidence` the proof of what you did not see is "Not proven: <what>, the UI minutes were used up", and `## Release` names it too.
+- What you saw broken is never "not proven": fix it and show that with a test, or take it out of this card and add it with `board.py add`.
 
 ## Save for a pause
 When a gate or the hook says the board is paused, or the card is at its limit (then `wip(kanban): limit — <title>`, and reply as the hook says): put maybe-secret files in `.git/info/exclude` and name them under In flight; commit `wip(kanban): paused — <title>` on the card's branch (no branch yet: commit the draft spec and plan on main); complete and commit the scratchpad; run `board.py verify` until "Nothing would be lost."; reply that you paused.
