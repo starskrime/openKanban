@@ -52,6 +52,8 @@ Fix the findings that are real, in one round; then QA and ship.
 - my call: the direction is a line `my call (limit <n>): ...` under Decisions, checked by the hook at dispatch — why: it makes the Lead write its decision
 - my call: at the limit git, board.py (not selftest), Edit, Write and .md reads still pass — why: that is what saving needs; a test run chained after git also passes (shortcut noted in limits.py)
 - my call: a card in Phase ship is exempt at every stop, also from the third-stop refusal — why: a ship whose agent died must be finished
+- my call (lead): after the third stop the work goes on without the user: the Lead carries the branch into the first smaller card and repoints After: lines, instead of a bare HOLD — why: the user said the platform decides, and both the finished work and the cards waiting on it would be stranded
+- my call (lead): an unnamed dispatch counts as the only in-flight card's when it is a card agent; any other agent type counts, and is stopped, only when its description names the card — why: the two reviews disagreed; an Explore helper must not be refused, and an unnamed card agent must not be missed
 
 ## Plan
 1. SendMessage guard: the agent's stage is recorded at its first call; refuse when its card left flight, another card is named, or the stage is past.
