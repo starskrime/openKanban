@@ -13,7 +13,7 @@ feat/ui-checks-have-a-limit-and-waits-cost-one-call
 .claude/worktrees/ui-checks-have-a-limit-and-waits-cost-one-call
 
 ## Head
-none
+b010e73b43e425b5e919a98a4a4eb73d5bfea70c
 
 ## Plan
 1. limits.py: count UI seconds per agent from its transcript, refuse UI looks at `ui_minutes`, refuse a second short sleep in a row; tests first in test_limits.py.
@@ -22,25 +22,25 @@ none
 4. Live check with a copy of the plugin, haiku.
 
 ## Step
-6 Build, task 1 of 3
+7 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] Task 1 limits.py and tests
-- [ ] Task 2 hook matcher
-- [ ] Task 3 rules and docs
+- [x] Task 1 limits.py and tests — 58e005c
+- [x] Task 2 hook matcher — 58e005c
+- [x] Task 3 rules and docs — b010e73
 - [ ] review
-- [ ] tests
+- [ ] QA
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-Write the failing tests in tests/test_limits.py, then limits.py.
+Review by the openkanban:reviewer agent; then a fresh agent fixes the findings, does QA and ships.
 
 ## Decisions
 - my call (lead): the early picture is looked at by the orchestrator, not sent to the user; the orchestrator may send the agent back once with a changed direction — why: the user said the platform decides
@@ -55,7 +55,7 @@ Write the failing tests in tests/test_limits.py, then limits.py.
 none
 
 ## Tests
-none
+`python3 skills/kanban/board.py selftest limits` (also reads, parallel after the rebase; watch, paths, locks, archive, groups before it): "selftest passed" on b010e73b
 
 ## External state
 none
@@ -67,6 +67,11 @@ none
 - A wait costs one call when the command runs in the background and the agent is woken at its end, or when one foreground command waits inside itself (at most 10 minutes); many short sleeps each re-read the whole context.
 - A review of the v0.88.0 code written after its own review is running; its findings reach this card at the fix stage if they are small.
 - QA accident of the last card: test agents whose plugin was loaded from this repo's worktree took this repo for their project and committed on main. Load the plugin from a copy outside the repo and check `git log main` afterwards.
+
+- Measured with the branch's code on ocean's logs (165 cards): 30 cards went over 5 UI minutes, 924 UI minutes in all; a second short sleep in a row would have been refused 10 times. Undercounted: many throwaway check scripts are gone now, so their runs read as no look.
+- Hook time per call, median of 20: 0.069 s on the branch, 0.067 s on main.
+- Live check (haiku, plugin copy outside the repo, ui_minutes 1, a stand-in MCP server named playwright): second short sleep refused, waiting loop passed; browser, picture and script passed before the minute was used, picture and browser refused after it; git and python passed. main here kept only this card's commits.
+- Not seen by code: checks run in the background, checks inside the project's own scripts and tests; one long script can run over, since only the next look is refused. The early picture and its one change of direction are rules, not code.
 
 ## Release
 none
