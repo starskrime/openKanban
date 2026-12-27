@@ -5,7 +5,8 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Card agents get only the skills the orchestrator names** (asked 2026-12-27) — user: "why subagents which openKanban creates has this skills ? only skills hat is needed to subagent will be drived by orchesrator agent to subagent.". Size: ?. Phase: intake. Scratchpad: `docs/superpowers/scratchpads/card-agents-get-only-the-skills-the-orchestrator-names.md`.
+- **Card agents get only the skills the orchestrator names** (asked 2026-12-27) — user: "why subagents which openKanban creates has this skills ? only skills hat is needed to subagent will be drived by orchesrator agent to subagent.". Size: small. Phase: build. Risk: changes the tools of the agent that ships cards. Scratchpad: `docs/superpowers/scratchpads/card-agents-get-only-the-skills-the-orchestrator-names.md`.
+  Accept: a card agent lists no installed skills and starts with less than half of today's context; `board.py brief <slug>` names the skill files for the card's framework and stage, plus any the Lead adds, and the agent reads them without the Skill tool; a card marked `UI: yes.` gets an agent that opens a page in a browser
   Prompt: Give openkanban:card a tools allowlist without the Skill tool, so installed skills are not listed in its context; board.py brief names the file paths of the skills the orchestrator picks for that card, plus one or two marked only if needed, and the agent reads those. Keep the card-lead preload and the browser tools a UI card needs for QA. Check: measure the agent's starting context before and after, and take one real card from start to ship. Measured 2026-12-27 on Haiku in a bare test: 27.9k before, 9.3k after.
 
 ## Ready for review

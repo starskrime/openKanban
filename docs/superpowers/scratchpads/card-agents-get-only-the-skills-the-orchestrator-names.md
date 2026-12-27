@@ -7,22 +7,22 @@ user: "why subagents which openKanban creates has this skills ? only skills hat 
 Give openkanban:card a tools allowlist without the Skill tool, so installed skills are not listed in its context; board.py brief names the file paths of the skills the orchestrator picks for that card, plus one or two marked only if needed, and the agent reads those. Keep the card-lead preload and the browser tools a UI card needs for QA. Check: measure the agent's starting context before and after, and take one real card from start to ship. Measured 2026-12-27 on Haiku in a bare test: 27.9k before, 9.3k after.
 
 ## Branch
-none
+feat/card-agents-get-only-the-skills-the-orchestrator-names
 
 ## Worktree
-none
+.claude/worktrees/card-agents-get-only-the-skills-the-orchestrator-names
 
 ## Head
 none
 
 ## Step
-3 Size
+6 Build
 
 ## Steps
 none
 
 ## Done
-- [ ] size
+- [x] size
 - [ ] build
 - [ ] review
 - [ ] tests
@@ -32,10 +32,15 @@ none
 none
 
 ## Next action
-Read agents/card.md, the brief code in skills/kanban/kanban/steps.py and skills/card-lead/SKILL.md, then size the card.
+Build in the worktree: skill paths in board.py brief, agents card and card-ui, then the texts, then the live check.
 
 ## Decisions
 - the lead proposed this design on 2026-12-27 and the user said to add it as a card: a fixed tools list without Skill, skill file paths in the brief, one or two marked only if needed, browser tools only for UI cards (probably a second agent definition, since tools are fixed in the agent file)
+- my call: small, one build, plan below instead of a spec — why: the design was settled with the user's OK at intake; most files are one-line text changes
+- my call: Risk set — why: it changes what the agent that ships cards can do
+- my call: `UI: yes.` on the card (written while sizing) selects `openkanban:card-ui` — why: tools are fixed per agent file, and only sizing knows whether an Accept item needs a browser
+- my call: defaults by framework and stage come from board.py, the Lead adds others with `--skill <name>` — why: the brief decides, and no agent has to search
+- Plan: (1) skill_path and the Skills block in the brief, step brief too; (2) agents/card.md tools list, agents/card-ui.md, hooks that match both; (3) card-lead, implementer, card.md, flows, reference, SKILL.md, README; (4) selftest groups archive_steps, git_safety, watch; (5) live check with haiku
 
 ## Open findings
 none
