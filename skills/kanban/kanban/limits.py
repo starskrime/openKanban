@@ -10,7 +10,7 @@ import shutil
 import time
 from datetime import datetime
 
-from .base import _read_json, common_file, read_text, write_atomic
+from .base import _read_json, common_file, git, read_text, write_atomic
 from .config import DEFAULTS, load_config
 from .hooks import CARD_PREFIX
 from .model import Board, card_slug, card_slugs, shipping_title
@@ -57,6 +57,15 @@ def forget(root, card):
         write_atomic(_stop_file(root, slug), json.dumps({"old": old}))
 
 
+def gave_up(root, card):
+    """True when the card is over its limit with no direction left (its third stop), until forget."""
+    slug = card_slug(card, set())
+    try:
+        return (_read_json(_stop_file(root, slug)) or {}).get("stops", 0) >= STOPS - 1 and bool(at_limit(root, slug))
+    except (TypeError, AttributeError):  # a broken file
+        return False
+
+
 def _split(text):
     """The words of each command in this shell text, without leading keywords and assignments."""
     lex = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
@@ -95,6 +104,8 @@ def _plain(command):
     text = re.sub(r"<<-?[ \t]*(['\"]?)([\w.-]+)\1([^\n]*)\n(?:.*?\n)??[ \t]*\2[ \t]*$", r"\3", command, flags=re.S | re.M)  # a here-document is text
     text = re.sub(r"^\s*#.*$", "", text.replace("\\\n", " "), flags=re.M)
     for name, value in re.findall(r"(?:^|[\s;&(])(\w+)=(\"[^\"\n]*\"|'[^'\n]*'|[^\s;&|]+)", text):
+        if "$(" in value:
+            continue  # what it prints is not known here; saves() judges the command inside
         text = re.sub(r"\$(?:%s\b|\{%s\})" % (name, name), lambda m: value.strip("\"'"), text)
     return text
 
@@ -292,8 +303,9 @@ def limit_reason(root, call):
     if not over or _shipping(root, slug):
         return _ui_reason(root, slug, call) or _nap_reason(root, slug, who, call)
     now, stop = time.time(), _read_json(_stop_file(root, slug)) or {}
-    write_atomic(_stop_file(root, slug), json.dumps(dict(stop, first=stop.get("first") or now, last=now)))
     asked = call.get("tool_input") or {}
+    ships = re.search(r"board\.py\W* ship\b", _plain(str(asked.get("command") or "")))  # its five minutes start again: it may wait for another card's ship
+    write_atomic(_stop_file(root, slug), json.dumps(dict(stop, first=now if ships else stop.get("first") or now, last=now)))
     if call.get("tool_name") in ("Edit", "Write") or str(asked.get("file_path")).endswith(".md") or saves(str(asked.get("command") or "")):
         return ""  # recorded above, so the watch sees an agent that only says it saves
     return ('This card is at its limit (%s), so stop here. Nothing is lost: git, `board.py` (not selftest), Edit, Write and reading a .md file still pass, not chained with other commands. If only `board.py ship` is left, run it. '
@@ -335,8 +347,11 @@ def dispatch_reason(root, slug, pad):
     stop = _read_json(_stop_file(root, slug)) or {}
     n = stop.get("stops", 0) + 1
     if n >= STOPS:
-        return ('"%s" stopped at its limit %d times (%s): no more agents for it. Ask nobody: move it to the Backlog with `HOLD: stopped at its limit %d times.`, '
-                "add what is left as smaller cards with `board.py add`, the first one's words naming this card's branch to build on and the finished work there, which ships with it, point every `After:` that names this card to that first one, commit, and pick the next card." % (slug, n, over, n))
+        tree = os.path.join(root, ".claude", "worktrees", slug)
+        dirty = os.path.isdir(tree) and git(tree, "status", "--porcelain").stdout.strip()
+        first = "First commit the uncommitted files in %s as `wip(kanban): limit \u2014 <title>`, maybe-secret ones put in `.git/info/exclude` instead, or the smaller card does not get them. " % tree if dirty else ""
+        return ('"%s" stopped at its limit %d times (%s): no more agents for it. Ask nobody. %sMove it to the Backlog with `HOLD: stopped at its limit %d times.`, '
+                "add what is left as smaller cards with `board.py add`, the first one's words naming this card's branch to build on and the finished work there, which ships with it, point every `After:` that names this card to that first one, commit, put that first one at the top of the Backlog with `board.py move \"<its title>\" top`, and run `board.py pick`, which gives a `--cards` run this card's slot back." % (slug, n, over, first, n))
     if not any(line.startswith("my call (limit %d):" % n) and line not in stop.get("old", ()) for line in _directions(pad)):
         return ('"%s" is at its limit (%s), stop %d of %d. Decide the direction yourself, ask nobody: %sa smaller slice with the rest as a new card, or ship with the unproven part named. '
                 'Write it in its scratchpad\'s Next action, and under Decisions as "my call (limit %d): <direction> — why: <reason>", commit, then dispatch again.'
@@ -347,7 +362,7 @@ def dispatch_reason(root, slug, pad):
 
 def ignored(root, slug, since):
     """True when an agent still tried to work 5 minutes after it was told to stop, or (no `since`) when the card is at its limit."""
-    if not at_limit(root, slug):
+    if not at_limit(root, slug) or _shipping(root, slug):
         return False
     stop = _read_json(_stop_file(root, slug)) or {}
     return since is None or stop.get("last", 0) > since and stop["last"] - stop.get("first", 0) >= 300
