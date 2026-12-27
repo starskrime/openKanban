@@ -16,7 +16,8 @@ feat/setup-chooses-which-skills-a-project-uses
 6eaf197
 
 ## Step
-7 Review
+
+7 Review: report in
 
 ## Steps
 none
@@ -34,7 +35,8 @@ none
 none
 
 ## Next action
-Review phase: `openkanban:reviewer` on the branch diff `main...feat/setup-chooses-which-skills-a-project-uses`, against the three Accept items.
+
+Fix the findings that are real, in one round; then QA and ship.
 
 ## Decisions
 - my call (lead): the words "should be part of context att all" mean should NOT be part of it — why: the user asked in the same talk why agents carry skills they do not need; told so twice, no correction so far
@@ -49,7 +51,23 @@ Review phase: `openkanban:reviewer` on the branch diff `main...feat/setup-choose
 - my call: hooks are not switched off while counting — why: what plugins add by hooks is about 7k of the count; `/context` does not fire UserPromptSubmit, so no board event is lost
 
 ## Open findings
-none
+
+- `skills/kanban/setup.md:21` (Accept item broken, terminal path): Superpowers or ponytail was unticked in an earlier setup, and is now chosen as the framework or tool. The user takes the recommended "Keep all as they are", so step 6 (`:39`) never runs `skill-sets set`. The `false` in `settings.local.json` overrides the project-scope install, and the chosen framework stays off. The browser path is right, because Save always switches it on. Fix: in 4b, if the chosen framework or tool is listed with `on: false`, always run `skill-sets set` in step 6; on "keep", pass the ids of the other sets that are off now.
+- `skills/kanban/setup.md:21` with `skills/kanban/kanban/cli.py:274`: 4b says "If it exits 1, show its message and skip". `skill-sets` has no `except BoardError`, so `main` (`cli.py:455`) prints `board.py: ...` and returns 2. With a broken, committed or linked `settings.local.json`, the documented skip does not match. Fix: write "exits non-zero" in 4b.
+- Minor, `skills/kanban/web/setup.js:231`: the count starts 800 ms after a tick and takes about 3 s. A user who saves sooner never sees before and after, or "could not measure", because Save hides the form and ends the server. Fix: have `setup.md` step 0 say to type `/context` in a new session if the page showed no count.
+- Minor, `skills/kanban/kanban/skillsets.py` `planned()`: if the user had already set `disableWorkflows: true`, switching the built-in set off and on again deletes it. Fix: say so in the README, or accept it.
+- Rest of the branch: scope matches the user's words, and I found no guard or test removed. Refusals happen before any write, and the page and server both lock openKanban, the framework and chosen tools.
+- Unproven by tests: the terminal questions (prose only), the `bmad` prefix lock, and "a new session lists none", which rests on the builder's live run.
+- Not checked: I ran nothing. `starting_context` starts a real `claude -p` in the project. If `/context` fires `UserPromptSubmit`, our `title` hook would consume unread web-board events (`cards.py:64`), so check that once on a project with a board.
+- Verdict: changes needed. Fix the first two (both in `/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/setup-chooses-which-skills-a-project-uses/skills/kanban/setup.md`); the minors are optional. No second review needed.
+- Accept 1 broken (terminal):** in `/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/setup-chooses-which-skills-a-project-uses/skills/kanban/setup.md:21,39`, "Keep all skill sets as they are" never runs `skill-sets set`.
+- Failure:** Superpowers or ponytail was unticked earlier. The user re-runs setup, picks it as framework or tool, then answers Keep. `enabledPlugins.<id>: false` stays in `settings.local.json` and overrides the project-scope install, so the chosen framework stays off. The browser page handles this case correctly.
+- Fix:** in 4b and 6, if the chosen framework or a chosen tool is `on: false`, also run `skill-sets set` on Keep, with the other sets that are off now and `--keep` per tool.
+- Minor, `setup.md:21`:** it says "If it exits 1, show its message and skip", but `skill_sets_command` raises `BoardError`, and `cli.py:457` returns 2 for that. A broken or committed `settings.local.json` misses the skip rule. Fix: say "exits non-zero".
+- Minor, `skills/kanban/kanban/skillsets.py` (`planned`):** if the user already had their own `disableWorkflows: true`, switching the built-in set off and on again deletes it, and the Workflow tool returns. Fix: say so in a `shortcut:` comment, or remove that key only if setup wrote it.
+- Accept items 2 and 3 hold in the code, and `test_skillsets.py` covers kept keys, git ignore, choice shown again, turning back on, refusals, and measured or not measured. "A new session lists none of them" rests only on the builder's live run. The terminal question flow has no recorded check. No guard or test was removed, and I found nothing unasked-for or irreversible.
+- Verdict: changes needed (the first finding; the other two are small and can go in the same edit).
+- Not checked: I ran no tests, and I did not confirm how Claude Code itself treats these settings keys.
 
 ## Tests
 2026-12-27, branch head: `selftest skillsets board web groups paths` passed. Full suite not run (release does).
