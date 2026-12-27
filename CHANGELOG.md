@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.88.0] - 2026-12-27
+
+### Added
+- A card can no longer run away with tokens. Each card has a limit over all its agents, reviews included: 20M tokens (cached reads count) or 240 minutes of work. Change it in `.claude/kanban.json`: `"limits": {"tokens": 20000000, "minutes": 240}`; `0` means no limit.
+- At the limit the card's agent saves its work and stops. Nobody asks you: the orchestrator writes down how the card goes on (a narrower step, a smaller slice, or ship what is proven) and a fresh agent gets half a limit more. This can happen twice.
+- At the third stop the card goes on HOLD and what is left becomes smaller cards. The first one starts from the finished work and ships it, and the board goes on with it. You need to do nothing.
+- Card agents are no longer reused for the next stage or for another card, a main cause of the 48M card: every call read the whole old conversation again. A nudge to an agent in its own stage still passes.
+- A ship, a review and helpers that are not the card's are not stopped. A missing setting or an unreadable log blocks nothing.
+- `board.py watch` shows what each card in flight has used.
+- `HOLD:` on a line of its own under a card now holds it too.
+- Not covered yet: browser tools are not stopped by themselves, only at the agent's next command, file read or search. A time limit for UI checks comes in a follow-on card.
+- This covers part of the held idea "Per-card token and cost budget with a circuit breaker"; that card stays on HOLD.
+
 ## [0.87.0] - 2026-12-27
 
 ### Added
