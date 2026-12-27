@@ -263,7 +263,7 @@ def _count(root, slug, who, path):
             when = datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00")).timestamp() if row.get("timestamp") else last
             gap = min(max(when - last, 0), GAP) if last else 0
             seconds, last = seconds + gap, when
-            blocks = [b for b in (message or {}).get("content") or [] if isinstance(b, dict)]
+            blocks = [b for b in (message or {}).get("content") or [] if isinstance(b, dict) and row.get("type") in ("assistant", "user")]  # other rows repeat old calls
             if look:
                 ran = any(b.get("type") == "tool_result" for b in blocks)
                 gap = gap if ran else min(gap, look[1])

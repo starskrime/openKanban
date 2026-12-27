@@ -216,6 +216,9 @@ def selftest_ui_minutes():
         log("a1", 1500, "user", {"type": "text", "text": "a nudge much later"})
         use("a1", 1510, 1520, command="ls")
         assert ui("a1") == 170, ("building is not checking, and an idle agent does not look", ui("a1"))
+        log("a1", 1521, "api-request-blob", {"type": "tool_use", "name": "Bash", "input": {"command": shot}})  # Claude Code logs what it sent, old calls too
+        log("a1", 1540, "assistant", {"type": "text", "text": "done"})
+        assert ui("a1") == 170, ("a repeated row is no call", ui("a1"))
         use("a2", 0, 129, tool="mcp__playwright__browser_snapshot")
         log("a2", 129, "assistant", {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}})
         assert ui("a2") == 129 and _call(d, "a2", command=shot) == "", "a second short of 5 minutes"
