@@ -84,6 +84,7 @@ Commit this scratchpad, `board.py ship a-card-cannot-run-away-with-tokens` in it
   - ordinary work: a project without a board, an unnamed Explore and an `other:` helper beside a card at its limit: nothing refused. A paused board refuses an unnamed helper as it did before
   - release under way, by calling the hook directly: the shipping card's agent, git push, the reviewer, a helper and the Lead pass; another card at its limit is still stopped
 - hook time on 82d7cb9, median of 25: 0.067 s before, 0.068 s after
+- ship, first try: stopped, as the evidence named `board.py` without its path (exit 127); not a code failure, the command is corrected
 - not live: a browser agent, the time limit (minutes), a real 20M card
 
 ## External state
