@@ -13,19 +13,19 @@ feat/setup-chooses-which-skills-a-project-uses
 .claude/worktrees/setup-chooses-which-skills-a-project-uses
 
 ## Head
-none
+6eaf197
 
 ## Step
-6 Build, task 1 of 3
+7 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] Task 1 find, save and measure
-- [ ] Task 2 setup page
-- [ ] Task 3 terminal setup and docs
+- [x] Task 1 find, save and measure
+- [x] Task 2 setup page
+- [x] Task 3 terminal setup and docs
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -34,7 +34,7 @@ none
 none
 
 ## Next action
-Task 1 of the plan: write tests/test_skillsets.py first.
+Review phase: `openkanban:reviewer` on the branch diff `main...feat/setup-chooses-which-skills-a-project-uses`, against the three Accept items.
 
 ## Decisions
 - my call (lead): the words "should be part of context att all" mean should NOT be part of it — why: the user asked in the same talk why agents carry skills they do not need; told so twice, no correction so far
@@ -45,12 +45,15 @@ Task 1 of the plan: write tests/test_skillsets.py first.
 - my call: the terminal asks what to leave OUT, not what to keep — why: a terminal question cannot start with everything ticked, so an empty answer must switch nothing off
 - my call: not on the board's Configuration page — why: the card says setup; that page already sends installs there
 - my call: refuse when settings.local.json is committed or links outside the project — why: writing it would change other people's or other projects' settings
+- my call: count with MCP_CONNECTION_NONBLOCKING=0 — why: without it 3 of 12 counts came before the connectors had answered (28.2k in place of 32.1k); with it 0 of 12
+- my call: hooks are not switched off while counting — why: what plugins add by hooks is about 7k of the count; `/context` does not fire UserPromptSubmit, so no board event is lost
 
 ## Open findings
 none
 
 ## Tests
-none
+2026-12-27, branch head: `selftest skillsets board web groups paths` passed. Full suite not run (release does).
+Live, throwaway folder, Claude Code 2.1.358: page at 1280 and 390 px, no console errors, no sideways scroll; three groups unticked, Save kept `permissions`; a new Haiku session listed no built-in (only the /doctor command), anthropic or connector entries and no Workflow tool; estimate 32.1k -> 19.7k; `skill-sets set` with no ids put everything back on; superpowers refused while it is the framework; a broken settings.local.json was left as it was and the rest of setup saved.
 
 ## External state
 none
@@ -69,6 +72,8 @@ none
 - ponytail is offered as a setup tool and superpowers as the framework: a chosen one must never be switched off by the skills question.
 - v0.86.0 took the skills list out of card agents, so this card is about the main session and other agents.
 - The installed plugin is 0.84.2: a live check of this change needs --plugin-dir on the worktree.
+- Build: new `kanban/skillsets.py`, `tests/test_skillsets.py`; changed config.py, skills.py, cli.py, base.py, web.py, setup.html, setup.js, setup.md, README.md. CHANGELOG is for the ship phase: say one framework per project stays (user asked, not answered) and that built-in skills off also removes the Workflow tool.
+- Known limits: skills in ~/.claude/skills (such as graphify) are not a set; a plugin switched off here, then uninstalled, then installed again stays off until setup runs again.
 
 ## Release
 none
