@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Card agents get only the skills the orchestrator names** (asked 2026-12-27) — user: "why subagents which openKanban creates has this skills ? only skills hat is needed to subagent will be drived by orchesrator agent to subagent.". Size: small. Phase: qa. Risk: changes the tools of the agent that ships cards. Scratchpad: `docs/superpowers/scratchpads/card-agents-get-only-the-skills-the-orchestrator-names.md`. Branch: `feat/card-agents-get-only-the-skills-the-orchestrator-names`.
-  Accept: a card agent lists no installed skills and starts with less than half of today's context; `board.py brief <slug>` names the skill files for the card's framework and stage, plus any the Lead adds, and the agent reads them without the Skill tool; a card marked `UI: yes.` gets an agent that opens a page in a browser
-  Prompt: Give openkanban:card a tools allowlist without the Skill tool, so installed skills are not listed in its context; board.py brief names the file paths of the skills the orchestrator picks for that card, plus one or two marked only if needed, and the agent reads those. Keep the card-lead preload and the browser tools a UI card needs for QA. Check: measure the agent's starting context before and after, and take one real card from start to ship. Measured 2026-12-27 on Haiku in a bare test: 27.9k before, 9.3k after.
 
 ## Backlog
 
@@ -32,6 +29,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Card agents get only the skills the orchestrator names** — v0.86.0 (2026-12-27): Card agents start with about half the context: they no longer see your installed skills. Their brief names, by file path, the few skill files the card needs (`board.py brief <slug> --skill <name>` adds one). Story: `docs/superpowers/cards/card-agents-get-only-the-skills-the-orchestrator-names.md`.
 - **README matches how cards are worked** — v0.84.1 (2026-12-22): The README describes the board as it works now: three agents per card, the new web board, and the real default settings. Story: `docs/superpowers/cards/readme-matches-how-cards-are-worked.md`.
 - **Tokens, agent and diff on the card** — v0.84.0 (2026-12-22): A card being worked shows which agent has it, the tokens used so far and when it was last active. Its window has a Diff tab with everything changed so far, files not yet in git included. Story: `docs/superpowers/cards/tokens-agent-and-diff-on-the-card.md`.
 - **Empty orange pill and double progress** — v0.83.1 (2026-12-22): The empty pill in the header is gone, and a card shows its progress once. Story: `docs/superpowers/cards/empty-orange-pill-and-double-progress.md`.
@@ -39,7 +37,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **One main button per card** — v0.82.0 (2026-12-22): Each card on the web board has one main button; the rest sit under More, which works from the keyboard. The header's Pause menu uses the same code. Story: `docs/superpowers/cards/one-main-button-per-card.md`.
 - **Metrics as one line on the web board** — v0.81.0 (2026-12-22): The flow metrics are now one line on the web board that you can open; the board remembers your choice. Story: `docs/superpowers/cards/metrics-as-one-line-on-the-web-board.md`.
 - **Needs you comes first on the web board** — v0.80.0 (2026-12-22): What waits on you now comes first on the web board: a Needs you panel lists each card with the button that moves it on. Story: `docs/superpowers/cards/needs-you-comes-first-on-the-web-board.md`.
-- **Web board shows the whole flow** — v0.79.0 (2026-12-22): The web board shows all six columns side by side on a laptop; empty columns shrink to make room. Story: `docs/superpowers/cards/web-board-shows-the-whole-flow.md`.
 
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.

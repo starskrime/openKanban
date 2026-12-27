@@ -1,29 +1,25 @@
 # Scratchpad: Card agents get only the skills the orchestrator names
 
+## Card line
+
+- **Card agents get only the skills the orchestrator names** (asked 2026-12-27) — user: "why subagents which openKanban creates has this skills ? only skills hat is needed to subagent will be drived by orchesrator agent to subagent.". Size: small. Phase: qa. Risk: changes the tools of the agent that ships cards. Scratchpad: `docs/superpowers/scratchpads/card-agents-get-only-the-skills-the-orchestrator-names.md`. Branch: `feat/card-agents-get-only-the-skills-the-orchestrator-names`.
+  Accept: a card agent lists no installed skills and starts with less than half of today's context; `board.py brief <slug>` names the skill files for the card's framework and stage, plus any the Lead adds, and the agent reads them without the Skill tool; a card marked `UI: yes.` gets an agent that opens a page in a browser
+  Prompt: Give openkanban:card a tools allowlist without the Skill tool, so installed skills are not listed in its context; board.py brief names the file paths of the skills the orchestrator picks for that card, plus one or two marked only if needed, and the agent reads those. Keep the card-lead preload and the browser tools a UI card needs for QA. Check: measure the agent's starting context before and after, and take one real card from start to ship. Measured 2026-12-27 on Haiku in a bare test: 27.9k before, 9.3k after.
+
 ## Card
+
 user: "why subagents which openKanban creates has this skills ? only skills hat is needed to subagent will be drived by orchesrator agent to subagent." (asked 2026-12-27). Size: ?. Spec and plan: none yet.
 
 ## Prompt
+
 Give openkanban:card a tools allowlist without the Skill tool, so installed skills are not listed in its context; board.py brief names the file paths of the skills the orchestrator picks for that card, plus one or two marked only if needed, and the agent reads those. Keep the card-lead preload and the browser tools a UI card needs for QA. Check: measure the agent's starting context before and after, and take one real card from start to ship. Measured 2026-12-27 on Haiku in a bare test: 27.9k before, 9.3k after.
 
-## Branch
-feat/card-agents-get-only-the-skills-the-orchestrator-names
-
-## Worktree
-.claude/worktrees/card-agents-get-only-the-skills-the-orchestrator-names
-
-## Head
-
-6ea2bc28e6594b133ce2f5c06cf541aabf9f6175
-
-## Step
-
-8 Ship
-
 ## Steps
+
 none
 
 ## Done
+
 - [x] size
 - [x] build — 5c0bcbc
 - [x] review: both reports in, all three findings fixed in one round — 6ea2bc2
@@ -31,14 +27,8 @@ none
 - [x] QA: one throwaway card from size to ship with this branch's plugin
 - [ ] ship
 
-## In flight
-none
-
-## Next action
-
-Run `board.py ship`, then check main, origin and the tag.
-
 ## Decisions
+
 - the lead proposed this design on 2026-12-27 and the user said to add it as a card: a fixed tools list without Skill, skill file paths in the brief, one or two marked only if needed, browser tools only for UI cards (probably a second agent definition, since tools are fixed in the agent file)
 - my call: small, one build, plan below instead of a spec — why: the design was settled with the user's OK at intake; most files are one-line text changes
 - my call: Risk set — why: it changes what the agent that ships cards can do
@@ -55,9 +45,11 @@ none (all three fixed: `brief` without a slug prints the usage, `UI: yes.` on it
 `python3 skills/kanban/board.py selftest archive` -> selftest passed (archive); `selftest paths` -> selftest passed (paths); on 6ea2bc2
 
 ## External state
+
 none
 
 ## Notes
+
 - Why it happens: agents/card.md has only disallowedTools (Agent, Task, Workflow), so the agent inherits every other tool, Skill included, and Claude Code then lists all installed skills.
 - Measured 2026-12-27, Haiku, bare folder, agent with card-lead preloaded: today's definition 27.9k starting tokens and 62 skills listed; `tools: Bash, Read, Edit, Write, Grep, Glob` 9.3k and 0 listed; the same plus ToolSearch and one connector (`mcp__<server>__*`) 10.0k and 0 listed.
 - `skills:` preload still loads when Skill is not in `tools`. The agent read superpowers' test-driven-development SKILL.md by path.
@@ -97,6 +89,3 @@ Lesson candidate: Measure a context saving in the user's real setup, connectors 
 - Card agents start with about half the context: they no longer see your installed skills. Their brief names, by file path, the few skill files the card needs (`board.py brief <slug> --skill <name>` adds one).
 - Card agents no longer have the Skill tool, and no connected (MCP) tools such as mail, calendar or docs. The only exception: a card marked `UI: yes.` goes to the new `openkanban:card-ui` agent, which also has these browsers: Claude in Chrome, the Claude desktop browser, Playwright, Chrome DevTools and Puppeteer.
 - To get this, update the plugin and run `/reload-plugins`.
-
-## Ledger
-none
