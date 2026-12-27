@@ -7,8 +7,8 @@
   },
   {
    "name": "Setup page",
-   "done": false,
-   "commit": ""
+   "done": true,
+   "commit": "6eaf197"
   },
   {
    "name": "Terminal setup and docs",
