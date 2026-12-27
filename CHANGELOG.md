@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.89.0] - 2026-12-27
+
+### Added
+- This version replaces v0.88.0.
+- UI checks have a limit: 5 minutes for each card, all agents, pictures and repeats together. Then the next browser, screenshot or simulator look is refused. The agent does not ask you: it goes on and names what it did not get to see. Tests, builds and git still run.
+- Change it with `limits.ui_minutes` in `.claude/kanban.json`; 0 is no limit.
+- What code still does not see: checks that run in the background, checks inside the project's own scripts and tests, and some scripts that use their own helper file. The other way round, a command that writes a browser test into a file can be refused after the limit; writing the file with the editor works. One long script can run over, since only the next look is refused. A command that builds and looks is not counted, only refused once the minutes are used up.
+- Waiting costs one call: a second short sleep in a row is refused, and the message shows how to wait in one command. A loop that waits passes.
+- On a card marked `UI: yes` the agent reports one early picture. The Lead looks at it before the review and may change the direction once. This is a rule for the agents; code does not enforce it.
+- A card that is stuck three times no longer waits for you: the Lead gives it a new direction. This too is a rule.
+- "Not proven" items now have an open box in the evidence.
+- Fixes to v0.88.0: a card that is shipping is not reported as over its limit; a `--cards` run gets its slot back when a card stops for the third time; the third stop names uncommitted files so they are saved; saving with `SHA=$(git ...)` is allowed at a limit.
+
 ## [0.88.0] - 2026-12-27
 
 ### Added
