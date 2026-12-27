@@ -1,6 +1,6 @@
 # Backlog
 
-Board: paused (2026-12-22)
+Board: running
 Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
