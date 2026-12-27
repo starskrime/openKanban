@@ -13,12 +13,15 @@ none
 none
 
 ## Step
-3 Size (blocked: card not on the board, base branch missing)
+3 Size (blocked: card not on the board, base branch missing; gate re-checked, still refused)
 
 ## Steps
 none
 
 ## Done
+- [x] Gate checked: `board.py gate count-characters` refused (exit 1)
+- [x] Base branch checked: `feat/count-lines-too` absent locally and on origin
+- [x] words.py / test_words.py checked: absent at repo root of main
 - [ ] Size and accept
 - [ ] Task 1 --chars
 - [ ] Ship
