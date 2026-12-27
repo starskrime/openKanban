@@ -5,7 +5,8 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **UI checks have a limit and waits cost one call** (asked 2026-12-27) — user: "Second part of the card A card cannot run away with tokens: limit UI checking to 5 minutes by default (a setting) for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call instead of many. Where code cannot enforce one, say so and make it one short rule.". Size: ?. Phase: intake. After: `A card cannot run away with tokens`.
+- **UI checks have a limit and waits cost one call** (asked 2026-12-27) — user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: ?. Phase: intake. After: `A card cannot run away with tokens`. Scratchpad: `docs/superpowers/scratchpads/ui-checks-have-a-limit-and-waits-cost-one-call.md`.
+  Prompt: Second part of the card A card cannot run away with tokens: limit UI checking to 5 minutes by default (a setting) for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call instead of many. Where code cannot enforce one, say so and make it one short rule. The orchestrator decides at a limit and never asks the user.
 
 ## Ready for review
 
