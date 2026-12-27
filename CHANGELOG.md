@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.85.0] - 2026-12-27
+
+### Changed
+- `/kanban setup` no longer offers the BMAD Method: choose Superpowers, GitHub Spec Kit or None. A project already on BMAD keeps working and can keep it when setup runs again; setup no longer installs or updates BMAD.
+
 ## [0.84.2] - 2026-12-22
 
 ### Fixed
