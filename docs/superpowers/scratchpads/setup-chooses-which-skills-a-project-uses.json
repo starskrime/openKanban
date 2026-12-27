@@ -9,6 +9,11 @@
    "name": "Setup page",
    "done": false,
    "commit": ""
+  },
+  {
+   "name": "Terminal setup and docs",
+   "done": false,
+   "commit": ""
   }
  ]
 }
