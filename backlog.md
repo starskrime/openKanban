@@ -5,11 +5,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-## Ready for review
-
-- **UI checks have a limit and waits cost one call** (asked 2026-12-27) — user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: small. Risk: the hook refuses more calls, in every project with a board. Phase: review. After: `A card cannot run away with tokens`. Scratchpad: `docs/superpowers/scratchpads/ui-checks-have-a-limit-and-waits-cost-one-call.md`. Branch: `feat/ui-checks-have-a-limit-and-waits-cost-one-call`.
+- **UI checks have a limit and waits cost one call** (asked 2026-12-27) — user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: small. Risk: the hook refuses more calls, in every project with a board. Phase: build. After: `A card cannot run away with tokens`. Scratchpad: `docs/superpowers/scratchpads/ui-checks-have-a-limit-and-waits-cost-one-call.md`. Branch: `feat/ui-checks-have-a-limit-and-waits-cost-one-call`.
   Accept: after limits.ui_minutes (5 by default, 0 is none) a card agent's next browser, screenshot or simulator look is refused with the way on, asking nobody, while tests, builds and git pass; a second short sleep in a row is refused with the way to wait in one call, and a waiting loop passes; on a card marked UI yes the agent reports one early picture, which the Lead looks at before the review and may turn the direction once
   Prompt: Second part of the card A card cannot run away with tokens: limit UI checking to 5 minutes by default (a setting) for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call instead of many. Where code cannot enforce one, say so and make it one short rule. The orchestrator decides at a limit and never asks the user.
+
+## Ready for review
 
 ## QA
 
