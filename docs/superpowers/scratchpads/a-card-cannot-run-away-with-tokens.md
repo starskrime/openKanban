@@ -1,29 +1,32 @@
 # Scratchpad: A card cannot run away with tokens
 
 ## Card
-user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead" (asked 2026-12-27, two messages). Size: ?. Spec and plan: none yet.
+user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead" (asked 2026-12-27, two messages). Size: small (slice 1 of 2). Spec: none; plan: below.
 
 ## Prompt
 Stop a card from using far more tokens and time than its work needs, enforced by code and without asking the user: the orchestrator decides. Refuse to reuse a card agent for a new stage or another card; give each card a token and time limit (start from 10M tokens read or 2 hours, set in kanban.json); at the limit the agent saves its state and stops, and the orchestrator picks the direction itself (fresh agent, narrower scope, split, or ship with the unproven part named) and records it as my call; limit UI checking to 5 minutes for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call, not many. Only irreversible acts the run did not approve still wait for the user. Check: replayed on the numbers of ocean's mini-app-bar-shrinks card, the limits would have stopped it early, and a normal card is not disturbed.
 
 ## Branch
-none
+feat/a-card-cannot-run-away-with-tokens
 
 ## Worktree
-none
+.claude/worktrees/a-card-cannot-run-away-with-tokens
 
 ## Head
 none
 
 ## Step
-3 Size
+6 Build, task 1 of 4
 
 ## Steps
 none
 
 ## Done
-- [ ] size
-- [ ] build
+- [x] size
+- [ ] Task 1 refuse agent reuse
+- [ ] Task 2 count and limit
+- [ ] Task 3 the Lead's direction and the third stop
+- [ ] Task 4 watch, settings text, role rules
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,12 +35,25 @@ none
 none
 
 ## Next action
-Read hooks.py, watch.py, tokens.py (transcript_usage) and flow.py brief, and how the web board counts a card's tokens (v0.84.0), then size the card.
+Build task 1 test first: kanban/limits.py, called from hooks.hook.
 
 ## Decisions
 - the user: the platform is autonomous, it does not ask; the orchestrator gives the direction at a limit
 - my call (lead): the limits are settings in kanban.json with defaults of 10M tokens read and 2 hours per card — why: the median ocean card read about 10M after 0.84.2 with heavier agents; check the default against real cards before keeping it
 - my call (lead): the early picture is looked at by the orchestrator, not sent to the user — why: the user said not to ask
+
+- my call: defaults 20M tokens and 240 minutes of working time, not 10M and 2 hours — why: of 31 ocean cards since 12-21, 17 were over 10M and 12 over 2 hours; 3 were over 20M and 3 over 4 hours, the runaway one among them (72.6M, 676 min with its reused agent)
+- my call: working time is each agent's own time, a gap counting at most 10 minutes — why: a pause or a sleeping laptop is not work, and no foreground command runs longer
+- my call: after a stop each new agent gets half a limit more, twice; the third stop takes the card out — why: a card cannot loop on limits, and nobody is asked
+- my call: only card agents are stopped, the reviewer is counted but not stopped — why: a review cut in half is paid and lost
+- my call: slice 1 only (reuse refusal, limits); UI time limit, first picture and one-call waits are a follow-on card
+- my call: the direction is a line `my call (limit <n>): ...` under Decisions, checked by the hook at dispatch — why: it makes the Lead write its decision
+
+## Plan
+1. SendMessage guard: the agent's stage is recorded at its first call; refuse when its card left flight, another card is named, or the stage is past.
+2. kanban/limits.py: count each agent's transcript from where the last call stopped (one small file per agent in the git dir), limits from kanban.json, refuse at the limit except saving calls; never during ship.
+3. Dispatch guard: direction line needed at stops 1 and 2, none after 3; pick from Backlog starts a fresh count.
+4. watch shows use and an agent that goes on past its limit; reference, SKILL, card-lead, README; live check.
 
 ## Open findings
 none
