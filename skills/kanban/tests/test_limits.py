@@ -6,9 +6,11 @@ import shutil
 import tempfile
 
 from kanban.base import git, read_text
+from kanban.cards import hold_card
 from kanban.config import load_config
 from kanban.flow import pick
 from kanban.hooks import hook
+from kanban.limits import saves
 from kanban.model import Board
 from kanban.watch import watch_rows
 
@@ -47,8 +49,8 @@ def _turn(d, who, tokens, n, at=0):
         f.write((json.dumps(row) + "\n") * 2)
 
 
-def _agent(d, who, card="one", kind="openkanban:card"):
-    _put(d, ".git/log/subagents/agent-%s.meta.json" % who, json.dumps({"agentType": kind, "description": "card:%s: lead" % card}))
+def _agent(d, who, card="one", kind="openkanban:card", said=None):
+    _put(d, ".git/log/subagents/agent-%s.meta.json" % who, json.dumps({"agentType": kind, "description": said or "card:%s: lead" % card}))
     _turn(d, who, 1, 1)
 
 
@@ -71,6 +73,7 @@ def selftest_reuse():
             assert _call(d, who, command="ls") == ""
         for who in ("b1", "b2", "r1", "e1", "nobody", "main", "../x"):
             assert say(who) == "", ("a nudge in its own stage, or another agent", who, say(who))
+            assert _call(d, tool="SendMessage", to=who, summary="card:one: nudge", message="card: fix the header") == "", "words after card: are no card"
         assert "board.py brief two" in say("b1", card="two"), say("b1", card="two")
         assert say("e1", card="two") == "", "not a card agent"
         for phase in ("review", "fix", "qa"):  # the card went on
@@ -78,6 +81,7 @@ def selftest_reuse():
             for who in ("b1", "b2"):
                 assert "board.py brief one" in say(who, "your next stage is fix, QA and ship"), (phase, who, say(who))
             assert "board.py brief one" in _call(d, tool="SendMessage", to="b1", message="other: next stage"), "other: is no way round"
+            assert "board.py brief one" in say(" b1 "), "Claude Code trims the id"
             assert say("r1") == "" and say("e1") == ""
         _agent(d, "f1")
         assert _call(d, "f1", command="ls") == "" and say("f1") == ""
@@ -94,6 +98,44 @@ def selftest_reuse():
         assert say("f1", card="two") == "", "unreadable: let through"
     finally:
         shutil.rmtree(d)
+
+
+def selftest_unnamed_agents():
+    """With one card in flight a card agent that names no card is that card's; any other unnamed agent is left alone."""
+    d = _repo({"tokens": 1000, "minutes": 0})
+    one = "# P\n\nBoard: running\n\n## Doing\n\n%s\n## Backlog\n\n## Blocked\n\n## Shipped\n"
+    try:
+        _put(d, "backlog.md", one % (CARD % ("One", "build", "one")))
+        for who, kind, said in (("c1", "openkanban:card", "build it"), ("c2", "openkanban:card", "card: fix the header"), ("c3", "openkanban:card", "other: size test"),
+                                ("e1", "Explore", "find the parser"), ("e2", "Explore", "card: fix the header"), ("t1", "general-purpose", "card:one: tests"),
+                                ("r1", "openkanban:reviewer", "card:one: review")):
+            _agent(d, who, kind=kind, said=said)
+            assert _call(d, who, command="ls") == "", who
+            _turn(d, who, 1000, 2)
+        for who, stopped in (("c1", True), ("c2", True), ("t1", True), ("c3", False), ("e1", False), ("e2", False), ("r1", False)):
+            assert bool(_call(d, who, command="npm test")) == stopped, (who, _call(d, who, command="npm test"))
+        for kind, said, refused in (("openkanban:card", "go on", True), ("openkanban:card", "card: fix the header", True), ("general-purpose", "card:one: tests", True),
+                                    ("openkanban:reviewer", "card:one: review", False), ("Explore", "find the parser", False), ("Explore", "other: x", False)):
+            assert bool(_call(d, tool="Agent", description=said, prompt="p", subagent_type=kind)) == refused, (kind, said)
+        _put(d, "backlog.md", one % (CARD % ("Two", "build", "two")))
+        assert _call(d, "c1", command="npm test") == "", "its card left flight"
+        assert "no longer in flight" in _call(d, tool="SendMessage", to="c1", message="now this one"), "it stays the first card's agent"
+        assert not os.path.exists(os.path.join(d, ".git/kanban-spend/two/c1.json"))
+    finally:
+        shutil.rmtree(d)
+
+
+def selftest_saving():
+    """At the limit a command passes only when it saves and every part of it is git, board.py or plain text work."""
+    for ok in ("git add -A && git commit -m wip", "cd /x/git/app && git status --short | head -5; git log -1 2>&1", "git -C /x commit -qm 'fix (limit); npm test'",
+               "git commit -m \"$(cat <<'EOF'\nwip(kanban): limit \u2014 it's saved; npm test\n\nCo-Authored-By: x\nEOF\n)\"", 'python3 "/p/board.py" move one review', 'B="/p q/board.py"; python3 "$B" verify',
+               "echo .env >> .git/info/exclude", "cat >> docs/scratchpads/one.md <<'EOF'\n- npm test; it's red\nEOF\ngit add docs", "sed -n '1,40p' /p/card.md",
+               "# save\ngit add a \\\n  b\ngit push", "for f in a b; do git add $f; done", "(cd /x && git stash list) || true", "GIT_EDITOR=true git rebase --continue", "/usr/bin/git diff | grep -c x"):
+        assert saves(ok), ok
+    for no in ("cd /Users/x/git/app && npm test", "cd ~/git/app; npm test", "git status; npm test", "git status && npm test", "npm test | git hash-object --stdin", "git status\nnpm test",
+               "npm test # git", "git status & npm test", 'git commit -m "$(npm test)"', "python3 /p/board.py selftest watch", "python3 /p/board.py verify; pytest", "pytest git", "echo git", "ls /x/git",
+               "", "git commit -m 'open", "bash -c 'git status; npm test'", "npm test > docs/scratchpads/one.md"):
+        assert not saves(no), no
 
 
 def selftest_limits():
@@ -140,6 +182,9 @@ def selftest_limits():
         assert row(since=now - 1, now=now)["verdict"] == "ok", "it is saving"
         _put(d, ".git/kanban-spend/one/.limit", json.dumps(dict(stop, first=now - 400)))
         assert row(since=now - 1, now=now)["verdict"] == "over limit"
+        stop = json.loads(read_text(os.path.join(d, ".git/kanban-spend/one/.limit")))
+        _put(d, ".git/kanban-spend/one/.limit", json.dumps(dict(stop, last=now - 200)))
+        assert _call(d, "a1", command="git status") == "" and row(since=now - 1, now=now)["verdict"] == "over limit", "a saving call is recorded too"
         # the next agent needs the Lead's direction; the reviewer does not
         assert "my call (limit 1)" in lead() and "other:" not in lead(), lead()
         assert lead("openkanban:reviewer") == ""
@@ -156,12 +201,36 @@ def selftest_limits():
         assert "limit" in work("a2") and "HOLD" in lead() and "HOLD" in lead(), "no agent after the third stop"
         _board(d, "ship")
         assert lead() == "", "a ship whose agent died is finished"
-        # picked again from the Backlog (the user took the HOLD off): it starts at zero
-        _board(d, "", shipped=True, backlog=CARD % ("One", "build", "one"))
-        git(d, "add", "-A")
-        git(d, "commit", "-qm", "x")
-        assert pick(Board(d)) == 0
-        assert row()["tokens"] == 0 and lead() == ""
+        # picked again after an approval or Blocked: the count stands; after a HOLD it starts at zero, and the old directions are used up
+        used = row()["tokens"]
+
+        def repick(card, picks=0):
+            _board(d, "", shipped=True, backlog=card)
+            git(d, "add", "-A")
+            git(d, "commit", "-qm", "x")
+            assert pick(Board(d)) == picks
+        repick(CARD % ("One", "build", "one"))
+        assert row()["tokens"] == used and "HOLD" in lead(), "no HOLD, no fresh start"
+        held = (CARD % ("One", "build", "one")).rstrip() + " HOLD: stopped at its limit 3 times.\n"
+        for who, by_hand in (("a3", True), ("a4", False)):
+            repick(held)  # goes on with the other card
+            if by_hand:
+                repick(CARD % ("One", "build", "one"))
+            else:
+                hold_card(d, "one", release=True)
+                assert pick(Board(d)) == 0
+            assert row()["tokens"] == 0 and lead() == ""
+            _agent(d, who)
+            _turn(d, who, 1100, 2)
+            assert "limit" in work(who) and "my call (limit 1)" in lead(), ("an old direction opens nothing", lead())
+            _put(d, "docs/one.md", read_text(os.path.join(d, "docs/one.md")) + "- my call (limit 1): only the reader %s\n" % by_hand)
+            assert lead() == ""
+            _turn(d, who, 600, 3)
+            assert work(who) and "my call (limit 2)" in lead(), "nor the old second one"
+        # a new card with the name of an old one
+        _put(d, ".git/kanban-spend/one/zz.json", '{"tokens": 5000}')
+        repick((CARD % ("One", "intake", "one")).replace(" Scratchpad: `docs/one.md`.", ""))
+        assert row()["tokens"] == 0
     finally:
         shutil.rmtree(d)
 

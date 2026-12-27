@@ -202,6 +202,10 @@ def _release_next(board):
 
 
 def _pick(board):
+    from .limits import forget  # lazy: limits imports flow
+    for c in board.cards("Backlog"):
+        if c.hold:
+            forget(board.root, c)  # here, as the HOLD may be taken off by hand later
     if _stale_pausing(board):
         last = board.last_card
         board.set("paused (%s)" % date.today().isoformat(), "board paused")
@@ -260,8 +264,8 @@ def _pick(board):
             raise
         board.__init__(board.root)
         picked += 1
-        from .limits import forget  # lazy: limits imports flow
-        forget(board.root, next(sl for c, _, sl in card_slugs(board) if c.title == first.title))
+        if not first.scratchpad:  # a new card; one back from Blocked or an approval keeps its count
+            forget(board.root, first)
         if first.field("Branch") or phase not in ("", "intake"):
             print('Resume: "%s" (Phase: %s)' % (first.title, phase or "?"))
         else:

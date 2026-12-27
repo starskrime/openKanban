@@ -278,6 +278,9 @@ def hold_card(root, slug, note="", release=False, was=None):
         at = mine[-1] if mine else next((i for i in range(start + 1, end) if lines[i].startswith("  Prompt:")), start)
         lines.insert(at + 1, "  Note (you, %s): %s" % (date.today().isoformat(), note))
     save_board(root, "\n".join(lines), "backlog.md: %s %s (web)" % (card.title, "released" if release else "noted"))
+    if release:
+        from .limits import forget  # lazy: limits imports this module's users
+        forget(root, card)
     add_event(root, '"%s" %s%s' % (card.title, "released" if release else "noted", ": " + note if note else ""))
 
 

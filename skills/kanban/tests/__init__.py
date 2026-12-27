@@ -5,7 +5,7 @@ from .test_board_basics import check_00_setup, check_01_setup, check_02_an_on_di
 from .test_gates_metrics import check_12_definition_of_ready_gate_before_bu, check_13_card_story_and_archive_regressions
 from .test_git_safety import check_14_web_moves_carry_a_whole_card_sub_c, check_15_1_pause_now_with_claude_s_uncommit, check_16_cleanup_branch_a_merged_feature_br, check_17_1_merged_local_branch_worktree_bra
 from .test_groups import selftest_groups
-from .test_limits import selftest_limit_time_and_faults, selftest_limits, selftest_reuse
+from .test_limits import selftest_limit_time_and_faults, selftest_limits, selftest_reuse, selftest_saving, selftest_unnamed_agents
 from .test_locks import selftest_board_lock, selftest_lead_agent_calls, selftest_parallel_claims, selftest_parallel_lock_order, selftest_parallel_setting
 from .test_moves import selftest_move
 from .test_parallel import selftest_parallel_hook, selftest_parallel_pause, selftest_parallel_pick, selftest_parallel_real_state, selftest_parallel_recall, selftest_parallel_run_n, selftest_parallel_ship, selftest_parallel_status, selftest_parallel_web
@@ -48,7 +48,7 @@ _SIMPLE = [
     ("scrum", [selftest_scrum]),
     ("skillsets", [selftest_skillsets]),
     ("watch", [selftest_watch, selftest_watch_stuck, selftest_agent_hooks]),
-    ("limits", [selftest_reuse, selftest_limits, selftest_limit_time_and_faults]),
+    ("limits", [selftest_reuse, selftest_unnamed_agents, selftest_saving, selftest_limits, selftest_limit_time_and_faults]),
     ("reads", [selftest_reads]),
     ("groups", [selftest_groups]),
 ]

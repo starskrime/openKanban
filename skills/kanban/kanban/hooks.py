@@ -303,7 +303,9 @@ def hook(root, call):
         reason = board.pad_reason(who)
     if not reason:
         mine = next((c for c, _, sl in card_slugs(board) if sl == who), None)
-        if command is None and mine and call.get("tool_name") != "SendMessage" and not str(asked.get("subagent_type") or "").endswith(":reviewer"):
+        kind = str(asked.get("subagent_type") or "")
+        if command is None and mine and call.get("tool_name") != "SendMessage" and not kind.endswith(":reviewer") \
+                and (kind.endswith((":card", ":card-ui")) or who in _named(root, call, card_slugs(board))):  # a helper that names no card is left alone
             try:
                 why = dispatch_reason(root, who, os.path.join(root, mine.scratchpad))
             except Exception:
@@ -312,7 +314,7 @@ def hook(root, call):
                 return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}
         if command is None and call.get("session_id") and mine and uses_board(root):
             write_lead(root, mine.title, call["session_id"])
-            if str(asked.get("subagent_type") or "").endswith((":card", ":card-ui")):
+            if kind.endswith((":card", ":card-ui")):
                 from .watch import note_dispatch  # lazy: watch imports hooks
                 note_dispatch(root, who)
         return _advise(root, call)
