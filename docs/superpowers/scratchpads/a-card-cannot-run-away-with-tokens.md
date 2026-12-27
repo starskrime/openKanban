@@ -13,20 +13,20 @@ feat/a-card-cannot-run-away-with-tokens
 .claude/worktrees/a-card-cannot-run-away-with-tokens
 
 ## Head
-none
+5a92130
 
 ## Step
-6 Build, task 1 of 4
+7 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] Task 1 refuse agent reuse
-- [ ] Task 2 count and limit
-- [ ] Task 3 the Lead's direction and the third stop
-- [ ] Task 4 watch, settings text, role rules
+- [x] Task 1 refuse agent reuse — 5a92130
+- [x] Task 2 count and limit — 5a92130
+- [x] Task 3 the Lead's direction and the third stop — 5a92130
+- [x] Task 4 watch, settings text, role rules — 5a92130
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -35,7 +35,7 @@ none
 none
 
 ## Next action
-Build task 1 test first: kanban/limits.py, called from hooks.hook.
+Review the branch (two reviewers, the card has a Risk line); then fixes, QA and ship by a fresh card agent. Start at kanban/limits.py, called from hooks.hook.
 
 ## Decisions
 - the user: the platform is autonomous, it does not ask; the orchestrator gives the direction at a limit
@@ -48,6 +48,8 @@ Build task 1 test first: kanban/limits.py, called from hooks.hook.
 - my call: only card agents are stopped, the reviewer is counted but not stopped — why: a review cut in half is paid and lost
 - my call: slice 1 only (reuse refusal, limits); UI time limit, first picture and one-call waits are a follow-on card
 - my call: the direction is a line `my call (limit <n>): ...` under Decisions, checked by the hook at dispatch — why: it makes the Lead write its decision
+- my call: at the limit git, board.py (not selftest), Edit, Write and .md reads still pass — why: that is what saving needs; a test run chained after git also passes (shortcut noted in limits.py)
+- my call: a card in Phase ship is exempt at every stop, also from the third-stop refusal — why: a ship whose agent died must be finished
 
 ## Plan
 1. SendMessage guard: the agent's stage is recorded at its first call; refuse when its card left flight, another card is named, or the stage is past.
@@ -56,10 +58,15 @@ Build task 1 test first: kanban/limits.py, called from hooks.hook.
 4. watch shows use and an agent that goes on past its limit; reference, SKILL, card-lead, README; live check.
 
 ## Open findings
-none
+- known limit: MCP tools (browser) are not in the hook's matcher, so a browser agent is stopped at its next Bash, Grep, Glob or image Read; the follow-on card covers UI checks
+- known limit: a card the Lead takes to the Backlog by hand without HOLD and picks again starts at zero
 
 ## Tests
-none
+- board.py selftest limits watch tokens locks parallel reads board skillsets scrum gates groups paths: passed on 5a92130; full suite not run (release does)
+- hook time, 25 calls each: 0.064 s before, 0.064 s after; first count of a 105 MB transcript 0.33 s once
+- replay of 212 real cards: same count as the web board on every agent; mini-app-bar-shrinks (72.6M, 676 min) stops at 20M; 19 cards over a limit in all history, none of openKanban's own (most 15.1M)
+- live, haiku with --plugin-dir: agent at its limit refused, it saved and committed; next dispatch refused with "stop 1 of 3"; nudge passed; next-stage message refused
+- not live: the third stop, browser agent
 
 ## External state
 none
