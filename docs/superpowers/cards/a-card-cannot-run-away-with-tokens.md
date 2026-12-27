@@ -1,27 +1,25 @@
 # Scratchpad: A card cannot run away with tokens
 
+## Card line
+
+- **A card cannot run away with tokens** (asked 2026-12-27) — user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: small. Risk: a wrong refusal in the hook stops work in every project. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/a-card-cannot-run-away-with-tokens.md`. Branch: `feat/a-card-cannot-run-away-with-tokens`.
+  Prompt: Stop a card from using far more tokens and time than its work needs, enforced by code and without asking the user: the orchestrator decides. Refuse to reuse a card agent for a new stage or another card; give each card a token and time limit (start from 10M tokens read or 2 hours, set in kanban.json); at the limit the agent saves its state and stops, and the orchestrator picks the direction itself (fresh agent, narrower scope, split, or ship with the unproven part named) and records it as my call; limit UI checking to 5 minutes for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call, not many. Only irreversible acts the run did not approve still wait for the user. Check: replayed on the numbers of ocean's mini-app-bar-shrinks card, the limits would have stopped it early, and a normal card is not disturbed.
+  Accept: a message that gives a card agent its next stage or another card is refused and names board.py brief while a nudge in its own stage and a message to any other agent pass; at limits.tokens or limits.minutes (kanban.json) a card's agent is told to save and stop and can still commit, and the next one starts only after the Lead wrote its direction, never after a third stop; board.py watch shows what each card used, and a missing setting or an unreadable transcript never blocks a call
+
 ## Card
+
 user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead" (asked 2026-12-27, two messages). Size: small (slice 1 of 2). Spec: none; plan: below.
 
 ## Prompt
+
 Stop a card from using far more tokens and time than its work needs, enforced by code and without asking the user: the orchestrator decides. Refuse to reuse a card agent for a new stage or another card; give each card a token and time limit (start from 10M tokens read or 2 hours, set in kanban.json); at the limit the agent saves its state and stops, and the orchestrator picks the direction itself (fresh agent, narrower scope, split, or ship with the unproven part named) and records it as my call; limit UI checking to 5 minutes for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call, not many. Only irreversible acts the run did not approve still wait for the user. Check: replayed on the numbers of ocean's mini-app-bar-shrinks card, the limits would have stopped it early, and a normal card is not disturbed.
 
-## Branch
-feat/a-card-cannot-run-away-with-tokens
-
-## Worktree
-.claude/worktrees/a-card-cannot-run-away-with-tokens
-
-## Head
-82d7cb9
-
-## Step
-8 Ship
-
 ## Steps
+
 none
 
 ## Done
+
 - [x] size
 - [x] Task 1 refuse agent reuse — 5a92130
 - [x] Task 2 count and limit — 5a92130
@@ -32,13 +30,8 @@ none
 - [x] tests
 - [ ] ship
 
-## In flight
-none
-
-## Next action
-Commit this scratchpad, `board.py ship a-card-cannot-run-away-with-tokens` in its own call, then the post-ship checks and cleanup.
-
 ## Decisions
+
 - the user: the platform is autonomous, it does not ask; the orchestrator gives the direction at a limit
 - my call (lead): the limits are settings in kanban.json with defaults of 10M tokens read and 2 hours per card — why: the median ocean card read about 10M after 0.84.2 with heavier agents; check the default against real cards before keeping it
 - my call (lead): the early picture is looked at by the orchestrator, not sent to the user — why: the user said not to ask
@@ -60,13 +53,8 @@ Commit this scratchpad, `board.py ship a-card-cannot-run-away-with-tokens` in it
 - SendMessage by name, checked live: the Agent tool has no name parameter, and a name, description, type, `agent-<id>` or short id reaches nobody; only the id works, also with spaces round it, which slipped past the guard and is closed
 - my call: two defects the live QA showed in the third stop were fixed, not recorded — why: both left the user to act, which fix 6 rules out: `HOLD:` on a line of its own was not seen by pick (the stopped card was resumed and the run asked the user), and the first smaller card's review threw the finished work of the stopped branch away
 
-## Plan
-1. SendMessage guard: the agent's stage is recorded at its first call; refuse when its card left flight, another card is named, or the stage is past.
-2. kanban/limits.py: count each agent's transcript from where the last call stopped (one small file per agent in the git dir), limits from kanban.json, refuse at the limit except saving calls; never during ship.
-3. Dispatch guard: direction line needed at stops 1 and 2, none after 3; pick from Backlog starts a fresh count.
-4. watch shows use and an agent that goes on past its limit; reference, SKILL, card-lead, README; live check.
-
 ## Open findings
+
 - known limit: MCP tools (browser) are not in the hook's matcher, so a browser agent is stopped at its next Bash, Read, Grep or Glob; the follow-on card covers UI checks
 - known limit: Edit and Write outside backlog.md are not hooked, so they are not recorded; the next Bash or Read is
 - known limit: `Phase: ship` is written by hand and has no limit
@@ -74,6 +62,7 @@ Commit this scratchpad, `board.py ship a-card-cannot-run-away-with-tokens` in it
 - QA accident, repaired: test agents of two runs, whose plugin was loaded from this repo's worktree, took this repo for their project and made three local commits on main (e86d8dd, b480218, b6ce198: two scratchpads only); reverted in 3d3849c, none was pushed; later runs used a copy of the plugin outside the repo
 
 ## Tests
+
 - board.py selftest limits watch tokens locks parallel reads board skillsets scrum gates groups paths: passed on 5a92130; full suite not run (release does)
 - hook time, 25 calls each: 0.064 s before, 0.064 s after; first count of a 105 MB transcript 0.33 s once
 - replay of 212 real cards: same count as the web board on every agent; mini-app-bar-shrinks (72.6M, 676 min) stops at 20M; 19 cards over a limit in all history, none of openKanban's own (most 15.1M)
@@ -88,9 +77,11 @@ Commit this scratchpad, `board.py ship a-card-cannot-run-away-with-tokens` in it
 - not live: a browser agent, the time limit (minutes), a real 20M card
 
 ## External state
+
 none
 
 ## Notes
+
 - The case, measured 2026-12-27 from the transcripts of ocean's mini-app-bar-shrinks (plugin 0.84.2, Opus): about 45M cached tokens read for a small UI card. Card agent 37M (04:20 to 18:55 UTC), a test agent 7M, two reviews 0.7M.
 - The card agent made 445 calls over that card and a second one, about 106k tokens re-read per call, 14 compactions near 168k.
 - Cause 1: the Lead used SendMessage to give the same agent its next stage ("Your next stage is fix, QA and ship") and later a different card. The flow says a fresh agent per stage, but nothing enforces it. The hook already sees SendMessage; a nudge or an answer to the agent in its own stage must still pass.
@@ -122,6 +113,7 @@ Lesson candidate: Load the plugin for live test runs from a copy outside this re
 - [x] board.py watch shows what each card used, and a missing setting or an unreadable transcript never blocks a call — watch printed used 0.2M tokens: ok and used 1.9M tokens in 15 min: over limit; the hook let the call pass with no limits setting, a broken kanban.json, and a missing, garbage and unreadable transcript
 
 ## Release
+
 - A card can no longer run away with tokens. Each card has a limit over all its agents, reviews included: 20M tokens (cached reads count) or 240 minutes of work. Change it in `.claude/kanban.json`: `"limits": {"tokens": 20000000, "minutes": 240}`; `0` means no limit.
 - At the limit the card's agent saves its work and stops. Nobody asks you: the orchestrator writes down how the card goes on (a narrower step, a smaller slice, or ship what is proven) and a fresh agent gets half a limit more. This can happen twice.
 - At the third stop the card goes on HOLD and what is left becomes smaller cards. The first one starts from the finished work and ships it, and the board goes on with it. You need to do nothing.
@@ -131,6 +123,3 @@ Lesson candidate: Load the plugin for live test runs from a copy outside this re
 - `HOLD:` on a line of its own under a card now holds it too.
 - Not covered yet: browser tools are not stopped by themselves, only at the agent's next command, file read or search. A time limit for UI checks comes in a follow-on card.
 - This covers part of the held idea "Per-card token and cost budget with a circuit breaker"; that card stays on HOLD.
-
-## Ledger
-none
