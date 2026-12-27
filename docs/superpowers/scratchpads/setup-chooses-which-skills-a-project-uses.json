@@ -12,8 +12,8 @@
   },
   {
    "name": "Terminal setup and docs",
-   "done": false,
-   "commit": ""
+   "done": true,
+   "commit": "6eaf197"
   }
  ]
 }
