@@ -1,33 +1,25 @@
 # Scratchpad: UI checks have a limit and waits cost one call
 
+## Card line
+
+- **UI checks have a limit and waits cost one call** (asked 2026-12-27) — user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: small. Risk: the hook refuses more calls, in every project with a board. Phase: qa. After: `A card cannot run away with tokens`. Scratchpad: `docs/superpowers/scratchpads/ui-checks-have-a-limit-and-waits-cost-one-call.md`. Branch: `feat/ui-checks-have-a-limit-and-waits-cost-one-call`.
+  Accept: after limits.ui_minutes (5 by default, 0 is none) a card agent's next browser, screenshot or simulator look is refused with the way on, asking nobody, while tests, builds and git pass; a second short sleep in a row is refused with the way to wait in one call, and a waiting loop passes; on a card marked UI yes the agent reports one early picture, which the Lead looks at before the review and may turn the direction once
+  Prompt: Second part of the card A card cannot run away with tokens: limit UI checking to 5 minutes by default (a setting) for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call instead of many. Where code cannot enforce one, say so and make it one short rule. The orchestrator decides at a limit and never asks the user.
+
 ## Card
+
 user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead" (asked 2026-12-27). Size: small. Spec and plan: ## Plan below. Second slice of the card shipped as v0.88.0.
 
 ## Prompt
+
 Second part of the card A card cannot run away with tokens: limit UI checking to 5 minutes by default (a setting) for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call instead of many. Where code cannot enforce one, say so and make it one short rule. The orchestrator decides at a limit and never asks the user.
 
-## Branch
-feat/ui-checks-have-a-limit-and-waits-cost-one-call
-
-## Worktree
-.claude/worktrees/ui-checks-have-a-limit-and-waits-cost-one-call
-
-## Head
-305b121 (rebased on main; 940b662 before that is 785ba43 now)
-
-## Plan
-1. limits.py: count UI seconds per agent from its transcript, refuse UI looks at `ui_minutes`, refuse a second short sleep in a row; tests first in test_limits.py.
-2. hooks.json: a second PreToolUse group for the browser servers of agents/card-ui.md; hooks.py lets such a call go no further than the limit check.
-3. Rules: card-lead (stay at 20), Lead rule for the early picture, card.md, reference.md, README.
-4. Live check with a copy of the plugin, haiku.
-
-## Step
-7 QA: done, not shipped
-
 ## Steps
+
 none
 
 ## Done
+
 - [x] size
 - [x] Task 1 limits.py and tests — 58e005c
 - [x] Task 2 hook matcher — 58e005c
@@ -45,13 +37,8 @@ none
 - [x] rebased on main, touched groups green
 - [ ] ship
 
-## In flight
-none
-
-## Next action
-`board.py ship` in its own call, when the lead says go on (stopped before it, Ready to ship); then check main, origin, the tag and the worktree
-
 ## Decisions
+
 - my call (lead): the early picture is looked at by the orchestrator, not sent to the user; the orchestrator may send the agent back once with a changed direction — why: the user said the platform decides
 - my call (lead): when the UI minutes are used up the agent stops checking and ships with the unproven part named in the evidence and the release notes; something seen to be broken is fixed or goes back to Doing, never shipped as unproven — why: that is the user's own rule in the ocean project (2026-12-25), without the part that asks the user to test
 
@@ -67,6 +54,7 @@ none
 - my call: at the third stuck verdict the Lead does what it does at a third limit stop, on HOLD with `HOLD: stuck 3 times in <phase>.` — why: one way for both; a `--cards` run does not get this slot back
 
 ## Open findings
+
 Known limits, not fixed:
 - A here-document that writes a Playwright test can be taken for a look after the limit; the Edit tool passes.
 - `steps.py:276` counts only `[x]` boxes when a card's proofs file is lost, so a "Not proven" item then blocks the ship.
@@ -74,12 +62,15 @@ Known limits, not fixed:
 - A second `Autocompact is thrashing` can still end in "Waits on you".
 
 ## Tests
+
 `python3 skills/kanban/board.py selftest limits watch archive git gates paths parallel scrum`: "board.py: selftest passed (archive gates git limits parallel paths scrum watch)" on 305b121, rebased on main. The new cases were red first. The full suite was not run: `board.py ship` runs it once.
 
 ## External state
+
 none
 
 ## Notes
+
 - Measured on ocean's mini-app-bar-shrinks: about 25M of the card agent's 37M tokens came after the first version and its review fixes were built, in checking; over two cards 87 pictures were opened and 84 mostly waiting calls read about 10M.
 - The user's rule in ocean's CLAUDE.md: UI checks 5 minutes in all, a hard limit; it counts looking, filming and measuring over every feature and device, repeats included; building the app does not count; plan the check first, the one or two things most likely to break, on a real page, in one script.
 - v0.88.0 known limit: MCP browser tools are not in the hook's matcher, so a browser agent is stopped only at its next hooked call. This card should close that if the matcher can take the browser servers agents/card-ui.md names without slowing other tools.
@@ -119,6 +110,7 @@ none
 - Open findings at ship: Known limits, not fixed: - A here-document that writes a Playwright test can be taken for a look after the limit; the Edit tool passes. - `steps.py:276` counts only `[x]` boxes when a card's proofs file is lost, so a "Not proven" item then blocks the ship. - After a third stuck verdict a `--cards` run does not get its slot back (`reference.md:30`), so the run can end there. - A second `Autocompact is thrashing` can still end in "Waits on you".
 
 ## Release
+
 This version replaces v0.88.0.
 - UI checks have a limit: 5 minutes for each card, all agents, pictures and repeats together. Then the next browser, screenshot or simulator look is refused. The agent does not ask you: it goes on and names what it did not get to see. Tests, builds and git still run.
 - Change it with `limits.ui_minutes` in `.claude/kanban.json`; 0 is no limit.
@@ -128,6 +120,3 @@ This version replaces v0.88.0.
 - A card that is stuck three times no longer waits for you: the Lead gives it a new direction. This too is a rule.
 - "Not proven" items now have an open box in the evidence.
 - Fixes to v0.88.0: a card that is shipping is not reported as over its limit; a `--cards` run gets its slot back when a card stops for the third time; the third stop names uncommitted files so they are saved; saving with `SHA=$(git ...)` is allowed at a limit.
-
-## Ledger
-none

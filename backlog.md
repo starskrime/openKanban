@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **UI checks have a limit and waits cost one call** (asked 2026-12-27) — user: "48million token i a lot and i do nto think we had some task which can use that much token, looks like something was wrong. platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: small. Risk: the hook refuses more calls, in every project with a board. Phase: qa. After: `A card cannot run away with tokens`. Scratchpad: `docs/superpowers/scratchpads/ui-checks-have-a-limit-and-waits-cost-one-call.md`. Branch: `feat/ui-checks-have-a-limit-and-waits-cost-one-call`.
-  Accept: after limits.ui_minutes (5 by default, 0 is none) a card agent's next browser, screenshot or simulator look is refused with the way on, asking nobody, while tests, builds and git pass; a second short sleep in a row is refused with the way to wait in one call, and a waiting loop passes; on a card marked UI yes the agent reports one early picture, which the Lead looks at before the review and may turn the direction once
-  Prompt: Second part of the card A card cannot run away with tokens: limit UI checking to 5 minutes by default (a setting) for every project; on a UI card the orchestrator looks at one early picture before the full checks; waiting for a build or simulator costs one call instead of many. Where code cannot enforce one, say so and make it one short rule. The orchestrator decides at a limit and never asks the user.
 
 ## Backlog
 
@@ -30,6 +27,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **UI checks have a limit and waits cost one call** — v0.89.0 (2026-12-27): This version replaces v0.88.0. Story: `docs/superpowers/cards/ui-checks-have-a-limit-and-waits-cost-one-call.md`.
 - **A card cannot run away with tokens** — v0.88.0 (2026-12-27): A card can no longer run away with tokens. Each card has a limit over all its agents, reviews included: 20M tokens (cached reads count) or 240 minutes of work. Change it in `.claude/kanban.json`: `"limits": {"tokens": 20000000, "minutes": 240}`; `0` means no limit. Story: `docs/superpowers/cards/a-card-cannot-run-away-with-tokens.md`.
 - **Setup chooses which skills a project uses** — v0.87.0 (2026-12-27): `/kanban setup` now asks which skill sets this project needs, in the terminal and on the browser page: your plugins, Claude's built-in skills, the skills from your claude.ai account and your claude.ai connectors. All are on at first. What you switch off is no longer loaded in this project, and setup shows the starting context before and after (Claude Code's own estimate). Story: `docs/superpowers/cards/setup-chooses-which-skills-a-project-uses.md`.
 - **Card agents get only the skills the orchestrator names** — v0.86.0 (2026-12-27): Card agents start with about half the context: they no longer see your installed skills. Their brief names, by file path, the few skill files the card needs (`board.py brief <slug> --skill <name>` adds one). Story: `docs/superpowers/cards/card-agents-get-only-the-skills-the-orchestrator-names.md`.
@@ -37,7 +35,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Tokens, agent and diff on the card** — v0.84.0 (2026-12-22): A card being worked shows which agent has it, the tokens used so far and when it was last active. Its window has a Diff tab with everything changed so far, files not yet in git included. Story: `docs/superpowers/cards/tokens-agent-and-diff-on-the-card.md`.
 - **Empty orange pill and double progress** — v0.83.1 (2026-12-22): The empty pill in the header is gone, and a card shows its progress once. Story: `docs/superpowers/cards/empty-orange-pill-and-double-progress.md`.
 - **Held ideas apart from ready work** — v0.83.0 (2026-12-22): Ideas on HOLD sit in their own closed group under the Backlog, so the list and its count show what can start now. Search still finds them. Story: `docs/superpowers/cards/held-ideas-apart-from-ready-work.md`.
-- **One main button per card** — v0.82.0 (2026-12-22): Each card on the web board has one main button; the rest sit under More, which works from the keyboard. The header's Pause menu uses the same code. Story: `docs/superpowers/cards/one-main-button-per-card.md`.
 
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
