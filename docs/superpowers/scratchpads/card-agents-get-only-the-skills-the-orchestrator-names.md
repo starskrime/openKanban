@@ -74,6 +74,24 @@ none
 - In that run the Lead wrote `UI: yes.` before the first brief, so both stages were card-ui; a change from card to card-ui between stages is covered by selftest archive only.
 - Start tokens in one folder, same prompt, main against branch: Opus with the connectors 23,958 -> 11,662 (49%); Haiku 25,641 -> 11,689 (46%); Sonnet without connectors 21,466 -> 11,668 (54%, so not under half on a setup without connectors). card-ui with its real brief started at 13,300 and 13,885.
 
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest archive paths` -> board.py: selftest passed (archive); board.py: selftest passed (paths) (on 6ea2bc2)
+- Diff: 23 files changed, 226 insertions(+), 49 deletions(-)
+- Commits: 6ea2bc2 fix: brief without a slug prints the usage; UI: yes on its own line counts; drop a dead regex group; 06e9f04 Card agents get only the skill files their brief names; card-ui adds a browser
+- Open findings: none (all three fixed: `brief` without a slug prints the usage, `UI: yes.` on its own line counts, the dead regex group is gone)
+- Note: branch not rebased on main
+- [x] a card agent lists no installed skills and starts with less than half of today's context — started the agent from main and from this branch in one folder with the connectors on: Opus 23,958 tokens and 62 skills listed before, 11,662 and none after (49%); without connectors it is 54% (Sonnet 21,466 to 11,668)
+- [x] `board.py brief <slug>` names the skill files for the card's framework and stage, plus any the Lead adds, and the agent reads them without the Skill tool — a throwaway card went from size to ship on this branch: the transcripts show the agents Read implementer and test-driven-development to build, implementer and verification-before-completion to ship, all from the brief's paths, with no Skill call and no skills listed; --skill was tried in selftest archive, not in that run
+- [x] a card marked `UI: yes.` gets an agent that opens a page in a browser — in the same run the QA stage went to openkanban:card-ui, which loaded Playwright with ToolSearch, opened the served page headless and saw "3 items" under the heading, then "4 items" on a 4-item copy; the other browsers were not tried
+
+## Retro
+
+- Slowed us: Review found a crash in the brief command and a UI mark that was not seen on its own line; the full throwaway run passed the first time
+- Fix waves: 0
+- Open findings at ship: none (all three fixed: `brief` without a slug prints the usage, `UI: yes.` on its own line counts, the dead regex group is gone)
+Lesson candidate: Measure a context saving in the user's real setup, connectors on: a stripped test folder gives a different share
+
 ## Release
 
 - Card agents start with about half the context: they no longer see your installed skills. Their brief names, by file path, the few skill files the card needs (`board.py brief <slug> --skill <name>` adds one).

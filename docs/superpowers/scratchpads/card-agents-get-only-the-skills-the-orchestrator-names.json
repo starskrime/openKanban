@@ -1,3 +1,22 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest archive paths",
+  "result": "board.py: selftest passed (archive); board.py: selftest passed (paths)",
+  "commit": "6ea2bc2"
+ },
+ "accept": [
+  {
+   "item": "a card agent lists no installed skills and starts with less than half of today's context",
+   "proof": "started the agent from main and from this branch in one folder with the connectors on: Opus 23,958 tokens and 62 skills listed before, 11,662 and none after (49%); without connectors it is 54% (Sonnet 21,466 to 11,668)"
+  },
+  {
+   "item": "`board.py brief <slug>` names the skill files for the card's framework and stage, plus any the Lead adds, and the agent reads them without the Skill tool",
+   "proof": "a throwaway card went from size to ship on this branch: the transcripts show the agents Read implementer and test-driven-development to build, implementer and verification-before-completion to ship, all from the brief's paths, with no Skill call and no skills listed; --skill was tried in selftest archive, not in that run"
+  },
+  {
+   "item": "a card marked `UI: yes.` gets an agent that opens a page in a browser",
+   "proof": "in the same run the QA stage went to openkanban:card-ui, which loaded Playwright with ToolSearch, opened the served page headless and saw \"3 items\" under the heading, then \"4 items\" on a 4-item copy; the other browsers were not tried"
+  }
+ ]
 }
