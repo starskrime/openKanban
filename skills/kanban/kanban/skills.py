@@ -44,7 +44,7 @@ def _project_skill(root, pattern):
     for one in pattern.split("|"):
         for path in files:
             name = os.path.basename(os.path.dirname(path) if path.endswith("SKILL.md") else path[:-3])
-            if framework in os.path.relpath(path, base).lower() and re.search(r"(?:^|[.-])(?:create-|create-epics-and-)?(?:%s)$" % one, name):
+            if framework in os.path.relpath(path, base).lower() and re.search(r"(?:^|[.-])(?:%s)$" % one, name):
                 return name, path
     return None
 

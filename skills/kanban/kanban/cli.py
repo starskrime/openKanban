@@ -190,7 +190,7 @@ def run(args, root):
             print("ERROR: %s" % e)
             return 1
         return 0
-    if command == "brief" and (len(args) == 2 or args[2] in ("--restart", "--skill")):
+    if command == "brief" and (len(args) == 2 or args[2:3] in (["--restart"], ["--skill"])):
         rest = [a for a in args[2:] if a != "--restart"]
         if len(rest) % 2 or any(a != "--skill" for a in rest[::2]):
             print("ERROR: usage: board.py brief <slug> [--restart] [--skill <name>]...")

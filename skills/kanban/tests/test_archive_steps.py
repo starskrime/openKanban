@@ -633,6 +633,7 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
         code, again = cap(["brief", "fx", "--restart"], d)  # after an `Autocompact is thrashing` failure: the same brief plus a stricter context line
         assert code == 0 and again.startswith(out.rstrip("\n")) and "Autocompact is thrashing" in again and "offset/limit" in again and "tail" in again, (code, again)
         assert cap(["brief", "no-such-card"], d)[0] == 1
+        assert cap(["brief"], d)[0] == 64, "no slug: the usage, not a crash"
         with contextlib.redirect_stdout(io.StringIO()) as said:
             compact_instructions(Board(d))
         assert "slug fx" in said.getvalue() and "Phase:" in said.getvalue() and "scratchpad" in said.getvalue(), said.getvalue()
@@ -670,6 +671,9 @@ def check_11_archive_takes_the_steps_lock_the_h(cap, full, st_pad, st_repo, writ
             write(kept.replace("Size: project.", "Size: small. UI: yes.").replace("Phase: build", "Phase: qa"), board_md)
             code, out = cap(["brief", "fx"], d)
             assert out.startswith("Agent: openkanban:card-ui\n") and "verification-before-completion: `" in out and "brainstorming" not in out, out
+            for line, agent in (("  UI: yes.", "card-ui"), ("  UI: no.", "card"), ('  Note: "UI: yes."', "card")):  # a line of its own, as Accept: is
+                write(re.sub(r"(?m)^(- \*\*.*Phase: build.*)$", lambda m: m.group(1) + "\n" + line, kept), board_md)
+                assert cap(["brief", "fx"], d)[1].startswith("Agent: openkanban:%s\n" % agent), line
             write(kept, board_md)
             os.makedirs(os.path.join(d, ".claude", "skills", "house"))
             write("x", os.path.join(d, ".claude", "skills", "house", "SKILL.md"))

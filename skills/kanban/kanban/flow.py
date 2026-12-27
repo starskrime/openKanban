@@ -334,7 +334,7 @@ def card_brief(board, slug, restart=False, skills=()):
             "once the scratchpad's Step, Done and Next action name the next phase and the card and scratchpad are committed on main, replying "
             "\"Phase done: <next phase>\"; stop also after Blocked, or when a gate or hook says the board is paused (first save the card as "
             "card.md, Save for a pause, says). Reply in <=10 lines: column and Phase, version if shipped, what it waits on if Blocked, open findings."
-            % ("card-ui" if found.field("UI").lower() == "yes" else "card", found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, stage, found.field("Phase") or "?", bp, end)
+            % ("card-ui" if found.field("UI").lower() == "yes" or re.search(r"^\s+UI: ?yes\b", found.text, re.M | re.I) else "card", found.title, slug, found.scratchpad or "docs/superpowers/scratchpads/%s.md" % slug, stage, found.field("Phase") or "?", bp, end)
             + "".join(' The board\'s %s: "%s"; judge the card against it.' % kv for kv in (("Product Goal", board.goal), ("run goal", board.run_goal)) if kv[1])
             + "".join(" Tasks: %d of %d done, next: %s." % (sum(bool(t.get("done")) for t in ts), len(ts), next((t["name"] for t in ts if not t.get("done")), "none left")) for ts in [listed_tasks(board.root, slug)] if ts)
             + skills_block(board.root, found, stage != "size and build", skills)
