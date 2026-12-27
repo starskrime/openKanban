@@ -1,5 +1,5 @@
 {
- "phase": "fix",
+ "phase": "qa",
  "tests": {
   "command": "board.py selftest archive board gates git groups limits locks moves parallel paths reads scrum skillsets tokens watch web",
   "result": "board.py: selftest passed (archive board gates git groups limits locks moves parallel paths reads scrum skillsets tokens watch web)",
