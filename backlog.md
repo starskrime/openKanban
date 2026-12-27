@@ -5,7 +5,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
-- **Setup chooses which skills a project uses** (asked 2026-12-27) — user: "also platform has skill framework slection on beginning, and use select multiple and skills which not selected should be part of context att all". Size: ?. Phase: intake. After: `Card agents get only the skills the orchestrator names`.
+- **Setup chooses which skills a project uses** (asked 2026-12-27) — user: "also platform has skill framework slection on beginning, and use select multiple and skills which not selected should be part of context att all". Size: ?. Phase: intake. After: `Card agents get only the skills the orchestrator names`. Scratchpad: `docs/superpowers/scratchpads/setup-chooses-which-skills-a-project-uses.md`.
   Prompt: In /kanban setup, terminal and browser, let the user select several of the skill sets found on the machine (plugins, Claude's built-in skills, the anthropic-skills group, claude.ai connectors); what is not selected must not be in the project's context at all (read from the words: should NOT be part of context). openKanban and the chosen framework always stay. Write the choice to .claude/settings.local.json (enabledPlugins, disableBundledSkills, syncClaudeAiSkills, disableClaudeAiConnectors), keeping its other keys. Check: a new session lists only the selected sets, and setup shows the starting context before and after. Open question for the user: one framework per project, or several.
 
 ## Ready for review
