@@ -1,27 +1,25 @@
 # Scratchpad: Setup chooses which skills a project uses
 
+## Card line
+
+- **Setup chooses which skills a project uses** (asked 2026-12-27) — user: "also platform has skill framework slection on beginning, and use select multiple and skills which not selected should be part of context att all". Size: project. Risk: writes the user's own Claude Code settings file (.claude/settings.local.json). Phase: qa. Spec: `docs/superpowers/specs/2026-12-27-setup-skill-sets-design.md`. Plan: `docs/superpowers/plans/2026-12-27-setup-skill-sets.md`. After: `Card agents get only the skills the orchestrator names`. Scratchpad: `docs/superpowers/scratchpads/setup-chooses-which-skills-a-project-uses.md`. Branch: `feat/setup-chooses-which-skills-a-project-uses`.
+  Prompt: In /kanban setup, terminal and browser, let the user select several of the skill sets found on the machine (plugins, Claude's built-in skills, the anthropic-skills group, claude.ai connectors); what is not selected must not be in the project's context at all (read from the words: should NOT be part of context). openKanban and the chosen framework always stay. Write the choice to .claude/settings.local.json (enabledPlugins, disableBundledSkills, syncClaudeAiSkills, disableClaudeAiConnectors), keeping its other keys. Check: a new session lists only the selected sets, and setup shows the starting context before and after. Open question for the user: one framework per project, or several.
+  Accept: /kanban setup, in the terminal and on the browser page, lists the skill sets installed here, all ticked on a first run, each with what unticking removes, and never lets openKanban, the chosen framework or a chosen tool be switched off; after unticking sets a new session in that project lists none of them, the other keys of .claude/settings.local.json are kept and git ignores the file, and running setup again shows the choice and turns a set back on; setup shows the starting context before and after, called an estimate, or says it could not measure it
+
 ## Card
+
 user: "also platform has skill framework slection on beginning, and use select multiple and skills which not selected should be part of context att all" (asked 2026-12-27). Size: project. Risk: writes the user's own .claude/settings.local.json. Spec: `docs/superpowers/specs/2026-12-27-setup-skill-sets-design.md`. Plan: `docs/superpowers/plans/2026-12-27-setup-skill-sets.md`.
 
 ## Prompt
+
 In /kanban setup, terminal and browser, let the user select several of the skill sets found on the machine (plugins, Claude's built-in skills, the anthropic-skills group, claude.ai connectors); what is not selected must not be in the project's context at all (read from the words: should NOT be part of context). openKanban and the chosen framework always stay. Write the choice to .claude/settings.local.json (enabledPlugins, disableBundledSkills, syncClaudeAiSkills, disableClaudeAiConnectors), keeping its other keys. Check: a new session lists only the selected sets, and setup shows the starting context before and after. Open question for the user: one framework per project, or several.
 
-## Branch
-feat/setup-chooses-which-skills-a-project-uses
-
-## Worktree
-.claude/worktrees/setup-chooses-which-skills-a-project-uses
-
-## Head
-c252859
-
-## Step
-7 QA
-
 ## Steps
+
 none
 
 ## Done
+
 - [x] size
 - [x] Task 1 find, save and measure
 - [x] Task 2 setup page
@@ -30,13 +28,8 @@ none
 - [x] tests
 - [ ] ship
 
-## In flight
-none
-
-## Next action
-Run `board.py ship setup-chooses-which-skills-a-project-uses` in its own call.
-
 ## Decisions
+
 - my call (lead): the words "should be part of context att all" mean should NOT be part of it — why: the user asked in the same talk why agents carry skills they do not need; told so twice, no correction so far
 - my call (lead): one framework per project stays, everything else is multi-select — why: two frameworks would give the card agent conflicting steps; the user was asked and has not answered, so say it in the release notes
 - my call: list only sets that are on here or that settings.local.json switched off — why: a plugin the user switched off everywhere is not in the context, and ticking it by default would switch it on
@@ -51,9 +44,11 @@ Run `board.py ship setup-chooses-which-skills-a-project-uses` in its own call.
 - my call: hooks are not switched off while counting — why: what plugins add by hooks is about 7k of the count; `/context` does not fire UserPromptSubmit, so no board event is lost
 
 ## Open findings
+
 none (all fixed in c252859; the `disableWorkflows` limit is documented in README and a `shortcut:` comment)
 
 ## Tests
+
 2026-12-27, branch head: `selftest skillsets board web groups paths` passed. Full suite not run (release does).
 Live, throwaway folder, Claude Code 2.1.358: page at 1280 and 390 px, no console errors, no sideways scroll; three groups unticked, Save kept `permissions`; a new Haiku session listed no built-in (only the /doctor command), anthropic or connector entries and no Workflow tool; estimate 32.1k -> 19.7k; `skill-sets set` with no ids put everything back on; superpowers refused while it is the framework; a broken settings.local.json was left as it was and the rest of setup saved.
 
@@ -66,9 +61,11 @@ Terminal path, throwaway folder, Haiku following setup.md 4b and 6 (answers give
 ~/.claude/settings.json has the same checksum before and after.
 
 ## External state
+
 none
 
 ## Notes
+
 - Tested 2026-12-27 with Claude Code 2.1.358, Haiku, fresh main sessions in throwaway folders; baseline 62 skills listed, 333 extra tool names, 39.6k starting tokens:
   - `enabledPlugins: {"<plugin>@<marketplace>": false}` (project settings.json, and settings.local.json): the plugin's skills and its hook text are gone.
   - `disableBundledSkills: true`: 15 of 17 bundled skills gone.
@@ -104,11 +101,9 @@ none
 Lesson candidate: When a feature starts its own Claude session, run it once in a project with a board, an unread event and a waiting web Start.
 
 ## Release
+
 - `/kanban setup` now asks which skill sets this project needs, in the terminal and on the browser page: your plugins, Claude's built-in skills, the skills from your claude.ai account and your claude.ai connectors. All are on at first. What you switch off is no longer loaded in this project, and setup shows the starting context before and after (Claude Code's own estimate).
 - The choice is for this project and for you only (`.claude/settings.local.json`, kept out of git) and applies from the next session. Run setup again to turn a set back on. openKanban, your framework and the tools you chose always stay on.
 - Switching off Claude's built-in skills also switches off the Workflow tool.
 - Not offered: skills in your own `~/.claude/skills` folder. One connector or MCP server alone is switched with `/mcp`.
 - A project still has one framework; the other sets can be combined freely.
-
-## Ledger
-none
