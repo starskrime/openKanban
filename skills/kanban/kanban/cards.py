@@ -268,11 +268,15 @@ def hold_card(root, slug, note="", release=False, was=None):
     if release:
         first = lines[start]
         found = re.search(r'"\.?\s+(Size:.*)', first)
-        cut = found.start(1)
+        cut = found.start(1) if found else len(first)
         tail = re.sub(r" ?\bHOLD:.*?(?:\.(?=\s|$)|$)", "", first[cut:], count=1)
         lines[start] = first[:cut] + tail
         if Card(lines[start]).hold or first[:cut] != lines[start][:cut]:
             raise BoardError("Could not release this card safely; edit backlog.md by hand.")
+        own = [i for i in range(start + 1, end) if re.match(r"\s+HOLD:", lines[i])]
+        for i in reversed(own):
+            del lines[i]
+        end -= len(own)
     if note:
         mine = [i for i in range(start + 1, end) if lines[i].startswith("  Note (you, ")]
         at = mine[-1] if mine else next((i for i in range(start + 1, end) if lines[i].startswith("  Prompt:")), start)

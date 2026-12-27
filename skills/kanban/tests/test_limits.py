@@ -8,7 +8,7 @@ import tempfile
 from kanban.base import git, read_text
 from kanban.cards import hold_card
 from kanban.config import load_config
-from kanban.flow import pick
+from kanban.flow import hold_reason, pick
 from kanban.hooks import hook
 from kanban.limits import saves
 from kanban.model import Board
@@ -212,8 +212,10 @@ def selftest_limits():
         repick(CARD % ("One", "build", "one"))
         assert row()["tokens"] == used and "HOLD" in lead(), "no HOLD, no fresh start"
         held = (CARD % ("One", "build", "one")).rstrip() + " HOLD: stopped at its limit 3 times.\n"
-        for who, by_hand in (("a3", True), ("a4", False)):
+        own_line = (CARD % ("One", "build", "one")) + "  HOLD: stopped at its limit 3 times.\n"  # as a live Lead wrote it
+        for who, by_hand, held in (("a3", True, held), ("a4", False, held), ("a5", False, own_line)):
             repick(held)  # goes on with the other card
+            assert hold_reason(Board(d).cards("Backlog")[0]) == "stopped at its limit 3 times"
             if by_hand:
                 repick(CARD % ("One", "build", "one"))
             else:
@@ -223,7 +225,7 @@ def selftest_limits():
             _agent(d, who)
             _turn(d, who, 1100, 2)
             assert "limit" in work(who) and "my call (limit 1)" in lead(), ("an old direction opens nothing", lead())
-            _put(d, "docs/one.md", read_text(os.path.join(d, "docs/one.md")) + "- my call (limit 1): only the reader %s\n" % by_hand)
+            _put(d, "docs/one.md", read_text(os.path.join(d, "docs/one.md")) + "- my call (limit 1): only the reader %s\n" % who)
             assert lead() == ""
             _turn(d, who, 600, 3)
             assert work(who) and "my call (limit 2)" in lead(), "nor the old second one"

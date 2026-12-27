@@ -291,7 +291,8 @@ class Card:
 
     @property
     def hold(self):
-        return bool(re.search(r"\bHOLD:", self.fields))
+        """HOLD after the card's Size, or on a line of its own under it, as an agent may write it like Accept."""
+        return bool(re.search(r"\bHOLD:", self.fields) or re.search(r"^\s+HOLD:", self.text, re.M))
 
     @property
     def scratchpad(self):

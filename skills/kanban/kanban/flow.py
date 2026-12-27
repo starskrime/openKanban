@@ -373,7 +373,8 @@ def plan_progress(board, card):
 
 
 def hold_reason(card):
-    found = re.search(r"\bHOLD: ?(.*?)(?:\.(?:\s|$)|$)", card.fields)
+    clause = r"HOLD: ?(.*?)(?:\.(?:\s|$)|$)"
+    found = re.search(r"\b" + clause, card.fields) or re.search(r"^\s+" + clause, card.text, re.M)
     return (found.group(1).strip() or "Held") if found else ""
 
 
