@@ -40,7 +40,8 @@ none
 none
 
 ## Next action
-Review by the openkanban:reviewer agent; then a fresh agent fixes the findings, does QA and ships.
+
+Fix the four v0.88.0 findings under Open findings on this branch, test first, then board.py move to review.
 
 ## Decisions
 - my call (lead): the early picture is looked at by the orchestrator, not sent to the user; the orchestrator may send the agent back once with a changed direction — why: the user said the platform decides
@@ -52,7 +53,14 @@ Review by the openkanban:reviewer agent; then a fresh agent fixes the findings, 
 - my call: the second plain sleep in a row is refused, a loop never is — why: measured in ocean, 221 pure waits read 19M tokens; runs of three or more were only 5
 
 ## Open findings
-none
+
+On released v0.88.0, to fix on this branch before the review:
+
+1. High: kanban/limits.py:234 `ignored` has no ship exemption, and saving calls update `last`. An agent running `board.py ship` 5+ minutes after its first at-limit call gets the watch verdict "over limit", and Lead rule 13 says TaskStop it, mid-merge, tag or push. Fix: `if not at_limit(root, slug) or _shipping(root, slug): return False`; a watch test with a live kanban-shipping.
+2. High: at the third stop `pick` does not give the stopped card's slot back (kanban/flow.py:217). On a `--cards 1` run, or when it was the budget's last card, pick pauses and the smaller card with the finished work never starts. The user would have to act. Reviewer's fix is text only (third-stop message and reference.md:36: with `cards left` on the Board line, `board.py resume --cards <in flight + left + 1>` before pick, repeating --goal). Lead: prefer giving the slot back in code if it is as small. Test with a budget of 1.
+3. Medium: the third stop builds the smaller card from the stopped branch (limits.py:222, reference.md:36, card.md:9); uncommitted files of an agent ended by TaskStop or a crash are left out and nothing reports it. Fix: first commit what the worktree holds as `wip(kanban): limit — <title>`, secrets excluded; both texts.
+4. Low: limits.py:78 refuses a plain save `SHA=$(git rev-parse HEAD); echo "$SHA" >> docs/...md`. Fix: skip values containing `$(`; add the case to selftest_saving.
+Untested: the watch verdict during a ship, a --cards run at the third stop, a dirty worktree at the third stop, unquoted $(...) assignments.
 
 ## Tests
 `python3 skills/kanban/board.py selftest limits` (also reads, parallel after the rebase; watch, paths, locks, archive, groups before it): "selftest passed" on b010e73b
