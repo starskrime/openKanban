@@ -15,6 +15,8 @@
   board.py config              .claude/kanban.json merged over the defaults, as JSON
   board.py tools               the installable tools (graphify, ponytail) and their install commands
   board.py set-model <model>   write "model" into .claude/settings.json, keeping its other keys
+  board.py skill-sets          the skill sets this project loads (plugins, built-in, claude.ai), as JSON
+  board.py skill-sets set [<id>...] [--keep <tool>]...  switch those off and every other set on, in .claude/settings.local.json (its other keys stay); prints the starting context before and after
   board.py serve [--setup]     the live board (or the setup page) in the browser: 127.0.0.1, token, stdlib only
   board.py serve stop          stop the web board
   board.py web-url [--open]    the running web board's URL, opened in the browser with --open (exit 1, no output, when none runs)

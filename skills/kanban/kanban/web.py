@@ -25,6 +25,7 @@ from .lessons import lessons_accept, lessons_data, lessons_reject
 from .metrics import flow_metrics
 from .model import Board
 from .review import card_diff
+from .skillsets import planned, save_skill_sets, skill_sets, starting_context
 from .story import card_story
 from .tokens import card_tokens
 
@@ -112,7 +113,7 @@ def make_server(root, setup):
                     if size < 0 or size > POST_CAP:
                         return self.send(413, {"error": "body too large"})
                     body = json.loads(self.rfile.read(size) or b"{}")
-                with contextlib.nullcontext() if urlparse(self.path).path == "/api/diff" else lock:  # a big diff must not hold up the board; it only reads
+                with contextlib.nullcontext() if urlparse(self.path).path in ("/api/diff", "/api/context") else lock:  # slow and only reading: they must not hold up the board or a ping
                     reply = self.route(urlparse(self.path).path, post, body)
                 self.send(*reply)
             except BoardError as e:
@@ -131,13 +132,23 @@ def make_server(root, setup):
 
             if setup:
                 if not post and path == "/api/setup":
-                    return 200, setup_payload(not os.path.exists(os.path.join(root, ".claude", "kanban.json")))
+                    reply = dict(setup_payload(not os.path.exists(os.path.join(root, ".claude", "kanban.json"))), skill_sets=[], skill_error="")
+                    try:
+                        reply["skill_sets"] = skill_sets(root)
+                    except BoardError as e:  # the rest of setup still works
+                        reply["skill_error"] = str(e)
+                    return 200, reply
+                if post and path == "/api/context":
+                    return 200, {"tokens": starting_context(root, planned(root, body["skills_off"], [])[1] if "skills_off" in body else None)}
                 if post and path == "/api/ping":
                     server.last_ping = time.monotonic()
                     return 200, {"ok": True}
                 if post and path == "/api/save":
                     chosen, tools = check_setup(body)
-                    print(json.dumps(dict(write_config(root, chosen), tools=tools)), flush=True)
+                    off = body.get("skills_off")
+                    if off is not None:
+                        save_skill_sets(root, off, [chosen["framework"]] + tools)  # first: a refusal fails the save with nothing written
+                    print(json.dumps(dict(write_config(root, chosen), tools=tools, skills_off=off or [])), flush=True)
                     self.finish_with(0)
                     return 200, {"ok": True}
                 if post and path == "/api/cancel":

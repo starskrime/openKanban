@@ -22,6 +22,7 @@ from .scratchpad import gaps, worktree_of
 from .review import reviewed
 from .ship import archive, default_branch, evidence, release_run, ship
 from .state import task
+from .skillsets import skill_sets_command
 from .steps import ready_missing, step, step_brief, steps_gate_message
 from .tokens import last_kanban_session, tokens
 from .web import serve, web_url
@@ -270,6 +271,8 @@ def run(args, root):
             print("ERROR: %s" % e)
             return 1
         return 0
+    if command == "skill-sets" and args[1:2] in ([], ["set"]):
+        return skill_sets_command(root, args[1:])
     if command == "metrics":
         return metrics_command(root, args[1:])
     if command == "watch":

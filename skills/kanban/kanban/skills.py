@@ -24,16 +24,26 @@ SKILLS = {
 }
 
 
-def _plugin_folders(root, plugin):
-    """Where an installed plugin's files are: this project's install first, then the user's; another project's install does not count here."""
-    home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+def claude_home():
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+
+
+def installed_plugins(root):
+    """plugin@marketplace -> its folders for this project: this project's install first, then the user's; another project's install does not count here."""
     try:
-        listed = json.loads(read_text(os.path.join(home, "plugins", "installed_plugins.json")) or "{}")["plugins"]
-        entries = [e for name, found in listed.items() if name.split("@")[0] == plugin for e in found]
-        here = [e for e in entries if e.get("projectPath") and os.path.realpath(e["projectPath"]) == os.path.realpath(root)]
-        return [e["installPath"] for e in here + [e for e in entries if not e.get("projectPath")]]
+        listed = json.loads(read_text(os.path.join(claude_home(), "plugins", "installed_plugins.json")) or "{}")["plugins"]
+        out = {}
+        for name, entries in listed.items():
+            here = [e for e in entries if e.get("projectPath") and os.path.realpath(e["projectPath"]) == os.path.realpath(root)]
+            out[name] = [e["installPath"] for e in here + [e for e in entries if not e.get("projectPath")]]
+        return out
     except (ValueError, KeyError, TypeError, AttributeError):
-        return []
+        return {}
+
+
+def _plugin_folders(root, plugin):
+    """Where an installed plugin's files are, over every marketplace that has it."""
+    return [f for name, folders in installed_plugins(root).items() if name.split("@")[0] == plugin for f in folders]
 
 
 def _project_skill(root, pattern):
@@ -59,7 +69,7 @@ def skill_file(root, name):
     elif plugin:
         paths = [os.path.join(f, "skills", skill, "SKILL.md") for f in _plugin_folders(root, plugin)]
     else:
-        homes = [os.path.join(root, ".claude"), os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")]
+        homes = [os.path.join(root, ".claude"), claude_home()]
         paths = [p for h in homes for p in (os.path.join(h, "skills", skill, "SKILL.md"), os.path.join(h, "commands", skill + ".md"))]
     return next((p for p in paths if os.path.isfile(p)), "")
 

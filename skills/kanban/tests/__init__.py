@@ -11,6 +11,7 @@ from .test_parallel import selftest_parallel_hook, selftest_parallel_pause, self
 from .test_paths import selftest_paths
 from .test_reads import selftest_reads
 from .test_scrum import selftest_scrum
+from .test_skillsets import selftest_skillsets
 from .test_watch import selftest_agent_hooks, selftest_watch, selftest_watch_stuck
 from .test_tokens import selftest_tokens
 from .test_web_server import check_03_web_a_real_server_on_an_ephemeral, check_04_setup, check_05_setup, check_06_the_url_file_a_board_server_writes, check_07_setup, check_08_setup
@@ -29,6 +30,7 @@ GROUPS = {
     "paths": "where the plugin finds its files and the board",
     "tokens": "token and cost accounting",
     "scrum": "the Goal line, run goal, run review, run retro, SLE and work item age",
+    "skillsets": "the skill sets setup switches on and off for one project",
     "watch": "the stuck check: heartbeat, watch verdicts, pane data",
     "reads": "the hook refusing an unranged Read of a large file",
     "groups": "this group dispatch (selftest list, unknown group, one named group)",
@@ -42,6 +44,7 @@ _SIMPLE = [
     ("paths", [selftest_paths]),
     ("tokens", [selftest_tokens]),
     ("scrum", [selftest_scrum]),
+    ("skillsets", [selftest_skillsets]),
     ("watch", [selftest_watch, selftest_watch_stuck, selftest_agent_hooks]),
     ("reads", [selftest_reads]),
     ("groups", [selftest_groups]),

@@ -69,20 +69,25 @@ def load_config(root):
     return config
 
 
-def set_session_model(root, model):
-    """Write "model" into .claude/settings.json, keeping every other key."""
-    path = os.path.join(root, ".claude", "settings.json")
+def read_settings(root, name):
+    """The project's .claude/<name> as a dict ({} when missing), or BoardError when it cannot be read: the caller must not write it then."""
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(os.path.join(root, ".claude", name), encoding="utf-8") as f:
             settings = json.load(f)
     except FileNotFoundError:
         settings = {}
     except (OSError, ValueError):
-        raise BoardError(".claude/settings.json is not readable JSON; left unchanged")
+        raise BoardError(".claude/%s is not readable JSON; left unchanged" % name)
     if not isinstance(settings, dict):
-        raise BoardError(".claude/settings.json is not an object; left unchanged")
+        raise BoardError(".claude/%s is not an object; left unchanged" % name)
+    return settings
+
+
+def set_session_model(root, model):
+    """Write "model" into .claude/settings.json, keeping every other key."""
+    settings = read_settings(root, "settings.json")
     settings["model"] = model
-    write_atomic(path, json.dumps(settings, indent=2) + "\n")
+    write_atomic(os.path.join(root, ".claude", "settings.json"), json.dumps(settings, indent=2) + "\n")
 
 
 def release_match(root, command):
@@ -122,6 +127,12 @@ def gitignore(root, framework, graphify):
     """Adds the lines this setup needs under the marker, once. Spec Kit's and BMAD's folders are committed."""
     want = [".claude/worktrees/", ".claude/kanban-web.pid", ".claude/kanban-web.url", ".claude/kanban-events.jsonl", ".claude/kanban-lead", ".claude/kanban-lead.d/"] + ([".superpowers/"] if framework == "superpowers" else []) \
         + (["graphify-out/"] if graphify else [])
+    add = ignore(root, want)
+    print("gitignore: added %s" % ", ".join(add) if add else "gitignore: nothing to add.")
+
+
+def ignore(root, want):
+    """Adds the lines .gitignore does not have yet, under the marker; returns them."""
     path = os.path.join(root, ".gitignore")
     text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
     have = {l.strip() for l in text.split("\n")}
@@ -137,7 +148,7 @@ def gitignore(root, framework, graphify):
             text = text.replace(mark + "\n", mark + "\n" + "\n".join(add) + "\n", 1)
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
-    print("gitignore: added %s" % ", ".join(add) if add else "gitignore: nothing to add.")
+    return add
 
 
 CLAUDE_MD = ("<!-- openKanban -->\n"
