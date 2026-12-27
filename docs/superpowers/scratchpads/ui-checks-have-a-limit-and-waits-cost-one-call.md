@@ -13,7 +13,7 @@ feat/ui-checks-have-a-limit-and-waits-cost-one-call
 .claude/worktrees/ui-checks-have-a-limit-and-waits-cost-one-call
 
 ## Head
-940b66273257174a63dde97fa25b68d1b4fbbd3d
+305b121 (rebased on main; 940b662 before that is 785ba43 now)
 
 ## Plan
 1. limits.py: count UI seconds per agent from its transcript, refuse UI looks at `ui_minutes`, refuse a second short sleep in a row; tests first in test_limits.py.
@@ -41,13 +41,15 @@ none
 - [x] fixes 1 to 7 — 8fe2983 (head before them: 84d3acd)
 - [x] fix 8, found in live QA: rows of the agent's log that repeat old calls were read as new calls — 940b662
 - [x] QA, see Evidence and Notes
+- [x] fix 9, a slug such as add-screenshot-button read as a look, and fix 10, inline python or node code that only edits a file read as a look — 305b121
+- [x] rebased on main, touched groups green
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-ship after the lead's check of the fixes
+`board.py ship` in its own call, when the lead says go on (stopped before it, Ready to ship); then check main, origin, the tag and the worktree
 
 ## Decisions
 - my call (lead): the early picture is looked at by the orchestrator, not sent to the user; the orchestrator may send the agent back once with a changed direction — why: the user said the platform decides
@@ -59,15 +61,20 @@ ship after the lead's check of the fixes
 - my call: the second plain sleep in a row is refused, a loop never is — why: measured in ocean, 221 pure waits read 19M tokens; runs of three or more were only 5
 - my call: the slot comes back in `pick`, when it first sees the held card over its limit with no direction left — why: `forget` runs there too, so it happens once; a card held for another reason gives none
 - my call: the Lead commits a stopped worktree's files, code only names them — why: code cannot tell a secret file
+- my call: `websocket` counts as starting a browser — why: without it fix 10 would have let a node one-liner that takes a picture over the browser's debug port go uncounted
 - my call: Python or node text inside a command that only edits files and starts no browser is no look, even if it names one — why: the replay on old logs showed scratchpad saves counted as looks
 - my call: a "Not proven" proof gets an open box, and it does not block the ship — why: the ship gate reads the evidence's state file, not the boxes
 - my call: at the third stuck verdict the Lead does what it does at a third limit stop, on HOLD with `HOLD: stuck 3 times in <phase>.` — why: one way for both; a `--cards` run does not get this slot back
 
 ## Open findings
-none
+Known limits, not fixed:
+- A here-document that writes a Playwright test can be taken for a look after the limit; the Edit tool passes.
+- `steps.py:276` counts only `[x]` boxes when a card's proofs file is lost, so a "Not proven" item then blocks the ship.
+- After a third stuck verdict a `--cards` run does not get its slot back (`reference.md:30`), so the run can end there.
+- A second `Autocompact is thrashing` can still end in "Waits on you".
 
 ## Tests
-`python3 skills/kanban/board.py selftest limits watch archive git gates`: "board.py: selftest passed (archive gates git limits watch)" on 940b662. paths, parallel and scrum passed on earlier code of this fix round. Each code fix was red first. The `git` group was red on this branch before the fixes (a forbidden word in card.md) and is green now. The full suite was not run: release.sh runs it.
+`python3 skills/kanban/board.py selftest limits watch archive git gates paths parallel scrum`: "board.py: selftest passed (archive gates git limits parallel paths scrum watch)" on 305b121, rebased on main. The new cases were red first. The full suite was not run: `board.py ship` runs it once.
 
 ## External state
 none
@@ -97,26 +104,25 @@ none
 
 ## Evidence
 
-- Tests: `python3 skills/kanban/board.py selftest limits watch archive git gates` -> board.py: selftest passed (archive gates git limits watch) (on 940b662)
-- Diff: 16 files changed, 414 insertions(+), 52 deletions(-)
-- Commits: 940b662 fix(limits): count only the agent's own rows of its log; 8fe2983 fix(limits): looks inside here-documents, inline code and just-written scripts count; browser clicks are no loop; the platform decides on a stuck card; 84d3acd The third stop goes on by itself, and a ship is never reported as over its limit; b6c0c7b Rules: UI checks, one waiting call, and the early picture the Lead looks at; 9a767b0 UI checks stop at limits.ui_minutes, and a second short sleep in a row is sent to one waiting call
-- Open findings: none
-- Note: branch not rebased on main
-- [x] after limits.ui_minutes (5 by default, 0 is none) a card agent's next browser, screenshot or simulator look is refused with the way on, asking nobody, while tests, builds and git pass — live with ui_minutes 1 and a real browser: refused at 1.2 of 1 minutes, then unit tests and git commit passed and the agent asked nothing; screenshot and simulator commands, builds, the default 5 and 0 are shown by the limits tests
+- Tests: `python3 skills/kanban/board.py selftest limits watch archive git gates paths parallel scrum` -> board.py: selftest passed (archive gates git limits parallel paths scrum watch) (on 305b121)
+- Diff: 16 files changed, 418 insertions(+), 52 deletions(-)
+- Commits: 305b121 fix(limits): a slug with a dash before screenshot, and inline code that only edits a file, are no look; 785ba43 fix(limits): count only the agent's own rows of its log; 3e2cd3a fix(limits): looks inside here-documents, inline code and just-written scripts count; browser clicks are no loop; the platform decides on a stuck card; 7091caa The third stop goes on by itself, and a ship is never reported as over its limit; 157135f Rules: UI checks, one waiting call, and the early picture the Lead looks at; 043db0f UI checks stop at limits.ui_minutes, and a second short sleep in a row is sent to one waiting call
+- Open findings: Known limits, not fixed: - A here-document that writes a Playwright test can be taken for a look after the limit; the Edit tool passes. - `steps.py:276` counts only `[x]` boxes when a card's proofs file is lost, so a "Not proven" item then blocks the ship. - After a third stuck verdict a `--cards` run does not get its slot back (`reference.md:30`), so the run can end there. - A second `Autocompact is thrashing` can still end in "Waits on you".
+- [x] after limits.ui_minutes (5 by default, 0 is none) a card agent's next browser, screenshot or simulator look is refused with the way on, asking nobody, while tests, builds and git pass — live with ui_minutes 1 and a real browser, before the last three fixes: refused at 1.2 of 1 minutes, then unit tests and git commit passed and the agent asked nothing; screenshot and simulator commands, builds, the default 5 and 0 are shown by the limits tests on the final code
 - [x] a second short sleep in a row is refused with the way to wait in one call, and a waiting loop passes — seen live before the fixes; on the final code by the limits tests, with an edit between two sleeps passing
 - [ ] on a card marked UI yes the agent reports one early picture, which the Lead looks at before the review and may turn the direction once — Not proven: the rule is in the texts of the card agent and the Lead, but no live run showed them following it, and code does not enforce it
 
 ## Retro
 
-- Slowed us: a live run with a real agent log showed rows the unit tests did not have, and two QA runs were lost to my own incomplete test boards
-- Fix waves: 1 after review, plus one fix from live QA
-- Open findings at ship: none
+- Slowed us: a live run with a real agent log showed rows the unit tests did not have, two QA runs were lost to my own incomplete test boards, and the last check found two everyday commands read as looks
+- Fix waves: 1 after review, plus one fix from live QA and two from the last check
+- Open findings at ship: Known limits, not fixed: - A here-document that writes a Playwright test can be taken for a look after the limit; the Edit tool passes. - `steps.py:276` counts only `[x]` boxes when a card's proofs file is lost, so a "Not proven" item then blocks the ship. - After a third stuck verdict a `--cards` run does not get its slot back (`reference.md:30`), so the run can end there. - A second `Autocompact is thrashing` can still end in "Waits on you".
 
 ## Release
 This version replaces v0.88.0.
 - UI checks have a limit: 5 minutes for each card, all agents, pictures and repeats together. Then the next browser, screenshot or simulator look is refused. The agent does not ask you: it goes on and names what it did not get to see. Tests, builds and git still run.
 - Change it with `limits.ui_minutes` in `.claude/kanban.json`; 0 is no limit.
-- What code still does not see: checks that run in the background, checks inside the project's own scripts and tests, and some scripts that use their own helper file. One long script can run over, since only the next look is refused. A command that builds and looks is not counted, only refused once the minutes are used up.
+- What code still does not see: checks that run in the background, checks inside the project's own scripts and tests, and some scripts that use their own helper file. The other way round, a command that writes a browser test into a file can be refused after the limit; writing the file with the editor works. One long script can run over, since only the next look is refused. A command that builds and looks is not counted, only refused once the minutes are used up.
 - Waiting costs one call: a second short sleep in a row is refused, and the message shows how to wait in one command. A loop that waits passes.
 - On a card marked `UI: yes` the agent reports one early picture. The Lead looks at it before the review and may change the direction once. This is a rule for the agents; code does not enforce it.
 - A card that is stuck three times no longer waits for you: the Lead gives it a new direction. This too is a rule.
