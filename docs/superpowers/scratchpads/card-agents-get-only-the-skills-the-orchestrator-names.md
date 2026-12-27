@@ -13,11 +13,12 @@ feat/card-agents-get-only-the-skills-the-orchestrator-names
 .claude/worktrees/card-agents-get-only-the-skills-the-orchestrator-names
 
 ## Head
-5c0bcbc71bccde4bb85f83f90cb4cebe67404ac7
+
+6ea2bc28e6594b133ce2f5c06cf541aabf9f6175
 
 ## Step
 
-7 Review: report in
+8 Ship
 
 ## Steps
 none
@@ -25,8 +26,9 @@ none
 ## Done
 - [x] size
 - [x] build — 5c0bcbc
-- [ ] review
-- [ ] tests
+- [x] review: both reports in, all three findings fixed in one round — 6ea2bc2
+- [x] tests: archive and paths — 6ea2bc2
+- [x] QA: one throwaway card from size to ship with this branch's plugin
 - [ ] ship
 
 ## In flight
@@ -34,7 +36,7 @@ none
 
 ## Next action
 
-Fix the findings that are real, in one round; then QA and ship.
+Run `board.py ship`, then check main, origin and the tag.
 
 ## Decisions
 - the lead proposed this design on 2026-12-27 and the user said to add it as a card: a fixed tools list without Skill, skill file paths in the brief, one or two marked only if needed, browser tools only for UI cards (probably a second agent definition, since tools are fixed in the agent file)
@@ -46,29 +48,11 @@ Fix the findings that are real, in one round; then QA and ship.
 
 ## Open findings
 
-- Findings on the branch of "Card agents get only the skills the orchestrator names" (paths under `/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/card-agents-get-only-the-skills-the-orchestrator-names`):
-- 1. `skills/kanban/kanban/cli.py:193`: `board.py brief` with no slug now reads `args[2]` of a one-item list. It dies with an uncaught `IndexError`, where main printed the usage text and exited 64. Fix: `args[2:3] in (["--restart"], ["--skill"])`, plus one assert that `cap(["brief"], d)[0] == 64`.
-- Accept items:
-- No skills listed, under half the context:** met by the builder's Haiku probe in the scratchpad (23,872 tokens and 62 skills before, 10,010 and none after). `skills/kanban/tests/test_git_safety.py` pins the tools lists.
-- Brief names the skill files:** met. The tests cover framework, stage, size, project install before user install, `--skill` and an unknown name. The probe read a Superpowers skill by path.
-- `UI: yes.` gets a browser:** met with Playwright only. Both hook matchers, the dispatch check and the stop check accept `card-ui`.
-- Still unproven: the Prompt's "take one real card from start to ship". The scratchpad plans it for QA, so do not ship before it passes. Include a `UI: yes.` card going from the build agent to `card-ui`.
-- No guard or test was lost: Agent, Task and Workflow stay off because the allowlist leaves them out. Nothing irreversible was added.
-- Verdict: fix 1, then QA with the start-to-ship run.
-- Not checked: I ran nothing, and I took the probe numbers from the scratchpad. Risk: card agents also lose every non-browser MCP tool, and `card-ui` sees only the seven browser server names it lists.
-- Spec match is good: nothing the user asked for was dropped, and I found no lost guard, data-loss or security problem. The old `disallowedTools` test is replaced by a stricter allowlist check.
-- Findings:
-- 1. `skills/kanban/kanban/flow.py:337`: only an inline `UI: yes.` is seen. If an agent writes it as its own indented line, as `Accept:` is and as `review.py:25` already allows for `Risk:`, the brief names `openkanban:card`. QA then has no browser, and `card.md` step 7 tells it to just say so in the proof, so the UI item ships unchecked. Fix: also match `^\s+UI: ?yes\b` in `found.text` (multiline, ignore case), plus one assert beside the inline one in `test_archive_steps.py:670`.
-- 2. `skills/kanban/kanban/skills.py`, `_project_skill`: `(?:create-|create-epics-and-)?` is dead, because `[.-]` before the name already matches `bmad-create-prd` and `create-epics-and-stories`. Fix: delete that group.
-- Accept items (from the tests I read and the builder's scratchpad notes; I ran nothing):
-- No skills listed, under half the context: noted live on Haiku, 23,872 tokens with 62 skills before, 10,010 with none after. Not measured on Opus.
-- Brief names the skill files: covered by `selftest archive` for all four frameworks and `--skill`. One live probe read a skill by path. Spec Kit and BMAD were not tried live.
-- `UI: yes.` opens a page: noted live with Playwright only, not Claude in Chrome or the desktop browser.
-- Still owed before ship: the `Prompt:` check of one real card from size to ship is not done. Run it in QA in a throwaway repo with no real remote, since ship pushes. Also rerun `selftest paths` (it ran before the last `flow.py` edit) and `selftest archive` after the fixes.
-- Verdict: fix 1 (finding 2 is an optional deletion), then QA with the full-card run; no second review needed.
+none (all three fixed: `brief` without a slug prints the usage, `UI: yes.` on its own line counts, the dead regex group is gone)
 
 ## Tests
-`python3 skills/kanban/board.py selftest git archive` -> selftest passed (archive git); `selftest watch` -> selftest passed (watch); `selftest paths` -> selftest passed (paths), run before the last flow.py edit; on 5c0bcbc or the same tree before the rebase
+
+`python3 skills/kanban/board.py selftest archive` -> selftest passed (archive); `selftest paths` -> selftest passed (paths); on 6ea2bc2
 
 ## External state
 none
@@ -86,8 +70,15 @@ none
 - Not tried live: a whole card from size to ship, Spec Kit and BMAD projects (path lookup is covered by selftest archive only), Claude in Chrome and the desktop browser (only Playwright was tried).
 - card-ui's tools name seven browser servers; a browser server under another name is not available to it.
 
+- QA run 2026-12-27: throwaway repo with a local bare origin, headless Sonnet, --plugin-dir on this worktree (0.85.0, the only openkanban loaded). card-ui, reviewer, card-ui; v0.1.0 tagged on the bare origin, main equals origin, no worktree left; no fix round, 0 permission denials.
+- In that run the Lead wrote `UI: yes.` before the first brief, so both stages were card-ui; a change from card to card-ui between stages is covered by selftest archive only.
+- Start tokens in one folder, same prompt, main against branch: Opus with the connectors 23,958 -> 11,662 (49%); Haiku 25,641 -> 11,689 (46%); Sonnet without connectors 21,466 -> 11,668 (54%, so not under half on a setup without connectors). card-ui with its real brief started at 13,300 and 13,885.
+
 ## Release
-none
+
+- Card agents start with about half the context: they no longer see your installed skills. Their brief names, by file path, the few skill files the card needs (`board.py brief <slug> --skill <name>` adds one).
+- Card agents no longer have the Skill tool, and no connected (MCP) tools such as mail, calendar or docs. The only exception: a card marked `UI: yes.` goes to the new `openkanban:card-ui` agent, which also has these browsers: Claude in Chrome, the Claude desktop browser, Playwright, Chrome DevTools and Puppeteer.
+- To get this, update the plugin and run `/reload-plugins`.
 
 ## Ledger
 none
