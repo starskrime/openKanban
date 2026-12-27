@@ -1,47 +1,33 @@
 # Scratchpad: A stuck card never ends the run
 
+## Card line
+
+- **A stuck card never ends the run** (asked 2026-12-27) — user: "platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead". Size: small. Phase: qa. Scratchpad: `docs/superpowers/scratchpads/a-stuck-card-never-ends-the-run.md`. Branch: `fix/a-stuck-card-never-ends-the-run`.
+  Prompt: Close the two known ways a run still stops or waits for the user when a card agent fails, both left open by v0.89.0: a card with three stuck verdicts in a `--cards` run gives its slot back once, as after a third limit stop, so the smaller cards start; a second `Autocompact is thrashing` makes the Lead split the card and go on, never Blocked for the user.
+  Accept: on a `--cards 1` run, `board.py pick` after a third stuck verdict (`HOLD: stuck 3 times in <phase>.`) or a second thrash (`HOLD: thrashed 2 times in <phase>.`) starts the smaller card, and a second pick gives no further slot; a HOLD the user set gives no slot back; Lead rule 12 and reference.md say so, and no text sends a second thrash to Blocked.
+
 ## Card
+
 user: "platform should be autonom and not ask me , it has main orchetsrator agent and model which can make a direction , go ahead" (asked 2026-12-27). Size: small. Spec and plan: none (small). Card added by the lead from known limits of v0.89.0.
 
 ## Prompt
+
 Close the two known ways a run still stops or waits for the user when a card agent fails, both left open by v0.89.0: a card with three stuck verdicts in a `--cards` run gives its slot back once, as after a third limit stop, so the smaller cards start; a second `Autocompact is thrashing` makes the Lead split the card and go on, never Blocked for the user.
 
-## Plan
-1. Failing test in tests/test_limits.py (selftest_third_stop).
-2. limits.gave_up also answers yes for a stuck or thrashed HOLD on a card whose agents were counted; forget already makes it once.
-3. SKILL.md rule 12, reference.md Card lead, Stuck watch, Limits.
-
-## Branch
-fix/a-stuck-card-never-ends-the-run
-
-## Worktree
-.claude/worktrees/a-stuck-card-never-ends-the-run
-
-## Head
-b0ec4d8cedf3f2cd0de3592b3f0acd186a9dbf5b
-
-## Step
-
-8 Ship: the lead said go on
-
 ## Steps
+
 none
 
 ## Done
+
 - [x] size
 - [x] build — ef044b6
 - [x] review — report in, its three findings fixed in 6d71292
 - [x] tests — touched groups and a live pick
 - [ ] ship
 
-## In flight
-none
-
-## Next action
-
-Run `board.py ship a-stuck-card-never-ends-the-run` in its own call, then check main, origin, the tag and the worktree.
-
 ## Decisions
+
 - my call (lead): reuse the slot-back of the third limit stop, no second mechanism — why: the same event, a card taken out whose work goes on in smaller cards
 - my call (lead): only these two; the other two known limits of v0.89.0 stay as they are — why: they are rare and do not wait for the user
 - my call: a second thrash takes the card out with `HOLD: thrashed 2 times in <phase>.`, and that gives the slot back too — why: "go on in the same way"; without it a `--cards 1` run would end there
@@ -56,14 +42,17 @@ Run `board.py ship a-stuck-card-never-ends-the-run` in its own call, then check 
 - Review: ship, no must-fix; its full text is in 12b95a8.
 
 ## Tests
+
 `python3 skills/kanban/board.py selftest limits`: "board.py: selftest passed (limits)" on b0ec4d8 (the message's added sentence).
 `python3 skills/kanban/board.py selftest limits git parallel watch`: "board.py: selftest passed (git limits parallel watch)" on 6d71292, rebased on main. The reworded case "Stuck 4 times" was red before the fix.
 `python3 skills/kanban/board.py selftest limits git`: "board.py: selftest passed (git limits)" on ef044b6; `selftest limits watch parallel` passed before the last wording edit of reference.md. The new test in selftest_third_stop was red before the fix ("a --cards 1 run goes on", "stuck 3 times in build"). No live run: the test makes the real hook count an agent and runs the real pick on a budget of 1.
 
 ## External state
+
 none
 
 ## Notes
+
 - Both limits are named in docs/superpowers/cards/ui-checks-have-a-limit-and-waits-cost-one-call.md, Open findings.
 
 ## Evidence
@@ -90,6 +79,3 @@ Lesson candidate: Code that matches text an agent writes must accept a reworded 
 - One cause splits a card only once. If a smaller card fails for the same reason, it stays on HOLD, the run's report names the cause, and the run goes on with the other cards. This is a rule the orchestrator follows, and the message at a third limit stop now says it too; no code enforces it.
 - A card you put on HOLD yourself while it is within its limits gives no place back.
 - Known limit: if a card's agents hang before their first tool call, the place is not given back, so a run on its last card can still end there.
-
-## Ledger
-none
