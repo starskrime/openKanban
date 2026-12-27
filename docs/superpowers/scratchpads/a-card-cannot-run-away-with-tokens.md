@@ -13,11 +13,10 @@ feat/a-card-cannot-run-away-with-tokens
 .claude/worktrees/a-card-cannot-run-away-with-tokens
 
 ## Head
-49c70266ca3dea99385572526cdbe411a32e0b66
+d51d4d6
 
 ## Step
-
-7 Review: report in
+8 Ship
 
 ## Steps
 none
@@ -29,14 +28,15 @@ none
 - [x] Task 3 the Lead's direction and the third stop — 5a92130
 - [x] Task 4 watch, settings text, role rules — 5a92130
 - [x] review: 8 findings fixed in one round — 49c7026
-- [ ] tests
+- [x] QA live: 2 findings fixed — c5c6432, d51d4d6
+- [x] tests
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-QA live in throwaway folders (haiku, --plugin-dir on the worktree): first stop to ship, third stop, ordinary work; then evidence, Release, ship.
+Commit this scratchpad, `board.py ship a-card-cannot-run-away-with-tokens` in its own call, then the post-ship checks and cleanup.
 
 ## Decisions
 - the user: the platform is autonomous, it does not ask; the orchestrator gives the direction at a limit
@@ -58,6 +58,7 @@ QA live in throwaway folders (haiku, --plugin-dir on the worktree): first stop t
 - my call: pick starts a held card at zero when it sees the HOLD, and the web board's release does too — why: by hand the HOLD is just deleted text
 - my call: what an agent was first counted for stays its card — why: an unnamed card agent must not become the next card's
 - SendMessage by name, checked live: the Agent tool has no name parameter, and a name, description, type, `agent-<id>` or short id reaches nobody; only the id works, also with spaces round it, which slipped past the guard and is closed
+- my call: two defects the live QA showed in the third stop were fixed, not recorded — why: both left the user to act, which fix 6 rules out: `HOLD:` on a line of its own was not seen by pick (the stopped card was resumed and the run asked the user), and the first smaller card's review threw the finished work of the stopped branch away
 
 ## Plan
 1. SendMessage guard: the agent's stage is recorded at its first call; refuse when its card left flight, another card is named, or the stage is past.
@@ -69,13 +70,21 @@ QA live in throwaway folders (haiku, --plugin-dir on the worktree): first stop t
 - known limit: MCP tools (browser) are not in the hook's matcher, so a browser agent is stopped at its next Bash, Read, Grep or Glob; the follow-on card covers UI checks
 - known limit: Edit and Write outside backlog.md are not hooked, so they are not recorded; the next Bash or Read is
 - known limit: `Phase: ship` is written by hand and has no limit
+- not this card, seen in three live runs: `board.py add --help` makes a card called "--help" and commits it
+- QA accident, repaired: test agents of two runs, whose plugin was loaded from this repo's worktree, took this repo for their project and made three local commits on main (e86d8dd, b480218, b6ce198: two scratchpads only); reverted in 3d3849c, none was pushed; later runs used a copy of the plugin outside the repo
 
 ## Tests
 - board.py selftest limits watch tokens locks parallel reads board skillsets scrum gates groups paths: passed on 5a92130; full suite not run (release does)
 - hook time, 25 calls each: 0.064 s before, 0.064 s after; first count of a 105 MB transcript 0.33 s once
 - replay of 212 real cards: same count as the web board on every agent; mini-app-bar-shrinks (72.6M, 676 min) stops at 20M; 19 cards over a limit in all history, none of openKanban's own (most 15.1M)
-- live, haiku with --plugin-dir: agent at its limit refused, it saved and committed; next dispatch refused with "stop 1 of 3"; nudge passed; next-stage message refused
-- not live: the third stop, browser agent
+- on d51d4d6: board.py selftest archive board gates git groups limits locks moves parallel paths reads scrum skillsets tokens watch web: passed; full suite not run (release does)
+- live, haiku, throwaway projects with a bare origin; no question tool was used in any of them:
+  - first stop (limit 0.52M): the agent saved and stopped in QA, the Lead wrote its direction, a fresh agent went on, a second stop and direction, and a fresh agent shipped v0.1.0 (main and tag on origin)
+  - third stop (seeded with two stops used): the Lead put the card on HOLD, split it and repointed After:; pick took the smaller card, which began on the stopped branch and shipped v0.1.0 with the finished --lines and the new --chars; pick went on with the next one. Before the two fixes the run asked the user, or dropped --lines
+  - ordinary work: a project without a board, an unnamed Explore and an `other:` helper beside a card at its limit: nothing refused. A paused board refuses an unnamed helper as it did before
+  - release under way, by calling the hook directly: the shipping card's agent, git push, the reviewer, a helper and the Lead pass; another card at its limit is still stopped
+- hook time on d51d4d6, median of 25: 0.067 s before, 0.068 s after
+- not live: a browser agent, the time limit (minutes), a real 20M card
 
 ## External state
 none
@@ -93,8 +102,34 @@ none
 - The held card "Idea: Per-card token and cost budget with a circuit breaker" covers part of this: name it in the release notes, leave it on HOLD.
 - The installed plugin is 0.84.2: a live check needs --plugin-dir on the worktree.
 
+## Evidence
+
+- Tests: `board.py selftest archive board gates git groups limits locks moves parallel paths reads scrum skillsets tokens watch web` -> board.py: selftest passed (archive board gates git groups limits locks moves parallel paths reads scrum skillsets tokens watch web) (on d51d4d6)
+- Diff: 16 files changed, 612 insertions(+), 19 deletions(-)
+- Commits: d51d4d6 limits: HOLD on a line of its own holds the card too; wording rule; c5c6432 limits: the finished work of a stopped card ships with the first smaller card; 49c7026 Limits: only real saving passes, helpers count, and a card starts at zero only after a HOLD; 6c41dba A card agent works one stage, and a card stops at its token or time limit
+- Open findings: - known limit: MCP tools (browser) are not in the hook's matcher, so a browser agent is stopped at its next Bash, Read, Grep or Glob; the follow-on card covers UI checks - known limit: Edit and Write outside backlog.md are not hooked, so they are not recorded; the next Bash or Read is - known limit: `Phase: ship` is written by hand and has no limit - not this card, seen in three live runs: `board.py add --help` makes a card called "--help" and commits it - QA accident, repaired: test agents of two runs, whose plugin was loaded from this repo's worktree, took this repo for their project and made three local commits on main (e86d8dd, b480218, b6ce198: two scratchpads only); reverted in 3d3849c, none was pushed; later runs used a copy of the plugin outside the repo
+- Note: branch not rebased on main
+- [x] a message that gives a card agent its next stage or another card is refused and names board.py brief while a nudge in its own stage and a message to any other agent pass — live with Haiku: a next-stage message was refused with the text naming board.py brief, a nudge in the same stage went through; another card and a message to other agents were checked by the selftest, not live
+- [x] at limits.tokens or limits.minutes (kanban.json) a card's agent is told to save and stop and can still commit, and the next one starts only after the Lead wrote its direction, never after a third stop — live with Haiku at tiny token limits: the agent was told to stop, committed its work and stopped; the next agent started after the Lead wrote its own direction, twice, and the card shipped v0.1.0 with no question; after a third stop no agent started, the card was split and the smaller one shipped the finished work and its own; the minutes limit was checked by the selftest, not live
+- [x] board.py watch shows what each card used, and a missing setting or an unreadable transcript never blocks a call — watch printed used 0.2M tokens: ok and used 1.9M tokens in 15 min: over limit; the hook let the call pass with no limits setting, a broken kanban.json, and a missing, garbage and unreadable transcript
+
+## Retro
+
+- Slowed us: One review fix round, then the live QA found two defects in the third stop that the unit tests missed; test agents also committed into this repo because their plugin was loaded from a path inside it.
+- Fix waves: 0
+- Open findings at ship: - known limit: MCP tools (browser) are not in the hook's matcher, so a browser agent is stopped at its next Bash, Read, Grep or Glob; the follow-on card covers UI checks - known limit: Edit and Write outside backlog.md are not hooked, so they are not recorded; the next Bash or Read is - known limit: `Phase: ship` is written by hand and has no limit - not this card, seen in three live runs: `board.py add --help` makes a card called "--help" and commits it - QA accident, repaired: test agents of two runs, whose plugin was loaded from this repo's worktree, took this repo for their project and made three local commits on main (e86d8dd, b480218, b6ce198: two scratchpads only); reverted in 3d3849c, none was pushed; later runs used a copy of the plugin outside the repo
+Lesson candidate: Load the plugin for live test runs from a copy outside this repo, so test agents have no path into the real board.
+
 ## Release
-none
+- A card can no longer run away with tokens. Each card has a limit over all its agents, reviews included: 20M tokens (cached reads count) or 240 minutes of work. Change it in `.claude/kanban.json`: `"limits": {"tokens": 20000000, "minutes": 240}`; `0` means no limit.
+- At the limit the card's agent saves its work and stops. Nobody asks you: the orchestrator writes down how the card goes on (a narrower step, a smaller slice, or ship what is proven) and a fresh agent gets half a limit more. This can happen twice.
+- At the third stop the card goes on HOLD and what is left becomes smaller cards. The first one starts from the finished work and ships it, and the board goes on with it. You need to do nothing.
+- Card agents are no longer reused for the next stage or for another card, a main cause of the 48M card: every call read the whole old conversation again. A nudge to an agent in its own stage still passes.
+- A ship, a review and helpers that are not the card's are not stopped. A missing setting or an unreadable log blocks nothing.
+- `board.py watch` shows what each card in flight has used.
+- `HOLD:` on a line of its own under a card now holds it too.
+- Not covered yet: browser tools are not stopped by themselves, only at the agent's next command, file read or search. A time limit for UI checks comes in a follow-on card.
+- This covers part of the held idea "Per-card token and cost budget with a circuit breaker"; that card stays on HOLD.
 
 ## Ledger
 none

@@ -1,3 +1,22 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "board.py selftest archive board gates git groups limits locks moves parallel paths reads scrum skillsets tokens watch web",
+  "result": "board.py: selftest passed (archive board gates git groups limits locks moves parallel paths reads scrum skillsets tokens watch web)",
+  "commit": "d51d4d6"
+ },
+ "accept": [
+  {
+   "item": "a message that gives a card agent its next stage or another card is refused and names board.py brief while a nudge in its own stage and a message to any other agent pass",
+   "proof": "live with Haiku: a next-stage message was refused with the text naming board.py brief, a nudge in the same stage went through; another card and a message to other agents were checked by the selftest, not live"
+  },
+  {
+   "item": "at limits.tokens or limits.minutes (kanban.json) a card's agent is told to save and stop and can still commit, and the next one starts only after the Lead wrote its direction, never after a third stop",
+   "proof": "live with Haiku at tiny token limits: the agent was told to stop, committed its work and stopped; the next agent started after the Lead wrote its own direction, twice, and the card shipped v0.1.0 with no question; after a third stop no agent started, the card was split and the smaller one shipped the finished work and its own; the minutes limit was checked by the selftest, not live"
+  },
+  {
+   "item": "board.py watch shows what each card used, and a missing setting or an unreadable transcript never blocks a call",
+   "proof": "watch printed used 0.2M tokens: ok and used 1.9M tokens in 15 min: over limit; the hook let the call pass with no limits setting, a broken kanban.json, and a missing, garbage and unreadable transcript"
+  }
+ ]
 }
