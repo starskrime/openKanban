@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.87.0] - 2026-12-27
+
+### Added
+- `/kanban setup` now asks which skill sets this project needs, in the terminal and on the browser page: your plugins, Claude's built-in skills, the skills from your claude.ai account and your claude.ai connectors. All are on at first. What you switch off is no longer loaded in this project, and setup shows the starting context before and after (Claude Code's own estimate).
+- The choice is for this project and for you only (`.claude/settings.local.json`, kept out of git) and applies from the next session. Run setup again to turn a set back on. openKanban, your framework and the tools you chose always stay on.
+- Switching off Claude's built-in skills also switches off the Workflow tool.
+- Not offered: skills in your own `~/.claude/skills` folder. One connector or MCP server alone is switched with `/mcp`.
+- A project still has one framework; the other sets can be combined freely.
+
 ## [0.86.0] - 2026-12-27
 
 ### Added
