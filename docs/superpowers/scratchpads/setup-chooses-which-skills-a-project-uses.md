@@ -1,29 +1,31 @@
 # Scratchpad: Setup chooses which skills a project uses
 
 ## Card
-user: "also platform has skill framework slection on beginning, and use select multiple and skills which not selected should be part of context att all" (asked 2026-12-27). Size: ?. Spec and plan: none yet.
+user: "also platform has skill framework slection on beginning, and use select multiple and skills which not selected should be part of context att all" (asked 2026-12-27). Size: project. Risk: writes the user's own .claude/settings.local.json. Spec: `docs/superpowers/specs/2026-12-27-setup-skill-sets-design.md`. Plan: `docs/superpowers/plans/2026-12-27-setup-skill-sets.md`.
 
 ## Prompt
 In /kanban setup, terminal and browser, let the user select several of the skill sets found on the machine (plugins, Claude's built-in skills, the anthropic-skills group, claude.ai connectors); what is not selected must not be in the project's context at all (read from the words: should NOT be part of context). openKanban and the chosen framework always stay. Write the choice to .claude/settings.local.json (enabledPlugins, disableBundledSkills, syncClaudeAiSkills, disableClaudeAiConnectors), keeping its other keys. Check: a new session lists only the selected sets, and setup shows the starting context before and after. Open question for the user: one framework per project, or several.
 
 ## Branch
-none
+feat/setup-chooses-which-skills-a-project-uses
 
 ## Worktree
-none
+.claude/worktrees/setup-chooses-which-skills-a-project-uses
 
 ## Head
 none
 
 ## Step
-3 Size
+6 Build, task 1 of 3
 
 ## Steps
 none
 
 ## Done
-- [ ] size
-- [ ] build
+- [x] size
+- [ ] Task 1 find, save and measure
+- [ ] Task 2 setup page
+- [ ] Task 3 terminal setup and docs
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -32,11 +34,17 @@ none
 none
 
 ## Next action
-Read skills/kanban/setup.md, web/setup.html, web/setup.js, and check_setup and set_session_model in kanban/config.py, then size the card.
+Task 1 of the plan: write tests/test_skillsets.py first.
 
 ## Decisions
 - my call (lead): the words "should be part of context att all" mean should NOT be part of it — why: the user asked in the same talk why agents carry skills they do not need; told so twice, no correction so far
 - my call (lead): one framework per project stays, everything else is multi-select — why: two frameworks would give the card agent conflicting steps; the user was asked and has not answered, so say it in the release notes
+- my call: list only sets that are on here or that settings.local.json switched off — why: a plugin the user switched off everywhere is not in the context, and ticking it by default would switch it on
+- my call: measure with `claude -p /context` and always call it an estimate — why: free, 3 s, no model call; its differences match real Haiku calls (+4.0k against +3,850), its total is about 2k low
+- my call: "built-in skills" off also writes disableWorkflows and switches off the built-in plugin-authoring plugin — why: disableBundledSkills alone made the start 3,850 tokens BIGGER (the Workflow tool loads its long instructions in place of its skill) and left one skill listed; the row names the Workflow tool
+- my call: the terminal asks what to leave OUT, not what to keep — why: a terminal question cannot start with everything ticked, so an empty answer must switch nothing off
+- my call: not on the board's Configuration page — why: the card says setup; that page already sends installs there
+- my call: refuse when settings.local.json is committed or links outside the project — why: writing it would change other people's or other projects' settings
 
 ## Open findings
 none
