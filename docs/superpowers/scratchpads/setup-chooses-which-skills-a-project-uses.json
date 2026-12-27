@@ -16,5 +16,24 @@
    "commit": "6eaf197"
   }
  ],
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "board.py selftest skillsets web paths groups; claude plugin test .",
+  "result": "board.py: selftest passed (groups paths skillsets web); 39 pass, 0 fail",
+  "commit": "c252859"
+ },
+ "accept": [
+  {
+   "item": "/kanban setup, in the terminal and on the browser page, lists the skill sets installed here, all ticked on a first run, each with what unticking removes, and never lets openKanban, the chosen framework or a chosen tool be switched off",
+   "proof": "skill-sets listed 9 installed sets, all on, each with what unticking removes, and Haiku following setup.md 4b/6 with an empty answer wrote nothing (I gave the answers in the prompt: questions cannot be asked headless); the browser page showed the same list at 1280 and 390 px in the build phase and is unchanged since; superpowers was refused while it is the framework"
+  },
+  {
+   "item": "after unticking sets a new session in that project lists none of them, the other keys of .claude/settings.local.json are kept and git ignores the file, and running setup again shows the choice and turns a set back on",
+   "proof": "after unticking superpowers and the built-in skills a new Haiku session listed neither (only the /doctor command is left) and had no Workflow tool; claude.ai skills and connectors were checked the same way in the build phase; Keep with superpowers chosen brought it back and left the built-in skills off; setting all on left only the permissions key in settings.local.json; git ignores the file"
+  },
+  {
+   "item": "setup shows the starting context before and after, called an estimate, or says it could not measure it",
+   "proof": "the command printed about 32.1k tokens before, about 25.1k after (Claude Code's own estimate); without a number it says it could not be measured (seen when the count's session had taken a web Start, now fixed)"
+  }
+ ]
 }

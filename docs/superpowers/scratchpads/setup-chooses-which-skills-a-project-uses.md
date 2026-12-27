@@ -34,7 +34,7 @@ none
 none
 
 ## Next action
-Record the QA evidence, write Release and retro, then `board.py ship`.
+Run `board.py ship setup-chooses-which-skills-a-project-uses` in its own call.
 
 ## Decisions
 - my call (lead): the words "should be part of context att all" mean should NOT be part of it — why: the user asked in the same talk why agents carry skills they do not need; told so twice, no correction so far
@@ -85,8 +85,31 @@ none
 - Build: new `kanban/skillsets.py`, `tests/test_skillsets.py`; changed config.py, skills.py, cli.py, base.py, web.py, setup.html, setup.js, setup.md, README.md. CHANGELOG is for the ship phase: say one framework per project stays (user asked, not answered) and that built-in skills off also removes the Workflow tool.
 - Known limits: skills in ~/.claude/skills (such as graphify) are not a set; a plugin switched off here, then uninstalled, then installed again stays off until setup runs again.
 
+## Evidence
+
+- Tests: `board.py selftest skillsets web paths groups; claude plugin test .` -> board.py: selftest passed (groups paths skillsets web); 39 pass, 0 fail (on c252859)
+- Diff: 14 files changed, 522 insertions(+), 32 deletions(-)
+- Commits: c252859 Setup: bring a chosen framework back on Keep; the token count no longer takes a web Start; 6eaf197 setup: choose the project's skill sets on the page and in the terminal; f3aa11b setup: find, save and measure a project's skill sets
+- Open findings: none (all fixed in c252859; the `disableWorkflows` limit is documented in README and a `shortcut:` comment)
+- Note: branch not rebased on main
+- [x] /kanban setup, in the terminal and on the browser page, lists the skill sets installed here, all ticked on a first run, each with what unticking removes, and never lets openKanban, the chosen framework or a chosen tool be switched off — skill-sets listed 9 installed sets, all on, each with what unticking removes, and Haiku following setup.md 4b/6 with an empty answer wrote nothing (I gave the answers in the prompt: questions cannot be asked headless); the browser page showed the same list at 1280 and 390 px in the build phase and is unchanged since; superpowers was refused while it is the framework
+- [x] after unticking sets a new session in that project lists none of them, the other keys of .claude/settings.local.json are kept and git ignores the file, and running setup again shows the choice and turns a set back on — after unticking superpowers and the built-in skills a new Haiku session listed neither (only the /doctor command is left) and had no Workflow tool; claude.ai skills and connectors were checked the same way in the build phase; Keep with superpowers chosen brought it back and left the built-in skills off; setting all on left only the permissions key in settings.local.json; git ignores the file
+- [x] setup shows the starting context before and after, called an estimate, or says it could not measure it — the command printed about 32.1k tokens before, about 25.1k after (Claude Code's own estimate); without a number it says it could not be measured (seen when the count's session had taken a web Start, now fixed)
+
+## Retro
+
+- Slowed us: One fix round. The live check of the token count found a bug neither review saw: the count's own Claude session took a waiting web Start.
+- Fix waves: 1
+- Open findings at ship: none (all fixed in c252859; the `disableWorkflows` limit is documented in README and a `shortcut:` comment)
+Lesson candidate: When a feature starts its own Claude session, run it once in a project with a board, an unread event and a waiting web Start.
+
 ## Release
-none
+### Added
+- `/kanban setup` now asks which skill sets this project needs, in the terminal and on the browser page: your plugins, Claude's built-in skills, the skills from your claude.ai account and your claude.ai connectors. All are on at first. What you switch off is no longer loaded in this project, and setup shows the starting context before and after (Claude Code's own estimate).
+- The choice is for this project and for you only (`.claude/settings.local.json`, kept out of git) and applies from the next session. Run setup again to turn a set back on. openKanban, your framework and the tools you chose always stay on.
+- Switching off Claude's built-in skills also switches off the Workflow tool.
+- Not offered: skills in your own `~/.claude/skills` folder. One connector or MCP server alone is switched with `/mcp`.
+- A project still has one framework; the other sets can be combined freely.
 
 ## Ledger
 none
