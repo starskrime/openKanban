@@ -18,7 +18,7 @@ from kanban.cli import run
 from kanban.config import check_setup, load_config
 from kanban.flow import pane_data
 from kanban.lessons import lesson_id
-from kanban.model import Board
+from kanban.model import Board, ship_lock
 from kanban.review import card_diff
 from kanban.story import followups_of
 from kanban.web import SETUP_IDLE, WEB, make_server, pid_file, serve, wait_setup
@@ -221,6 +221,13 @@ def check_05_setup(alpha, call, g, raw, read, sample, shutil, srv, tok, web, wri
                     assert started["ok"] is False and sec in started["message"], (sec, started)
                     assert [c.title for c in board_cards(web, sec)] == ["Alpha"] and board_cards(web, "QA" if sec != "QA" else "Ready for review") == []
                     assert int(g("rev-list", "--count", "HEAD", at=web)) == head3, "refusals commit nothing"
+                    with ship_lock(web, title="Alpha"):
+                        assert call(srv, tok, "/api/board")[1]["cards"][0]["shipping"] is True, "the page says why it stays"
+                        assert call(srv, tok, "/api/move", {"title": "Alpha", "from": "doing", "to": "backlog"})[0] == 409
+                    assert call(srv, tok, "/api/board")[1]["cards"][0]["shipping"] is False
+                assert call(srv, tok, "/api/move", {"title": "Alpha", "from": "qa", "to": "backlog"})[0] == 200, "the user takes it out"
+                assert board_cards(web, "Backlog")[-1].hold and board_cards(web, "QA") == []
+                unread_events(web)
                 write(kept, bl)
                 g("commit", "-qam", "test: restore", at=web)
                 assert board_cards(web, "QA") == [] and board_cards(web, "Ready for review") == [], "an old board has empty in-flight columns"

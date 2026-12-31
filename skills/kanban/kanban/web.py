@@ -16,14 +16,14 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from .base import BoardError, INFLIGHT, USAGE, card_slug, git, project_name
+from .base import BoardError, INFLIGHT, USAGE, card_slug, common_file, git, project_name
 from .cards import add_card, add_event, add_start, approve_card, board_cards, digest, edit_card, find_editable, followup_card, hold_card, lead_working, listener_alive, move_card, remove_card
 from .config import DEFAULTS, FRAMEWORKS, MODELS, TOOLS, check_setup, load_config, set_session_model, write_config
 from .flow import card_stage, pad_blocked, pane_data, pause, resume, waits_on
 from .hooks import drop_lead
 from .lessons import lessons_accept, lessons_data, lessons_reject
 from .metrics import flow_metrics
-from .model import Board
+from .model import Board, shipping_title
 from .review import card_diff
 from .skillsets import planned, save_skill_sets, skill_sets, starting_context
 from .story import card_story
@@ -169,8 +169,9 @@ def make_server(root, setup):
             elif not post and path == "/api/board":
                 data = pane_data(Board(root))
                 spent = card_tokens(root, [c["slug"] for c in data["cards"]])
+                ship = shipping_title(common_file(root, "kanban-shipping"))
                 for c in data["cards"]:
-                    c.update(tokens=spent.get(c["slug"], 0), agent=card_stage("qa" if c["column"] == "QA" else c["phase"])[0])
+                    c.update(shipping=c["title"] == ship, tokens=spent.get(c["slug"], 0), agent=card_stage("qa" if c["column"] == "QA" else c["phase"])[0])
                 return 200, dict(data, project=project, graph=bool(graph_page(root)),
                                   pickable=any(not c.hold for c in Board(root).cards("Backlog")), listener=listener_alive(root), working=lead_working(root))
             elif not post and path == "/api/digest":

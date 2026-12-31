@@ -13,7 +13,8 @@ from datetime import date
 from .base import BoardError, INFLIGHT, card_block, card_slug, common_file, git, warn, write_atomic
 from .config import GATES, load_config
 from .flow import shipped_all
-from .model import Board, Card, board_locked, save_board
+from .model import Board, Card, board_locked, card_slugs, save_board, shipping_title
+from .moves import COLUMN_ARGS, _pad_branch
 from .ship import default_branch
 from .state import read_state
 from .steps import _steps_card, _steps_pad, done_message, done_missing, steps_ship_check
@@ -307,9 +308,17 @@ def remove_card(root, slug, frm, title=None):
     add_event(root, '"%s" removed' % card.title)
 
 
+def move_card(root, title, to, frm=None, *args, **kw):
+    """_move_card, but a card whose ship runs is refused at once: the ship holds the board lock for minutes, and a half-done merge must not lose its card."""
+    if frm in COLUMN_ARGS and shipping_title(common_file(root, "kanban-shipping")) == title:
+        raise BoardError('"%s" is shipping right now, so it stays until that is done.' % title, 409)
+    return _move_card(root, title, to, frm, *args, **kw)
+
+
 @board_locked
-def move_card(root, title, to, frm=None, reason=None, before=None, approved=None, via="web"):
-    """Moves a Backlog or Blocked card (with its indented lines) in backlog.md and commits that file alone."""
+def _move_card(root, title, to, frm=None, reason=None, before=None, approved=None, via="web"):
+    """Moves a card (with its indented lines) to Backlog or Blocked in backlog.md and commits that file alone. A card in flight leaves only when `frm`
+    names its column: the user took it out on the web board. It then waits for the user, and its branch, worktree and files stay."""
     board = Board(root)
     if to not in ("backlog", "blocked", "backlog-top"):
         raise BoardError("unknown column")
@@ -320,7 +329,7 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
         raise BoardError("before only works within the Backlog.")
     require_clean(root)
     if frm:
-        src = {"backlog": "Backlog", "blocked": "Blocked"}.get(frm)
+        src = dict(COLUMN_ARGS, backlog="Backlog", blocked="Blocked").get(frm)
         if not src or not any(c.title == title for c in board.cards(src)):
             raise BoardError("The board changed; try again.", 409)
     else:
@@ -340,6 +349,7 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
         found = re.match(r"- (?:~~)?\*\*(.+?)\*\*", line)
         return found.group(1) if found else None
 
+    slug = next((sl for c, _, sl in card_slugs(board) if c.title == title), None) if src in INFLIGHT else None
     lines = board.text.split("\n")
     def heading(name):
         return next(i for i, l in enumerate(lines) if l.rstrip() == "## " + name)
@@ -355,6 +365,10 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
     block[0] = re.sub(r"\s+Waits on (?:user|you): [^\n]*\.\s*$", "", block[0])
     if approved:
         block.append("  Approved (you, %s): %s" % (date.today().isoformat(), approved))
+    if slug:
+        block[0] = block[0].rstrip() + ("" if Card(block[0]).field("Branch") else _pad_branch(root, slug)) + (" HOLD: taken out by the user." if dest == "Backlog" else "")
+        if dest == "Backlog" and not Card(block[0]).hold:
+            raise BoardError("This card has no Size: to put the HOLD after; edit backlog.md by hand.")
     if to == "blocked":
         block[0] += " Waits on user: %s." % reason
     del lines[start:end]
@@ -378,6 +392,11 @@ def move_card(root, title, to, frm=None, reason=None, before=None, approved=None
         save_board(root, "\n".join(lines), "backlog.md: %s %s (%s)" % (title, "approved " + approved if approved else "moved to " + label, via))
     except BoardError as e:
         raise BoardError("moved in backlog.md, but " + str(e))
+    if slug:
+        from .hooks import drop_lead  # lazy, as in hold_card
+        drop_lead(root, slug)
+        add_event(root, '"%s" taken out of %s by the user, now in %s: its agent saves and stops by itself; do not dispatch it again, pick the next card' % (title, src, dest))
+        return
     add_event(root, "approved %s on %s" % (approved, title) if approved else '"%s" moved to %s' % (title, label))
 
 

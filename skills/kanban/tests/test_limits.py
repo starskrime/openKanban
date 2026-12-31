@@ -1,17 +1,19 @@
 """Selftest: a card agent is not reused for another stage or card, a card stops at its token or time limit, and so do its UI checks."""
 
+import contextlib
+import io
 import json
 import os
 import shutil
 import tempfile
 
-from kanban.base import git, read_text
-from kanban.cards import hold_card
+from kanban.base import BoardError, git, read_text
+from kanban.cards import hold_card, move_card, unread_events
 from kanban.config import load_config
 from kanban.flow import hold_reason, pick
 from kanban.hooks import hook
 from kanban.limits import BROWSER, looks, naps, saves
-from kanban.model import Board
+from kanban.model import Board, ship_lock
 from kanban.watch import watch_rows
 
 CARD = '- **%s** (asked 2026-11-01) — user: "x". Size: small. Phase: %s. Scratchpad: `docs/%s.md`.\n'
@@ -452,5 +454,90 @@ def selftest_limit_time_and_faults():
             assert [r["slug"] for r in watch_rows(d, sle=False)] == ["one", "two"], name
         os.remove(os.path.join(d, ".git/log/subagents/agent-a1.jsonl"))
         assert _call(d, "a1", command="npm test") == "" and _call(d, "gone", command="npm test") == ""
+    finally:
+        shutil.rmtree(d)
+
+
+def selftest_taken_out():
+    """The user takes a card out of flight on the web board: its agent only saves, no new one starts, its place is free, and it comes back where it was."""
+    out = " HOLD: taken out by the user."
+
+    def titles(d):
+        return {sec: [c.title for c in Board(d).cards(sec)] for sec in ("Doing", "Ready for review", "QA", "Backlog", "Blocked")}
+
+    def refused(d, *args, **kw):
+        before = read_text(os.path.join(d, "backlog.md"))
+        try:
+            move_card(d, *args, **kw)
+        except BoardError as e:
+            assert read_text(os.path.join(d, "backlog.md")) == before, "a refusal changes nothing"
+            return e.code, str(e)
+        raise AssertionError("not refused: %r" % (args,))
+
+    def picked(d):
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            pick(Board(d))
+        return said.getvalue()
+
+    d = _repo()
+    try:
+        _board(d, "build", backlog=CARD % ("Next", "intake", "next"))
+        _put(d, "docs/superpowers/scratchpads/one.md", "# S\n\n## Branch\nfeat/one\n\n## Step\n6 Build\n")
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        tree = os.path.join(d, ".claude", "worktrees", "one")
+        git(d, "worktree", "add", "-q", "-b", "feat/one", tree)
+        _put(tree, "half.txt", "not committed")
+        for who, card, kind in (("a1", "one", "openkanban:card"), ("r1", "one", "openkanban:reviewer"), ("a2", "two", "openkanban:card")):
+            _agent(d, who, card, kind)
+            assert _call(d, who, command="npm test") == ""
+
+        assert refused(d, "One", "backlog-top")[0] == 409, "only the web, which names the column, takes a card out of flight"
+        assert refused(d, "One", "backlog", "qa") == (409, "The board changed; try again."), "a stale page"
+        assert refused(d, "Next", "doing", "backlog")[1] == "unknown column", "nothing is moved into flight"
+        with ship_lock(d, title="One"):
+            code, why = refused(d, "One", "backlog", "doing")
+            assert code == 409 and "shipping" in why, why
+            assert refused(d, "One", "blocked", "doing", "later") == (code, why)
+            move_card(d, "Two", "blocked", "doing", "later")  # another card's ship does not hold it
+        git(d, "reset", "-q", "--hard", "HEAD~1")
+        unread_events(d)
+
+        # a full board: the card leaves for the Backlog, its place goes to the next card
+        assert "Next" not in picked(d) and len(Board(d).inflight_all()) == 2
+        move_card(d, "One", "backlog", "doing")
+        card = Board(d).cards("Backlog")[-1]
+        assert card.title == "One" and card.hold and hold_reason(card) == "taken out by the user", card.text
+        assert card.field("Phase") == "build" and card.field("Branch") == "feat/one" and card.scratchpad == "docs/one.md", card.text
+        said = unread_events(d)
+        assert '"One" taken out of Doing by the user' in said and "do not dispatch it again" in said, said
+        assert read_text(os.path.join(tree, "half.txt")) == "not committed" and git(d, "rev-parse", "-q", "--verify", "refs/heads/feat/one").returncode == 0
+        for who in ("a1", "r1"):
+            why = _call(d, who, command="npm test")
+            assert "no longer in flight" in why and "Save for a pause" in why and "Backlog" in why, why
+        assert _call(d, "a1", command="git add -A && git commit -qm wip") == "" and _call(d, "a1", tool="Read", file_path="/x/card.md") == ""
+        assert _call(d, "a2", command="npm test") == "", "the other card goes on"
+        assert "board.py pick" in _call(d, tool="Agent", description="card:one: lead", prompt="p", subagent_type="openkanban:card"), "not dispatched again"
+        assert 'Next: "Next"' in picked(d)
+        assert titles(d) == {"Doing": ["Next", "Two"], "Ready for review": [], "QA": [], "Backlog": ["One"], "Blocked": []}, titles(d)
+
+        # released: it goes on from its branch
+        move_card(d, "Next", "blocked", "doing", "later")
+        hold_card(d, "one", release=True)
+        assert 'Resume: "One" (Phase: build)' in picked(d)
+        assert "HOLD" not in Board(d).text and _call(d, "a1", command="npm test") == ""
+
+        # to Blocked, from each column in flight, and with nothing written on its card yet
+        for sec in ("Doing", "Ready for review", "QA"):
+            _put(d, "backlog.md", "# P\n\nBoard: running\n\n## Doing\n\n" + ("" if sec == "Doing" else "## %s\n\n" % sec) + CARD % ("One", "intake", "one") + "\n## Backlog\n\n## Blocked\n\n## Shipped\n")
+            git(d, "commit", "-qam", "one in " + sec)
+            frm = {"Doing": "doing", "Ready for review": "review", "QA": "qa"}[sec]
+            assert refused(d, "One", "blocked", frm) == (400, "Say what the card waits for.")
+            move_card(d, "One", "blocked", frm, "a key")
+            assert titles(d)["Blocked"] == ["One"] and Board(d).cards("Blocked")[0].text.split("\n")[0].endswith("Waits on user: a key.")
+            assert "Blocked" in _call(d, "a1", command="npm test") and picked(d).startswith("Nothing to pick")
+        assert out.strip() not in Board(d).text
+        _put(d, "backlog.md", Board(d).text + "\n")
+        assert refused(d, "One", "backlog", "blocked")[0] == 409, "uncommitted backlog.md"
     finally:
         shutil.rmtree(d)

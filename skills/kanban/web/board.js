@@ -344,9 +344,9 @@
       button("Pause now", "btn--danger", "hdr|pausenow", askPauseNow)]);
   }
   window.addEventListener("scroll", function () { var m = document.querySelector(".menu__list:popover-open"); if (m) m.hidePopover(); }, true);  // it is placed once, so it does not follow
-  // One main button per card, the rest behind More.
+  // One main button per card (none on a card Claude works on), the rest behind More.
   function cardButtons(row, c, all) {
-    row.appendChild(all[0]);
+    if (all[0]) row.appendChild(all[0]);
     if (all.length < 2) return;
     var more = menuButton("More", "btn--secondary", c.title + "|more", false, all.slice(1));
     more.firstChild.setAttribute("aria-label", "More actions for " + c.title);
@@ -409,7 +409,7 @@
     if (m.childNodes.length) parent.appendChild(m);
   }
 
-  var INFLIGHT_COLS = ["doing", "review", "qa"];  // Claude's columns: read-only here
+  var INFLIGHT_COLS = ["doing", "review", "qa"];  // Claude moves cards into these; the user may take one out
   function inflightCol(c) { return INFLIGHT_COLS.indexOf(c) !== -1; }
   var query = "", searchTimer = null;
   function listOf(col) { return document.querySelector('.col[data-col="' + col + '"] .col__list'); }
@@ -444,14 +444,15 @@
     INFLIGHT_COLS.forEach(function (col) {
       var list = listOf(col); list.textContent = "";
       var here = flying().filter(function (c) { return colId(c) === col; });
-      if (here.length) here.forEach(function (c) { renderInflight(list, c); });
+      if (here.length) here.forEach(function (c) { renderInflight(list, c, col); });
       else if (col === "doing") emptyItem(list, ["Idle. Run ", "/kanban start", " in Claude Code."]);
       else emptyItem(list, "Nothing here.");
     });
   }
   function count(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? Math.round(n / 1000) + "k" : String(n); }
-  function renderInflight(list, d) {
-    var li = tile(d, cardHay(d)); li.classList.add("tile--doing");
+  function outMsg(title) { heldOpen = true; return "Took " + title + " out. It is on hold in Backlog and its branch is kept. To go on: Respond, then Release to build."; }
+  function renderInflight(list, d, col) {
+    var li = tile(d, cardHay(d), d.shipping ? null : col); li.classList.add("tile--doing");
     chips(li, d);
     var total = d.plan_total || d.done_total, done = d.plan_total ? d.plan_done : d.done_checked;  // the plan's tasks when it has them, else the card's own list
     if (total > 0) {
@@ -468,6 +469,16 @@
       if (d.tokens) a.title = "Everything this card's agents read and wrote, cached reads included.";
       if (d.stuck) a.appendChild(el("span", "badge badge--warn", "Stuck: " + d.stuck));
       li.appendChild(a);
+    }
+    if (d.shipping) li.appendChild(el("p", "status", "Shipping now, so it cannot be moved until that is done."));
+    else {
+      var row = el("div", "card__actions");
+      var out = button("To Backlog", "btn--secondary", d.title + "|out", function () { move(row, d.title, col, "backlog", null, outMsg(d.title)); });
+      out.setAttribute("aria-label", "Take " + d.title + " out, to Backlog");
+      var blk = button("Block…", "btn--secondary", d.title + "|block", function () { openBlock(li, row, blk, d.title, col); });
+      blk.setAttribute("aria-label", "Block " + d.title);
+      cardButtons(row, d, [null, out, blk]);
+      li.appendChild(row);
     }
     list.appendChild(li);
   }
@@ -542,7 +553,7 @@
         });
         top.setAttribute("aria-label", "Move " + c.title + " to top"); all.push(top);
       }
-      var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title); });
+      var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title, "backlog"); });
       blk.setAttribute("aria-label", "Block " + c.title); all.push(blk);
       cardButtons(row, c, all.concat(editRemove(card, c, "backlog")));
       card.appendChild(row);
@@ -769,7 +780,7 @@
     card.appendChild(f);
     keep.focus();
   }
-  function openBlock(card, row, trigger, title) {
+  function openBlock(card, row, trigger, title, from) {
     if (card.querySelector(".inline-form")) return;
     var f = el("form", "inline-form");
     var field = el("div", "field");
@@ -788,7 +799,7 @@
       var reason = inp.value.trim();
       if (!reason) { inp.setCustomValidity("Say what the card waits for."); inp.reportValidity(); inp.setCustomValidity(""); return; }
       f.remove();
-      move(row, title, "backlog", "blocked", reason, "Moved " + title + " to Blocked");
+      move(row, title, from, "blocked", reason, "Moved " + title + " to Blocked");
     });
     card.appendChild(f);
     inp.focus();
@@ -835,7 +846,7 @@
   // ---- drag and drop (Pointer Events: mouse, touch, pen)
   var dragging = false, drag = null, suppressUntil = 0, dropLine = null;
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var DRAG_MSG = { busy: "Claude is writing to the board; try again in a moment.", doing: "Doing, Ready for review and QA are Claude's columns: it moves the cards itself.", shipped: "Shipped is set when Claude ships a card." };
+  var DRAG_MSG = { busy: "Claude is writing to the board; try again in a moment.", doing: "Only Claude moves a card into Doing, Ready for review or QA. You can take one out, to Backlog or Blocked.", shipped: "Shipped is set when Claude ships a card." };
 
   function gripIcon() {
     var s = document.createElementNS(SVG, "svg");
@@ -856,8 +867,9 @@
     if (!col) return out;
     var from = drag.from;
     if (inflightCol(out.col) || out.col === "shipped") return out;
-    if (out.col === "blocked") { out.ok = from === "backlog"; return out; }
+    if (out.col === "blocked") { out.ok = from !== "blocked"; return out; }
     out.ok = true;
+    if (inflightCol(from)) return out;  // it goes on hold, below the list: no place to choose
     var list = col.querySelector(".col__list"), tiles = visibleTiles(list, drag.tile), before = null;
     for (var i = 0; i < tiles.length; i++) {
       var r = tiles[i].getBoundingClientRect();
@@ -901,7 +913,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".col"), function (c) {
       var k = c.dataset.col;
       c.classList.toggle("col--fixed", inflightCol(k) || k === "shipped");
-      c.classList.toggle("col--allowed", (k === "backlog") || (k === "blocked" && d.from === "backlog"));
+      c.classList.toggle("col--allowed", (k === "backlog") || (k === "blocked" && d.from !== "blocked"));
     });
     try { d.tile.setPointerCapture(d.id); } catch (err) { /* ignore */ }
     var sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges();
@@ -989,6 +1001,7 @@
   }
   function onDragCancel(e) {
     if (!drag || (e.pointerId != null && e.pointerId !== drag.id)) return;
+    if (e.type === "lostpointercapture" && e.target !== drag.tile) return;  // touch: the handle hands its capture to the tile, and that event bubbles
     if (drag.active) { drag.cancelled = true; endDrag(true); } else endDrag(false);
   }
   function onDragKey(e) {
@@ -998,6 +1011,7 @@
   }
   function dropOn(d, t) {
     var title = d.title;
+    if (t.col === d.from && inflightCol(t.col)) return;
     if (inflightCol(t.col) || t.col === "shipped") { toast(t.col === "shipped" ? DRAG_MSG.shipped : DRAG_MSG.doing); return; }
     if (!t.ok || t.noop || !t.col) return;
     if (t.col === "blocked") {
@@ -1005,7 +1019,7 @@
       if (!live) { toast("That card changed; try again."); return; }
       d.tile = live;
       var row = d.tile.querySelector(".card__actions"), blk = d.tile.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(title + "|block") : title + "|block") + '"]');
-      if (row && blk) { d.tile.scrollIntoView({ block: "nearest" }); openBlock(d.tile, row, blk, title); }
+      if (row && blk) { d.tile.scrollIntoView({ block: "nearest" }); openBlock(d.tile, row, blk, title, d.from); }
       else toast("That card can't be blocked right now.");
       return;
     }
@@ -1020,7 +1034,7 @@
       if (r.status !== 200 || b.error || b.ok === false) {
         fail(errText(r)); return;
       }
-      toast("Moved " + title + " " + where);
+      toast(inflightCol(d.from) ? outMsg(title) : "Moved " + title + " " + where);
       after();
     }).catch(function () { fail("Could not reach the board server."); });
   }

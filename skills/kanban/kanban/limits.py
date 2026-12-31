@@ -327,14 +327,32 @@ def _shipping(root, slug):
     return not card or card.field("Phase").lower() == "ship" or shipping_title(common_file(root, "kanban-shipping")) == card.title
 
 
+def _taken_out(board, slug):
+    """The column a card left flight for, "Backlog" or "Blocked"; "" when it is in flight, shipped, gone, or was never worked on (no scratchpad)."""
+    if _find(board, slug)[0]:
+        return ""
+    return next((sec for sec in ("Backlog", "Blocked") for c in board.cards(sec) if c.scratchpad and card_slug(c, set()) == slug), "")
+
+
+def _only_saves(call):
+    asked = call.get("tool_input") or {}
+    return call.get("tool_name") in ("Edit", "Write") or str(asked.get("file_path")).endswith(".md") or saves(str(asked.get("command") or ""))
+
+
 def limit_reason(root, call):
-    """Counts this call's agent; why it must stop here, or "". Saving, a ship and the reviewer go on."""
+    """Counts this call's agent; why it must stop here, or "". Saving, a ship and the reviewer go on, but not once the card left flight."""
     who = str(call.get("agent_id") or "")
     found = _agent(root, call, who) if who else None
     if not found:
         return ""
     log, slug, kind = found
     _count(root, slug, who, log + ".jsonl")
+    where = _taken_out(Board(root), slug)
+    if where:
+        return "" if _only_saves(call) else (
+            "Your card is no longer in flight: it is in %s now, where the user or a block put it. Stop here and do not move it back. Nothing is lost, so delete nothing: its branch, worktree and files stay, "
+            "and git, `board.py` (not selftest), Edit, Write and reading a .md file still pass, not chained with other commands. Save the card as card.md § Save for a pause says, "
+            'and end with "Out of flight: <what is done>; <what is not>".' % where)
     if kind.endswith(":reviewer"):
         return ""
     over = at_limit(root, slug)
@@ -344,7 +362,7 @@ def limit_reason(root, call):
     asked = call.get("tool_input") or {}
     ships = re.search(r"board\.py\W* ship\b", _plain(str(asked.get("command") or "")))  # its five minutes start again: it may wait for another card's ship
     write_atomic(_stop_file(root, slug), json.dumps(dict(stop, first=now if ships else stop.get("first") or now, last=now)))
-    if call.get("tool_name") in ("Edit", "Write") or str(asked.get("file_path")).endswith(".md") or saves(str(asked.get("command") or "")):
+    if _only_saves(call):
         return ""  # recorded above, so the watch sees an agent that only says it saves
     return ('This card is at its limit (%s), so stop here. Nothing is lost: git, `board.py` (not selftest), Edit, Write and reading a .md file still pass, not chained with other commands. If only `board.py ship` is left, run it. '
             'Else save the card as card.md § Save for a pause says, and end with "Stopped at the limit: <what is proven>; <what is not>". The Lead decides how it goes on.' % over)
@@ -374,6 +392,13 @@ def _nap_reason(root, slug, who, call):
         return ""
     return ("A second short sleep in a row: each one reads your whole context again. Wait in one call that ends when the work does, with the Bash `timeout` at up to 600000: "
             "`until <it is done or failed>; do sleep 5; done; tail -5 <log>`.")
+
+
+def redispatch_reason(root, call):
+    """Why no agent may start for the card a dispatch names: it left flight."""
+    named = CARD_PREFIX.match(str((call.get("tool_input") or {}).get("description") or ""))
+    where = _taken_out(Board(root), named.group(1)) if named else ""
+    return "%s is in %s, not in flight, so no agent starts for it: run `board.py pick`, which names the next card. It comes back by itself once the user releases or unblocks it." % (named.group(1), where) if where else ""
 
 
 def dispatch_reason(root, slug, pad):

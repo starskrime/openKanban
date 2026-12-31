@@ -26,7 +26,7 @@ Commit the scratchpad on main only after spec and plan, before ship and before a
 - What you saw broken is not "not proven": fix it and show that with a test, or take it out of this card and add it with `board.py add`.
 
 ## Save for a pause
-When a gate or the hook says the board is paused, or the card is at its limit (then `wip(kanban): limit — <title>`, and reply as the hook says): put maybe-secret files in `.git/info/exclude` and name them under In flight; commit `wip(kanban): paused — <title>` on the card's branch (no branch yet: commit the draft spec and plan on main); complete and commit the scratchpad; run `board.py verify` until "Nothing would be lost."; reply that you paused.
+When a gate or the hook says the board is paused, or the card is at its limit (then `wip(kanban): limit — <title>`, and reply as the hook says), or the hook says it left flight (then `wip(kanban): taken out — <title>`): put maybe-secret files in `.git/info/exclude` and name them under In flight; commit `wip(kanban): paused — <title>` on the card's branch (no branch yet: commit the draft spec and plan on main); complete and commit the scratchpad; run `board.py verify` until "Nothing would be lost."; reply that you paused.
 
 ## Blocked
 Write "Waits on <who>: <action>." on the card, move it to Blocked and run `board.py notify blocked "<title>" --detail "<what it waits for>" --slug <slug>` (approval gates already notify as `gate`). Examples: a deploy only the user can approve, a credential, a review by someone else.

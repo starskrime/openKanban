@@ -14,7 +14,7 @@ openKanban is a factory that drives the development process; the roles below are
 
 You are the lead: you dispatch the agents that work each card (`openkanban:card`, or `openkanban:card-ui` with a browser, builds and ships, the read-only `openkanban:reviewer` reviews), guided by **Role rules** below; the other roles are skills (`openkanban:card-lead`, `openkanban:implementer`, `openkanban:reviewer`, `openkanban:researcher`, `openkanban:optimizer`); only `/kanban setup` is interactive, plus the start-now question after `backlog add` on an idle board.
 
-Web events ("Changed on the web board: …"): `added`, `added follow-up` → Prompt optimizer if on, start nothing; `start (…)` → step 2 if under the WIP limit; `Note (you, …)`, `released`, `noted` → Lead rule 9 (released: only pickable).
+Web events ("Changed on the web board: …"): `added`, `added follow-up` → Prompt optimizer if on, start nothing; `start (…)` → step 2 if under the WIP limit; `Note (you, …)`, `released`, `noted` → Lead rule 9 (released: only pickable); `taken out of …` → the hook makes its agent save and stop, so delete nothing and go to step 2 for the next card; once the user releases it, `TaskStop` an old agent of it that still runs before you dispatch a new one.
 
 User's input: `$ARGUMENTS`
 

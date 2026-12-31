@@ -104,7 +104,7 @@ Committed with the project. No file means framework `none` and these defaults:
 - the six columns with search; a card being worked shows its progress, its agent, the tokens used so far and when it was last active. Ideas on HOLD sit in a closed group under the Backlog;
 - the Goal, the run goal, and the last 30 days in one line that opens to the flow metrics;
 - a card's full story in a window: your words, prompt, steps, decisions, evidence, release, and the diff so far while it is worked; for a shipped card a Follow up form (Feature or Bug) that adds a linked card;
-- one main button per card (Start, Respond on a held card, Approve at a gate, Unblock) and the rest under More: To top, Block, Edit, Remove. Drag and drop works between Backlog and Blocked, and Add sits on the Backlog;
+- one main button per card (Start, Respond on a held card, Approve at a gate, Unblock) and the rest under More: To top, Block, Edit, Remove. Drag cards between Backlog and Blocked, or take one Claude works on out to either: its agent saves and stops, its branch stays. Add sits on the Backlog;
 - one header control: Start when the board is paused or idle, a Pause menu (next ticket, or now) while a card runs;
 - a Code map button when graphify is installed.
 

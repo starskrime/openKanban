@@ -243,8 +243,8 @@ def hook(root, call):
         pass
     asked = call.get("tool_input") or {}
     try:
-        from .limits import dispatch_reason, limit_reason, reuse_reason  # lazy, as above
-        why = limit_reason(root, call) or (reuse_reason(root, call) if call.get("tool_name") == "SendMessage" else "")
+        from .limits import dispatch_reason, limit_reason, redispatch_reason, reuse_reason  # lazy, as above
+        why = limit_reason(root, call) or (reuse_reason(root, call) if call.get("tool_name") == "SendMessage" else redispatch_reason(root, call) if call.get("tool_name") in ("Agent", "Task") else "")
     except Exception:
         why = ""  # a transcript that cannot be read never blocks work
     if why:
