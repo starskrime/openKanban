@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.90.0] - 2026-12-31
+
+### Added
+- On the web board you can drag a card out of Doing, Ready for review or QA by its handle, to Backlog or Blocked. The same is in the card's More menu for the keyboard: "To Backlog" and "Block…".
+- The agent working on the card saves its work and stops at its next step. It can no longer merge or push. The branch, the worktree and the files stay.
+- In Backlog the card is on HOLD as taken out by you, so the run does not pick it again by itself. In Blocked it waits with the reason you type.
+- To bring it back: Respond, then "Release to build", then "To top" or Start (from Blocked: Unblock). Claude goes on from the same branch and phase.
+- While any card is shipping, cards in flight stay where they are and the board says which one is shipping. A card whose branch is already merged also stays: finish its ship.
+- Fixed: dragging a card by touch did nothing; it works now.
+- Known limit: if Claude has the board file open for a change at that moment, the board asks you to try again.
+
 ## [0.89.1] - 2026-12-27
 
 ### Fixed
