@@ -5,6 +5,9 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Doing
 
+- **Drag a card out of Doing** (asked 2026-12-31) — user: "i do not have drag option on doing card to move to backlog or blocked". Size: ?. Phase: intake. UI: yes. Scratchpad: `docs/superpowers/scratchpads/drag-a-card-out-of-doing.md`.
+  Prompt: On the web board let the user drag a card in Doing to Backlog or Blocked, and do the same from its More menu for keyboard users. Today only Claude moves cards in flight. The move must stop the agent working on the card, keep its branch, worktree and unsaved files, and not let the run pick the card again by itself until the user releases it.
+
 ## Ready for review
 
 ## QA
@@ -12,8 +15,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Backlog
 
-- **Drag a card out of Doing** (asked 2026-12-31) — user: "i do not have drag option on doing card to move to backlog or blocked". Size: ?. Phase: intake. UI: yes. Scratchpad: `docs/superpowers/scratchpads/drag-a-card-out-of-doing.md`.
-  Prompt: On the web board let the user drag a card in Doing to Backlog or Blocked, and do the same from its More menu for keyboard users. Today only Claude moves cards in flight. The move must stop the agent working on the card, keep its branch, worktree and unsaved files, and not let the run pick the card again by itself until the user releases it.
 - **Idea: Per-card token and cost budget with a circuit breaker** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: small. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 3 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: Security checks: secrets, dependencies, SAST** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: project. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 5 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
 - **Idea: CI integration and flaky-test handling** (asked 2026-11-28) — user: "Also, I want you to think about like a best practices of agentic development in Kanban board, and what user may want and what agent may want, or maybe what we may need actually to have correct SDLC lifecycle, you know. So bring that ideas to dashboard so we can add it to this solution.". Size: project. Phase: intake. HOLD: proposal, remove this HOLD to build it. Idea 7 in `docs/ideas/2026-11-28-agentic-sdlc-ideas.md`.
