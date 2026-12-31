@@ -359,6 +359,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .tile__drag:hover { background: var(--surface-2); color: var(--ink); }
 .tile__drag svg { width: 10px; height: 16px; fill: currentColor; pointer-events: none; }
 .tile--movable { cursor: grab; }
+.tile--doing.tile--movable { cursor: auto; }
 .tile--movable .tile__open { cursor: pointer; }
 .tile--dragging { opacity: .35; }
 .tile--pending { opacity: .6; }

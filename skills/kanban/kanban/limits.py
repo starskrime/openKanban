@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 
 from .base import _read_json, common_file, git, read_text, write_atomic
-from .config import DEFAULTS, load_config
+from .config import DEFAULTS, load_config, release_match
 from .hooks import CARD_PREFIX
 from .model import Board, card_slug, card_slugs, shipping_title
 from .tokens import used_tokens
@@ -349,9 +349,9 @@ def limit_reason(root, call):
     _count(root, slug, who, log + ".jsonl")
     where = _taken_out(Board(root), slug)
     if where:
-        return "" if _only_saves(call) else (
+        return "" if _only_saves(call) and not release_match(root, str((call.get("tool_input") or {}).get("command") or "")) else (
             "Your card is no longer in flight: it is in %s now, where the user or a block put it. Stop here and do not move it back. Nothing is lost, so delete nothing: its branch, worktree and files stay, "
-            "and git, `board.py` (not selftest), Edit, Write and reading a .md file still pass, not chained with other commands. Save the card as card.md § Save for a pause says, "
+            "and git (not push or merge), `board.py` (not selftest), Edit, Write and reading a .md file still pass, not chained with other commands. Save the card as card.md § Save for a pause says, "
             'and end with "Out of flight: <what is done>; <what is not>".' % where)
     if kind.endswith(":reviewer"):
         return ""

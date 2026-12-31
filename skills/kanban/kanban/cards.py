@@ -309,9 +309,10 @@ def remove_card(root, slug, frm, title=None):
 
 
 def move_card(root, title, to, frm=None, *args, **kw):
-    """_move_card, but a card whose ship runs is refused at once: the ship holds the board lock for minutes, and a half-done merge must not lose its card."""
-    if frm in COLUMN_ARGS and shipping_title(common_file(root, "kanban-shipping")) == title:
-        raise BoardError('"%s" is shipping right now, so it stays until that is done.' % title, 409)
+    """_move_card, but no card leaves flight while one ships: the ship holds the board lock for minutes, so the answer comes at once."""
+    ships = shipping_title(common_file(root, "kanban-shipping")) if frm in COLUMN_ARGS else ""
+    if ships:
+        raise BoardError('"%s" is shipping; take this card out when that is done.' % ships, 409)
     return _move_card(root, title, to, frm, *args, **kw)
 
 
@@ -366,7 +367,11 @@ def _move_card(root, title, to, frm=None, reason=None, before=None, approved=Non
     if approved:
         block.append("  Approved (you, %s): %s" % (date.today().isoformat(), approved))
     if slug:
-        block[0] = block[0].rstrip() + ("" if Card(block[0]).field("Branch") else _pad_branch(root, slug)) + (" HOLD: taken out by the user." if dest == "Backlog" else "")
+        block[0] = block[0].rstrip() + ("" if Card(block[0]).field("Branch") else _pad_branch(root, slug))
+        branch, main = Card(block[0]).field("Branch"), default_branch(root)
+        if src == "QA" and branch and main and git(root, "merge-base", "--is-ancestor", "refs/heads/" + branch, "refs/heads/" + main).returncode == 0:
+            raise BoardError("%s is already merged into %s, so this card cannot be taken out: finish the ship (`board.py ship %s`)." % (branch, main, slug), 409)
+        block[0] += " HOLD: taken out by the user." if dest == "Backlog" else ""
         if dest == "Backlog" and not Card(block[0]).hold:
             raise BoardError("This card has no Size: to put the HOLD after; edit backlog.md by hand.")
     if to == "blocked":

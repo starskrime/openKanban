@@ -204,7 +204,7 @@ def _release_next(board):
 def _pick(board):
     from .limits import forget, gave_up  # lazy: limits imports flow
     for c in board.cards("Backlog"):
-        if c.hold:
+        if c.hold and hold_reason(c) != "taken out by the user":  # that one keeps its agents, so they stay stopped; the release forgets them
             if board.cards_left is not None and gave_up(board.root, c):  # its slot goes to the smaller card that finishes it; forget makes this once
                 board.set("running (%s) \u2014 cards left: %d" % (date.today().isoformat(), board.cards_left + 1), "a slot back from a card that was taken out")
             forget(board.root, c)  # here, as the HOLD may be taken off by hand later

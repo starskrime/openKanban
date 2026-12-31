@@ -48,7 +48,7 @@
     t.textContent = msg;
     t.className = "toast" + (isError ? " toast--error" : "");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.textContent = ""; }, 4000);
+    toastTimer = setTimeout(function () { t.textContent = ""; }, Math.max(4000, msg.length * 60));  // long enough to read
   }
 
   function api(path, body) {
@@ -450,7 +450,7 @@
     });
   }
   function count(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? Math.round(n / 1000) + "k" : String(n); }
-  function outMsg(title) { heldOpen = true; return "Took " + title + " out. It is on hold in Backlog and its branch is kept. To go on: Respond, then Release to build."; }
+  function outMsg(title) { heldOpen = true; return "Took " + title + " out. It is on hold in Backlog and its branch is kept. To go on: Respond, Release to build, then To top or Start."; }
   function renderInflight(list, d, col) {
     var li = tile(d, cardHay(d), d.shipping ? null : col); li.classList.add("tile--doing");
     chips(li, d);
@@ -473,9 +473,9 @@
     if (d.shipping) li.appendChild(el("p", "status", "Shipping now, so it cannot be moved until that is done."));
     else {
       var row = el("div", "card__actions");
-      var out = button("To Backlog", "btn--secondary", d.title + "|out", function () { move(row, d.title, col, "backlog", null, outMsg(d.title)); });
+      var out = button("To Backlog", "btn--secondary", d.title + "|out", function () { move(row, d.title, col, "backlog", outMsg(d.title)); });
       out.setAttribute("aria-label", "Take " + d.title + " out, to Backlog");
-      var blk = button("Block…", "btn--secondary", d.title + "|block", function () { openBlock(li, row, blk, d.title, col); });
+      var blk = button("Block…", "btn--secondary", d.title + "|block", function () { openBlock(li, blk, d.title); });
       blk.setAttribute("aria-label", "Block " + d.title);
       cardButtons(row, d, [null, out, blk]);
       li.appendChild(row);
@@ -497,7 +497,7 @@
     }
     if (c.hold) out.push(respondButton(card, row, c, at));
     var un = button(at ? "Done, carry on" : "Unblock", "btn--secondary", c.title + "|unblock" + at, function () {
-      move(row, c.title, "blocked", "backlog", null, "Moved " + c.title + " to Backlog");
+      move(row, c.title, "blocked", "backlog", "Moved " + c.title + " to Backlog");
     });
     un.setAttribute("aria-label", (at ? "Done, carry on with " : "Unblock ") + c.title);
     if (!at || !out.length) out.push(un);
@@ -549,11 +549,11 @@
       } else all.push(respondButton(card, row, c, ""));
       if (i > 0 && !c.hold) {
         var top = button("To top", "btn--secondary", c.title + "|top", function () {
-          move(row, c.title, "backlog", "backlog-top", null, "Moved " + c.title + " to the top");
+          move(row, c.title, "backlog", "backlog-top", "Moved " + c.title + " to the top");
         });
         top.setAttribute("aria-label", "Move " + c.title + " to top"); all.push(top);
       }
-      var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, row, blk, c.title, "backlog"); });
+      var blk = button("Block…", "btn--secondary", c.title + "|block", function () { openBlock(card, blk, c.title); });
       blk.setAttribute("aria-label", "Block " + c.title); all.push(blk);
       cardButtons(row, c, all.concat(editRemove(card, c, "backlog")));
       card.appendChild(row);
@@ -780,9 +780,9 @@
     card.appendChild(f);
     keep.focus();
   }
-  function openBlock(card, row, trigger, title, from) {
+  function openBlock(card, trigger, title) {
     if (card.querySelector(".inline-form")) return;
-    var f = el("form", "inline-form");
+    var f = el("form", "inline-form"), err = el("p", "form-error"); err.setAttribute("role", "alert");
     var field = el("div", "field");
     var id = "reason-" + Math.random().toString(36).slice(2);
     var lab = el("label", null, "What does it wait for?"); lab.htmlFor = id;
@@ -790,7 +790,7 @@
     field.appendChild(lab); field.appendChild(inp);
     var go = el("button", "btn btn--primary", "Block card"); go.type = "submit";
     var no = el("button", "btn btn--secondary", "Cancel"); no.type = "button";
-    f.appendChild(field); f.appendChild(go); f.appendChild(no);
+    f.appendChild(field); f.appendChild(err); f.appendChild(go); f.appendChild(no);
     function close() { f.remove(); refocus(trigger); draw(false); }
     no.addEventListener("click", close);
     f.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); close(); } });
@@ -798,8 +798,13 @@
       e.preventDefault();
       var reason = inp.value.trim();
       if (!reason) { inp.setCustomValidity("Say what the card waits for."); inp.reportValidity(); inp.setCustomValidity(""); return; }
-      f.remove();
-      move(row, title, from, "blocked", reason, "Moved " + title + " to Blocked");
+      err.textContent = ""; formBusy(f, true);
+      // its column now: Claude may have moved it on since the form opened
+      api("/api/move", { title: title, from: (locate(card.dataset.slug) || {}).col || "", to: "blocked", reason: reason }).then(function (r) {
+        if (r.status === 403) return showForbidden();
+        if (r.status !== 200 || (r.body && r.body.error)) { formBusy(f, false); err.textContent = errText(r); inp.focus(); after(); return; }
+        f.remove(); mark("blocked-h"); toast("Moved " + title + " to Blocked"); after();
+      }).catch(function () { formBusy(f, false); err.textContent = "Could not reach the board server."; });
     });
     card.appendChild(f);
     inp.focus();
@@ -835,11 +840,9 @@
     })
       .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
   }
-  function move(row, title, from, to, reason, msg) {
-    mark(to === "blocked" ? "blocked-h" : "backlog-h"); busy(row, true);
-    var body = { title: title, from: from, to: to };
-    if (reason) body.reason = reason;
-    api("/api/move", body).then(function (r) { handle(r, row, msg); })
+  function move(row, title, from, to, msg) {
+    mark("backlog-h"); busy(row, true);
+    api("/api/move", { title: title, from: from, to: to }).then(function (r) { handle(r, row, msg); })
       .catch(function () { busy(row, false); toast("Could not reach the board server.", true); });
   }
 
@@ -1018,12 +1021,13 @@
       var live = Array.prototype.filter.call(document.querySelectorAll(".tile"), function (n) { return n.dataset.title === title; })[0];
       if (!live) { toast("That card changed; try again."); return; }
       d.tile = live;
-      var row = d.tile.querySelector(".card__actions"), blk = d.tile.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(title + "|block") : title + "|block") + '"]');
-      if (row && blk) { d.tile.scrollIntoView({ block: "nearest" }); openBlock(d.tile, row, blk, title, d.from); }
+      var blk = d.tile.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(title + "|block") : title + "|block") + '"]');
+      if (blk) { d.tile.scrollIntoView({ block: "nearest" }); openBlock(d.tile, blk, title); }
       else toast("That card can't be blocked right now.");
       return;
     }
-    var body = { title: title, from: d.from, to: "backlog" }, where = "to the bottom of Backlog";
+    var now = inflightCol(d.from) && locate(d.tile.dataset.slug), from = now && inflightCol(now.col) ? now.col : d.from;  // Claude may have moved it on during the drag
+    var body = { title: title, from: from, to: "backlog" }, where = "to the bottom of Backlog";
     if (t.before) { body.before = t.before.dataset.title; where = "before " + body.before; }
     d.tile.classList.add("tile--pending");
     Array.prototype.forEach.call(d.tile.querySelectorAll("button"), function (b) { b.disabled = true; });
@@ -1046,7 +1050,7 @@
     var handle = e.target.closest(".tile__drag");
     if (tile.querySelector(".inline-form")) return;
     if (!handle) {
-      if (e.pointerType !== "mouse") return;
+      if (e.pointerType !== "mouse" || inflightCol(tile.dataset.from)) return;  // a card in flight moves by its handle only: its text can be selected, and a slip stops no agent
       if (e.target.closest(".inline-form, .card__actions, input, textarea, select, a")) return;
     }
     drag = { id: e.pointerId, tile: tile, title: tile.dataset.title, from: tile.dataset.from, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: false };

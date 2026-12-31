@@ -499,7 +499,8 @@ def selftest_taken_out():
             code, why = refused(d, "One", "backlog", "doing")
             assert code == 409 and "shipping" in why, why
             assert refused(d, "One", "blocked", "doing", "later") == (code, why)
-            move_card(d, "Two", "blocked", "doing", "later")  # another card's ship does not hold it
+            assert refused(d, "Two", "backlog", "doing") == (code, why) and '"One"' in why, "its ship holds the board lock, so another card would wait for minutes"
+            move_card(d, "Next", "blocked", "backlog", "later")
         git(d, "reset", "-q", "--hard", "HEAD~1")
         unread_events(d)
 
@@ -516,6 +517,9 @@ def selftest_taken_out():
             why = _call(d, who, command="npm test")
             assert "no longer in flight" in why and "Save for a pause" in why and "Backlog" in why, why
         assert _call(d, "a1", command="git add -A && git commit -qm wip") == "" and _call(d, "a1", tool="Read", file_path="/x/card.md") == ""
+        for no in ("git merge feat/one", "git -C %s push origin main" % d, "git commit -qam wip && git push"):
+            assert "not push or merge" in _call(d, "a1", command=no), no
+        assert _call(d, "a1", command="git -C %s commit -qam 'wip: merge the lists'" % tree) == "" and _call(d, "a2", command="git push") == ""
         assert _call(d, "a2", command="npm test") == "", "the other card goes on"
         assert "board.py pick" in _call(d, tool="Agent", description="card:one: lead", prompt="p", subagent_type="openkanban:card"), "not dispatched again"
         assert 'Next: "Next"' in picked(d)
@@ -526,6 +530,18 @@ def selftest_taken_out():
         hold_card(d, "one", release=True)
         assert 'Resume: "One" (Phase: build)' in picked(d)
         assert "HOLD" not in Board(d).text and _call(d, "a1", command="npm test") == ""
+
+        # a ship that failed after its merge is finished, not taken out
+        git(tree, "add", "-A")
+        git(tree, "commit", "-qm", "work")
+        with_branch = CARD % ("One", "qa", "one") + "\n## Backlog\n\n## Blocked\n\n## Shipped\n"
+        _put(d, "backlog.md", "# P\n\nBoard: running\n\n## Doing\n\n## QA\n\n" + with_branch)
+        git(d, "commit", "-qam", "one in QA")
+        git(d, "merge", "-q", "--no-edit", "feat/one")
+        for to in ("backlog", "blocked"):
+            code, why = refused(d, "One", to, "qa", "later")
+            assert code == 409 and "already merged into main" in why and "finish the ship" in why, why
+        git(d, "reset", "-q", "--hard", "HEAD~1")
 
         # to Blocked, from each column in flight, and with nothing written on its card yet
         for sec in ("Doing", "Ready for review", "QA"):
@@ -539,5 +555,22 @@ def selftest_taken_out():
         assert out.strip() not in Board(d).text
         _put(d, "backlog.md", Board(d).text + "\n")
         assert refused(d, "One", "backlog", "blocked")[0] == 409, "uncommitted backlog.md"
+    finally:
+        shutil.rmtree(d)
+
+    # one card at a time, and an agent that names no card: it stays the card's that left, also after the next pick, and no slot comes back for that card
+    d = _repo({"tokens": 1000, "minutes": 0})
+    try:
+        _put(d, "backlog.md", "# P\n\nBoard: running (2026-11-01) \u2014 cards left: 1\n\n## Doing\n\n" + CARD % ("One", "build", "one") + "\n## Backlog\n\n" + CARD % ("Next", "intake", "next") + "\n## Blocked\n\n## Shipped\n")
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "start")
+        _agent(d, "c1", said="build it")
+        assert _call(d, "c1", command="npm test") == ""
+        _turn(d, "c1", 1000, 2)
+        _call(d, "c1", command="ls")
+        _put(d, ".git/kanban-spend/one/.limit", json.dumps({"stops": 2, "allowed": [1000, 0]}))
+        move_card(d, "One", "backlog", "doing")
+        assert 'Next: "Next"' in picked(d) and Board(d).cards_left == 0, Board(d).line
+        assert "no longer in flight" in _call(d, "c1", command="npm test") and not os.path.exists(os.path.join(d, ".git/kanban-spend/next/c1.json"))
     finally:
         shutil.rmtree(d)
