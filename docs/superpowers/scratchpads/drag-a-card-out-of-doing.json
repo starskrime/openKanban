@@ -1,3 +1,22 @@
 {
- "phase": "qa"
+ "phase": "qa",
+ "tests": {
+  "command": "python3 skills/kanban/board.py selftest web limits moves git parallel locks watch board ship",
+  "result": "board.py: selftest passed (board git limits locks moves parallel ship watch web)",
+  "commit": "5b8393d"
+ },
+ "accept": [
+  {
+   "item": "a card in Doing, Ready for review or QA goes to Backlog or Blocked by drag or from its More menu",
+   "proof": "in Chromium: Doing to Backlog and QA to Blocked by the handle after the fixes, Ready for review to Blocked and touch Doing to Blocked before them; keyboard More menu: To Backlog and Block on a Doing card; dragging the tile's text moved nothing"
+  },
+  {
+   "item": "its agent is told to save and stop, nothing is deleted, and the run does not pick it again until the user releases or unblocks it",
+   "proof": "live haiku run: taken out by /api/move, the agent's next test run was refused, it committed its work and stopped in 28 s, origin unchanged, branch and worktree kept, run said Nothing to pick; after the release pick said Resume (Phase: build) and a new agent went on from that commit"
+  },
+  {
+   "item": "a card whose ship runs stays put and the board says why",
+   "proof": "in Chromium with a ship marked live: the shipping card had no handle; dragging another card out of Doing answered \"Login speed\" is shipping; take this card out when that is done, and it stayed in Doing"
+  }
+ ]
 }

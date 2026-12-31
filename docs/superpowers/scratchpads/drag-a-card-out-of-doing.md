@@ -13,7 +13,7 @@ feat/drag-a-card-out-of-doing
 .claude/worktrees/drag-a-card-out-of-doing
 
 ## Head
-72f6109
+5b8393d (rebased on 4bdfe3d; the build commit is now 7bd9551, before the rebase 72f6109)
 
 ## Plan
 1. `move_card` (cards.py): the in-flight columns are a source when the web names them; refused before the lock while that card's ship runs; Backlog adds `HOLD: taken out by the user.`, Blocked the reason; Branch from the scratchpad; the claim is dropped; the event tells the Lead to stop the agent and pick on.
@@ -23,8 +23,7 @@ feat/drag-a-card-out-of-doing
 5. One browser script on a throwaway project, one picture.
 
 ## Step
-
-7 Review: report in
+8 QA: done; ready to ship, waits for the lead's check of the fixes
 
 ## Steps
 none
@@ -32,16 +31,16 @@ none
 ## Done
 - [x] size
 - [x] build
-- [ ] review
-- [ ] tests
+- [x] review
+- [x] fixes — 5b8393d
+- [x] tests
 - [ ] ship
 
 ## In flight
 none
 
 ## Next action
-
-Fix the findings that are real, in one round; then QA and ship.
+Wait for the lead's message to go on. Then `board.py ship drag-a-card-out-of-doing` in its own call, check main, origin and the tag, `board.py cleanup`.
 
 ## Decisions
 - my call (lead): Ready for review and QA get the same way out as Doing — why: they are the same card in flight, and a user who wants it back cannot know which of the three it is in
@@ -54,42 +53,51 @@ Fix the findings that are real, in one round; then QA and ship.
 - my call: the event says the agent stops by itself, not "TaskStop it" — why: killing it at once could cut off its save
 - my call: the stop applies to any card with a scratchpad that sits in Backlog or Blocked, not only a dragged one — why: no marker to keep in step, and such a card has no work going on in any case
 
-## Open findings
+- my call: a QA card whose branch has no commit of its own also counts as merged and cannot be dragged out — why: git cannot tell the two apart cheaply, and it is rare
+- my call: a drop to Backlog uses the card's present column only when the old and the new one are both in flight — why: reordering a Backlog card must never take a card out that was just picked
 
-- Paths are under `/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/drag-a-card-out-of-doing/skills/kanban/`. I read the code only and ran nothing.
-- 1. **Before ship** - `kanban/cards.py:313`: only the shipping card itself is refused. `ship()` (`kanban/ship.py:328`) holds the board lock for the whole ship, so with `parallel` > 1, dragging card B while A ships leaves the request waiting (limit 30 min). The next redraw shows B back in Doing with no message, and its agent works on. `tests/test_limits.py:318` misses this because it takes only `ship_lock`. Fix: for an in-flight `frm`, answer 409 at once when any title is shipping ("<A> is shipping; take this card out when that is done"), and change that test line.
-- 2. **Can wait** - `web/board.js:1049`: a mouse drag from anywhere on a Doing tile now starts a move, so selecting its "Next action" text no longer works. A slip into the adjacent Backlog stops the agent without a question. Release is the way back. Fix: for in-flight tiles, start only from the handle (`|| inflightCol(tile.dataset.from)`).
-- 3. **Can wait** - `web/board.js:453`: the toast says "To go on: Respond, then Release to build". `_pick` takes the Backlog in order, so the released card waits at the bottom behind every ready card, and a paused board also needs Start. Fix: add "then To top or Start".
-- 4. **Can wait** - `web/board.js:51`: that toast, about 25 words, disappears after 4 s. Fix: `Math.max(4000, msg.length * 60)`.
-- 5. **Can wait** - `web/board.js:1022` and `:801`: if Claude moves the card during the drag or while the reason form is open, the user gets "The board changed; try again." and the typed reason is lost. Fix: pass `live.dataset.from`, and remove the form only on success.
-- No problem found: refresh during a drag or open menu, a ship starting before the drop (409 with the reason), cancelling the reason form, touch fix (scrolling is blocked only on the handle), menu focus and labels, phone layout, old Backlog/Blocked moves, escaping (`textContent` only), README.
-- Unproven in a browser: dragging out of QA (the server test covers QA to Backlog), keyboard "Block…" on a Doing card, pen. A live agent stopping is shown by hook tests only.
-- Verdict: fix 1, then ship; 2-5 can follow, 2 first.**
-- Not checked in depth: the agent-stop hooks in `limits.py`, outside my part.
-- Paths are under `/Users/bakirtalibov/Desktop/claude-kanban/.claude/worktrees/drag-a-card-out-of-doing/skills/kanban/`. I read the code and ran nothing.
-- 1. **Before ship**, `kanban/limits.py:352`: a taken-out card can still be merged or pushed. `_only_saves` passes every git command, and the hook checks `release_match` only on a paused board, so `git merge feat/x` or `git push origin main` goes through (`board.py ship` does refuse). Fix: there, also refuse when `release_match(root, command)` is true, change "git … still pass" to "git (not push or merge)", and test it.
-- 2. **Before ship**, `kanban/flow.py:206-210`: at `parallel: 1`, a card agent dispatched without `card:<slug>` is not stopped once the next card is picked. `_pick` calls `forget` on the held card, which deletes the agent's binding. `_agent` then ties it to the new card in flight, so it works on and its tokens count against that card. Named agents are safe. The same loop can also give a `--cards` slot back for a dragged card at its last limit stop, against the lead's decision. Fix: start the held branch with `if hold_reason(c) == "taken out by the user": continue` (release already forgets), and test an unnamed agent through a pick.
-- 3. **Can wait**, `SKILL.md:17`: once the card is picked again, a still-living old agent is allowed to work beside the new one. Only this text prevents that, and it covers "releases", not Unblock. Fix: say "releases or unblocks it".
-- 4. **Can wait**, `kanban/cards.py:313`: a ship that failed after its merge leaves no live marker, so the card can be dragged out half-shipped. Without `release_per: "run"`, other ships then stop at "half-done release". Fix: refuse a QA card whose branch is already in main.
-- 5. **Can wait**, `card.md:29`: `board.py verify` checks only in-flight cards on a paused board, so it proves nothing for a taken-out card. Fix: for this case ask for a clean `git status` in the worktree and on the scratchpad.
-- These hold: the ship race (`_ship` and `_move_card` both re-check under the board lock), worktree, branch and scratchpad kept, resume from Branch and Phase, a full board, pausing, and refused re-dispatch.
-- Accept: "told to save and stop" fails in case 2 and is shown by hook tests only, with no live agent. The other parts are met in code.
-- Not checked: `board.js` beyond the diff, and the ship test group. Limit counts restart at zero after a release, as for any HOLD.
-- Verdict: not ready to ship. Fix 1 and 2 with their tests, then ship without a second full review.
+## Open findings
+- Both reviews' findings are fixed in 5b8393d, each server and hook one with a test that was red first: a ship of any card refuses the move at once; the taken-out agent cannot merge or push; an unnamed agent stays bound to its card through the next pick, and no slot is given back; a QA card already merged into main stays; drag of a card in flight only by the handle; longer toast with To top and Start; the form keeps the typed reason; SKILL.md and card.md texts.
+- Known limit (as for every web move): while backlog.md has uncommitted changes the board answers "Commit or wait, then try again". It happened once in the live run, in the seconds before the agent committed its sizing.
 
 ## Tests
-72f6109: `selftest git web limits parallel locks watch moves board` passed, then `web` again after a toast text change. Not run: ship group and the full suite (release).
-Real browser (Chromium, throwaway project): mouse Doing to Backlog, mouse Ready for review to Blocked with a reason, touch Doing to Blocked, keyboard More > To Backlog, drop on QA refused, shipping card has no handle or menu and says why; no page errors.
+5b8393d (rebased): `python3 skills/kanban/board.py selftest web limits moves git parallel locks watch board ship`: "board.py: selftest passed (board git limits locks moves parallel ship watch web)". Full suite: not run, release.sh runs it once.
+Browser (Chromium, throwaway project, one script, 23 s, no page errors): Doing by the handle to Backlog on HOLD; QA by the handle to Blocked with a reason; dragging the tile's text selects text and moves nothing; keyboard More > Block on a Doing card; while another card ships the drag and the form say so, the card stays in Doing and the typed reason is kept.
+Live (haiku, throwaway project, plugin copy of the pre-rebase 9dd0cdb, same diff): the card was taken out by POST /api/move while its agent had an unsaved test file. The agent's next test run was refused; it committed the wip, committed the scratchpad and ended "Out of flight" within 28 s. No merge, no push, branch, worktree and file kept; the run said "Nothing to pick". After POST /api/hold release, pick said `Resume: "Count lines and more" (Phase: build)`; the new agent went on from the wip commit and shipped the card.
 
 ## External state
 none
 
 ## Notes
 Early picture: /private/tmp/claude-501/s/432044921526/scratchpad/drag-doing.png
-Not proven: a pen (same pointer code as touch); a live agent stopped by a drag (shown by hook tests only); keyboard Block from More on a Doing card in a browser.
+Not proven: a pen (same pointer code as touch); a live agent that is told to stop in Ready for review or QA (live run was in Doing; hook tests cover the rest); a live agent trying to merge or push after the move (it did not try; hook test only).
+
+## Evidence
+
+- Tests: `python3 skills/kanban/board.py selftest web limits moves git parallel locks watch board ship` -> board.py: selftest passed (board git limits locks moves parallel ship watch web) (on 5b8393d)
+- Diff: 13 files changed, 246 insertions(+), 50 deletions(-)
+- Commits: 5b8393d Take a card out: refuse during any ship and after a merge, no push from its agent, drag by the handle only; 7bd9551 Drag a card out of Doing, Ready for review or QA, to Backlog or Blocked
+- Open findings: - Both reviews' findings are fixed in 5b8393d, each server and hook one with a test that was red first: a ship of any card refuses the move at once; the taken-out agent cannot merge or push; an unnamed agent stays bound to its card through the next pick, and no slot is given back; a QA card already merged into main stays; drag of a card in flight only by the handle; longer toast with To top and Start; the form keeps the typed reason; SKILL.md and card.md texts. - Known limit (as for every web move): while backlog.md has uncommitted changes the board answers "Commit or wait, then try again". It happened once in the live run, in the seconds before the agent committed its sizing.
+- Note: branch not rebased on main
+- [x] a card in Doing, Ready for review or QA goes to Backlog or Blocked by drag or from its More menu — in Chromium: Doing to Backlog and QA to Blocked by the handle after the fixes, Ready for review to Blocked and touch Doing to Blocked before them; keyboard More menu: To Backlog and Block on a Doing card; dragging the tile's text moved nothing
+- [x] its agent is told to save and stop, nothing is deleted, and the run does not pick it again until the user releases or unblocks it — live haiku run: taken out by /api/move, the agent's next test run was refused, it committed its work and stopped in 28 s, origin unchanged, branch and worktree kept, run said Nothing to pick; after the release pick said Resume (Phase: build) and a new agent went on from that commit
+- [x] a card whose ship runs stays put and the board says why — in Chromium with a ship marked live: the shipping card had no handle; dragging another card out of Doing answered "Login speed" is shipping; take this card out when that is done, and it stayed in Doing
+
+## Retro
+
+- Slowed us: Two reviews found that a ship of another card blocked the move for up to 30 minutes and that a taken-out agent could still merge; both fixed with a red test first. A live haiku run showed the agent save, stop and resume.
+- Fix waves: 0
+- Open findings at ship: - Both reviews' findings are fixed in 5b8393d, each server and hook one with a test that was red first: a ship of any card refuses the move at once; the taken-out agent cannot merge or push; an unnamed agent stays bound to its card through the next pick, and no slot is given back; a QA card already merged into main stays; drag of a card in flight only by the handle; longer toast with To top and Start; the form keeps the typed reason; SKILL.md and card.md texts. - Known limit (as for every web move): while backlog.md has uncommitted changes the board answers "Commit or wait, then try again". It happened once in the live run, in the seconds before the agent committed its sizing.
+Lesson candidate: A live test script that acts on the board retries when the board answers try again, since an agent may be changing backlog.md at that moment.
 
 ## Release
-none
+- On the web board you can drag a card out of Doing, Ready for review or QA by its handle, to Backlog or Blocked. The same is in the card's More menu for the keyboard: "To Backlog" and "Block…".
+- The agent working on the card saves its work and stops at its next step. It can no longer merge or push. The branch, the worktree and the files stay.
+- In Backlog the card is on HOLD as taken out by you, so the run does not pick it again by itself. In Blocked it waits with the reason you type.
+- To bring it back: Respond, then "Release to build", then "To top" or Start (from Blocked: Unblock). Claude goes on from the same branch and phase.
+- While any card is shipping, cards in flight stay where they are and the board says which one is shipping. A card whose branch is already merged also stays: finish its ship.
+- Fixed: dragging a card by touch did nothing; it works now.
+- Known limit: if Claude has the board file open for a change at that moment, the board asks you to try again.
 
 ## Ledger
 none
