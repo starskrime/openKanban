@@ -13,7 +13,7 @@ feat/drag-a-card-out-of-doing
 .claude/worktrees/drag-a-card-out-of-doing
 
 ## Head
-none
+72f6109
 
 ## Plan
 1. `move_card` (cards.py): the in-flight columns are a source when the web names them; refused before the lock while that card's ship runs; Backlog adds `HOLD: taken out by the user.`, Blocked the reason; Branch from the scratchpad; the claim is dropped; the event tells the Lead to stop the agent and pick on.
@@ -23,14 +23,14 @@ none
 5. One browser script on a throwaway project, one picture.
 
 ## Step
-6 Build
+7 Review
 
 ## Steps
 none
 
 ## Done
 - [x] size
-- [ ] build
+- [x] build
 - [ ] review
 - [ ] tests
 - [ ] ship
@@ -39,7 +39,7 @@ none
 none
 
 ## Next action
-In the worktree write the failing tests (git, limits groups), then build the Plan.
+Review the branch diff (4f94025..72f6109).
 
 ## Decisions
 - my call (lead): Ready for review and QA get the same way out as Doing — why: they are the same card in flight, and a user who wants it back cannot know which of the three it is in
@@ -48,19 +48,23 @@ In the worktree write the failing tests (git, limits groups), then build the Pla
 - my call (lead): only the user drags it out; dragging INTO Doing, Ready for review, QA or Shipped stays refused — why: not asked, and the gates are there
 
 - my call: a run's `cards left` is not given back for a card the user took out — why: a web Start of one card has a budget of 1, and giving it back would start a card nobody asked for
+- my call: the touch drag fix is in this card — why: the brief asks for touch, and on main a touch drag of any card did nothing (lost capture of the handle bubbled and ended the drag)
+- my call: the event says the agent stops by itself, not "TaskStop it" — why: killing it at once could cut off its save
 - my call: the stop applies to any card with a scratchpad that sits in Backlog or Blocked, not only a dragged one — why: no marker to keep in step, and such a card has no work going on in any case
 
 ## Open findings
 none
 
 ## Tests
-none
+72f6109: `selftest git web limits parallel locks watch moves board` passed, then `web` again after a toast text change. Not run: ship group and the full suite (release).
+Real browser (Chromium, throwaway project): mouse Doing to Backlog, mouse Ready for review to Blocked with a reason, touch Doing to Blocked, keyboard More > To Backlog, drop on QA refused, shipping card has no handle or menu and says why; no page errors.
 
 ## External state
 none
 
 ## Notes
-none
+Early picture: /private/tmp/claude-501/s/432044921526/scratchpad/drag-doing.png
+Not proven: a pen (same pointer code as touch); a live agent stopped by a drag (shown by hook tests only); keyboard Block from More on a Doing card in a browser.
 
 ## Release
 none
