@@ -2,6 +2,7 @@
 
 The older shipped cards, newest first. `board.py ship` moves them here from backlog.md.
 
+- **Empty orange pill and double progress** — v0.83.1 (2026-12-22): The empty pill in the header is gone, and a card shows its progress once. Story: `docs/superpowers/cards/empty-orange-pill-and-double-progress.md`.
 - **Held ideas apart from ready work** — v0.83.0 (2026-12-22): Ideas on HOLD sit in their own closed group under the Backlog, so the list and its count show what can start now. Search still finds them. Story: `docs/superpowers/cards/held-ideas-apart-from-ready-work.md`.
 - **One main button per card** — v0.82.0 (2026-12-22): Each card on the web board has one main button; the rest sit under More, which works from the keyboard. The header's Pause menu uses the same code. Story: `docs/superpowers/cards/one-main-button-per-card.md`.
 - **Metrics as one line on the web board** — v0.81.0 (2026-12-22): The flow metrics are now one line on the web board that you can open; the board remembers your choice. Story: `docs/superpowers/cards/metrics-as-one-line-on-the-web-board.md`.

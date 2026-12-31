@@ -9,9 +9,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## QA
 
-- **Drag a card out of Doing** (asked 2026-12-31) — user: "i do not have drag option on doing card to move to backlog or blocked". Size: small. Phase: qa. Risk: it takes a card away from a running agent and must never do so while its ship runs. UI: yes. Scratchpad: `docs/superpowers/scratchpads/drag-a-card-out-of-doing.md`. Branch: `feat/drag-a-card-out-of-doing`.
-  Prompt: On the web board let the user drag a card in Doing to Backlog or Blocked, and do the same from its More menu for keyboard users. Today only Claude moves cards in flight. The move must stop the agent working on the card, keep its branch, worktree and unsaved files, and not let the run pick the card again by itself until the user releases it.
-  Accept: a card in Doing, Ready for review or QA goes to Backlog or Blocked by drag or from its More menu; its agent is told to save and stop, nothing is deleted, and the run does not pick it again until the user releases or unblocks it; a card whose ship runs stays put and the board says why
 
 ## Backlog
 
@@ -30,6 +27,7 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Shipped
 
+- **Drag a card out of Doing** — v0.90.0 (2026-12-31): On the web board you can drag a card out of Doing, Ready for review or QA by its handle, to Backlog or Blocked. The same is in the card's More menu for the keyboard: "To Backlog" and "Block…". Story: `docs/superpowers/cards/drag-a-card-out-of-doing.md`.
 - **A stuck card never ends the run** — v0.89.1 (2026-12-27): A card whose agent gets stuck three times no longer ends a run with a card budget (`--cards`). The orchestrator takes the card out, adds what is left as smaller cards, and the run starts the first of them. The card's place in the budget is given back once. Story: `docs/superpowers/cards/a-stuck-card-never-ends-the-run.md`.
 - **UI checks have a limit and waits cost one call** — v0.89.0 (2026-12-27): This version replaces v0.88.0. Story: `docs/superpowers/cards/ui-checks-have-a-limit-and-waits-cost-one-call.md`.
 - **A card cannot run away with tokens** — v0.88.0 (2026-12-27): A card can no longer run away with tokens. Each card has a limit over all its agents, reviews included: 20M tokens (cached reads count) or 240 minutes of work. Change it in `.claude/kanban.json`: `"limits": {"tokens": 20000000, "minutes": 240}`; `0` means no limit. Story: `docs/superpowers/cards/a-card-cannot-run-away-with-tokens.md`.
@@ -37,7 +35,6 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 - **Card agents get only the skills the orchestrator names** — v0.86.0 (2026-12-27): Card agents start with about half the context: they no longer see your installed skills. Their brief names, by file path, the few skill files the card needs (`board.py brief <slug> --skill <name>` adds one). Story: `docs/superpowers/cards/card-agents-get-only-the-skills-the-orchestrator-names.md`.
 - **README matches how cards are worked** — v0.84.1 (2026-12-22): The README describes the board as it works now: three agents per card, the new web board, and the real default settings. Story: `docs/superpowers/cards/readme-matches-how-cards-are-worked.md`.
 - **Tokens, agent and diff on the card** — v0.84.0 (2026-12-22): A card being worked shows which agent has it, the tokens used so far and when it was last active. Its window has a Diff tab with everything changed so far, files not yet in git included. Story: `docs/superpowers/cards/tokens-agent-and-diff-on-the-card.md`.
-- **Empty orange pill and double progress** — v0.83.1 (2026-12-22): The empty pill in the header is gone, and a card shows its progress once. Story: `docs/superpowers/cards/empty-orange-pill-and-double-progress.md`.
 
 - **when ticket has multiple tasks it should create** — no release, already shipped (2026-11-29): a card's tasks show as a checklist in its window and as "n of m done" on its tile, ticked live from the scratchpad; this was already in the plugin since the live-checklist release (a5cc46e), so nothing new was built. Story: `docs/superpowers/cards/card-task-checklist.md`.
 - **Hide the ponytail board from the chat** — no release, user-level (2026-11-29): the ponytail band no longer shows above the prompt (ponytail's own switch, ~/.claude/.ponytail-band = off; `/ponytail band on` brings it back); nothing changed in openKanban. Story: `docs/superpowers/cards/hide-ponytail-band.md`.
