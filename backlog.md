@@ -7,12 +7,11 @@ Run goal: Quality, customer, delivery: the 2026-12-22 review cards, one by one
 
 ## Ready for review
 
-- **Drag a card out of Doing** (asked 2026-12-31) — user: "i do not have drag option on doing card to move to backlog or blocked". Size: small. Phase: fix. Risk: it takes a card away from a running agent and must never do so while its ship runs. UI: yes. Scratchpad: `docs/superpowers/scratchpads/drag-a-card-out-of-doing.md`. Branch: `feat/drag-a-card-out-of-doing`.
-  Prompt: On the web board let the user drag a card in Doing to Backlog or Blocked, and do the same from its More menu for keyboard users. Today only Claude moves cards in flight. The move must stop the agent working on the card, keep its branch, worktree and unsaved files, and not let the run pick the card again by itself until the user releases it.
-  Accept: a card in Doing, Ready for review or QA goes to Backlog or Blocked by drag or from its More menu; its agent is told to save and stop, nothing is deleted, and the run does not pick it again until the user releases or unblocks it; a card whose ship runs stays put and the board says why
-
 ## QA
 
+- **Drag a card out of Doing** (asked 2026-12-31) — user: "i do not have drag option on doing card to move to backlog or blocked". Size: small. Phase: qa. Risk: it takes a card away from a running agent and must never do so while its ship runs. UI: yes. Scratchpad: `docs/superpowers/scratchpads/drag-a-card-out-of-doing.md`. Branch: `feat/drag-a-card-out-of-doing`.
+  Prompt: On the web board let the user drag a card in Doing to Backlog or Blocked, and do the same from its More menu for keyboard users. Today only Claude moves cards in flight. The move must stop the agent working on the card, keep its branch, worktree and unsaved files, and not let the run pick the card again by itself until the user releases it.
+  Accept: a card in Doing, Ready for review or QA goes to Backlog or Blocked by drag or from its More menu; its agent is told to save and stop, nothing is deleted, and the run does not pick it again until the user releases or unblocks it; a card whose ship runs stays put and the board says why
 
 ## Backlog
 
